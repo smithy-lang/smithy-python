@@ -4,23 +4,44 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Final, TypeAlias
+from typing import TYPE_CHECKING, Final, TypeAlias
 
 from ._shape_id import PRELUDE_NAMESPACE, ShapeId, as_shape_id
 
-Node: TypeAlias = (
-    bool | int | float | str | tuple["Node", ...] | Mapping[str, "Node"] | None
-)
-"""A deeply immutable JSON value: arrays are tuples, objects read-only mappings."""
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
 
-JsonValue: TypeAlias = (
-    bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"] | None
-)
-"""A mutable JSON value, as produced by :func:`to_json`."""
+# Type checkers read the recursive TypeAliases; at runtime each alias is a named
+# TypeAliasType, so annotations that use it resolve without the caller's globals.
+# Keep both values of each alias identical.
+if TYPE_CHECKING:
+    Node: TypeAlias = (
+        bool | int | float | str | tuple["Node", ...] | Mapping[str, "Node"] | None
+    )
+    """A deeply immutable JSON value: arrays are tuples, objects read-only mappings."""
+else:
+    Node = TypeAliasType(
+        "Node",
+        bool | int | float | str | tuple["Node", ...] | Mapping[str, "Node"] | None,
+    )
+
+if TYPE_CHECKING:
+    JsonValue: TypeAlias = (
+        bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"] | None
+    )
+    """A mutable JSON value, as produced by :func:`to_json`."""
+else:
+    JsonValue = TypeAliasType(
+        "JsonValue",
+        bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"] | None,
+    )
 
 
 def to_json(node: Node) -> JsonValue:
