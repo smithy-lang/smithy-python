@@ -10,6 +10,7 @@ given the wrong type return None instead of raising.
 import base64
 import json
 import re
+import sys
 from collections.abc import Callable, Iterable
 from dataclasses import fields, is_dataclass
 from datetime import datetime
@@ -19,7 +20,13 @@ from typing import Any, NamedTuple, cast
 from ._model_naming import member_field_name
 from .utils import ensure_utc
 
-type _Closure = Callable[[Any], Any]
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
+
+
+_Closure = TypeAliasType("_Closure", Callable[[Any], Any])
 
 
 def compile(expression: str) -> _Closure:
