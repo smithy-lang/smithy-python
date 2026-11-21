@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TypeAlias
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
@@ -27,8 +27,8 @@ GENERATED_SRC_GLOBS = ("codegen-output/*/src", "codegen-output-py/*/src")
 PROBE = HERE / "_probe.py"
 AIO = "aio"
 
-type Severity = Literal["error", "warning", "info"]
-type Context = Literal["runtime", "type_checking", "deferred"]
+Severity: TypeAlias = Literal["error", "warning", "info"]
+Context: TypeAlias = Literal["runtime", "type_checking", "deferred"]
 
 
 @dataclass(frozen=True)

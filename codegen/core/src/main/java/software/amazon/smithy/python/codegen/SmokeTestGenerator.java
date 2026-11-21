@@ -60,10 +60,11 @@ public final class SmokeTestGenerator implements Runnable {
             writer.addDependency(SmithyPythonDependency.PYTEST_ASYNCIO);
             writer.addStdlibImport("collections.abc", "Awaitable");
             writer.addStdlibImport("collections.abc", "Callable");
+            writer.addStdlibImport("typing", "TypeAlias");
             writer.write("""
                     # Smoke tests from the smokeTests traits of $L.
 
-                    type SmokeClient = Callable[..., Awaitable[$T]]
+                    SmokeClient: TypeAlias = Callable[..., Awaitable[$T]]
                     """,
                     service.getId(),
                     context.symbolProvider().toSymbol(service));

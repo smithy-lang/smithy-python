@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import logging
 from collections.abc import Callable
+from typing import Generic, TypeVar
 
 from smithy_core.codecs import Codec
 from smithy_core.deserializers import DeserializeableShape, ShapeDeserializer
@@ -18,15 +19,17 @@ __version__ = "0.9.0"
 
 logger: logging.Logger = logging.getLogger(__name__)
 
+_OE_co = TypeVar("_OE_co", bound=DeserializeableShape, covariant=True)
 
-class AWSEventReceiver[E: DeserializeableShape](EventReceiver[E]):
+
+class AWSEventReceiver(EventReceiver[_OE_co], Generic[_OE_co]):
     """Receives events from an AWS event stream."""
 
     def __init__(
         self,
         payload_codec: Codec,
         source: BytesReader,
-        deserializer: Callable[[ShapeDeserializer], E],
+        deserializer: Callable[[ShapeDeserializer], _OE_co],
         is_client_mode: bool = True,
     ) -> None:
         self._payload_codec = payload_codec
@@ -35,7 +38,7 @@ class AWSEventReceiver[E: DeserializeableShape](EventReceiver[E]):
         self._deserializer = deserializer
         self._closed = False
 
-    def receive(self) -> E | None:
+    def receive(self) -> _OE_co | None:
         if self._closed:
             return None
 

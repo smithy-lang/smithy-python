@@ -8,7 +8,7 @@ in ``smithy_core.aio.waiters``.
 
 from collections.abc import Callable, Sequence
 from time import sleep
-from typing import Any, Concatenate
+from typing import Any, Concatenate, TypeVar
 
 from ._waiters import WaiterState
 from .deserializers import DeserializeableShape
@@ -17,18 +17,21 @@ from .serializers import SerializeableShape
 
 __all__ = ["wait"]
 
+_I = TypeVar("_I", bound=SerializeableShape)
+_O = TypeVar("_O", bound=DeserializeableShape)
 
-def wait[I: SerializeableShape, O: DeserializeableShape](
-    request: I,
-    operation: APIOperation[I, O],
-    poll: Callable[Concatenate[I, ...], O],
+
+def wait(
+    request: _I,
+    operation: APIOperation[_I, _O],
+    poll: Callable[Concatenate[_I, ...], _O],
     waiter: str,
     plugins: Sequence[Any] | None = None,
     *,
     max_wait_time: float,
     min_delay: float | None = None,
     max_delay: float | None = None,
-) -> O | None:
+) -> _O | None:
     """Poll an operation until its waiter succeeds, fails, or times out.
 
     Attempts are spaced by jittered exponential backoff.

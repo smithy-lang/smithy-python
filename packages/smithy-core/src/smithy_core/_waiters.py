@@ -4,6 +4,7 @@
 
 import math
 import random
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass
@@ -16,10 +17,15 @@ from .exceptions import CallError, WaiterFailureError, WaiterTimeoutError
 from .schemas import APIOperation, Schema, SchemaExtension
 from .traits import WaitableTrait
 
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
+
 __all__ = ["WaiterDefinition", "WaiterState", "waiter_definition"]
 
-type _Path = Callable[[Any], Any]
-type _AcceptorState = Literal["success", "failure", "retry"]
+_Path = TypeAliasType("_Path", Callable[[Any], Any])
+_AcceptorState = TypeAliasType("_AcceptorState", Literal["success", "failure", "retry"])
 
 _DEFAULT_MIN_DELAY: Final = 2
 _DEFAULT_MAX_DELAY: Final = 120

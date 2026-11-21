@@ -17,7 +17,7 @@
 -)
 +from restjson._private.endpoints import BDD
 +from restjson._private.schemas import REST_JSON
-+from typing import Any, ClassVar, Self, Unpack
++from typing import Any, ClassVar, Self, TypeAlias, Unpack
  
  from smithy_aws_core.auth.sigv4 import SigV4AuthScheme
 -from smithy_aws_core.config.aws_config import (
@@ -817,11 +817,10 @@
          return cls._resolve(overrides=overrides)
  
  
--Plugin: TypeAlias = Callable[[RestJsonProtocolConfig], None]
+ Plugin: TypeAlias = Callable[[RestJsonProtocolConfig], None]
 -"""
 -A callable that customizes a client configuration. Service-level plugins
 -are applied once to the base configuration inherited by every operation.
 -Operation-level plugins apply only to a single operation invocation.
 -"""
-+type Plugin = Callable[[RestJsonProtocolConfig], None]
 +"A callable that customizes the client configuration."

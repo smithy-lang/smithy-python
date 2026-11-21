@@ -71,6 +71,7 @@ _I = TypeVar("_I")
 _I_contra = TypeVar("_I_contra", contravariant=True)
 _O_co = TypeVar("_O_co", covariant=True)
 _O_contra = TypeVar("_O_contra", contravariant=True)
+_OE = TypeVar("_OE", bound="DeserializeableShape")
 _OperationInput = TypeVar("_OperationInput", bound="SerializeableShape")
 _OperationOutput = TypeVar("_OperationOutput", bound="DeserializeableShape")
 _T = TypeVar("_T")
@@ -509,27 +510,23 @@ class ClientProtocol(Protocol[_I, _O_contra]):
 
 
 @runtime_checkable
-class EventStreamClientProtocol[I, O](ClientProtocol[I, O], Protocol):
+class EventStreamClientProtocol(ClientProtocol[_I, _O_contra], Protocol[_I, _O_contra]):
     """A client protocol that also supports output event streams for sync clients.
 
     Sync clients only receive event streams. Operations that send events need an
     async client.
     """
 
-    def create_event_receiver[
-        OperationInput: "SerializeableShape",
-        OperationOutput: "DeserializeableShape",
-        Event: "DeserializeableShape",
-    ](
+    def create_event_receiver(
         self,
         *,
-        operation: "APIOperation[OperationInput, OperationOutput]",
-        request: I,
-        response: O,
-        event_type: "TypeForm[Event]",
-        event_deserializer: Callable[["ShapeDeserializer"], Event],
+        operation: "APIOperation[_OperationInput, _OperationOutput]",
+        request: _I,
+        response: _O_contra,
+        event_type: "TypeForm[_OE]",
+        event_deserializer: Callable[["ShapeDeserializer"], _OE],
         context: TypedProperties,
-    ) -> "EventReceiver[Event]":
+    ) -> "EventReceiver[_OE]":
         """Creates an event receiver for a protocol event stream.
 
         :param operation: The event stream operation.

@@ -14,6 +14,7 @@ generated as skipped, with the reason. Cases keep the trait's ``params`` and
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Final
 
@@ -22,6 +23,11 @@ from . import dependencies as _dependencies
 from . import exceptions as _exceptions
 from . import model as _model
 from .symbols import TypeReference
+
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
 
 if TYPE_CHECKING:
     from .clients import ClientPlan, OperationPlan
@@ -79,10 +85,12 @@ def write_endpoint_tests(
     ).write(service, tuple(_object(case, "test case") for case in cases))
 
 
-type Part = str | TypeReference
+Part = TypeAliasType("Part", str | TypeReference)
 """A piece of a generated line."""
 
-type BuiltinEntry = Callable[[str, _model.Node], tuple[str, tuple[Part, ...]] | None]
+BuiltinEntry = TypeAliasType(
+    "BuiltinEntry", Callable[[str, _model.Node], tuple[str, tuple[Part, ...]] | None]
+)
 """Finds the config field and expression that set a built-in in a test."""
 
 

@@ -17,7 +17,7 @@
 -)
 +from querycompatibleawsjson10._private.endpoints import BDD
 +from querycompatibleawsjson10._private.schemas import QUERY_COMPATIBLE_JSON_RPC10
-+from typing import Any, ClassVar, Self, Unpack
++from typing import Any, ClassVar, Self, TypeAlias, Unpack
  
  from smithy_aws_core.aio.auth.sigv4 import AsyncSigV4AuthScheme
  from smithy_aws_core.aio.config.aws_config import (
@@ -209,11 +209,10 @@
          return await cls._resolve(overrides=overrides)
  
  
--Plugin: TypeAlias = Callable[[AsyncQueryCompatibleJSONRPC10Config], None]
+ Plugin: TypeAlias = Callable[[AsyncQueryCompatibleJSONRPC10Config], None]
 -"""
 -A callable that customizes a client configuration. Service-level plugins
 -are applied once to the base configuration inherited by every operation.
 -Operation-level plugins apply only to a single operation invocation.
 -"""
-+type Plugin = Callable[[AsyncQueryCompatibleJSONRPC10Config], None]
 +"A callable that customizes the client configuration."

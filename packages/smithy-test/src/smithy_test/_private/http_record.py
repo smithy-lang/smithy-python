@@ -6,6 +6,7 @@ import json
 import os
 import re
 import runpy
+import sys
 import zlib
 from ast import literal_eval
 from collections.abc import Callable, Iterable
@@ -20,9 +21,14 @@ from .errors import HTTPRecordError
 from .http_mock import CURRENT_OPERATION
 from .scrub import Scrubber, TextScrubber
 
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
+
 MODE_ENV = "SMITHY_PYTHON_TEST_MODE"
 
-type RecordMode = Literal["record", "playback"]
+RecordMode = TypeAliasType("RecordMode", Literal["record", "playback"])
 _EVENT_STREAM = "application/vnd.amazon.eventstream"
 _CREDENTIAL = re.compile(r"Credential=([A-Za-z0-9]+)/")
 _MIN_KNOWN = 6

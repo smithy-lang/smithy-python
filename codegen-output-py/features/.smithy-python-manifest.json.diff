@@ -4,7 +4,7 @@
 +{
 +  "files": {
 +    "README.md": "29813785fe8e628ffca243c4bcd7580e735733a430bd4f7461d5f85b3e1b878d",
-+    "pyproject.toml": "f36c67feedf72fdddcd0be491b325643dca08bac8c912fad93c69f7b627e91a9",
++    "pyproject.toml": "0927ed6d6c7ae5b99978e9b465a5f43136efbeabb0183ebbfc885d3bb4bd3e7e",
 +    "src/features/__init__.py": "9d49a3c5ff24f1576123ba4a383793d5ba3eb679b213e802605ed4cb84f10d6a",
 +    "src/features/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 +    "src/features/_private/endpoints.py": "b0593e74f22718a2405a83a8066ed916eeb909e18a0cc0b8665dc0cf4f6b2077",
@@ -12,14 +12,14 @@
 +    "src/features/aio/__init__.py": "6b8272846d19b80066554614d84a30b59fc2c32e22e3eab2a2716bbf1ae2d324",
 +    "src/features/aio/checksums.py": "e95abcb262ace26a43d535d1676805d7b54c64a4a2314be7fa323da8cebf497c",
 +    "src/features/aio/client.py": "b7191f41c62006eda47bd5a3fd88d3d1e119ca2f77cfcaf22193ab888410282a",
-+    "src/features/aio/config.py": "33f91b2610c8cbfa1c7707ef479b68c865cf8f90023e39b0f7f43935a5b8c2b5",
++    "src/features/aio/config.py": "014f57c37563d6527f80437eb42c3622526d8d4be82867395e3e7f31cd0b2fea",
 +    "src/features/checksums.py": "1738e8e53e345d9dd90e04ef2831afc7febee69f7c68452fbf15001f4f1aeccd",
 +    "src/features/client.py": "938611b6fc2c17f39883706dfc0d6d29a3c25470949a06d8ba09cc781fbabe43",
-+    "src/features/config.py": "62d0c2d3992f917e9dc786470f085b06768d89ec2a30f3d3e73c6813a968ead9",
++    "src/features/config.py": "865bf2797962633abbd62a9f4a03e9f8348fc781b5227e524b8fc39387a1a639",
 +    "src/features/models.py": "fe1ab017589ac7952125895d853aed83e41b36d4a7638a46bccdc74f8bb87a3d",
 +    "src/features/models.pyi": "551c159a4251423e5227bc052f2008bc42bb010e6027b67c16da70f47351c24a",
 +    "src/features/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-+    "tests/smoke/test_smoke.py": "b66f790eb575b9ebfa644474bc018e49e950133d3128eed9b1c640735ed2fbec",
++    "tests/smoke/test_smoke.py": "e7ceeb39687af6f7badba68b6e5befeb6f37b5e694987fa6ae94554530e9f98a",
 +    "tests/test_endpoints.py": "5107c037a4e10b82a5767499bd73e6e0cd15ea413b5318989f451cb9cab1b1b8"
 +  },
 +  "version": 1

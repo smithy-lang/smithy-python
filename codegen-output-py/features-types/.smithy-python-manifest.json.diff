@@ -4,7 +4,7 @@
 +{
 +  "files": {
 +    "README.md": "9faf79511908020cf194456f1972ff25cccf8e9b99e9d97d55f91901c342021f",
-+    "pyproject.toml": "9a0241d0769827737d29e6e9cb0769e27df587e27f4416f1400007d956bb668e",
++    "pyproject.toml": "e4820db2da3387e477f7cab4e2d06d9934632138e59853c3beb00ef4d7160e51",
 +    "src/features_types/__init__.py": "619a033058229139a02f912a44a6b8997fb35c5af6736d09edd49927876a49dd",
 +    "src/features_types/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 +    "src/features_types/_private/schemas.py": "3fe31162ac1da4ee0c967bfc5c56d283f8c37071809e7518f3398f2cde1c58e1",

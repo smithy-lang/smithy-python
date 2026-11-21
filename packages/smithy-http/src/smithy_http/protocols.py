@@ -81,6 +81,7 @@ __all__ = [
 _OperationInput = TypeVar("_OperationInput", bound=SerializeableShape)
 _OperationOutput = TypeVar("_OperationOutput", bound=DeserializeableShape)
 _OE = TypeVar("_OE", bound=DeserializeableShape)
+_CallErrorT = TypeVar("_CallErrorT", bound=CallError)
 
 
 _EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream"
@@ -217,18 +218,14 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
         """
         return ResponseMetadata(http_status_code=response.status)
 
-    def create_event_receiver[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-        Event: DeserializeableShape,
-    ](
+    def create_event_receiver(
         self,
         *,
-        operation: "APIOperation[OperationInput, OperationOutput]",
+        operation: "APIOperation[_OperationInput, _OperationOutput]",
         request: HTTPRequest,
         response: HTTPResponse,
-        event_type: "TypeForm[Event]",
-        event_deserializer: Callable[[ShapeDeserializer], Event],
+        event_type: "TypeForm[_OE]",
+        event_deserializer: Callable[[ShapeDeserializer], _OE],
         context: TypedProperties,
     ) -> Any:
         """Creates a receiver for an output event stream of a sync client.
@@ -258,16 +255,16 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
         except DiscriminatorError:
             return None
 
-    def _finalize_error[E: CallError](
-        self, error: E, response: HTTPResponse, code: str | None
-    ) -> E:
+    def _finalize_error(
+        self, error: _CallErrorT, response: HTTPResponse, code: str | None
+    ) -> _CallErrorT:
         """Attach the error code to the error and classify it for retries."""
         error.response_metadata = ErrorResponseMetadata(error_code=code)
         return self._classify_error_for_retry(error, response, code)
 
-    def _classify_error_for_retry[E: CallError](
-        self, error: E, response: HTTPResponse, code: str | None
-    ) -> E:
+    def _classify_error_for_retry(
+        self, error: _CallErrorT, response: HTTPResponse, code: str | None
+    ) -> _CallErrorT:
         """Mark the error as retryable if it's a throttling, timeout or transient error."""
         if error.is_retry_safe is False:
             return error
@@ -283,9 +280,9 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
             error.is_retry_safe = True
         return error
 
-    def _new_event_receiver[Event: DeserializeableShape](
-        self, source: BytesReader, deserializer: Callable[[ShapeDeserializer], Event]
-    ) -> EventReceiver[Event]:
+    def _new_event_receiver(
+        self, source: BytesReader, deserializer: Callable[[ShapeDeserializer], _OE]
+    ) -> EventReceiver[_OE]:
         try:
             from smithy_aws_event_stream import AWSEventReceiver
         except ImportError as e:

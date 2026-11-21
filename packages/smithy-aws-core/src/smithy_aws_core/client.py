@@ -1,6 +1,6 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeVar
 
 from smithy_http.client import HttpClient
 
@@ -10,8 +10,10 @@ from ._private.aws_client import (
 
 __all__ = ["AwsClient"]
 
+_C = TypeVar("_C")
 
-class AwsClient[C](HttpClient[C]):
+
+class AwsClient(HttpClient[_C]):
     """The base of generated sync AWS clients.
 
     It adds the AWS request plugin before the client's other plugins. The Smithy HTTP

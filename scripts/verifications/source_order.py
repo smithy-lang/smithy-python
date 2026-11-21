@@ -17,10 +17,11 @@ public one's place in the order.
 
 import ast
 from pathlib import Path
+from typing import TypeAlias
 
 from _common import Finding, main, runtime_modules
 
-type _Def = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+_Def: TypeAlias = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 
 
 def check() -> list[Finding]:

@@ -7,15 +7,18 @@ twins are in ``smithy_core.pagination``.
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 from .._pagination import PaginationState, read_items
 from ..exceptions import PaginationError
 
 __all__ = ["AsyncItemPaginator", "AsyncPaginator"]
 
+_Page_co = TypeVar("_Page_co", covariant=True)
+_Item_co = TypeVar("_Item_co", covariant=True)
 
-class AsyncPaginator[Page](AsyncIterator[Page]):
+
+class AsyncPaginator(AsyncIterator[_Page_co]):
     """A single-use async iterator over the complete outputs of a paginated operation.
 
     Each advance sends one request. Nothing is sent before the first advance, and
@@ -26,7 +29,7 @@ class AsyncPaginator[Page](AsyncIterator[Page]):
     def __init__(
         self,
         request: object,
-        operation: Callable[..., Awaitable[Page]],
+        operation: Callable[..., Awaitable[_Page_co]],
         plugins: Sequence[Any] | None = None,
         *,
         input_token: str,
@@ -55,7 +58,7 @@ class AsyncPaginator[Page](AsyncIterator[Page]):
         )
         self._advancing = False
 
-    async def __anext__(self) -> Page:
+    async def __anext__(self) -> _Page_co:
         """Request and return the next page.
 
         :raises PaginationError: If another advance of this paginator hasn't
@@ -81,13 +84,13 @@ class AsyncPaginator[Page](AsyncIterator[Page]):
         return page
 
 
-class AsyncItemPaginator[Page, Item](AsyncPaginator[Page]):
+class AsyncItemPaginator(AsyncPaginator[_Page_co], Generic[_Page_co, _Item_co]):
     """An async paginator whose pages hold items, which it can also iterate."""
 
     def __init__(
         self,
         request: object,
-        operation: Callable[..., Awaitable[Page]],
+        operation: Callable[..., Awaitable[_Page_co]],
         plugins: Sequence[Any] | None = None,
         *,
         input_token: str,
@@ -118,7 +121,7 @@ class AsyncItemPaginator[Page, Item](AsyncPaginator[Page]):
         )
         self._items = tuple(items)
 
-    async def items(self) -> AsyncIterator[Item]:
+    async def items(self) -> AsyncIterator[_Item_co]:
         """Iterate the items of the remaining pages.
 
         A list's items are its elements, and a map's are ``(key, value)`` tuples.

@@ -17,7 +17,7 @@
 -    Union,
 -    Unpack,
 -)
-+from typing import Any, ClassVar, Self, Unpack
++from typing import Any, ClassVar, Self, TypeAlias, Unpack
  
  from smithy_aws_core.auth.sigv4 import SigV4AuthScheme
 -from smithy_aws_core.config.aws_config import (
@@ -387,11 +387,10 @@
          return cls._resolve(overrides=overrides)
  
  
--Plugin: TypeAlias = Callable[[QueryProtocolConfig], None]
+ Plugin: TypeAlias = Callable[[QueryProtocolConfig], None]
 -"""
 -A callable that customizes a client configuration. Service-level plugins
 -are applied once to the base configuration inherited by every operation.
 -Operation-level plugins apply only to a single operation invocation.
 -"""
-+type Plugin = Callable[[QueryProtocolConfig], None]
 +"A callable that customizes the client configuration."

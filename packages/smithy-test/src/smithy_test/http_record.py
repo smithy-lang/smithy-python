@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from io import BytesIO
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Self
+from typing import Any, Self, TypeVar
 
 from smithy_core.client import Client
 from smithy_core.utils import read_streaming_blob
@@ -26,9 +26,11 @@ from .http_mock import HTTPMockController, mock
 
 __all__ = ["HTTPRecordError", "HTTPRecorder", "instrument"]
 
+_C = TypeVar("_C")
 
-def instrument[C](
-    client: Client[C],
+
+def instrument(
+    client: Client[_C],
     *,
     path: str | Path | None = None,
     mode: RecordMode | None = None,
@@ -100,8 +102,8 @@ class HTTPRecorder:
         self._log.write(path)
 
 
-def _start[C](
-    client: Client[C],
+def _start(
+    client: Client[_C],
     path: str | Path | None,
     scrubbers: Iterable[TextScrubber],
     redact: Iterable[str],

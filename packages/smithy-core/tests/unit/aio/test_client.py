@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass, field, replace
 from io import BytesIO, UnsupportedOperation
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, TypeAlias, cast
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -135,7 +135,7 @@ class _NoEventStreamProtocol(StubProtocol):
     create_event_receiver = None  # pyright: ignore[reportAssignmentType]
 
 
-type _Pipeline = AsyncRequestPipeline[Any, Any]
+_Pipeline: TypeAlias = AsyncRequestPipeline[Any, Any]
 
 
 async def _input_stream(pipeline: _Pipeline) -> object:

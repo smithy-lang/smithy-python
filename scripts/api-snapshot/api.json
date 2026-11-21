@@ -995,6 +995,7 @@
     "CodegenIntegration": "class",
     "ConfigPlan": "class",
     "INTEGRATIONS_ENTRY_POINT_GROUP": "str",
+    "Part": "type_alias",
     "load_integrations": "function"
   },
   "smithy_python.model": {},

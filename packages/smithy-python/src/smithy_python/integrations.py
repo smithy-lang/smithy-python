@@ -15,6 +15,7 @@ AWS integrations.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from importlib.metadata import entry_points
@@ -23,6 +24,11 @@ from typing import TYPE_CHECKING, Final
 from ._endpoints import RulesExtension
 from .exceptions import CodegenError
 from .symbols import TypeReference
+
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
 
 if TYPE_CHECKING:
     from . import _auth, _endpoints
@@ -46,7 +52,7 @@ __all__ = [
 INTEGRATIONS_ENTRY_POINT_GROUP: Final = "smithy_python.integrations"
 """The entry point group that installed packages register client integrations in."""
 
-type Part = str | TypeReference
+Part = TypeAliasType("Part", str | TypeReference)
 """A piece of a generated line."""
 
 

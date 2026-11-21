@@ -8,7 +8,7 @@
 -from typing import Any, Callable, TYPE_CHECKING, TypeAlias, TypedDict, Union, cast
 +from partitioned._private.endpoints import BDD
 +from partitioned._private.schemas import PARTITIONED_TYPES
-+from typing import Any, TypedDict, cast
++from typing import Any, TypeAlias, TypedDict, cast
  
  from smithy_core.aio.interfaces import AsyncClientTransport, AsyncEndpointResolver
  from smithy_core.aio.interfaces.auth import AsyncAuthScheme
@@ -169,11 +169,10 @@
          self.transport = transport or AIOHTTPClient()
  
  
--Plugin: TypeAlias = Callable[[AsyncConfig], None]
+ Plugin: TypeAlias = Callable[[AsyncConfig], None]
 -"""
 -A callable that customizes a client configuration. Service-level plugins
 -are applied once to the base configuration inherited by every operation.
 -Operation-level plugins apply only to a single operation invocation.
 -"""
-+type Plugin = Callable[[AsyncConfig], None]
 +"A callable that customizes the client configuration."

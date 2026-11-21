@@ -108,6 +108,8 @@ def test_client_generation_writes_complete_package(
     assert project["project"]["optional-dependencies"] == {
         "awscrt": [f"smithy-http[awscrt]{SMITHY_HTTP.specifier}"]
     }
+    assert project["project"]["requires-python"] == ">=3.11"
+    assert "Programming Language :: Python :: 3.11" in project["project"]["classifiers"]
     assert "Programming Language :: Python :: 3.12" in project["project"]["classifiers"]
     assert project["tool"]["pytest"]["ini_options"] == {
         "python_classes": ["!Test"],
