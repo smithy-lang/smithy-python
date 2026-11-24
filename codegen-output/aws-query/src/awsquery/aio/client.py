@@ -15,6 +15,7 @@ from smithy_http.plugins import user_agent_plugin
 
 from .. import models as _models
 from .config import AsyncQueryProtocolConfig, Plugin
+from .recursion_detection import recursion_detection_plugin
 from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
@@ -63,7 +64,11 @@ logger = logging.getLogger(__name__)
 class AsyncQueryProtocolClient(AsyncClient[AsyncQueryProtocolConfig]):
     """A query service that sends query requests and XML responses."""
 
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
+    _client_plugins = (
+        aws_user_agent_plugin,
+        recursion_detection_plugin,
+        user_agent_plugin,
+    )
 
     @_overload
     async def datetime_offsets(

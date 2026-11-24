@@ -15,6 +15,7 @@ from smithy_http.plugins import user_agent_plugin
 
 from .. import models as _models
 from .config import AsyncQueryCompatibleRpcV2ProtocolConfig, Plugin
+from .recursion_detection import recursion_detection_plugin
 from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
@@ -31,7 +32,11 @@ class AsyncQueryCompatibleRpcV2ProtocolClient(
 ):
     """Client for QueryCompatibleRpcV2Protocol"""
 
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
+    _client_plugins = (
+        aws_user_agent_plugin,
+        recursion_detection_plugin,
+        user_agent_plugin,
+    )
 
     @_overload
     async def query_compatible_operation(
