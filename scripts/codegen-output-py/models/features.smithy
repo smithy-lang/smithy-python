@@ -4,6 +4,7 @@ namespace example.features
 
 use aws.api#service
 use aws.auth#sigv4
+use aws.protocols#httpChecksum
 use smithy.protocols#rpcv2Cbor
 use smithy.rules#clientContextParams
 use smithy.rules#contextParam
@@ -282,9 +283,11 @@ operation Echo {}
 
 /// Reads a note, with a bearer token.
 @auth([httpBearerAuth])
+@httpChecksum(requestValidationModeMember: "checksumMode", responseAlgorithms: ["CRC32"])
 operation GetNote {
     input := {
         id: String
+        checksumMode: ChecksumMode
     }
     output := {
         text: String
@@ -327,9 +330,11 @@ list NoteList {
 operation Ping {}
 
 @documentation("<p>Saves a note, signed with <b>SigV4</b>.</p> <ul> <li> <p>A new <code>NoteId</code> creates a note.</p> </li> <li> <p>An existing one replaces it.</p> </li> </ul> <note> <p>Notes are stored in <code>arn:aws:notes:<Region>:<AccountId></code>.</p> </note>")
+@httpChecksum(requestChecksumRequired: true, requestAlgorithmMember: "checksumAlgorithm")
 operation PutNote {
     input := {
         text: String
+        checksumAlgorithm: ChecksumAlgorithm
     }
     output := {
         id: String
@@ -358,4 +363,13 @@ structure ThingTag {
 
 list PluginNames {
     member: String
+}
+
+enum ChecksumAlgorithm {
+    CRC32
+    SHA256
+}
+
+enum ChecksumMode {
+    ENABLED
 }
