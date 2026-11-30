@@ -50,14 +50,18 @@ at present.
 ### The Header
 
 ```
-X-Amzn-Trace-Id: Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1;lineage=a87bd80c:0
+X-Amzn-Trace-Id: Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;Sampled=1;Lineage=25:a87bd80c:1
 ```
+
+This uses the public
+[X-Ray tracing header format](https://docs.aws.amazon.com/xray/latest/devguide/xray-concepts.html#xray-concepts-tracingheader).
+`Lineage` is opaque service metadata and must not be parsed by the SDK.
 
 | Part | Written by | Read by |
 |---|---|---|
 | Header name | SDK, by this change | AWS services |
 | `Root`, `Parent`, `Sampled` | Lambda | X-Ray |
-| Lineage field | Lambda | Lambda, SQS, SNS, S3 |
+| `Lineage` | Lambda | Lambda, SQS, SNS, S3, EventBridge custom event buses |
 
 ### Where the Value Comes From
 
@@ -197,12 +201,13 @@ variants; only the generated plugin module needs a sync twin.
 
 ## Tradeoffs
 
-**The header goes to every AWS service, not only the ones that act on it.** Only four
-services read the lineage today, so the header could instead be modeled per operation
-and sent only where it is used. That was rejected: service teams would have to change
-their models for each new recursion-detection use case, and customers on older clients
-would never get the header. Sending it unconditionally also means X-Ray tracing works
-from Lambda by default.
+**The header goes to every AWS service, not only the ones that act on it.** Lambda
+currently detects loops involving Lambda functions, SQS, S3, SNS, and EventBridge
+custom event buses. The header could instead be modeled per operation and sent only
+where it is used. That was rejected: service teams would have to change their models
+for each new recursion-detection use case, and customers on older clients would never
+get the header. Sending it unconditionally also means X-Ray tracing works from Lambda
+by default.
 
 **Environment variables are read on every attempt.** Caching them in `__init__` would
 save two dictionary lookups per request and would be wrong, because a client can
@@ -305,7 +310,6 @@ dead-letter queue on the source queue, an alarm on the invocation count, and a
 rehearsed stop by setting reserved concurrency to zero.
 
 **What the runtime actually sends.** The lineage field arrived spelled `Lineage` and
-carried a version prefix, as in `Lineage=1:0a1b2c3d:0`, where published examples show
-a lower-case `lineage` without one. This implementation never parses the value, so the
-difference is harmless, and it is the clearest argument for keeping the trace ID
-opaque rather than reading or rewriting any part of it.
+carried a version prefix, as in `Lineage=1:0a1b2c3d:0`, matching the public X-Ray
+format. The values vary by request and remain service-owned metadata. This
+implementation never parses them, which keeps it compatible as the format evolves.
