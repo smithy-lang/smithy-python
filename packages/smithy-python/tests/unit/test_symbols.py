@@ -5,7 +5,8 @@ import json
 import keyword
 
 import pytest
-from smithy_python.model import MemberShape, Model, load_model
+from smithy_python.dependencies import SMITHY_CORE
+from smithy_python.model import MemberShape, Model, ShapeId, load_model
 from smithy_python.selection import select_shapes
 from smithy_python.symbols import SymbolProvider
 
@@ -24,10 +25,13 @@ def model_with(shapes: dict[str, object]) -> Model:
         ("http_server", "HttpServer", "http_server", "HTTP_SERVER"),
         ("HTTP2Server", "HTTP2Server", "http2_server", "HTTP2_SERVER"),
         ("getURL2Value", "GetURL2Value", "get_url2_value", "GET_URL2_VALUE"),
-        ("__some__name__", "SomeName", "some_name", "SOME_NAME"),
-        ("__init__", "Init", "init", "INIT"),
-        ("_value", "Value", "value", "VALUE"),
-        ("class", "Class", "class_", "CLASS"),
+        ("__some__name__", "SomeName", "__some__name__", "__SOME__NAME___"),
+        ("__init__", "Init", "__init__", "__INIT___"),
+        ("__post_init__", "PostInit", "__post_init__", "__POST_INIT___"),
+        ("__value", "Value", "__value___", "__VALUE___"),
+        ("_value", "Value", "_value", "_VALUE"),
+        ("_VALUE_", "VALUE", "_value_", "_VALUE__"),
+        ("class", "Class", "class_", "CLASS_"),
         ("None", "None_", "none", "NONE"),
         ("match", "Match", "match", "MATCH"),
     ],
@@ -56,6 +60,21 @@ def test_names(source: str, declaration: str, field: str, constant: str) -> None
     assert symbols.member_name(f"example#Choice${source}") == constant
     assert model.get_shape(f"example#{source}").id.name == source
     assert model.get_shape(f"example#Choice${source}").get_trait("enumValue") == "wire"
+
+
+def test_service_error_is_reserved_for_the_synthetic_error_base() -> None:
+    model = model_with(
+        {
+            "example#ServiceError": {"type": "structure"},
+            "example#Service": {
+                "type": "union",
+                "members": {"error": {"target": "smithy.api#String"}},
+            },
+        }
+    )
+    symbols = SymbolProvider(model, select_shapes(model), package="example.client")
+    assert symbols.declaration_name("example#ServiceError") == "ServiceError_"
+    assert symbols.union_variant_name("example#Service$error") == "Service_Error"
 
 
 @pytest.mark.parametrize(
@@ -89,14 +108,37 @@ def test_type_references(kind: str, name: str, module: str) -> None:
     model = model_with({"example#HTTPServer": {"type": kind}})
     symbols = SymbolProvider(model, select_shapes(model), package="example.client")
     ref = symbols.type_reference("example#HTTPServer")
-    assert ref == TypeReference(name, module)
-    assert hash(ref) == hash(TypeReference(name, module))
+    dependencies = (SMITHY_CORE,) if kind == "document" else ()
+    expected = TypeReference(name, module, dependencies=dependencies)
+    assert ref == expected
+    assert hash(ref) == hash(expected)
     with pytest.raises(FrozenInstanceError):
         setattr(ref, "name", "Changed")
     if module != "example.client.models" and kind not in ("enum", "intEnum"):
         prelude_name = kind[0].upper() + kind[1:]
         assert symbols.type_reference(f"smithy.api#{prelude_name}") == ref
-    assert symbols.type_reference("smithy.api#Unit") == TypeReference("None")
+    assert symbols.type_reference("smithy.api#Unit") == TypeReference(
+        "Unit", "example.client.models"
+    )
+
+
+def test_streaming_union_has_schema_and_model_symbols() -> None:
+    from smithy_python.symbols import TypeReference
+
+    model = model_with(
+        {
+            "example#Events": {
+                "type": "union",
+                "traits": {"smithy.api#streaming": {}},
+            }
+        }
+    )
+    symbols = SymbolProvider(model, select_shapes(model), package="example")
+    assert symbols.schema_name("example#Events") == "EVENTS"
+    assert symbols.declaration_name("example#Events") == "Events"
+    assert symbols.type_reference("example#Events") == TypeReference(
+        "Events", "example.models"
+    )
 
 
 @pytest.mark.parametrize("kind,value_type", [("enum", "str"), ("intEnum", "int")])
@@ -186,6 +228,68 @@ def test_service_rename_only_changes_declaration() -> None:
     assert str(selection.shapes[0].id) == "example#Original"
 
 
+def test_union_names_disambiguate_generated_declaration_names() -> None:
+    model = model_with(
+        {
+            "example#Choice": {
+                "type": "union",
+                "members": {"foo": {"target": "smithy.api#String"}},
+            },
+            "example#Choice_Foo": {"type": "structure"},
+            "example#Choice_Unknown": {"type": "structure"},
+        }
+    )
+    symbols = SymbolProvider(model, select_shapes(model), package="pkg")
+
+    assert symbols.declaration_name("example#Choice_Foo") == "ChoiceFoo"
+    assert symbols.union_variant_name("example#Choice$foo") == "Choice_Foo"
+    assert symbols.declaration_name("example#Choice_Unknown") == "ChoiceUnknown"
+    assert symbols.union_unknown_name("example#Choice") == "Choice_Unknown"
+
+
+def test_union_names_disambiguate_service_renames() -> None:
+    from smithy_python.model import ServiceShape
+    from smithy_python.selection import Selection
+
+    model = model_with(
+        {
+            "example#Service": {
+                "type": "service",
+                "rename": {"example#Other": "ChoiceFoo"},
+            },
+            "example#Choice": {
+                "type": "union",
+                "members": {"foo": {"target": "smithy.api#String"}},
+            },
+            "example#Other": {"type": "structure"},
+        }
+    )
+    selection = Selection(
+        model.expect_shape("example#Service", ServiceShape),
+        (model.get_shape("example#Choice"), model.get_shape("example#Other")),
+        0,
+    )
+    symbols = SymbolProvider(model, selection, package="pkg")
+
+    assert symbols.declaration_name("example#Other") == "ChoiceFoo"
+    assert symbols.union_variant_name("example#Choice$foo") == "Choice_Foo"
+
+
+def test_synthesized_union_name_collisions_are_rejected() -> None:
+    from smithy_python.model import ModelError
+
+    model = model_with(
+        {
+            "example#Choice": {
+                "type": "union",
+                "members": {"unknown": {"target": "smithy.api#String"}},
+            }
+        }
+    )
+    with pytest.raises(ModelError, match="ChoiceUnknown"):
+        SymbolProvider(model, select_shapes(model), package="pkg")
+
+
 @pytest.mark.parametrize("sparse", [False, True])
 def test_collections_and_recursive_named_types(sparse: bool) -> None:
     from smithy_python.symbols import TypeReference
@@ -253,6 +357,49 @@ def test_collections_and_recursive_named_types(sparse: bool) -> None:
         assert symbols.type_reference(target) == TypeReference("str", "builtins")
 
 
+def test_type_reference_override_applies_within_collections() -> None:
+    from smithy_python.symbols import TypeReference
+
+    model = model_with(
+        {
+            "example#Times": {
+                "type": "list",
+                "member": {"target": "smithy.api#Timestamp"},
+            },
+            "example#NestedTimes": {
+                "type": "list",
+                "member": {"target": "example#Times"},
+            },
+            "example#TimeMap": {
+                "type": "map",
+                "key": {"target": "smithy.api#String"},
+                "value": {"target": "smithy.api#Timestamp"},
+            },
+        }
+    )
+
+    class CustomSymbolProvider(SymbolProvider):
+        def type_reference(self, shape_id: ShapeId | str) -> TypeReference:
+            if str(shape_id) == "smithy.api#Timestamp":
+                return TypeReference("CustomTimestamp", "example.timestamps")
+            return super().type_reference(shape_id)
+
+    symbols = CustomSymbolProvider(model, select_shapes(model), package="pkg")
+    timestamp = TypeReference("CustomTimestamp", "example.timestamps")
+    times = TypeReference("list", "builtins", (timestamp,))
+
+    assert symbols.type_reference("smithy.api#Timestamp") == timestamp
+    assert symbols.type_reference("example#Times") == times
+    assert symbols.type_reference("example#NestedTimes") == TypeReference(
+        "list", "builtins", (times,)
+    )
+    assert symbols.type_reference("example#TimeMap") == TypeReference(
+        "dict",
+        "builtins",
+        (TypeReference("str", "builtins"), timestamp),
+    )
+
+
 @pytest.mark.parametrize("mutual", [False, True])
 def test_collection_only_cycles(mutual: bool) -> None:
     from smithy_python.model import ModelError
@@ -278,7 +425,8 @@ def test_collection_only_cycles(mutual: bool) -> None:
 
 @pytest.mark.parametrize("kind", ["structure", "union", "enum", "intEnum"])
 @pytest.mark.parametrize(
-    "names", [("getURL", "get_url"), ("class", "class_"), ("__init__", "init")]
+    "names",
+    [("getURL", "get_url"), ("class", "class_"), ("HTTPServer", "http_server")],
 )
 def test_member_collisions(kind: str, names: tuple[str, str]) -> None:
     from smithy_python.model import ModelError
@@ -295,7 +443,7 @@ def test_member_collisions(kind: str, names: tuple[str, str]) -> None:
         SymbolProvider(model, select_shapes(model), package="pkg")
     for name in names:
         assert f"example#Container${name}" in str(error.value)
-    result = "CLASS" if kind in ("enum", "intEnum") else "class_"
+    result = "CLASS_" if kind in ("enum", "intEnum") else "class_"
     if names[0] == "class":
         assert repr(result) in str(error.value)
 
@@ -348,7 +496,7 @@ def test_only_emitted_declarations_collide() -> None:
         "Document", "pkg.models"
     )
     assert symbols.type_reference("smithy.api#Document") == TypeReference(
-        "Document", "smithy_core.documents"
+        "Document", "smithy_core.documents", dependencies=(SMITHY_CORE,)
     )
     assert symbols.member_name("example#Document$list") == "list"
     assert symbols.member_name("example#Document$dict") == "dict"
@@ -366,6 +514,9 @@ def test_only_emitted_declarations_collide() -> None:
         "pkg.class",
         "None",
         "pkg/child",
+        "_example",
+        "example_",
+        "café",
         "pkg.\uff43\uff4c\uff41\uff53\uff53",
     ],
 )
@@ -400,22 +551,49 @@ def test_rename_normalization(name: str, expected: str) -> None:
     )
 
 
-@pytest.mark.parametrize("kind", ["blob", "union"])
-def test_streaming_rejected_when_resolved(kind: str) -> None:
-    from smithy_python.model import ModelError
+def test_streaming_blob_type_reference() -> None:
+    from smithy_python.symbols import TypeReference
 
     model = model_with(
         {
-            "example#Stream": {"type": kind, "traits": {"smithy.api#streaming": {}}},
+            "example#Stream": {
+                "type": "blob",
+                "traits": {"smithy.api#streaming": {}},
+            },
             "example#Streams": {"type": "list", "member": {"target": "example#Stream"}},
         }
     )
     symbols = SymbolProvider(model, select_shapes(model), package="pkg")
-    for shape_id in ("example#Stream", "example#Streams"):
-        with pytest.raises(ModelError, match=r"Unsupported streaming.*example#Stream"):
-            symbols.type_reference(shape_id)
-    with pytest.raises(ModelError, match="Unsupported streaming"):
-        symbols.declaration_name("example#Stream")
+    stream = TypeReference(
+        "StreamingBlob",
+        "smithy_core.aio.interfaces",
+        dependencies=(SMITHY_CORE,),
+    )
+    assert symbols.type_reference("example#Stream") == stream
+    assert symbols.type_reference("example#Streams") == TypeReference(
+        "list", "builtins", (stream,)
+    )
+
+
+def test_streaming_union_type_reference() -> None:
+    from smithy_python.symbols import TypeReference
+
+    model = model_with(
+        {
+            "example#Stream": {
+                "type": "union",
+                "traits": {"smithy.api#streaming": {}},
+            },
+            "example#Streams": {"type": "list", "member": {"target": "example#Stream"}},
+        }
+    )
+    symbols = SymbolProvider(model, select_shapes(model), package="pkg")
+    stream = TypeReference("Stream", "pkg.models")
+    assert symbols.declaration_name("example#Stream") == "Stream"
+    assert symbols.type_reference("example#Stream") == stream
+    assert symbols.type_reference("example#Streams") == TypeReference(
+        "list", "builtins", (stream,)
+    )
 
 
 def test_request_boundaries() -> None:
@@ -633,6 +811,89 @@ def test_reserved_member_names_still_collide() -> None:
             reserved_member_names=lambda _: {"serialize"},
         )
     assert "'serialize_'" in str(error.value)
+
+
+def test_reserved_client_parameter_names_skip_past_siblings() -> None:
+    # Unlike other reserved names, a client method's own parameter names are
+    # escaped past their siblings, as the runtime escapes operation inputs.
+    names = (
+        "plugins",
+        "plugins_",
+        "stopOnSameToken",
+        "stop_on_same_token_",
+        "stop_on_same_token__",
+    )
+    model = model_with(
+        {
+            "example#Request": {
+                "type": "structure",
+                "members": {name: {"target": "smithy.api#String"} for name in names},
+            }
+        }
+    )
+    default = SymbolProvider(model, select_shapes(model), package="pkg")
+    symbols = SymbolProvider(
+        model,
+        select_shapes(model),
+        package="pkg",
+        reserved_member_names=lambda _: {"plugins", "stop_on_same_token"},
+    )
+    assert default.member_name("example#Request$plugins") == "plugins"
+    assert [symbols.member_name(f"example#Request${name}") for name in names] == [
+        "plugins__",
+        "plugins_",
+        "stop_on_same_token___",
+        "stop_on_same_token_",
+        "stop_on_same_token__",
+    ]
+
+
+def test_enum_sunder_escaping_still_detects_collisions() -> None:
+    from smithy_python.model import ModelError
+
+    model = model_with(
+        {
+            "example#Values": {
+                "type": "enum",
+                "members": {
+                    "_VALUE_": {
+                        "target": "smithy.api#Unit",
+                        "traits": {"smithy.api#enumValue": "first"},
+                    },
+                    "_VALUE__": {
+                        "target": "smithy.api#Unit",
+                        "traits": {"smithy.api#enumValue": "second"},
+                    },
+                },
+            }
+        }
+    )
+    with pytest.raises(ModelError, match="_VALUE__"):
+        SymbolProvider(model, select_shapes(model), package="pkg")
+
+
+def test_enum_dunder_escaping_still_detects_collisions() -> None:
+    from smithy_python.model import ModelError
+
+    model = model_with(
+        {
+            "example#Values": {
+                "type": "enum",
+                "members": {
+                    "__VALUE__": {
+                        "target": "smithy.api#Unit",
+                        "traits": {"smithy.api#enumValue": "first"},
+                    },
+                    "__VALUE___": {
+                        "target": "smithy.api#Unit",
+                        "traits": {"smithy.api#enumValue": "second"},
+                    },
+                },
+            }
+        }
+    )
+    with pytest.raises(ModelError, match="__VALUE___"):
+        SymbolProvider(model, select_shapes(model), package="pkg")
 
 
 def test_type_references_are_cached() -> None:

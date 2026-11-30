@@ -18,6 +18,7 @@ from .exceptions import ExpectationNotMetError, SmithyError
 from .shapes import ShapeID, ShapeType
 from .traits import (
     DynamicTrait,
+    EndpointTrait,
     IdempotencyTokenTrait,
     LongPollTrait,
     StreamingTrait,
@@ -29,6 +30,9 @@ if TYPE_CHECKING:
     from .deserializers import DeserializeableShape
     from .documents import TypeRegistry
     from .serializers import SerializeableShape
+
+
+__all__ = ["APIOperation", "MemberSchema", "Schema", "SchemaExtension"]
 
 
 @dataclass(kw_only=True, frozen=True, init=False)
@@ -111,6 +115,24 @@ class Schema:
 
         object.__setattr__(self, "_extensions", _EMPTY_SCHEMA_EXTENSIONS)
         object.__setattr__(self, "_members_by_index", None)
+
+    def __contains__(self, item: Any) -> bool:
+        """Returns whether the schema has the given member or trait."""
+        match item:
+            case type():
+                if issubclass(item, Trait):
+                    return item.id in self.traits
+                return False
+            case ShapeID():
+                if (member := item.member) is not None:
+                    if self.id.with_member(member) == item:
+                        return member in self.members
+                    return False
+                return item in self.traits
+            case str():
+                return item in self.members
+            case _:
+                return False
 
     @property
     def member_name(self) -> str | None:
@@ -235,40 +257,6 @@ class Schema:
             return self._compute_extension(extension)
         return value
 
-    def _compute_extension[T](self, extension: "SchemaExtension[T]") -> T:
-        """Grow an extension array or populate an uncomputed extension slot."""
-        extensions = self._extensions
-        extension_id = extension.id
-        if isinstance(extensions, tuple):
-            extensions = [_SCHEMA_EXTENSION_NOT_COMPUTED] * (extension_id + 1)
-            object.__setattr__(self, "_extensions", extensions)
-        elif extension_id >= len(extensions):
-            extensions.extend(
-                [_SCHEMA_EXTENSION_NOT_COMPUTED] * (extension_id + 1 - len(extensions))
-            )
-
-        value = extension.provider(self)
-        extensions[extension_id] = value
-        return value
-
-    def __contains__(self, item: Any):
-        """Returns whether the schema has the given member or trait."""
-        match item:
-            case type():
-                if issubclass(item, Trait):
-                    return item.id in self.traits
-                return False
-            case ShapeID():
-                if (member := item.member) is not None:
-                    if self.id.with_member(member) == item:
-                        return member in self.members
-                    return False
-                return item in self.traits
-            case str():
-                return item in self.members
-            case _:
-                return False
-
     @classmethod
     def collection(
         cls,
@@ -347,6 +335,22 @@ class Schema:
             member_index=index,
         )
 
+    def _compute_extension[T](self, extension: "SchemaExtension[T]") -> T:
+        """Grow an extension array or populate an uncomputed extension slot."""
+        extensions = self._extensions
+        extension_id = extension.id
+        if isinstance(extensions, tuple):
+            extensions = [_SCHEMA_EXTENSION_NOT_COMPUTED] * (extension_id + 1)
+            object.__setattr__(self, "_extensions", extensions)
+        elif extension_id >= len(extensions):
+            extensions.extend(
+                [_SCHEMA_EXTENSION_NOT_COMPUTED] * (extension_id + 1 - len(extensions))
+            )
+
+        value = extension.provider(self)
+        extensions[extension_id] = value
+        return value
+
 
 _SCHEMA_EXTENSION_IDS = count()
 _SCHEMA_EXTENSION_NOT_COMPUTED = object()
@@ -382,13 +386,14 @@ class MemberSchema(TypedDict):
 
 @dataclass(kw_only=True, frozen=True)
 class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
-    """A modeled Smithy operation."""
+    """A modeled Smithy operation.
 
-    input: type[I]
-    """The input type of the operation."""
-
-    output: type[O]
-    """The output type of the operation."""
+    Input, output, and error types are resolved lazily from ``static_schema`` via
+    ``model_registry`` on first access, so importing a client's operation table
+    builds no model classes until an operation is actually used. Static typing is
+    carried by the generated ``.pyi`` (operation constants are declared with concrete
+    ``APIOperation[Input, Output]`` type arguments).
+    """
 
     static_schema: "StaticOperationSchema" = field(repr=False)
     """The operation's compact schema tuple.
@@ -398,11 +403,49 @@ class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
     properties hydrate from it and cache in place on first access.
     """
 
-    error_registry: "TypeRegistry"
-    """A TypeRegistry used to create errors."""
+    model_registry: "Any" = field(default=None, repr=False)
+    """The client's ModelRegistry, used to build input/output/error types on demand.
 
-    effective_auth_schemes: Sequence[ShapeID]
+    Hand-built operations supply a registry whose ``build(name)`` returns the
+    types for the shape names carried in ``static_schema``.
+    """
+
+    error_ids: Sequence[ShapeID] = ()
+    """Shape ids of the operation's modeled errors, resolved to types on demand."""
+
+    effective_auth_schemes: Sequence[ShapeID] = ()
     """A list of effective auth schemes for the operation."""
+
+    type_names: Mapping[ShapeID, str] = field(
+        default_factory=dict[ShapeID, str], repr=False
+    )
+    """Model names for input, output, and error shapes, keyed by shape ID.
+
+    Types are built by their shape ID name when absent. Generators supply names
+    for declarations they renamed, such as through a service ``rename``.
+    """
+
+    @cached_property
+    def input(self) -> type[I]:
+        """The input type of the operation (built on first access)."""
+        return self._build(self.input_schema.id)
+
+    @cached_property
+    def output(self) -> type[O]:
+        """The output type of the operation (built on first access)."""
+        return self._build(self.output_schema.id)
+
+    @cached_property
+    def error_registry(self) -> "TypeRegistry":
+        """A TypeRegistry of modeled error types, built on first access.
+
+        Only touched on an error path, so success calls never build error classes.
+        """
+        from .documents import TypeRegistry
+
+        return TypeRegistry(
+            {error_id: self._build(error_id) for error_id in self.error_ids}
+        )
 
     @cached_property
     def schema(self) -> Schema:
@@ -461,3 +504,94 @@ class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
         """Whether the service may hold the request open until information is
         available."""
         return self.schema.get_trait(LongPollTrait) is not None
+
+    def _build(self, shape_id: ShapeID) -> Any:
+        return self.model_registry.build(self.type_names.get(shape_id, shape_id.name))
+
+    @cached_property
+    def _idempotency_token_field(self) -> str | None:
+        """Python attribute name of the idempotency token member, or None.
+
+        Cached because the client reads it on every call.
+        """
+        token = self.idempotency_token_member
+        if token is None:
+            return None
+
+        # Imported here so that importing schemas doesn't load the naming module.
+        from ._model_naming import escape_input_member_names, member_field_name
+
+        # Same derivation the generated input dataclass used for its field names.
+        # Operation inputs are never errors, enums or outputs.
+        input_schema = self.input_schema
+        members = tuple(input_schema.members.values())
+        names = tuple(
+            member_field_name(
+                member.expect_member_name(),
+                is_error=False,
+                carries_response_metadata=False,
+                is_enum=False,
+            )
+            for member in members
+        )
+        # A member named like one of the client method's own parameters is escaped
+        # past its siblings, so the token's name depends on every member's.
+        # CAUTION: ModelRegistry._compute_field_names escapes on the same condition.
+        if input_schema.get_trait(ShapeID("smithy.api#input")) is not None:
+            names = escape_input_member_names(names)
+        return next(
+            name for member, name in zip(members, names, strict=True) if member is token
+        )
+
+    @cached_property
+    def _host_prefix(self) -> tuple[str, tuple[tuple[str, str], ...]] | None:
+        """The endpoint trait's host prefix, and the label and Python attribute name
+        of each input member it reads, or None.
+
+        Cached because the client reads it on every call.
+        """
+        trait = self.schema.get_trait(EndpointTrait)
+        if trait is None:
+            return None
+
+        from string import Formatter
+
+        from ._model_naming import escape_input_member_names, member_field_name
+
+        # Same derivation the generated input dataclass used for its field names.
+        # Operation inputs are never errors, enums or outputs.
+        input_schema = self.input_schema
+        member_names = tuple(input_schema.members)
+        names = tuple(
+            member_field_name(
+                name,
+                is_error=False,
+                carries_response_metadata=False,
+                is_enum=False,
+            )
+            for name in member_names
+        )
+        # A member named like one of the client method's own parameters is escaped
+        # past its siblings, so a label's name depends on every member's.
+        # CAUTION: ModelRegistry._compute_field_names escapes on the same condition.
+        if input_schema.get_trait(ShapeID("smithy.api#input")) is not None:
+            names = escape_input_member_names(names)
+        field_names = dict(zip(member_names, names, strict=True))
+
+        # Labels are member names, which are valid format fields. A label that names
+        # no member keeps its plain derivation, so expansion reports it as invalid.
+        labels = tuple(
+            (
+                label,
+                field_names.get(label)
+                or member_field_name(
+                    label,
+                    is_error=False,
+                    carries_response_metadata=False,
+                    is_enum=False,
+                ),
+            )
+            for _, label, _, _ in Formatter().parse(trait.host_prefix)
+            if label
+        )
+        return trait.host_prefix, labels

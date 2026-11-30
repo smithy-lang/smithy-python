@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.6.0
+
+### Dependencies
+* Bump `smithy-core` from `~=0.12.0` to `~=0.13.0`.
+
+## v0.5.0
+
+### Dependencies
+* Bump `smithy-core` from `~=0.11.0` to `~=0.12.0`.
+
+## v0.4.0
+
+### Enhancements
+* Added docstrings to the public API and ordered public definitions first.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.10.0` to `~=0.11.0`.
+
+## v0.3.0
+
+### Breaking Changes
+* Declared explicit `__all__` exports on all public modules. Names that were previously importable only incidentally (via `from module import *` or as un-annotated module attributes) are no longer part of the public API; import public symbols by name from their documented module.
+
+### Features
+* XML payloads are now eagerly parsed before deserialization, improving performance for both `bytes` and `BytesReader` inputs.
+
+### Enhancements
+* Added support for Python 3.15.
+
 ## v0.2.0
 
 ### Features

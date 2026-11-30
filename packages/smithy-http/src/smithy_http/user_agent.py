@@ -5,6 +5,13 @@
 from dataclasses import dataclass, field
 from string import ascii_letters, digits
 
+__all__ = [
+    "RawStringUserAgentComponent",
+    "UserAgent",
+    "UserAgentComponent",
+    "sanitize_user_agent_string_component",
+]
+
 _USERAGENT_ALLOWED_CHARACTERS = ascii_letters + digits + "!$%&'*+-.^_`|~"
 
 
@@ -22,7 +29,7 @@ class UserAgentComponent:
     name: str
     value: str | None = None
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Create string like 'prefix/name#value' from a UserAgentComponent."""
         clean_prefix = sanitize_user_agent_string_component(
             self.prefix, allow_hash=True
@@ -50,6 +57,8 @@ class RawStringUserAgentComponent:
 
 @dataclass(kw_only=True, slots=True)
 class UserAgent:
+    """The components of a User-Agent header, grouped by section."""
+
     sdk_metadata: list[UserAgentComponent] = field(
         default_factory=list[UserAgentComponent]
     )

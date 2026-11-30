@@ -28,7 +28,7 @@ id -> value for valued/unknown traits (also carrying any valueless ones present)
 
 import threading
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from . import prelude
 from .schemas import Schema
@@ -37,6 +37,8 @@ from .traits import DynamicTrait, Trait
 
 if TYPE_CHECKING:
     from .documents import DocumentValue
+
+_ENCODING_VERSION: Final = 2
 
 type StaticSchema = tuple[Any, ...]
 # A member target: a prelude int, a sibling tuple, or a lambda returning one. A built
@@ -66,10 +68,28 @@ _PRELUDE: dict[int, Schema] = {
     ShapeType.DOCUMENT.value: prelude.DOCUMENT,
 }
 
-# The UNIT prelude schema, referenced by enum members. Given its own sentinel so it
-# does not collide with a simple-type substitute.
+# Prelude schemas whose identity or traits differ from the ordinary simple-type
+# substitutes use dedicated sentinels.
 UNIT = -1
-_PRELUDE[UNIT] = prelude.UNIT
+PRIMITIVE_BOOLEAN = -2
+PRIMITIVE_BYTE = -3
+PRIMITIVE_SHORT = -4
+PRIMITIVE_INTEGER = -5
+PRIMITIVE_LONG = -6
+PRIMITIVE_FLOAT = -7
+PRIMITIVE_DOUBLE = -8
+_PRELUDE.update(
+    {
+        UNIT: prelude.UNIT,
+        PRIMITIVE_BOOLEAN: prelude.PRIMITIVE_BOOLEAN,
+        PRIMITIVE_BYTE: prelude.PRIMITIVE_BYTE,
+        PRIMITIVE_SHORT: prelude.PRIMITIVE_SHORT,
+        PRIMITIVE_INTEGER: prelude.PRIMITIVE_INTEGER,
+        PRIMITIVE_LONG: prelude.PRIMITIVE_LONG,
+        PRIMITIVE_FLOAT: prelude.PRIMITIVE_FLOAT,
+        PRIMITIVE_DOUBLE: prelude.PRIMITIVE_DOUBLE,
+    }
+)
 
 # Bit index -> trait id for valueless two-state traits; OR of bits encodes any
 # combination.
@@ -91,44 +111,6 @@ _TRAIT_BITS: tuple[str, ...] = (
 _TRAIT_BIT_IDS: tuple[ShapeID, ...] = tuple(ShapeID(t) for t in _TRAIT_BITS)
 
 _traits_cache: dict[int, dict[ShapeID, "Trait | DynamicTrait"]] = {}
-
-
-def _expand_traits(
-    indicator: StaticSchemaTraits,
-) -> dict[ShapeID, "Trait | DynamicTrait"]:
-    if isinstance(indicator, int):
-        cached = _traits_cache.get(indicator)
-        if cached is not None:
-            return cached
-        traits: dict[ShapeID, Trait | DynamicTrait] = {}
-        bit = indicator
-        i = 0
-        while bit:
-            if bit & 1:
-                tid = _TRAIT_BIT_IDS[i]
-                traits[tid] = Trait.new(tid)
-            bit >>= 1
-            i += 1
-        _traits_cache[indicator] = traits
-        return traits
-
-    out: dict[ShapeID, Trait | DynamicTrait] = {}
-    for raw_id, value in indicator.items():
-        tid = ShapeID(raw_id)
-        out[tid] = Trait.new(tid, value)
-    return out
-
-
-def _resolve(ref: "StaticSchemaRef") -> Schema:
-    """Resolve a member target or operation ref to a concrete Schema."""
-    if isinstance(ref, Schema):
-        return ref
-    if isinstance(ref, int):
-        return _PRELUDE[ref]
-    if isinstance(ref, tuple):
-        return hydrate(cast(StaticSchema, ref))
-    # a lambda: SIBLING forward/recursive reference
-    return _resolve(ref())
 
 
 # id(tuple) -> (tuple, fully hydrated Schema). A component is written here only once
@@ -198,6 +180,65 @@ def hydrate(data: "StaticSchema | Schema") -> Schema:
             _building.stack = None
 
 
+# Operation tuple slots after the shape definition (0-3): input, output, error refs.
+_OP_INPUT = 4
+_OP_OUTPUT = 5
+_OP_ERRORS = 6
+
+
+def operation_input_schema(op: "StaticOperationSchema") -> Schema:
+    """Hydrate the input schema referenced by an operation tuple."""
+    return _resolve(op[_OP_INPUT])
+
+
+def operation_output_schema(op: "StaticOperationSchema") -> Schema:
+    """Hydrate the output schema referenced by an operation tuple."""
+    return _resolve(op[_OP_OUTPUT])
+
+
+def operation_error_schemas(op: "StaticOperationSchema") -> list[Schema]:
+    """Hydrate the error schemas referenced by an operation tuple."""
+    return [_resolve(ref) for ref in op[_OP_ERRORS]]
+
+
+def _expand_traits(
+    indicator: StaticSchemaTraits,
+) -> dict[ShapeID, "Trait | DynamicTrait"]:
+    if isinstance(indicator, int):
+        cached = _traits_cache.get(indicator)
+        if cached is not None:
+            return cached
+        traits: dict[ShapeID, Trait | DynamicTrait] = {}
+        bit = indicator
+        i = 0
+        while bit:
+            if bit & 1:
+                tid = _TRAIT_BIT_IDS[i]
+                traits[tid] = Trait.new(tid)
+            bit >>= 1
+            i += 1
+        _traits_cache[indicator] = traits
+        return traits
+
+    out: dict[ShapeID, Trait | DynamicTrait] = {}
+    for raw_id, value in indicator.items():
+        tid = ShapeID(raw_id)
+        out[tid] = Trait.new(tid, value)
+    return out
+
+
+def _resolve(ref: "StaticSchemaRef") -> Schema:
+    """Resolve a member target or operation ref to a concrete Schema."""
+    if isinstance(ref, Schema):
+        return ref
+    if isinstance(ref, int):
+        return _PRELUDE[ref]
+    if isinstance(ref, tuple):
+        return hydrate(cast(StaticSchema, ref))
+    # a lambda: SIBLING forward/recursive reference
+    return _resolve(ref())
+
+
 def _build(
     data: "StaticSchema",
     key: int,
@@ -237,24 +278,3 @@ def _build(
                 member_index=index,
             )
     return schema
-
-
-# Operation tuple slots after the shape definition (0-3): input, output, error refs.
-_OP_INPUT = 4
-_OP_OUTPUT = 5
-_OP_ERRORS = 6
-
-
-def operation_input_schema(op: "StaticOperationSchema") -> Schema:
-    """Hydrate the input schema referenced by an operation tuple."""
-    return _resolve(op[_OP_INPUT])
-
-
-def operation_output_schema(op: "StaticOperationSchema") -> Schema:
-    """Hydrate the output schema referenced by an operation tuple."""
-    return _resolve(op[_OP_OUTPUT])
-
-
-def operation_error_schemas(op: "StaticOperationSchema") -> list[Schema]:
-    """Hydrate the error schemas referenced by an operation tuple."""
-    return [_resolve(ref) for ref in op[_OP_ERRORS]]

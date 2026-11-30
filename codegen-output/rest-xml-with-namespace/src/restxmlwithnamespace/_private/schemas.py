@@ -14,6 +14,7 @@ _sA = "smithy.api#xmlAttribute"
 _SSPI = "SimpleScalarPropertiesInput"
 _sSI = "smithy.synthetic#originalShapeId"
 _aSSPR = "aws.protocoltests.restxml.xmlns#SimpleScalarPropertiesRequest"
+_s = "smithy.api#input"
 _f = "foo"
 _sH = "smithy.api#httpHeader"
 _XF = "X-Foo"
@@ -31,12 +32,12 @@ _dV = "doubleValue"
 _DD = "DoubleDribble"
 _SSPO = "SimpleScalarPropertiesOutput"
 _aSSPRw = "aws.protocoltests.restxml.xmlns#SimpleScalarPropertiesResponse"
+_sm = "smithy.api#output"
 _SSP = "SimpleScalarProperties"
-_s = "smithy.api#http"
+_smi = "smithy.api#http"
 _RXWN = "RestXmlWithNamespace"
 _a = "aws.auth#sigv4"
 _aX = "aws.protocols#restXml"
-_sB = "smithy.rules#endpointBdd"
 _aw = "aws.api#service"
 
 NESTED_WITH_NAMESPACE: StaticSchema = (
@@ -52,7 +53,7 @@ SIMPLE_SCALAR_PROPERTIES_INPUT: StaticSchema = (
     18,
     n0,
     _SSPI,
-    {_sSI: _aSSPR},
+    {_sSI: _aSSPR, _s: None},
     (_f, _sV, _tBV, _fBV, _bV, _sVh, _iV, _lV, _fV, _N, _dV),
     (
         (3, {_sH: _XF}),
@@ -76,7 +77,7 @@ SIMPLE_SCALAR_PROPERTIES_OUTPUT: StaticSchema = (
     18,
     n0,
     _SSPO,
-    {_sSI: _aSSPRw},
+    {_sSI: _aSSPRw, _sm: None},
     (_f, _sV, _tBV, _fBV, _bV, _sVh, _iV, _lV, _fV, _N, _dV),
     (
         (3, {_sH: _XF}),
@@ -100,7 +101,7 @@ SIMPLE_SCALAR_PROPERTIES: StaticOperationSchema = (
     23,
     n0,
     _SSP,
-    {_s: MappingProxyType({"uri": "/SimpleScalarProperties", "method": "PUT"})},
+    {_smi: MappingProxyType({"uri": "/SimpleScalarProperties", "method": "PUT"})},
     SIMPLE_SCALAR_PROPERTIES_INPUT,
     SIMPLE_SCALAR_PROPERTIES_OUTPUT,
     (),
@@ -113,261 +114,6 @@ REST_XML_WITH_NAMESPACE: StaticSchema = (
     {
         _a: MappingProxyType({"name": "restxmlwithnamespace"}),
         _aX: None,
-        _sB: MappingProxyType(
-            {
-                "version": "1.1",
-                "parameters": MappingProxyType(
-                    {
-                        "Region": MappingProxyType(
-                            {
-                                "builtIn": "AWS::Region",
-                                "required": False,
-                                "documentation": "The AWS Region. This is a default regional AWS endpointRuleSet.",
-                                "type": "string",
-                            }
-                        ),
-                        "UseDualStack": MappingProxyType(
-                            {
-                                "builtIn": "AWS::UseDualStack",
-                                "required": True,
-                                "default": False,
-                                "documentation": "Whether to use dual-stack.",
-                                "type": "boolean",
-                            }
-                        ),
-                        "UseFIPS": MappingProxyType(
-                            {
-                                "builtIn": "AWS::UseFIPS",
-                                "required": True,
-                                "default": False,
-                                "documentation": "Whether to use FIPS-compliant regional endpoint.",
-                                "type": "boolean",
-                            }
-                        ),
-                        "Endpoint": MappingProxyType(
-                            {
-                                "builtIn": "SDK::Endpoint",
-                                "required": False,
-                                "documentation": "Override the endpoint.",
-                                "type": "string",
-                            }
-                        ),
-                    }
-                ),
-                "conditions": (
-                    MappingProxyType(
-                        {
-                            "fn": "isSet",
-                            "argv": (MappingProxyType({"ref": "Endpoint"}),),
-                        }
-                    ),
-                    MappingProxyType(
-                        {"fn": "isSet", "argv": (MappingProxyType({"ref": "Region"}),)}
-                    ),
-                    MappingProxyType(
-                        {
-                            "fn": "aws.partition",
-                            "argv": (MappingProxyType({"ref": "Region"}),),
-                            "assign": "PartitionResult",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "fn": "booleanEquals",
-                            "argv": (MappingProxyType({"ref": "UseFIPS"}), True),
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "fn": "booleanEquals",
-                            "argv": (MappingProxyType({"ref": "UseDualStack"}), True),
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "fn": "booleanEquals",
-                            "argv": (
-                                MappingProxyType(
-                                    {
-                                        "fn": "getAttr",
-                                        "argv": (
-                                            MappingProxyType(
-                                                {"ref": "PartitionResult"}
-                                            ),
-                                            "supportsDualStack",
-                                        ),
-                                    }
-                                ),
-                                True,
-                            ),
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "fn": "booleanEquals",
-                            "argv": (
-                                MappingProxyType(
-                                    {
-                                        "fn": "getAttr",
-                                        "argv": (
-                                            MappingProxyType(
-                                                {"ref": "PartitionResult"}
-                                            ),
-                                            "supportsFIPS",
-                                        ),
-                                    }
-                                ),
-                                True,
-                            ),
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "fn": "stringEquals",
-                            "argv": (
-                                MappingProxyType(
-                                    {
-                                        "fn": "getAttr",
-                                        "argv": (
-                                            MappingProxyType(
-                                                {"ref": "PartitionResult"}
-                                            ),
-                                            "name",
-                                        ),
-                                    }
-                                ),
-                                "aws-us-gov",
-                            ),
-                        }
-                    ),
-                ),
-                "results": (
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "error": "Invalid Configuration: FIPS and custom endpoint are not supported",
-                            "type": "error",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "error": "Invalid Configuration: Dualstack and custom endpoint are not supported",
-                            "type": "error",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "endpoint": MappingProxyType(
-                                {
-                                    "url": MappingProxyType({"ref": "Endpoint"}),
-                                    "properties": MappingProxyType[str, object]({}),
-                                    "headers": MappingProxyType[str, object]({}),
-                                }
-                            ),
-                            "type": "endpoint",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "endpoint": MappingProxyType(
-                                {
-                                    "url": "https://restxmlwithnamespace-fips.{Region}.{PartitionResult#dualStackDnsSuffix}",
-                                    "properties": MappingProxyType[str, object]({}),
-                                    "headers": MappingProxyType[str, object]({}),
-                                }
-                            ),
-                            "type": "endpoint",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "error": "FIPS and DualStack are enabled, but this partition does not support one or both",
-                            "type": "error",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "endpoint": MappingProxyType(
-                                {
-                                    "url": "https://restxmlwithnamespace.{Region}.amazonaws.com",
-                                    "properties": MappingProxyType[str, object]({}),
-                                    "headers": MappingProxyType[str, object]({}),
-                                }
-                            ),
-                            "type": "endpoint",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "endpoint": MappingProxyType(
-                                {
-                                    "url": "https://restxmlwithnamespace-fips.{Region}.{PartitionResult#dnsSuffix}",
-                                    "properties": MappingProxyType[str, object]({}),
-                                    "headers": MappingProxyType[str, object]({}),
-                                }
-                            ),
-                            "type": "endpoint",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "error": "FIPS is enabled but this partition does not support FIPS",
-                            "type": "error",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "endpoint": MappingProxyType(
-                                {
-                                    "url": "https://restxmlwithnamespace.{Region}.{PartitionResult#dualStackDnsSuffix}",
-                                    "properties": MappingProxyType[str, object]({}),
-                                    "headers": MappingProxyType[str, object]({}),
-                                }
-                            ),
-                            "type": "endpoint",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "error": "DualStack is enabled but this partition does not support DualStack",
-                            "type": "error",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "endpoint": MappingProxyType(
-                                {
-                                    "url": "https://restxmlwithnamespace.{Region}.{PartitionResult#dnsSuffix}",
-                                    "properties": MappingProxyType[str, object]({}),
-                                    "headers": MappingProxyType[str, object]({}),
-                                }
-                            ),
-                            "type": "endpoint",
-                        }
-                    ),
-                    MappingProxyType(
-                        {
-                            "conditions": (),
-                            "error": "Invalid Configuration: Missing Region",
-                            "type": "error",
-                        }
-                    ),
-                ),
-                "root": 2,
-                "nodeCount": 14,
-                "nodes": "/////wAAAAH/////AAAAAAAAAA0AAAADAAAAAQAAAAQF9eEMAAAAAgAAAAUF9eEMAAAAAwAAAAgAAAAGAAAABAAAAAcF9eELAAAABQX14QkF9eEKAAAABAAAAAsAAAAJAAAABgAAAAoF9eEIAAAABwX14QYF9eEHAAAABQAAAAwF9eEFAAAABgX14QQF9eEFAAAAAwX14QEAAAAOAAAABAX14QIF9eED",
-            }
-        ),
         _aw: MappingProxyType({"sdkId": "Rest Xml Protocol Namespace"}),
         _sNm: MappingProxyType({"uri": "https://example.com"}),
     },

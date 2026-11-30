@@ -10,13 +10,21 @@ from pathlib import Path
 import pytest
 from smithy_python.cli import main
 
+_CBOR: dict[str, object] = {"smithy.protocols#rpcv2Cbor": {}}
+
+
+def _artifact_args(artifact: str, *options: str) -> list[str]:
+    args = ["generate", artifact, "--package", f"example_{artifact}"]
+    args.extend(("--package-version", "1.0.0", *options))
+    return args
+
 
 @pytest.mark.parametrize("artifact", ["client", "types"])
 @pytest.mark.parametrize(
     ("service", "expected", "diagnostic"),
     [
         (None, 2, "example#First, example#Second"),
-        ("example#Second", 1, "generation is not implemented yet"),
+        ("example#Second", 0, "excluded 1 eligible data shape(s) outside the closure"),
         ("Second", 2, "absolute"),
         ("example##Second", 2, "shape ID"),
         (" example#Second", 2, "shape ID"),
@@ -39,8 +47,8 @@ def test_cli_service_selection(
         {
             "smithy": "2.0",
             "shapes": {
-                "example#First": {"type": "service"},
-                "example#Second": {"type": "service"},
+                "example#First": {"type": "service", "traits": _CBOR},
+                "example#Second": {"type": "service", "traits": _CBOR},
                 "example#Base": {
                     "type": "service",
                     "traits": {"smithy.api#mixin": {}},
@@ -53,19 +61,25 @@ def test_cli_service_selection(
         }
     ).encode()
     output = tmp_path / "output"
-    argv = ["generate", artifact, "--output", str(output)]
+    argv = _artifact_args(artifact, "--output", str(output))
     if service is not None:
         argv.extend(("--service", service))
+    if artifact == "types" and service is None:
+        expected = 0
+        diagnostic = ""
     assert main(argv, environ={}, stdin=BytesIO(source)) == expected
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert diagnostic in captured.err
+    if diagnostic:
+        assert diagnostic in captured.err
+    else:
+        assert captured.err == ""
     assert "unrecognized arguments" not in captured.err
     if service is None:
         assert "example#Base" not in captured.err
     if expected == 2:
         assert "not implemented" not in captured.err
-    assert not output.exists()
+    assert output.exists() is (expected == 0)
 
 
 @pytest.mark.parametrize("artifact", ["client", "types"])
@@ -80,20 +94,23 @@ def test_cli_implicit_service(
         "example#Base": {"type": "service", "traits": {"smithy.api#mixin": {}}}
     }
     if has_service:
-        shapes["example#Service"] = {"type": "service"}
+        shapes["example#Service"] = {"type": "service", "traits": _CBOR}
     source = json.dumps({"smithy": "2.0", "shapes": shapes}).encode()
-    requires_service = artifact == "client" and not has_service
-    assert main(
-        ("generate", artifact),
-        environ={"SMITHY_PLUGIN_DIR": str(tmp_path / "output")},
-        stdin=BytesIO(source),
-    ) == (2 if requires_service else 1)
+    argv = _artifact_args(artifact)
+    expected = 0 if artifact == "types" or has_service else 2
+    assert (
+        main(
+            argv,
+            environ={"SMITHY_PLUGIN_DIR": str(tmp_path / "output")},
+            stdin=BytesIO(source),
+        )
+        == expected
+    )
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert ("not implemented" in captured.err) is not requires_service
-    if requires_service:
+    if artifact == "client" and not has_service:
         assert "service" in captured.err
-    assert not (tmp_path / "output").exists()
+    assert (tmp_path / "output").exists() is (artifact == "types" or has_service)
 
 
 @pytest.mark.parametrize("artifact", ["client", "types"])
@@ -108,7 +125,7 @@ def test_cli_reports_only_excluded_eligible_data(
         {
             "smithy": "2.0",
             "shapes": {
-                "example#Service": {"type": "service"},
+                "example#Service": {"type": "service", "traits": _CBOR},
                 "example#Unused": {"type": "string"},
                 "example#Trait": {
                     "type": "structure",
@@ -124,19 +141,21 @@ def test_cli_reports_only_excluded_eligible_data(
         }
     ).encode()
     output = tmp_path / "output"
-    argv = ["generate", artifact, "--service", "example#Service"]
+    argv = _artifact_args(artifact, "--service", "example#Service")
     environ = {"SMITHY_PLUGIN_DIR": str(output)} if plugin else {}
     if not plugin:
         argv.extend(("--output", str(output)))
-    assert main(argv, environ=environ, stdin=BytesIO(source)) == 1
+    assert main(argv, environ=environ, stdin=BytesIO(source)) == 0
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert captured.err == (
-        "smithy-python: excluded 1 eligible data shape(s) "
-        "outside the closure of service example#Service\n"
-        f"smithy-python: error: {artifact} generation is not implemented yet\n"
-    )
-    assert not output.exists()
+    expected = ""
+    if artifact == "client":
+        expected = (
+            "smithy-python: excluded 1 eligible data shape(s) "
+            "outside the closure of service example#Service\n"
+        )
+    assert captured.err == expected
+    assert output.exists()
 
 
 def test_cli_conflicts_are_model_errors(
@@ -146,7 +165,7 @@ def test_cli_conflicts_are_model_errors(
         {
             "smithy": "2.0",
             "shapes": {
-                shape_id: {"type": "string"}
+                shape_id: {"type": "structure"}
                 for shape_id in ("a#Name", "b#name", "c#NAME", "a#Other", "b#other")
             },
         }
@@ -154,7 +173,7 @@ def test_cli_conflicts_are_model_errors(
     output = tmp_path / "output"
     assert (
         main(
-            ("generate", "types", "--output", str(output)),
+            _artifact_args("types", "--output", str(output)),
             environ={},
             stdin=BytesIO(source),
         )

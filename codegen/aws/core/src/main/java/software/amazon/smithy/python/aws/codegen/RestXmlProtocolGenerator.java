@@ -19,15 +19,7 @@ import software.amazon.smithy.utils.SmithyInternalApi;
 
 @SmithyInternalApi
 public final class RestXmlProtocolGenerator implements ProtocolGenerator {
-    private static final Set<String> TESTS_TO_SKIP = Set.of(
-
-            // TODO: support idempotency token autofill
-            "QueryIdempotencyTokenAutoFill",
-
-            // TODO: support of the endpoint trait
-            "RestXmlEndpointTraitWithHostLabelAndHttpBinding",
-            "RestXmlEndpointTraitWithHostLabel",
-            "RestXmlEndpointTrait");
+    private static final Set<String> TESTS_TO_SKIP = Set.of();
 
     @Override
     public ShapeId getProtocol() {

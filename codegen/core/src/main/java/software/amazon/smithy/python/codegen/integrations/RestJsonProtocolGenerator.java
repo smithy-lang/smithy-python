@@ -31,15 +31,8 @@ import software.amazon.smithy.utils.SmithyUnstableApi;
 public class RestJsonProtocolGenerator implements ProtocolGenerator {
 
     private static final Set<String> TESTS_TO_SKIP = Set.of(
-            // This requires support of idempotency autofill
-            "RestJsonQueryIdempotencyTokenAutoFill",
-
             // This requires support of the httpChecksumRequired trait
             "RestJsonHttpChecksumRequired",
-
-            // These require support of the endpoint trait
-            "RestJsonEndpointTraitWithHostLabel",
-            "RestJsonEndpointTrait",
 
             // TODO: These tests require a payload even when the httpPayload member is null. Should it?
             "RestJsonHttpWithHeadersButNoPayload",

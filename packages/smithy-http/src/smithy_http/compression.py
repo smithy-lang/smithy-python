@@ -4,20 +4,26 @@
 
 import gzip
 import zlib
-from collections.abc import AsyncGenerator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from io import BytesIO
 from typing import Any
 
-from smithy_core.aio.interfaces import StreamingBlob
-from smithy_core.aio.types import AsyncBytesReader
-from smithy_core.aio.utils import read_streaming_blob
-from smithy_core.interfaces import TypedProperties
+from smithy_core.interfaces import (
+    AnyStreamingBlob,
+    BytesReader,
+    TypedProperties,
+    is_bytes_reader,
+)
 from smithy_core.schemas import APIOperation
 from smithy_core.shapes import ShapeType
 from smithy_core.traits import RequestCompressionTrait, RequiresLengthTrait
+from smithy_core.utils import read_streaming_blob
 
 from . import Field
 from .interfaces import Fields
+
+__all__ = ["RequestCompression"]
 
 # zlib's balanced default, used for both buffered and streamed bodies.
 _COMPRESS_LEVEL = 6
@@ -29,11 +35,29 @@ class RequestCompression:
 
     encoding: str | None = None
     minimum_size: int = 10240
+    compress_async_stream: Callable[[AnyStreamingBlob], AnyStreamingBlob] | None = None
+    """Wraps an async stream in a lazy gzip reader.
+
+    Async clients supply this, since only async code may handle async streams.
+    Without it, async streams are sent uncompressed.
+    """
 
     @classmethod
     def from_operation(
-        cls, operation: APIOperation[Any, Any], context: TypedProperties
+        cls,
+        operation: APIOperation[Any, Any],
+        context: TypedProperties,
+        *,
+        compress_async_stream: Callable[[AnyStreamingBlob], AnyStreamingBlob]
+        | None = None,
     ) -> "RequestCompression":
+        """Resolve the compression policy for an operation from client config.
+
+        :param operation: The operation being called.
+        :param context: The call context, whose ``config`` holds the settings.
+        :param compress_async_stream: Wraps async streams in a gzip reader.
+        :raises ValueError: If a compression setting is invalid.
+        """
         config = context.get("config")
         disabled = getattr(config, "disable_request_compression", False)
         minimum_size = getattr(config, "request_min_compression_size_bytes", 10240)
@@ -62,24 +86,41 @@ class RequestCompression:
         )
         if unsafe_stream:
             return cls()
-        return cls(encoding="gzip", minimum_size=minimum_size)
+        return cls(
+            encoding="gzip",
+            minimum_size=minimum_size,
+            compress_async_stream=compress_async_stream,
+        )
 
     def compress(
-        self, body: StreamingBlob, fields: Fields, *, streaming: bool = False
-    ) -> StreamingBlob:
-        """Compress buffered content or wrap a stream without reading it eagerly."""
+        self, body: AnyStreamingBlob, fields: Fields, *, streaming: bool = False
+    ) -> AnyStreamingBlob:
+        """Compress buffered content or wrap a stream without reading it eagerly.
+
+        Sync streams stay sync and async streams stay async, so the result can be
+        sent by the same kind of transport as the original body.
+        """
+        if isinstance(body, bytes | bytearray):
+            # Request bodies are streams, so bytes are never returned as-is.
+            body = BytesIO(body)
         if self.encoding is None:
             return body
+        result: AnyStreamingBlob
         if streaming:
-            result = _GzipReader(body)
+            if is_bytes_reader(body):
+                result = _SyncGzipReader(body)
+            elif self.compress_async_stream is not None:
+                result = self.compress_async_stream(body)
+            else:
+                return body
             if "content-length" in fields:
                 del fields["content-length"]
         else:
             payload = read_streaming_blob(body)
             if len(payload) < self.minimum_size:
-                return payload
+                return BytesIO(payload)
             compressed = gzip.compress(payload, compresslevel=_COMPRESS_LEVEL, mtime=0)
-            result = AsyncBytesReader(compressed)
+            result = BytesIO(compressed)
             fields.set_field(
                 Field(name="content-length", values=[str(len(compressed))])
             )
@@ -90,83 +131,94 @@ class RequestCompression:
         return result
 
 
-class _GzipReader(AsyncBytesReader):
-    def __init__(self, body: StreamingBlob) -> None:
-        self._source = AsyncBytesReader(body)
+class _SyncGzipReader:
+    """Gzip a sync stream lazily, recompressing from the start to seek."""
+
+    def __init__(self, source: BytesReader) -> None:
+        self._source = source
         self._origin: int | None = None
+        self._seekable = bool(
+            getattr(source, "seekable", lambda: False)()
+        ) and callable(getattr(source, "tell", None))
+        if self._seekable:
+            self._origin = source.tell()  # type: ignore[attr-defined]
         self._position = 0
-        self._compressed = _gzip_chunks(self._source)
-        super().__init__(self._compressed)
+        self._closed = False
+        self._restart()
 
-    async def _ensure_origin(self) -> None:
-        if self._origin is None and self._source.seekable():
-            self._origin = await self._source.seek(0, 1)
+    def __iter__(self) -> Iterator[bytes]:
+        while chunk := self.read(65536):
+            yield chunk
 
-    async def read(self, size: int = -1) -> bytes:
-        await self._ensure_origin()
-        result = await super().read(size)
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def read(self, size: int = -1, /) -> bytes:
+        if self._closed:
+            raise ValueError("I/O operation on closed file.")
+        self._fill(size)
+        if size < 0:
+            size = len(self._buffer)
+        result = bytes(self._buffer[:size])
+        del self._buffer[:size]
         self._position += len(result)
         return result
 
+    def readable(self) -> bool:
+        return True
+
     def seekable(self) -> bool:
-        return self._source.seekable()
+        return self._seekable
 
     def tell(self) -> int:
-        if not self.seekable():
+        if not self._seekable:
             raise NotImplementedError
-        if self.closed:
-            raise ValueError("I/O operation on closed file.")
         return self._position
 
-    async def seek(self, offset: int, whence: int = 0) -> int:
-        """Seek compressed bytes by rewinding and recompressing in bounded chunks.
-
-        Positions beyond EOF are clamped to EOF, as with gzip.GzipFile.
-        """
-        if not self.seekable():
+    def seek(self, offset: int, whence: int = 0, /) -> int:
+        """Seek compressed bytes by rewinding and recompressing in bounded chunks."""
+        if not self._seekable or self._origin is None:
             raise NotImplementedError
-        if self.closed:
+        if self._closed:
             raise ValueError("I/O operation on closed file.")
-        await self._ensure_origin()
-        if self._origin is None:
-            raise NotImplementedError("The source did not return its seek position")
         if whence == 0:
             target = offset
         elif whence == 1:
             target = self._position + offset
         elif whence == 2:
-            while await self.read(65536):
+            while self.read(65536):
                 pass
             target = self._position + offset
         else:
             raise ValueError(f"Invalid whence: {whence}")
         if target < 0:
             raise ValueError("Negative seek position")
-        # A failed read may advance the source without emitting compressed bytes.
-        # Absolute seeks must restart it even when the logical position matches.
         if target == self._position and whence != 0:
             return self._position
-        await self._compressed.aclose()
-        await self._source.seek(self._origin)
-        self._compressed = _gzip_chunks(self._source)
-        super().__init__(self._compressed)
+        self._source.seek(self._origin)  # type: ignore[attr-defined]
+        self._restart()
         self._position = 0
         while self._position < target:
-            if not await self.read(min(65536, target - self._position)):
+            if not self.read(min(65536, target - self._position)):
                 break
         return self._position
 
-    async def close(self) -> None:
-        try:
-            await super().close()
-        finally:
-            await self._source.close()
+    def close(self) -> None:
+        self._closed = True
+        if (close := getattr(self._source, "close", None)) is not None:
+            close()
 
+    def _restart(self) -> None:
+        self._compressor = zlib.compressobj(_COMPRESS_LEVEL, wbits=31)
+        self._buffer = bytearray()
+        self._done = False
 
-async def _gzip_chunks(reader: AsyncBytesReader) -> AsyncGenerator[bytes]:
-    compressor = zlib.compressobj(_COMPRESS_LEVEL, wbits=31)
-    async for chunk in reader.iter_chunks(65536):
-        if encoded := compressor.compress(chunk):
-            yield encoded
-    if encoded := compressor.flush():
-        yield encoded
+    def _fill(self, size: int) -> None:
+        while not self._done and (size < 0 or len(self._buffer) < size):
+            chunk = self._source.read(65536)
+            if chunk:
+                self._buffer += self._compressor.compress(chunk)
+            else:
+                self._buffer += self._compressor.flush()
+                self._done = True

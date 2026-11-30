@@ -7,6 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from smithy_core.documents import Document, DocumentValue
+from smithy_core.exceptions import ExpectationNotMetError
 from smithy_core.prelude import DOCUMENT
 from smithy_core.schemas import Schema
 from smithy_core.shapes import ShapeID, ShapeType
@@ -14,6 +15,7 @@ from smithy_core.traits import JSONNameTrait, TimestampFormatTrait
 from smithy_core.utils import expect_type
 
 from ..settings import JSONSettings
+from . import parse_big_decimal_string, parse_big_integer_string
 
 
 class JSONDocument(Document):
@@ -38,12 +40,53 @@ class JSONDocument(Document):
                 if json_name := member_schema.get_trait(JSONNameTrait):
                     self._json_names[json_name.value] = member_name
 
+    def __setitem__(
+        self,
+        key: str | int,
+        value: "Document | list[Document] | dict[str, Document] | DocumentValue",
+    ) -> None:
+        if isinstance(key, str) and self._schema.shape_type in (
+            ShapeType.STRUCTURE,
+            ShapeType.UNION,
+        ):
+            member_name = self._json_names.get(key, key)
+            schema = self._schema.members[member_name]
+
+            if not isinstance(value, Document):
+                value = Document(value, schema=schema)
+            else:
+                value = value._with_schema(schema)
+
+            self.as_map()[member_name] = value
+            self._raw_value = None
+        else:
+            super().__setitem__(key, value)
+
     def as_blob(self) -> bytes:
         return b64decode(expect_type(str, self._value))
 
+    def as_integer(self) -> int:
+        # With arbitrary_precision_as_string, typed bigInteger values are JSON strings.
+        if (
+            self._settings.arbitrary_precision_as_string
+            and self._schema.shape_type is ShapeType.BIG_INTEGER
+            and isinstance(self._value, str)
+        ):
+            return parse_big_integer_string(self._value)
+        return super().as_integer()
+
+    def as_decimal(self) -> Decimal:
+        # With arbitrary_precision_as_string, typed bigDecimal values are JSON strings.
+        if (
+            self._settings.arbitrary_precision_as_string
+            and self._schema.shape_type is ShapeType.BIG_DECIMAL
+            and isinstance(self._value, str)
+        ):
+            return parse_big_decimal_string(self._value)
+        return super().as_decimal()
+
     def as_float(self) -> float:
-        # Floats are returned as Decimals by default in ijson, which is the correct
-        # behavior, since technically JSON numbers have arbitrary precision.
+        # JSON numbers are parsed as Decimals to preserve their arbitrary precision.
         return float(expect_type(Decimal, self._value))
 
     def as_timestamp(self) -> datetime:
@@ -60,7 +103,7 @@ class JSONDocument(Document):
             case datetime():
                 return self._value
             case _:
-                raise Exception(
+                raise ExpectationNotMetError(
                     f"Expected number, but found {type(self._value)}: {self._value!r}"
                 )
 
@@ -115,25 +158,3 @@ class JSONDocument(Document):
                 v, self._schema.members[member_name]
             )
         return result
-
-    def __setitem__(
-        self,
-        key: str | int,
-        value: "Document | list[Document] | dict[str, Document] | DocumentValue",
-    ) -> None:
-        if isinstance(key, str) and self._schema.shape_type in (
-            ShapeType.STRUCTURE,
-            ShapeType.UNION,
-        ):
-            member_name = self._json_names.get(key, key)
-            schema = self._schema.members[member_name]
-
-            if not isinstance(value, Document):
-                value = Document(value, schema=schema)
-            else:
-                value = value._with_schema(schema)
-
-            self.as_map()[member_name] = value
-            self._raw_value = None
-        else:
-            super().__setitem__(key, value)

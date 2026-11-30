@@ -1,13 +1,18 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 from dataclasses import dataclass
-from typing import Any
 
-from smithy_core.aio.interfaces.identity import IdentityResolver
 from smithy_core.exceptions import SmithyError, SmithyIdentityError
 
+__all__ = [
+    "IdentityChainConfigurationError",
+    "IdentityChainError",
+    "IdentityResolverFailure",
+    "UnclaimedSource",
+]
 
-class IdentityChainConfigurationError(SmithyError):
+
+class IdentityChainConfigurationError(SmithyError, RuntimeError):
     """Raised when discovered providers violate an assembly invariant."""
 
 
@@ -34,7 +39,6 @@ class IdentityResolverFailure:
     """A failed identity resolution attempt."""
 
     provider_name: str
-    resolver: IdentityResolver[Any, Any]
     error: SmithyIdentityError
 
 
@@ -50,7 +54,7 @@ class IdentityChainError(SmithyIdentityError):
         self.failures = failures
         self.unclaimed_sources = unclaimed_sources
         if not failures:
-            message = "No credential providers were configured to resolve an identity."
+            message = "No identity providers were configured to resolve an identity."
         else:
             attempted = "; ".join(
                 f"{failure.provider_name}: {failure.error}" for failure in failures

@@ -1,23 +1,33 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol, TypedDict
 
-from smithy_core.aio.interfaces.identity import IdentityResolver
-from smithy_core.interfaces.identity import Identity
+from smithy_core.interfaces.identity import Identity, IdentityResolver
+
+from ..business_metrics import AwsFeatureId
+
+__all__ = [
+    "AWSCredentialsIdentity",
+    "AWSCredentialsResolver",
+    "AWSIdentityConfig",
+    "AWSIdentityProperties",
+]
 
 
 @dataclass(kw_only=True)
 class AWSCredentialsIdentity(Identity):
+    """AWS credentials used to sign requests."""
+
     access_key_id: str
     """A unique identifier for an AWS user or role."""
 
-    secret_access_key: str
+    secret_access_key: str = field(repr=False)
     """A secret key used in conjunction with the access key ID to authenticate
     programmatic access to AWS services."""
 
-    session_token: str | None = None
+    session_token: str | None = field(default=None, repr=False)
     """A temporary token used to specify the current session for the supplied
     credentials."""
 
@@ -32,9 +42,12 @@ class AWSCredentialsIdentity(Identity):
 
 
 class AWSIdentityProperties(TypedDict, total=False):
+    """Identity properties that may carry explicit AWS credentials."""
+
     access_key_id: str | None
     secret_access_key: str | None
     session_token: str | None
+    _feature_ids: dict[AwsFeatureId, None]
 
 
 type AWSCredentialsResolver = IdentityResolver[
@@ -43,6 +56,8 @@ type AWSCredentialsResolver = IdentityResolver[
 
 
 class AWSIdentityConfig(Protocol):
+    """Client config that may carry explicit AWS credentials."""
+
     aws_access_key_id: str | None
     aws_secret_access_key: str | None
     aws_session_token: str | None = None

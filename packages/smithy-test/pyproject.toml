@@ -27,7 +27,11 @@ classifiers = [
   "Programming Language :: Python :: Free Threading :: 2 - Beta",
   "Topic :: Software Development :: Libraries"
 ]
-dependencies = []
+dependencies = [
+    "smithy-core~=0.13.0",
+    "smithy-http~=0.10.0",
+    "smithy-aws-core~=0.16.0",
+]
 
 [project.urls]
 "Changelog" = "https://github.com/smithy-lang/smithy-python/blob/develop/packages/smithy-test/CHANGELOG.md"

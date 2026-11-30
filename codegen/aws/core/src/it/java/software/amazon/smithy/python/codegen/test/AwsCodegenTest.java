@@ -42,41 +42,104 @@ public class AwsCodegenTest {
                 .build();
         plugin.execute(context);
 
-        var config = Files.readString(tempDir.resolve("src/restjson/config.py"));
-        assertTrue(config.contains("Overrides(AwsConfigOverrides, total=False):"));
+        var config = Files.readString(tempDir.resolve("src/restjson/aio/config.py"));
+        assertTrue(config.contains("Overrides(AsyncAwsConfigOverrides, total=False):"));
         assertTrue(config.contains("api_key: str | None"));
         assertTrue(config.contains("@dataclass(kw_only=True, repr=False, init=False)"));
         assertTrue(config.contains("**overrides: Unpack["));
         assertTrue(config.contains(
                 "interceptors: list[_ServiceInterceptor] = field(default_factory=lambda: [])"));
         assertTrue(config.contains(
-                "def set_auth_scheme(self, scheme: AuthScheme[Any, Any, Any, Any]) -> None:"));
+                "def set_auth_scheme(self, scheme: AsyncAuthScheme[Any, Any, Any, Any]) -> None:"));
         assertTrue(config.contains("auth_schemes = dict(self.auth_schemes or {})"));
         assertTrue(config.contains("auth_schemes[scheme.scheme_id] = scheme"));
         assertTrue(config.contains("self.auth_schemes = auth_schemes"));
         assertTrue(config.contains("default_factory=lambda: AIOHTTPClient()"));
         assertFalse(config.contains("from smithy_http.aio.crt import AWSCRTHTTPClient"));
 
-        var client = Files.readString(tempDir.resolve("src/restjson/client.py"));
+        var client = Files.readString(tempDir.resolve("src/restjson/aio/client.py"));
         assertInOrder(
                 client,
-                "(AsyncClient):",
-                "config = await AsyncRESTJSONConfig.resolve()",
-                "for plugin in self._client_plugins:",
-                "for plugin in self._plugins:",
-                "await self._post_setup(config)",
-                "self._config = config");
-        assertTrue(client.contains("async def _post_setup(self, config:"));
-        assertTrue(client.contains("for plugin in default_plugins:"));
-        assertTrue(client.contains("await self._prepare_call("));
-        assertTrue(client.contains("self._build_call("));
-        assertFalse(client.contains("plugin(self._config)"));
-        assertTrue(client.contains("retry_mode=config.retry_mode"));
-        assertTrue(client.contains("max_attempts=config.max_attempts"));
+                "(AsyncClient[AsyncRESTJSONConfig]):",
+                "_client_plugins = (",
+                "await self._invoke(",
+                "async def _new_config(self) -> AsyncRESTJSONConfig:",
+                "return await AsyncRESTJSONConfig.resolve()");
+        assertFalse(client.contains("def __init__("));
+        assertFalse(client.contains("def _ensure_setup("));
+        assertFalse(client.contains("def _prepare_call["));
+
+        // Bearer auth: the config gets the token fields and the AWS setup hook defaults
+        // the resolver: static when a ``token`` is configured, the default token chain
+        // otherwise. No SigV4 on this service, so no credentials chain is wired.
+        assertTrue(config.contains("token: str | None = None"));
+        // The formatter wraps the long annotation, so match its parts.
+        assertInOrder(config,
+                "token_identity_resolver: (",
+                "AsyncIdentityResolver[TokenIdentity, TokenIdentityProperties] | None",
+                ") = None");
+        assertTrue(config.contains("\"token_identity_resolver\": FieldSpec(default=None)"));
+        assertTrue(config.contains("ShapeID(\"smithy.api#httpBearerAuth\"): AsyncBearerAuthScheme()"));
+        // Deep copies of the config share the auth schemes' identity resolvers.
+        assertInOrder(config,
+                "_SHARED_FIELDS: ClassVar[tuple[str, ...]] = (",
+                "*AsyncAwsConfig._SHARED_FIELDS,",
+                "\"api_key_identity_resolver\",",
+                "\"token_identity_resolver\",",
+                ")");
+        var syncConfig = Files.readString(tempDir.resolve("src/restjson/config.py"));
+        assertInOrder(syncConfig,
+                "_SHARED_FIELDS: ClassVar[tuple[str, ...]] = (",
+                "*AwsConfig._SHARED_FIELDS,",
+                "\"api_key_identity_resolver\",",
+                "\"token_identity_resolver\",",
+                ")");
+        assertInOrder(
+                client,
+                "async def _post_setup(self, config: AsyncRESTJSONConfig) -> None:",
+                "if config.token_identity_resolver is None:",
+                "if config.token is not None:",
+                "config.token_identity_resolver = AsyncStaticTokenResolver()",
+                "else:",
+                "config_file, profile_name = await self._profile_overrides(config)",
+                "config.token_identity_resolver = await AsyncIdentityChain.create(",
+                "TokenIdentity,",
+                "config_file=config_file,",
+                "profile_name=profile_name,",
+                "region_override=config.region,",
+                "http_client=cast(AsyncHTTPClient | None, config.transport),",
+                "async def _profile_overrides(",
+                "config_file = await config_context.parsed_profiles()",
+                "if config_context.profile_source is ConfigSource.OVERRIDE:",
+                "return config_file, profile_name");
+        assertTrue(client.contains("from smithy_http.aio.identity.token import AsyncStaticTokenResolver"));
+        assertTrue(client.contains("from smithy_aws_core.aio.identity.chain import AsyncIdentityChain"));
+        assertTrue(client.contains("from smithy_http.identity import TokenIdentity"));
+        assertFalse(client.contains("aws_credentials_identity_resolver"));
+
+        var syncClient = Files.readString(tempDir.resolve("src/restjson/client.py"));
+        assertInOrder(
+                syncClient,
+                "def _post_setup(self, config: RESTJSONConfig) -> None:",
+                "if config.token_identity_resolver is None:",
+                "if config.token is not None:",
+                "config.token_identity_resolver = StaticTokenResolver()",
+                "else:",
+                "config_file, profile_name = self._profile_overrides(config)",
+                "config.token_identity_resolver = IdentityChain.create(",
+                "TokenIdentity,",
+                "http_client=cast(HTTPClient | None, config.transport),",
+                "def _profile_overrides(",
+                "config_file = config_context.parsed_profiles()");
+        assertTrue(syncClient.contains("from smithy_http.identity.token import StaticTokenResolver"));
+        assertTrue(syncClient.contains("from smithy_aws_core.identity.chain.resolver import IdentityChain"));
+        assertFalse(syncClient.contains("async def _post_setup"));
+        assertFalse(syncClient.contains("async def _profile_overrides"));
 
         var schemas = Files.readString(tempDir.resolve("src/restjson/_private/schemas.py"));
         assertTrue(schemas.contains("aws.protocols#restJson1"));
         assertTrue(schemas.contains("smithy.api#httpApiKeyAuth"));
+        assertTrue(schemas.contains("smithy.api#httpBearerAuth"));
         assertTrue(schemas.contains("\"name\": \"weather-auth\""));
         assertTrue(schemas.contains("aws.api#service"));
         assertTrue(schemas.contains("\"sdkId\": \"REST JSON\""));
@@ -84,8 +147,31 @@ public class AwsCodegenTest {
         assertTrue(schemas.contains("\"arnNamespace\": \"rest-json\""));
         assertTrue(schemas.contains("\"cloudFormationName\": \"RestJson\""));
         assertTrue(schemas.contains("\"cloudTrailEventSource\": \"rest-json.amazonaws.com\""));
-        assertTrue(schemas.contains("smithy.rules#endpointBdd"));
-        assertTrue(schemas.contains("rest-json-1.{Region}.{PartitionResult#dnsSuffix}"));
+        // Lowering consumes the endpoint rules; the schemas no longer carry them.
+        assertFalse(schemas.contains("smithy.rules#endpointBdd"));
+
+        var endpoints = Files.readString(tempDir.resolve("src/restjson/_private/endpoints.py"));
+        assertTrue(endpoints.contains("\"https://rest-json-1.{Region}.{PartitionResult#dnsSuffix}\""));
+        // Formatting may wrap the call, so match its parts.
+        assertTrue(config.contains("BddEndpointResolver("));
+        assertTrue(config.contains("BDD, extensions=[AWS_RULES_EXTENSION]"));
+        assertTrue(config.contains("from .._private.endpoints import BDD"));
+        assertTrue(config.contains("from smithy_aws_core.endpoints import AWS_RULES_EXTENSION"));
+        // The default rules declare the FIPS and dual-stack built-ins, so the config gets
+        // their fields; they don't declare the account ID endpoint mode.
+        assertTrue(config.contains("    use_fips_endpoint: bool | None\n"));
+        assertTrue(config.contains("    use_dualstack_endpoint: bool | None\n"));
+        assertTrue(config.contains("use_fips_endpoint: bool | None = None"));
+        assertTrue(config.contains("use_dualstack_endpoint: bool | None = None"));
+        assertInOrder(config,
+                "\"use_fips_endpoint\": FieldSpec(",
+                "default=None,",
+                "resolver=resolve_use_fips_endpoint_program");
+        assertInOrder(config,
+                "\"use_dualstack_endpoint\": FieldSpec(",
+                "default=None,",
+                "resolver=resolve_use_dualstack_endpoint_program");
+        assertFalse(config.contains("account_id_endpoint_mode"));
     }
 
     private static void assertInOrder(String value, String... fragments) {

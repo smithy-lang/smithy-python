@@ -9,6 +9,8 @@ from smithy_core.types import PropertyKey, TypedProperties
 
 from . import Fields, interfaces
 
+__all__ = ["HEADERS", "HTTPEndpoint"]
+
 HEADERS = PropertyKey(key="headers", value_type=interfaces.Fields)
 """An Endpoint property indicating the given fields MUST be added to the request."""
 
@@ -25,6 +27,8 @@ class HTTPEndpoint(Endpoint):
         headers: interfaces.Fields | None = None,
     ) -> None:
         self.uri = uri
-        self.properties = properties if properties is not None else TypedProperties()
+        self.properties: _TypedProperties = (
+            properties if properties is not None else TypedProperties()
+        )
         headers = headers if headers is not None else Fields()
         self.properties[HEADERS] = headers

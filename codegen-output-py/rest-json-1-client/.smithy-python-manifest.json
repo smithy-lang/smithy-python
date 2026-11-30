@@ -1,0 +1,25 @@
+{
+  "files": {
+    "README.md": "f26a428909c3765b16b4118442845f46b92fe9e7652ddc04afbc957339500fb1",
+    "pyproject.toml": "cef8ac9c69250c21ed5dc19e79df1b4c62eebe2776c0ee9db124f854a6ece854",
+    "src/restjson_client/__init__.py": "d4cd63adc5de562e0c477522373b39f8e87e7e01a4da3255b383e5b795389e05",
+    "src/restjson_client/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/restjson_client/_private/endpoints.py": "7d515fe771678e82ddbe07798d6b7e48c25c6c9bec19cec9318deb0bc5064ead",
+    "src/restjson_client/_private/schemas.py": "a7638025cb34d1ea8254995e9752db5c7c1917cc7c081bf8c3b31000e69b3a2e",
+    "src/restjson_client/_private/schemas_0.py": "13b9a5ae6322b6b9d6f3b7e5c3adee34d7d370f6119461ca0cf8f869bd4135d5",
+    "src/restjson_client/_private/schemas_1.py": "d04afc174cbe16aae10c61670ceee2961731469d444abd92677d7675315d76a8",
+    "src/restjson_client/_private/schemas_2.py": "a1bcecc0a0b74cd07c0624473a3aae41ad93c297094f833b09bd9d942e657100",
+    "src/restjson_client/_private/schemas_3.py": "a680e56c119cfd1145c3f3bfc41e052d1235998651dbfaa06f52d1b44fe1f4a1",
+    "src/restjson_client/aio/__init__.py": "473fc51fef9cf762ab73c2de65aabd8036c7d440c7884bf017e4a02ad7b41ec5",
+    "src/restjson_client/aio/client.py": "5781221dccd9fd3ecc3ea9027f4c5548da77db15cc069770d6e7dcb8e2d2b12e",
+    "src/restjson_client/aio/config.py": "b5eafa46d3cb15f156f17932375ba8f3ceabd0fad1969a8b50bd3110c1e8b668",
+    "src/restjson_client/aio/user_agent.py": "8e6fb66d21c2c5e59ecf31b59db9566fb217d3f95a1af63ddcb47e637613afb9",
+    "src/restjson_client/client.py": "8989d8be150fbd51646f0eaeeeab7f029f677fec9a33713f0d367eaf28c9caac",
+    "src/restjson_client/config.py": "48d53981c5e60fbd8ff8d4fb6e18de0124c6a2f90e43809045d63c32e087349e",
+    "src/restjson_client/models.py": "a0efc7e2c44d9da698b89372e875a2eb694039f935724c9c4bddcbeb3e82e68a",
+    "src/restjson_client/models.pyi": "737edd6bc058826260a104dc100161af44b7abeec09c2bb1451927490e007dc3",
+    "src/restjson_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/restjson_client/user_agent.py": "694266638801aaf33af2627ee4ff5b8c0d2b55e46de206bbbdcab7cf17d1c9fc"
+  },
+  "version": 1
+}

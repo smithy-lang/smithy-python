@@ -1,0 +1,1003 @@
+{
+  "aws_sdk_signers": {},
+  "aws_sdk_signers.aio": {},
+  "aws_sdk_signers.aio.interfaces": {},
+  "aws_sdk_signers.aio.interfaces.io": {
+    "AsyncByteStream": "protocol[async]",
+    "AsyncSeekable": "protocol[async]"
+  },
+  "aws_sdk_signers.aio.signers": {
+    "AsyncSigV4Signer": "class[async]"
+  },
+  "aws_sdk_signers.exceptions": {
+    "AWSSDKWarning": "exception",
+    "BaseAWSSDKException": "exception",
+    "MissingExpectedParameterException": "exception",
+    "ResourceLifecycleError": "exception"
+  },
+  "aws_sdk_signers.interfaces": {},
+  "aws_sdk_signers.interfaces.events": {
+    "EventHeaderEncoder": "protocol",
+    "EventMessage": "protocol"
+  },
+  "aws_sdk_signers.interfaces.http": {
+    "Field": "protocol",
+    "FieldPosition": "type_alias",
+    "Fields": "protocol",
+    "Request": "protocol",
+    "URI": "protocol"
+  },
+  "aws_sdk_signers.interfaces.identity": {
+    "AWSCredentialsIdentity": "protocol",
+    "Identity": "protocol"
+  },
+  "aws_sdk_signers.interfaces.io": {
+    "ByteStream": "protocol",
+    "ConditionallySeekable": "protocol",
+    "Seekable": "protocol"
+  },
+  "aws_sdk_signers.signers": {
+    "SigV4ChunkSigner": "class",
+    "SigV4EventSigner": "class",
+    "SigV4Signer": "class"
+  },
+  "smithy_aws_checksums": {
+    "CRC32": "class",
+    "CRC32C": "class",
+    "CRC64NVME": "class",
+    "Checksum": "protocol",
+    "HAS_NATIVE_EXTENSION": "bool",
+    "XXHash128": "class",
+    "XXHash3": "class",
+    "XXHash64": "class",
+    "new": "function"
+  },
+  "smithy_aws_core": {},
+  "smithy_aws_core.aio": {},
+  "smithy_aws_core.aio.auth": {},
+  "smithy_aws_core.aio.auth.sigv4": {
+    "AsyncSigV4AuthScheme": "class",
+    "AsyncSigV4Config": "protocol",
+    "SIGV4_CONFIG": "PropertyKey"
+  },
+  "smithy_aws_core.aio.checksums": {
+    "AsyncChecksumStream": "class[async]"
+  },
+  "smithy_aws_core.aio.config": {},
+  "smithy_aws_core.aio.config.aws_config": {
+    "AsyncAwsConfig": "class[async]",
+    "AsyncAwsConfigOverrides": "class"
+  },
+  "smithy_aws_core.aio.config.context": {
+    "AsyncSharedConfigContext": "class[async]",
+    "load_config_async": "function[async]"
+  },
+  "smithy_aws_core.aio.config.file_parser": {
+    "parse_config_file_async": "function[async]"
+  },
+  "smithy_aws_core.aio.config.filesystem": {
+    "AsyncDefaultFileSystem": "class[async]",
+    "AsyncFileSystem": "protocol[async]"
+  },
+  "smithy_aws_core.aio.identity": {},
+  "smithy_aws_core.aio.identity.chain": {
+    "AsyncIdentityChain": "class[async]",
+    "logger": "Logger"
+  },
+  "smithy_aws_core.aio.identity.chain.provider": {
+    "AsyncChainIdentityProvider": "protocol[async]",
+    "AsyncChainSetup": "class[async]",
+    "AsyncNamedResolver": "class[async]"
+  },
+  "smithy_aws_core.aio.identity.container": {
+    "AsyncContainerCredentialsResolver": "class[async]",
+    "AsyncContainerMetadataClient": "class[async]"
+  },
+  "smithy_aws_core.aio.identity.environment": {
+    "AsyncEnvironmentCredentialsResolver": "class[async]"
+  },
+  "smithy_aws_core.aio.identity.imds": {
+    "AsyncEC2Metadata": "class[async]",
+    "AsyncIMDSCredentialsResolver": "class[async]",
+    "AsyncTokenCache": "class[async]"
+  },
+  "smithy_aws_core.aio.identity.process": {
+    "AsyncProcessCredentialsResolver": "class[async]"
+  },
+  "smithy_aws_core.aio.identity.static": {
+    "AsyncStaticCredentialsResolver": "class[async]"
+  },
+  "smithy_aws_core.aio.interceptors": {},
+  "smithy_aws_core.aio.interceptors.checksums": {
+    "AsyncFlexibleChecksumsInterceptor": "class"
+  },
+  "smithy_aws_core.aio.protocols": {
+    "AsyncAwsJson10ClientProtocol": "class[async]",
+    "AsyncAwsJson11ClientProtocol": "class[async]",
+    "AsyncRestJsonClientProtocol": "class[async]",
+    "AsyncRestXmlClientProtocol": "class[async]"
+  },
+  "smithy_aws_core.auth": {},
+  "smithy_aws_core.auth.sigv4": {
+    "SigV4AuthScheme": "class"
+  },
+  "smithy_aws_core.business_metrics": {
+    "AwsFeatureId": "class",
+    "FEATURE_IDS": "PropertyKey",
+    "MAX_ENCODED_FEATURE_IDS_BYTES": "int",
+    "add_feature_id": "function",
+    "encode_feature_ids": "function",
+    "get_feature_ids": "function",
+    "logger": "Logger",
+    "normalize_feature_ids": "function",
+    "register_feature_id": "function"
+  },
+  "smithy_aws_core.checksums": {
+    "ChecksumMismatchError": "exception",
+    "ChecksumStream": "class",
+    "UnsupportedChecksumAlgorithmError": "exception"
+  },
+  "smithy_aws_core.config": {},
+  "smithy_aws_core.config.aws_config": {
+    "AwsConfig": "class",
+    "AwsConfigOverrides": "class"
+  },
+  "smithy_aws_core.config.context": {
+    "SharedConfigContext": "class",
+    "load_config": "function",
+    "logger": "Logger",
+    "shared_config_files_exist": "function"
+  },
+  "smithy_aws_core.config.exceptions": {
+    "ConfigError": "exception",
+    "ConfigParseError": "exception",
+    "ConfigValidationError": "exception",
+    "ProfileNotFoundError": "exception"
+  },
+  "smithy_aws_core.config.file_parser": {
+    "FileType": "class",
+    "Section": "class",
+    "StandardizedOutput": "class",
+    "logger": "Logger",
+    "parse_config_file": "function",
+    "standardize": "function"
+  },
+  "smithy_aws_core.config.filesystem": {
+    "DefaultFileSystem": "class",
+    "FileSystem": "protocol",
+    "logger": "Logger"
+  },
+  "smithy_aws_core.config.merged_config": {
+    "MergedConfig": "class"
+  },
+  "smithy_aws_core.config.resolvers": {
+    "EndpointUriResolver": "class",
+    "resolve_account_id_endpoint_mode": "function",
+    "resolve_account_id_endpoint_mode_program": "function",
+    "resolve_bool": "function",
+    "resolve_bool_program": "function",
+    "resolve_disable_request_compression": "function",
+    "resolve_endpoint_uri": "function",
+    "resolve_max_attempts": "function",
+    "resolve_region": "function",
+    "resolve_request_checksum_calculation": "function",
+    "resolve_request_checksum_calculation_program": "function",
+    "resolve_request_min_compression_size_bytes": "function",
+    "resolve_response_checksum_validation": "function",
+    "resolve_response_checksum_validation_program": "function",
+    "resolve_retry_mode": "function",
+    "resolve_sdk_ua_app_id": "function",
+    "resolve_use_dualstack_endpoint": "function",
+    "resolve_use_dualstack_endpoint_program": "function",
+    "resolve_use_fips_endpoint": "function",
+    "resolve_use_fips_endpoint_program": "function"
+  },
+  "smithy_aws_core.config.types": {
+    "ConfigSource": "class",
+    "FieldSpec": "class",
+    "Resolved": "class",
+    "UNSET": "_UnsetType"
+  },
+  "smithy_aws_core.config.validators": {
+    "logger": "Logger",
+    "validate_account_id_endpoint_mode": "function",
+    "validate_disable_request_compression": "function",
+    "validate_max_attempts": "function",
+    "validate_profile": "function",
+    "validate_region": "function",
+    "validate_request_checksum_calculation": "function",
+    "validate_request_min_compression_size_bytes": "function",
+    "validate_response_checksum_validation": "function",
+    "validate_retry_mode": "function",
+    "validate_sdk_ua_app_id": "function"
+  },
+  "smithy_aws_core.endpoints": {},
+  "smithy_aws_core.identity": {
+    "AWS_IDENTITY_CONFIG": "PropertyKey"
+  },
+  "smithy_aws_core.identity.chain": {},
+  "smithy_aws_core.identity.chain.exceptions": {
+    "IdentityChainConfigurationError": "exception",
+    "IdentityChainError": "exception",
+    "IdentityResolverFailure": "class",
+    "UnclaimedSource": "class"
+  },
+  "smithy_aws_core.identity.chain.ordering": {
+    "After": "class",
+    "Before": "class",
+    "Standard": "class",
+    "StandardProvider": "class"
+  },
+  "smithy_aws_core.identity.chain.provider": {
+    "ChainIdentityProvider": "protocol",
+    "ChainSetup": "class",
+    "NamedResolver": "class"
+  },
+  "smithy_aws_core.identity.chain.providers": {},
+  "smithy_aws_core.identity.chain.providers.environment": {
+    "EnvironmentCredentialsProvider": "class"
+  },
+  "smithy_aws_core.identity.chain.providers.process": {
+    "ProcessConfigurationError": "exception",
+    "ProfileCredentialProcessProvider": "class"
+  },
+  "smithy_aws_core.identity.chain.providers.profile": {
+    "ProfileSessionCredentialsProvider": "class",
+    "ProfileStaticCredentialsProvider": "class"
+  },
+  "smithy_aws_core.identity.chain.providers.shared_config": {
+    "SharedConfigProvider": "class"
+  },
+  "smithy_aws_core.identity.chain.resolver": {
+    "IdentityChain": "class",
+    "logger": "Logger"
+  },
+  "smithy_aws_core.identity.components": {
+    "AWSCredentialsIdentity": "class",
+    "AWSIdentityConfig": "protocol",
+    "AWSIdentityProperties": "class"
+  },
+  "smithy_aws_core.identity.container": {
+    "ContainerCredentialsConfig": "class"
+  },
+  "smithy_aws_core.identity.environment": {
+    "EnvironmentCredentialsResolver": "class"
+  },
+  "smithy_aws_core.identity.imds": {
+    "Config": "class",
+    "Token": "class"
+  },
+  "smithy_aws_core.identity.process": {
+    "ProcessCredentialsResolver": "class"
+  },
+  "smithy_aws_core.identity.static": {
+    "StaticCredentialsResolver": "class"
+  },
+  "smithy_aws_core.interceptors": {},
+  "smithy_aws_core.interceptors.checksums": {
+    "AwsChunkedReaderFactory": "protocol",
+    "ChecksumStreamFactory": "protocol",
+    "FlexibleChecksumsInterceptor": "class",
+    "logger": "Logger"
+  },
+  "smithy_aws_core.interceptors.user_agent": {
+    "UserAgentInterceptor": "class"
+  },
+  "smithy_aws_core.interfaces": {},
+  "smithy_aws_core.protocols": {
+    "AWSErrorIdentifier": "class",
+    "AwsJson10ClientProtocol": "class",
+    "AwsJson11ClientProtocol": "class",
+    "AwsQueryClientProtocol": "class",
+    "Ec2QueryClientProtocol": "class",
+    "RestJsonClientProtocol": "class",
+    "RestXmlClientProtocol": "class"
+  },
+  "smithy_aws_core.traits": {
+    "AwsJson1_0Trait": "class",
+    "AwsJson1_1Trait": "class",
+    "AwsQueryErrorTrait": "class",
+    "AwsQueryTrait": "class",
+    "Ec2QueryNameTrait": "class",
+    "Ec2QueryTrait": "class",
+    "HTTPChecksumTrait": "class",
+    "RestJson1Trait": "class",
+    "RestXmlTrait": "class",
+    "S3UnwrappedXmlOutputTrait": "class",
+    "SigV4Trait": "class"
+  },
+  "smithy_aws_core.utils": {
+    "parse_document_discriminator": "function",
+    "parse_error_code": "function",
+    "parse_response_metadata": "function",
+    "parse_retry_after": "function"
+  },
+  "smithy_aws_event_stream": {},
+  "smithy_aws_event_stream.aio": {
+    "AsyncAWSEventPublisher": "class[async]",
+    "AsyncAWSEventReceiver": "class[async]",
+    "decode_event_async": "function[async]",
+    "logger": "Logger"
+  },
+  "smithy_aws_event_stream.events": {
+    "Byte": "class",
+    "BytesLike": "UnionType",
+    "Event": "class",
+    "EventHeaderDecoder": "class",
+    "EventHeaderEncoder": "class",
+    "EventMessage": "class",
+    "EventPrelude": "class",
+    "Long": "class",
+    "MAX_HEADERS_LENGTH": "int",
+    "MAX_HEADER_VALUE_BYTE_LENGTH": "int",
+    "MAX_PAYLOAD_LENGTH": "int",
+    "Short": "class"
+  },
+  "smithy_aws_event_stream.exceptions": {
+    "ChecksumMismatch": "exception",
+    "DuplicateHeader": "exception",
+    "EventError": "exception",
+    "InvalidEventBytes": "exception",
+    "InvalidHeaderValue": "exception",
+    "InvalidHeaderValueLength": "exception",
+    "InvalidHeadersLength": "exception",
+    "InvalidIntegerValue": "exception",
+    "InvalidPayloadLength": "exception",
+    "MissingInitialResponse": "exception",
+    "UnmodeledEventError": "exception"
+  },
+  "smithy_aws_event_stream.signing": {
+    "SigningConfig": "class"
+  },
+  "smithy_cbor": {
+    "CBORCodec": "class"
+  },
+  "smithy_cbor.settings": {
+    "CBORSettings": "class"
+  },
+  "smithy_core": {
+    "HostType": "class",
+    "URI": "class"
+  },
+  "smithy_core.aio": {},
+  "smithy_core.aio.client": {
+    "AUTH_SCHEME": "PropertyKey",
+    "AsyncClient": "class[async]",
+    "AsyncRequestPipeline": "class[async]"
+  },
+  "smithy_core.aio.eventstream": {
+    "AsyncDuplexEventStream": "class[async]",
+    "AsyncInputEventStream": "class[async]",
+    "AsyncOutputEventStream": "class[async]"
+  },
+  "smithy_core.aio.identity": {
+    "AsyncCachingIdentityResolver": "class[async]",
+    "AsyncChainedIdentityResolver": "class[async]",
+    "logger": "Logger"
+  },
+  "smithy_core.aio.interfaces": {
+    "AsyncByteStream": "protocol[async]",
+    "AsyncClientProtocol": "protocol[async]",
+    "AsyncClientTransport": "protocol[async]",
+    "AsyncDuplexClientTransport": "protocol[async]",
+    "AsyncEndpointResolver": "protocol[async]",
+    "AsyncWriter": "protocol[async]"
+  },
+  "smithy_core.aio.interfaces.auth": {
+    "AsyncAuthScheme": "protocol",
+    "AsyncSigner": "protocol[async]"
+  },
+  "smithy_core.aio.interfaces.eventstream": {
+    "AsyncEventPublisher": "protocol[async]",
+    "AsyncEventReceiver": "protocol[async]"
+  },
+  "smithy_core.aio.interfaces.identity": {
+    "AsyncIdentityResolver": "protocol[async]"
+  },
+  "smithy_core.aio.pagination": {
+    "AsyncItemPaginator": "class[async]",
+    "AsyncPaginator": "class[async]"
+  },
+  "smithy_core.aio.program": {
+    "run_program_async": "function[async]"
+  },
+  "smithy_core.aio.types": {
+    "AsyncBytesProvider": "class[async]",
+    "AsyncBytesReader": "class[async]",
+    "AsyncSeekableBytesReader": "class[async]"
+  },
+  "smithy_core.aio.utils": {
+    "close_async": "function[async]",
+    "list_async": "function",
+    "read_streaming_blob_async": "function[async]",
+    "seek_async": "function[async]"
+  },
+  "smithy_core.aio.waiters": {
+    "wait_async": "function[async]"
+  },
+  "smithy_core.auth": {
+    "AuthOption": "class",
+    "AuthParams": "class",
+    "DefaultAuthResolver": "class",
+    "NoAuthResolver": "class",
+    "RESOLVED_IDENTITY": "PropertyKey"
+  },
+  "smithy_core.client": {
+    "AUTH_SCHEME": "PropertyKey",
+    "Client": "class",
+    "ClientCall": "class",
+    "RequestPipeline": "class"
+  },
+  "smithy_core.codecs": {
+    "Codec": "protocol"
+  },
+  "smithy_core.deserializers": {
+    "DeserializeableShape": "protocol",
+    "ShapeDeserializer": "protocol",
+    "SpecificShapeDeserializer": "class"
+  },
+  "smithy_core.documents": {
+    "Document": "class",
+    "TypeRegistry": "class"
+  },
+  "smithy_core.endpoints": {},
+  "smithy_core.exceptions": {
+    "AsyncBodyError": "exception",
+    "CallError": "exception",
+    "ClientTimeoutError": "exception",
+    "DiscriminatorError": "exception",
+    "EndpointResolutionError": "exception",
+    "ExpectationNotMetError": "exception",
+    "MissingDependencyError": "exception",
+    "ModeledError": "exception",
+    "PaginationError": "exception",
+    "ResourceLifecycleError": "exception",
+    "RetryError": "exception",
+    "SerializationError": "exception",
+    "SmithyError": "exception",
+    "SmithyIdentityError": "exception",
+    "UnsupportedAuthSchemeError": "exception",
+    "UnsupportedStreamError": "exception",
+    "UnsupportedTransportError": "exception",
+    "WaiterError": "exception",
+    "WaiterFailureError": "exception",
+    "WaiterTimeoutError": "exception"
+  },
+  "smithy_core.identity": {
+    "CachingIdentityResolver": "class",
+    "ChainedIdentityResolver": "class",
+    "logger": "Logger"
+  },
+  "smithy_core.interceptors": {
+    "AnyInterceptor": "callable",
+    "InputContext": "class",
+    "Interceptor": "class",
+    "InterceptorChain": "class",
+    "OutputContext": "class",
+    "RequestContext": "class",
+    "ResponseContext": "class"
+  },
+  "smithy_core.interfaces": {
+    "AwaitableBytesReader": "protocol",
+    "BytesReader": "protocol",
+    "BytesWriter": "protocol",
+    "ClientProtocol": "protocol",
+    "ClientTransport": "protocol",
+    "Endpoint": "protocol",
+    "EndpointResolver": "protocol",
+    "PropertyKey": "protocol",
+    "ProtocolSettings": "class",
+    "Request": "protocol",
+    "Response": "protocol",
+    "SeekableBytesReader": "protocol",
+    "TypedProperties": "protocol",
+    "URI": "protocol",
+    "is_bytes_reader": "function",
+    "is_streaming_blob": "function"
+  },
+  "smithy_core.interfaces.auth": {
+    "AuthOption": "protocol",
+    "AuthScheme": "protocol",
+    "AuthSchemeResolver": "protocol",
+    "EventSigner": "protocol",
+    "Signer": "protocol"
+  },
+  "smithy_core.interfaces.eventstream": {
+    "EventPublisher": "protocol",
+    "EventReceiver": "protocol"
+  },
+  "smithy_core.interfaces.exceptions": {
+    "HasFault": "protocol"
+  },
+  "smithy_core.interfaces.identity": {
+    "Identity": "protocol",
+    "IdentityResolver": "protocol"
+  },
+  "smithy_core.interfaces.retries": {
+    "ErrorRetryInfo": "protocol",
+    "RetryBackoffStrategy": "protocol",
+    "RetryStrategy": "protocol",
+    "RetryToken": "protocol"
+  },
+  "smithy_core.pagination": {
+    "ItemPaginator": "class",
+    "Paginator": "class"
+  },
+  "smithy_core.prelude": {
+    "BIG_DECIMAL": "Schema",
+    "BIG_INTEGER": "Schema",
+    "BLOB": "Schema",
+    "BOOLEAN": "Schema",
+    "BYTE": "Schema",
+    "DOCUMENT": "Schema",
+    "DOUBLE": "Schema",
+    "FLOAT": "Schema",
+    "INTEGER": "Schema",
+    "LONG": "Schema",
+    "PRIMITIVE_BOOLEAN": "Schema",
+    "PRIMITIVE_BYTE": "Schema",
+    "PRIMITIVE_DOUBLE": "Schema",
+    "PRIMITIVE_FLOAT": "Schema",
+    "PRIMITIVE_INTEGER": "Schema",
+    "PRIMITIVE_LONG": "Schema",
+    "PRIMITIVE_SHORT": "Schema",
+    "SHORT": "Schema",
+    "STRING": "Schema",
+    "TIMESTAMP": "Schema",
+    "UNIT": "Schema"
+  },
+  "smithy_core.program": {
+    "run_program": "function"
+  },
+  "smithy_core.response": {
+    "EMPTY_ERROR_RESPONSE_METADATA": "ErrorResponseMetadata",
+    "EMPTY_RESPONSE_METADATA": "ResponseMetadata",
+    "ErrorResponseMetadata": "class",
+    "ResponseMetadata": "class"
+  },
+  "smithy_core.retries": {
+    "AdaptiveRetryStrategy": "class",
+    "ClientRateLimiter": "class",
+    "CubicCalculator": "class",
+    "ExponentialBackoffJitterType": "class",
+    "ExponentialRetryBackoffStrategy": "class",
+    "RETRY_STRATEGY": "PropertyKey",
+    "RequestRateTracker": "class",
+    "RetryStrategyOptions": "class",
+    "RetryStrategyResolver": "class",
+    "RetryStrategyType": "type_alias",
+    "SimpleRetryStrategy": "class",
+    "SimpleRetryToken": "class",
+    "StandardRetryQuota": "class",
+    "StandardRetryStrategy": "class",
+    "StandardRetryToken": "class",
+    "TokenBucket": "class"
+  },
+  "smithy_core.rfc3986": {
+    "HEXDIG_RE": "str",
+    "HOST_MATCHER": "Pattern",
+    "HOST_PATTERN": "str",
+    "HOST_RE": "str",
+    "IP_LITERAL_RE": "str",
+    "IPv4_MATCHER": "Pattern",
+    "IPv4_RE": "str",
+    "IPv6_ADDRZ_RE": "str",
+    "IPv6_ADDRZ_RFC4007_RE": "str",
+    "IPv6_MATCHER": "Pattern",
+    "IPv6_NO_RFC4007_MATCHER": "Pattern",
+    "IPv6_RE": "str",
+    "IPv_FUTURE_RE": "str",
+    "LS32_RE": "str",
+    "PCHAR": "str",
+    "PCT_ENCODED": "str",
+    "PERCENT_ENCODED": "str",
+    "REGULAR_NAME_RE": "str",
+    "REG_NAME": "str",
+    "SUB_DELIMITERS_RE": "str",
+    "UNRESERVED_HOST_MATCHER": "Pattern",
+    "UNRESERVED_RE": "str",
+    "ZONE_ID": "str",
+    "variations": "list"
+  },
+  "smithy_core.schemas": {
+    "APIOperation": "class",
+    "MemberSchema": "class",
+    "Schema": "class",
+    "SchemaExtension": "class"
+  },
+  "smithy_core.serializers": {
+    "InterceptingSerializer": "class",
+    "MapSerializer": "protocol",
+    "SerializeableShape": "protocol",
+    "SerializeableStruct": "protocol",
+    "ShapeSerializer": "protocol",
+    "SpecificShapeSerializer": "class"
+  },
+  "smithy_core.shapes": {
+    "ShapeID": "class",
+    "ShapeType": "class"
+  },
+  "smithy_core.traits": {
+    "APIKeyLocation": "class",
+    "ClientOptionalTrait": "class",
+    "ContextParamTrait": "class",
+    "DefaultTrait": "class",
+    "DynamicTrait": "class",
+    "EndpointTrait": "class",
+    "EnumValueTrait": "class",
+    "ErrorFault": "class",
+    "ErrorTrait": "class",
+    "EventHeaderTrait": "class",
+    "EventPayloadTrait": "class",
+    "HTTPAPIKeyAuthTrait": "class",
+    "HTTPBearerAuthTrait": "class",
+    "HTTPChecksumRequiredTrait": "class",
+    "HTTPErrorTrait": "class",
+    "HTTPHeaderTrait": "class",
+    "HTTPLabelTrait": "class",
+    "HTTPPayloadTrait": "class",
+    "HTTPPrefixHeadersTrait": "class",
+    "HTTPQueryParamsTrait": "class",
+    "HTTPQueryTrait": "class",
+    "HTTPResponseCodeTrait": "class",
+    "HTTPTrait": "class",
+    "HostLabelTrait": "class",
+    "IdempotencyTokenTrait": "class",
+    "InternalTrait": "class",
+    "JSONNameTrait": "class",
+    "LongPollTrait": "class",
+    "MediaTypeTrait": "class",
+    "ORIGINAL_SHAPE_ID": "ShapeID",
+    "OperationContextParamsTrait": "class",
+    "RequestCompressionTrait": "class",
+    "RequiredTrait": "class",
+    "RequiresLengthTrait": "class",
+    "RetryableTrait": "class",
+    "RpcV2CborTrait": "class",
+    "RpcV2JsonTrait": "class",
+    "SensitiveTrait": "class",
+    "SparseTrait": "class",
+    "StaticContextParamsTrait": "class",
+    "StreamingTrait": "class",
+    "TimestampFormatTrait": "class",
+    "Trait": "class",
+    "UnitTypeTrait": "class",
+    "WaitableTrait": "class",
+    "XMLAttributeTrait": "class",
+    "XMLFlattenedTrait": "class",
+    "XMLNameTrait": "class",
+    "XMLNamespaceTrait": "class"
+  },
+  "smithy_core.types": {
+    "JsonBlob": "class",
+    "JsonString": "class",
+    "PathPattern": "class",
+    "PropertyKey": "class",
+    "TimestampFormat": "class",
+    "TypedProperties": "class",
+    "UnknownEnumMixin": "class"
+  },
+  "smithy_core.utils": {
+    "RFC3339": "str",
+    "RFC3339_MICRO": "str",
+    "ensure_utc": "function",
+    "epoch_seconds_to_datetime": "function",
+    "expect_type": "function",
+    "limited_parse_float": "function",
+    "limited_serialize_float": "function",
+    "parse_uri": "function",
+    "read_streaming_blob": "function",
+    "remove_dot_segments": "function",
+    "serialize_epoch_seconds": "function",
+    "serialize_float": "function",
+    "serialize_rfc3339": "function",
+    "split_every": "function",
+    "strict_parse_bool": "function",
+    "strict_parse_float": "function"
+  },
+  "smithy_core.waiters": {
+    "wait": "function"
+  },
+  "smithy_http": {
+    "Field": "class",
+    "Fields": "class",
+    "HTTPRequest": "class",
+    "HTTPResponse": "class",
+    "quote_and_escape_field_value": "function",
+    "tuples_to_fields": "function"
+  },
+  "smithy_http.aio": {},
+  "smithy_http.aio.aiohttp": {
+    "AIOHTTPClient": "class[async]",
+    "AIOHTTPClientConfig": "class"
+  },
+  "smithy_http.aio.auth": {},
+  "smithy_http.aio.auth.apikey": {
+    "API_KEY_RESOLVER_CONFIG": "PropertyKey",
+    "AsyncAPIKeyAuthScheme": "class",
+    "AsyncAPIKeyResolverConfig": "protocol"
+  },
+  "smithy_http.aio.auth.bearer": {
+    "AsyncBearerAuthScheme": "class",
+    "AsyncTokenResolverConfig": "protocol",
+    "TOKEN_RESOLVER_CONFIG": "PropertyKey"
+  },
+  "smithy_http.aio.compression": {},
+  "smithy_http.aio.crt": {
+    "AWSCRTHTTPClient": "class[async]",
+    "AWSCRTHTTPClientConfig": "class",
+    "AsyncAWSCRTHTTPResponse": "class",
+    "ConnectionPoolDict": "type_alias",
+    "ConnectionPoolKey": "type_alias",
+    "DEFAULT_READ_BUFFER_SIZE": "int"
+  },
+  "smithy_http.aio.identity": {},
+  "smithy_http.aio.identity.apikey": {
+    "AsyncAPIKeyIdentityResolver": "class[async]"
+  },
+  "smithy_http.aio.identity.token": {
+    "AsyncStaticTokenResolver": "class[async]"
+  },
+  "smithy_http.aio.interfaces": {
+    "AsyncHTTPClient": "protocol[async]"
+  },
+  "smithy_http.aio.protocols": {
+    "AsyncHttpEventStreamMixin": "class[async]",
+    "AsyncRpcEventStreamMixin": "class[async]",
+    "AsyncRpcV2CborClientProtocol": "class[async]",
+    "AsyncRpcV2JsonClientProtocol": "class[async]"
+  },
+  "smithy_http.aio.restjson": {
+    "parse_rest_json_error_info_async": "function[async]"
+  },
+  "smithy_http.aio.testing": {
+    "AsyncMockHTTPClient": "class[async]"
+  },
+  "smithy_http.auth": {},
+  "smithy_http.auth.apikey": {
+    "APIKeyAuthScheme": "class",
+    "APIKeyResolverConfig": "protocol",
+    "APIKeySigner": "class"
+  },
+  "smithy_http.auth.bearer": {
+    "BearerAuthScheme": "class",
+    "BearerSigner": "class",
+    "TokenResolverConfig": "protocol"
+  },
+  "smithy_http.bindings": {
+    "Binding": "class",
+    "RequestBindingMatcher": "class",
+    "ResponseBindingMatcher": "class"
+  },
+  "smithy_http.compression": {
+    "RequestCompression": "class"
+  },
+  "smithy_http.deserializers": {
+    "HTTPHeaderDeserializer": "class",
+    "HTTPHeaderListDeserializer": "class",
+    "HTTPHeaderMapDeserializer": "class",
+    "HTTPResponseCodeDeserializer": "class",
+    "HTTPResponseDeserializer": "class",
+    "RawPayloadDeserializer": "class"
+  },
+  "smithy_http.endpoints": {
+    "HEADERS": "PropertyKey",
+    "HTTPEndpoint": "class"
+  },
+  "smithy_http.exceptions": {
+    "SmithyHTTPError": "exception"
+  },
+  "smithy_http.identity": {
+    "APIKeyIdentity": "class",
+    "APIKeyIdentityProperties": "class",
+    "TokenIdentity": "class",
+    "TokenIdentityProperties": "class"
+  },
+  "smithy_http.identity.apikey": {
+    "APIKeyIdentityResolver": "class"
+  },
+  "smithy_http.identity.token": {
+    "StaticTokenResolver": "class"
+  },
+  "smithy_http.interceptors": {},
+  "smithy_http.interceptors.user_agent": {
+    "USER_AGENT": "PropertyKey",
+    "UserAgentInterceptor": "class"
+  },
+  "smithy_http.interfaces": {
+    "Field": "protocol",
+    "FieldPosition": "type_alias",
+    "Fields": "protocol",
+    "HTTPClient": "protocol",
+    "HTTPClientConfiguration": "class",
+    "HTTPErrorIdentifier": "class",
+    "HTTPRequest": "protocol",
+    "HTTPRequestConfiguration": "class",
+    "HTTPResponse": "protocol",
+    "QueryParamsList": "type_alias"
+  },
+  "smithy_http.plugins": {
+    "user_agent_plugin": "function"
+  },
+  "smithy_http.protocols": {
+    "HttpBindingClientProtocol": "class",
+    "HttpClientProtocol": "class",
+    "RpcClientProtocol": "class",
+    "RpcV2CborClientProtocol": "class",
+    "RpcV2JsonClientProtocol": "class"
+  },
+  "smithy_http.restjson": {
+    "RestJsonErrorInfo": "class",
+    "parse_rest_json_error_info": "function"
+  },
+  "smithy_http.schema_extensions": {
+    "HTTPBindingSchemaMetadata": "class",
+    "HTTPMemberBindingMetadata": "class",
+    "HTTPOperationSchemaMetadata": "class",
+    "HTTPPayloadMetadata": "class",
+    "HTTPRequestBindingMetadata": "class",
+    "HTTPResponseBindingMetadata": "class",
+    "HTTP_BINDING_SCHEMA_EXTENSION": "SchemaExtension",
+    "HTTP_OPERATION_SCHEMA_EXTENSION": "SchemaExtension"
+  },
+  "smithy_http.serializers": {
+    "CapturingSerializer": "class",
+    "HTTPBindingSerializer": "class",
+    "HTTPHeaderMapSerializer": "class",
+    "HTTPHeaderSerializer": "class",
+    "HTTPPathSerializer": "class",
+    "HTTPQueryMapSerializer": "class",
+    "HTTPQueryMapValueSerializer": "class",
+    "HTTPQuerySerializer": "class",
+    "HTTPRequestBindingSerializer": "class",
+    "HTTPRequestSerializer": "class",
+    "HTTPResponseBindingSerializer": "class",
+    "HTTPResponseCodeSerializer": "class",
+    "HTTPResponseSerializer": "class",
+    "RawPayloadSerializer": "class"
+  },
+  "smithy_http.testing": {},
+  "smithy_http.testing.mockhttp": {
+    "MockHTTPClient": "class",
+    "MockHTTPClientBase": "class",
+    "MockHTTPClientError": "exception"
+  },
+  "smithy_http.testing.utils": {
+    "create_test_request": "function"
+  },
+  "smithy_http.urllib3": {
+    "Urllib3HTTPClient": "class",
+    "Urllib3HTTPClientConfig": "class"
+  },
+  "smithy_http.user_agent": {
+    "RawStringUserAgentComponent": "class",
+    "UserAgent": "class",
+    "UserAgentComponent": "class",
+    "sanitize_user_agent_string_component": "function"
+  },
+  "smithy_http.utils": {
+    "join_query_params": "function",
+    "split_header": "function"
+  },
+  "smithy_json": {
+    "JSONCodec": "class"
+  },
+  "smithy_json.settings": {
+    "JSONSettings": "class"
+  },
+  "smithy_python": {},
+  "smithy_python.aws": {
+    "AWS_INTEGRATIONS": "tuple"
+  },
+  "smithy_python.cli": {
+    "main": "function"
+  },
+  "smithy_python.clients": {
+    "ClientGenerator": "class",
+    "ClientPlan": "class",
+    "OperationPlan": "class",
+    "normalize_client_model": "function"
+  },
+  "smithy_python.dependencies": {
+    "Dependency": "class",
+    "DependencySet": "class",
+    "HATCHLING": "Dependency",
+    "PYTEST": "Dependency",
+    "PYTEST_ASYNCIO": "Dependency",
+    "SMITHY_CORE": "Dependency",
+    "SMITHY_HTTP": "Dependency",
+    "SMITHY_TEST": "Dependency"
+  },
+  "smithy_python.environment": {
+    "PluginEnvironment": "class"
+  },
+  "smithy_python.exceptions": {
+    "CodegenError": "exception",
+    "InvalidInvocationError": "exception",
+    "InvalidShapeIdError": "exception",
+    "ModelError": "exception",
+    "SelectorSyntaxError": "exception",
+    "ShapeNotFoundError": "exception",
+    "SmithyPythonError": "exception"
+  },
+  "smithy_python.files": {
+    "FileManifest": "class"
+  },
+  "smithy_python.generation": {
+    "ArtifactGenerator": "protocol",
+    "ArtifactSettings": "class",
+    "ClientSettings": "class",
+    "GenerationContext": "class",
+    "GenerationPlan": "class",
+    "ModelArtifactSettings": "class",
+    "ModelPlan": "class",
+    "OperationModel": "class",
+    "TypesSettings": "class"
+  },
+  "smithy_python.integrations": {
+    "ClientIntegration": "class",
+    "ClientMode": "class",
+    "ClientNames": "class",
+    "ConfigPlan": "class"
+  },
+  "smithy_python.model": {},
+  "smithy_python.models": {
+    "ModelGenerator": "class"
+  },
+  "smithy_python.protocols": {
+    "DEFAULT_PROTOCOLS": "mappingproxy",
+    "ProtocolContribution": "class",
+    "RPCV2_CBOR": "ProtocolContribution",
+    "RPCV2_JSON": "ProtocolContribution",
+    "select_protocol": "function"
+  },
+  "smithy_python.schemas": {
+    "SchemaGenerator": "class",
+    "SchemaPlan": "class"
+  },
+  "smithy_python.selection": {
+    "Selection": "class",
+    "contained_operations": "function",
+    "resolve_service": "function",
+    "select_shapes": "function",
+    "select_type_shapes": "function"
+  },
+  "smithy_python.symbols": {
+    "ClientSymbolProvider": "class",
+    "SymbolProvider": "class",
+    "TypeReference": "class"
+  },
+  "smithy_python.types": {
+    "TypesGenerator": "class"
+  },
+  "smithy_python.writer": {
+    "PythonWriter": "class"
+  },
+  "smithy_test": {},
+  "smithy_test.aio": {},
+  "smithy_test.aio.http_mock": {
+    "AsyncHTTPMockController": "class[async]",
+    "mock_async": "function[async]"
+  },
+  "smithy_test.aio.http_record": {
+    "AsyncHTTPRecorder": "class[async]",
+    "instrument_async": "function[async]"
+  },
+  "smithy_test.http_mock": {
+    "HTTPMockController": "class",
+    "HTTPMockError": "exception",
+    "HTTPMockExpectation": "class",
+    "HTTPMockMismatchError": "exception",
+    "mock": "function"
+  },
+  "smithy_test.http_record": {
+    "HTTPRecorder": "class",
+    "instrument": "function"
+  },
+  "smithy_xml": {
+    "XMLCodec": "class"
+  },
+  "smithy_xml.settings": {
+    "XMLSettings": "class"
+  }
+}

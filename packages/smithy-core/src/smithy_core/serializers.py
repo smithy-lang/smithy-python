@@ -10,9 +10,19 @@ from typing import TYPE_CHECKING, Never, Protocol, runtime_checkable
 from .exceptions import SmithyError, UnsupportedStreamError
 
 if TYPE_CHECKING:
-    from .aio.interfaces import StreamingBlob as _Stream
     from .documents import Document
+    from .interfaces import AnyStreamingBlob as _Stream
     from .schemas import Schema
+
+
+__all__ = [
+    "InterceptingSerializer",
+    "MapSerializer",
+    "SerializeableShape",
+    "SerializeableStruct",
+    "ShapeSerializer",
+    "SpecificShapeSerializer",
+]
 
 
 @runtime_checkable
@@ -217,6 +227,7 @@ class ShapeSerializer(Protocol):
         """
         if isinstance(value, bytes | bytearray):
             self.write_blob(schema, bytes(value))
+            return
         raise UnsupportedStreamError()
 
     def flush(self) -> None:
@@ -231,7 +242,7 @@ class MapSerializer(Protocol):
     any data needed between entries.
     """
 
-    def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]):
+    def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]) -> None:
         """Write a map entry.
 
         :param key: The entry's key.
@@ -248,10 +259,14 @@ class InterceptingSerializer(ShapeSerializer, metaclass=ABCMeta):
     """
 
     @abstractmethod
-    def before(self, schema: "Schema") -> ShapeSerializer: ...
+    def before(self, schema: "Schema") -> ShapeSerializer:
+        """Write any data needed before the value of ``schema`` and return its serializer."""
+        ...
 
     @abstractmethod
-    def after(self, schema: "Schema") -> None: ...
+    def after(self, schema: "Schema") -> None:
+        """Write any data needed after the value of ``schema``."""
+        ...
 
     @contextmanager
     def begin_struct(self, schema: "Schema") -> Iterator[ShapeSerializer]:
@@ -354,13 +369,6 @@ class SpecificShapeSerializer(ShapeSerializer):
     """Expects to serialize a specific kind of shape, failing if other shapes are
     serialized."""
 
-    def _invalid_state(
-        self, schema: "Schema | None" = None, message: str | None = None
-    ) -> Never:
-        if message is None:
-            message = f"Unexpected schema type: {schema}"
-        raise SmithyError(message)
-
     def begin_struct(
         self, schema: "Schema"
     ) -> AbstractContextManager["ShapeSerializer"]:
@@ -420,6 +428,13 @@ class SpecificShapeSerializer(ShapeSerializer):
 
     def write_data_stream(self, schema: "Schema", value: "_Stream") -> None:
         self._invalid_state(schema)
+
+    def _invalid_state(
+        self, schema: "Schema | None" = None, message: str | None = None
+    ) -> Never:
+        if message is None:
+            message = f"Unexpected schema type: {schema}"
+        raise SmithyError(message)
 
 
 @runtime_checkable

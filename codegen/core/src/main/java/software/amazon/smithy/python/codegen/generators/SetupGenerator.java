@@ -41,8 +41,38 @@ public final class SetupGenerator {
             GenerationContext context
     ) {
         var dependencies = gatherDependencies(context.writerDelegator().getDependencies().stream());
-        writePyproject(settings, context.writerDelegator(), dependencies);
-        writeReadme(settings, context);
+        var description = resolveDescription(settings, context);
+        writePyproject(settings, description, context.writerDelegator(), dependencies);
+        writeReadme(settings, description, context);
+        writeTypeMarker(settings, context);
+    }
+
+    /**
+     * Write the PEP 561 marker that tells type checkers an installed package carries
+     * its own types. Without it they ignore the client's inline annotations and its
+     * {@code models.pyi}, and report the package as untyped.
+     *
+     * <p>The build backend packages every file in the module directory, so the marker
+     * needs no entry in pyproject.toml. It is an empty file, not Python source, so it
+     * is written directly rather than through a writer that would add a header.
+     */
+    private static void writeTypeMarker(PythonSettings settings, GenerationContext context) {
+        context.fileManifest().writeFile("src/" + settings.moduleName() + "/py.typed", "");
+    }
+
+    /**
+     * Use the configured description if set, otherwise describe the client or types
+     * package by the service's {@code smithy.api#title} trait or else the service shape's name.
+     */
+    private static String resolveDescription(PythonSettings settings, GenerationContext context) {
+        if (!StringUtils.isBlank(settings.moduleDescription())) {
+            return settings.moduleDescription();
+        }
+        var service = context.model().expectShape(settings.service());
+        var artifact = settings.artifactType() == PythonSettings.ArtifactType.TYPES ? "types" : "client";
+        return "Python " + artifact + " for " + service.getTrait(TitleTrait.class)
+                .map(StringTrait::getValue)
+                .orElse(service.getId().getName());
     }
 
     /**
@@ -106,6 +136,7 @@ public final class SetupGenerator {
      */
     private static void writePyproject(
             PythonSettings settings,
+            String description,
             WriterDelegator<PythonWriter> writers,
             Map<String, Map<String, SymbolDependency>> dependencies
     ) {
@@ -139,7 +170,7 @@ public final class SetupGenerator {
                         "Programming Language :: Python :: 3.14",
                         "Programming Language :: Python :: 3.15"
                     ]
-                    """, settings.moduleName(), settings.moduleVersion(), settings.moduleDescription());
+                    """, settings.moduleName(), settings.moduleVersion(), description);
 
             Optional.ofNullable(dependencies.get(PythonDependency.Type.DEPENDENCY.getType())).ifPresent(deps -> {
                 writer.openBlock("dependencies = [", "]\n", () -> writeDependencyList(writer, deps.values()));
@@ -172,6 +203,9 @@ public final class SetupGenerator {
                     reportUnnecessaryComparison = false
                     reportUnusedClass = false
                     enableExperimentalFeatures = true
+                    # models.py is the dynamic runtime; models.pyi carries the typed
+                    # surface for consumers, so don't type-check the implementation body.
+                    exclude = ["**/models.py"]
 
                     [tool.ruff]
                     target-version = "py312"
@@ -280,6 +314,7 @@ public final class SetupGenerator {
 
     private static void writeReadme(
             PythonSettings settings,
+            String description,
             GenerationContext context
     ) {
         var service = context.model().expectShape(settings.service());
@@ -289,17 +324,13 @@ public final class SetupGenerator {
                 .map(StringTrait::getValue)
                 .orElse(StringUtils.capitalize(settings.moduleName()));
 
-        var description = StringUtils.isBlank(settings.moduleDescription())
-                ? "Generated service client for " + title
-                : StringUtils.wrap(settings.moduleDescription(), 80);
-
         context.writerDelegator().useFileWriter("README.md", writer -> {
             writer.pushState(new ReadmeSection());
             writer.write("""
                     ## $L Client
 
                     $L
-                    """, title, description);
+                    """, title, StringUtils.wrap(description, 80));
 
             service.getTrait(DocumentationTrait.class).map(StringTrait::getValue).ifPresent(documentation -> {
                 writer.write("""

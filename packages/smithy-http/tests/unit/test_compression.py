@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import pytest
 from smithy_core.aio.types import AsyncBytesReader
-from smithy_core.aio.utils import close
+from smithy_core.aio.utils import close_async
 from smithy_core.schemas import APIOperation, Schema
 from smithy_core.shapes import ShapeID, ShapeType
 from smithy_core.traits import (
@@ -20,6 +20,9 @@ from smithy_core.traits import (
 )
 from smithy_core.types import TypedProperties
 from smithy_http import Field, Fields
+from smithy_http.aio.compression import (
+    _gzip_stream,  # pyright: ignore[reportPrivateUsage]
+)
 from smithy_http.compression import RequestCompression
 
 
@@ -54,7 +57,9 @@ def make_policy(
         }
     )
     return RequestCompression.from_operation(
-        cast(APIOperation[Any, Any], operation), context
+        cast(APIOperation[Any, Any], operation),
+        context,
+        compress_async_stream=_gzip_stream,
     )
 
 
@@ -134,7 +139,7 @@ async def test_streaming_gzip_is_lazy_and_lossless() -> None:
 async def test_closing_compressed_stream_closes_underlying_source() -> None:
     source = BytesIO(b"hello")
     result = make_policy().compress(source, Fields(), streaming=True)
-    await close(result)
+    await close_async(result)
     assert source.closed
 
 
@@ -155,7 +160,7 @@ async def test_closing_partially_read_compressed_async_generator_closes_source()
     result = AsyncBytesReader(make_policy().compress(stream, Fields(), streaming=True))
     assert await result.read(1)
     assert not closed
-    await close(result)
+    await close_async(result)
     assert closed
     with pytest.raises(StopAsyncIteration):
         await anext(stream)
@@ -178,3 +183,13 @@ async def test_incompatible_streams_are_skipped(kind: str) -> None:
         == body
     )
     assert "Content-Encoding" not in fields
+
+
+@pytest.mark.parametrize("encoding", [None, "gzip"])
+def test_compress_never_returns_raw_bytes(encoding: str | None) -> None:
+    # Signers and transports iterate request bodies, so bytes must become a stream.
+    body = RequestCompression(encoding=encoding, minimum_size=1024).compress(
+        b"small", Fields()
+    )
+    assert isinstance(body, BytesIO)
+    assert body.read() == b"small"

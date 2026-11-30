@@ -5,8 +5,14 @@ import logging
 from smithy_core.documents import Document
 from smithy_core.response import ResponseMetadata
 from smithy_core.shapes import ShapeID, ShapeType
-from smithy_http.aio.interfaces import HTTPResponse
-from smithy_http.interfaces import Field
+from smithy_http.interfaces import Field, HTTPResponse
+
+__all__ = [
+    "parse_document_discriminator",
+    "parse_error_code",
+    "parse_response_metadata",
+    "parse_retry_after",
+]
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,15 +52,6 @@ def parse_retry_after(response: HTTPResponse) -> float | None:
         return None
 
 
-def _first_value(field: Field) -> str | None:
-    """The field's first value, or None if it has none or the first is empty.
-
-    Identifiers are single opaque tokens, so a repeated header is read as its
-    first value rather than joined the way ``as_string`` would.
-    """
-    return field.values[0] or None if field.values else None
-
-
 def parse_response_metadata(response: HTTPResponse) -> ResponseMetadata:
     """Extract AWS response metadata from an HTTP response.
 
@@ -86,6 +83,7 @@ def parse_response_metadata(response: HTTPResponse) -> ResponseMetadata:
 def parse_document_discriminator(
     document: Document, default_namespace: str | None
 ) -> ShapeID | None:
+    """Return the shape ID named by a map document's ``__type`` or ``code`` member."""
     if document.shape_type is ShapeType.MAP:
         map_document = document.as_map()
         code = map_document.get("__type")
@@ -98,6 +96,7 @@ def parse_document_discriminator(
 
 
 def parse_error_code(code: str, default_namespace: str | None) -> ShapeID | None:
+    """Parse an AWS error code into a shape ID, qualified by ``default_namespace`` if needed."""
     if not code:
         return None
 
@@ -109,3 +108,12 @@ def parse_error_code(code: str, default_namespace: str | None) -> ShapeID | None
         return None
 
     return ShapeID.from_parts(name=code, namespace=default_namespace)
+
+
+def _first_value(field: Field) -> str | None:
+    """The field's first value, or None if it has none or the first is empty.
+
+    Identifiers are single opaque tokens, so a repeated header is read as its
+    first value rather than joined the way ``as_string`` would.
+    """
+    return field.values[0] or None if field.values else None

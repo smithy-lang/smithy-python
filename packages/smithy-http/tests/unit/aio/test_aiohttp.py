@@ -12,11 +12,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from smithy_core import URI
 from smithy_core.aio.types import AsyncBytesReader
-from smithy_http import Field, Fields
-from smithy_http.aio import HTTPRequest
+from smithy_core.aio.utils import read_streaming_blob_async
+from smithy_core.interfaces import is_bytes_reader
+from smithy_http import Field, Fields, HTTPRequest
 from smithy_http.aio.aiohttp import AIOHTTPClient, _AIOHTTPStreamingBody
+from smithy_http.aio.compression import _gzip_stream
 from smithy_http.compression import RequestCompression
 from smithy_http.exceptions import SmithyHTTPError
+
+from .._local_server import LocalHTTPServer, Reply
 
 
 def _create_client() -> tuple[AIOHTTPClient, MagicMock]:
@@ -88,6 +92,47 @@ async def test_send_preserves_explicitly_framed_empty_body() -> None:
 
     await client.send(request)
 
+    data = session.request.call_args.kwargs["data"]
+    assert data is not None
+    assert [chunk async for chunk in data] == []
+
+
+async def test_send_reads_bodies_in_large_chunks() -> None:
+    # AsyncBytesReader iterates in 1 KiB chunks by default, which made uploads
+    # about 25x slower than larger chunks.
+    client, session = _create_client()
+    size = 300 * 1024
+    request = HTTPRequest(
+        method="PUT",
+        destination=URI(scheme="https", host="example.com", path="/"),
+        body=BytesIO(b"x" * size),
+        fields=Fields([Field(name="content-length", values=[str(size)])]),
+    )
+
+    await client.send(request)
+
+    chunks = [chunk async for chunk in session.request.call_args.kwargs["data"]]
+    assert [len(chunk) for chunk in chunks] == [128 * 1024, 128 * 1024, 44 * 1024]
+
+
+async def test_send_passes_async_iterables_through() -> None:
+    # Re-chunking would hold back each item until a full chunk had arrived.
+    client, session = _create_client()
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b"a" * 10
+        yield b"b" * 10
+
+    body = chunks()
+    request = HTTPRequest(
+        method="PUT",
+        destination=URI(scheme="https", host="example.com", path="/"),
+        body=body,
+        fields=Fields([Field(name="content-length", values=["20"])]),
+    )
+
+    await client.send(request)
+
     assert session.request.call_args.kwargs["data"] is body
 
 
@@ -108,10 +153,12 @@ async def test_send_prepares_compressed_seekable_body_with_bounded_reads(
     )
     source = CountingSource(payload)
     fields = Fields()
-    body = RequestCompression(encoding="gzip", minimum_size=0).compress(
-        source, fields, streaming=True
-    )
-    assert isinstance(body, AsyncBytesReader)
+    compressed = RequestCompression(
+        encoding="gzip", minimum_size=0, compress_async_stream=_gzip_stream
+    ).compress(source, fields, streaming=True)
+    # A sync source stays sync; the async transport wraps it the same way.
+    assert is_bytes_reader(compressed)
+    body = AsyncBytesReader(compressed)
     await body.seek(position)
     source.bytes_read = 0
     client, session = _create_client()
@@ -125,7 +172,7 @@ async def test_send_prepares_compressed_seekable_body_with_bounded_reads(
     await client.send(request)
 
     assert source.bytes_read <= 128 * 1024
-    assert session.request.call_args.kwargs["data"] is body
+    assert session.request.call_args.kwargs["data"] is not None
     assert body.tell() == position
     await body.seek(0)
     assert gzip.decompress(await body.read()) == payload
@@ -186,10 +233,11 @@ async def test_send_rewinds_gzip_source_after_probe_consumes_then_fails(
     source = FailOnceSource(b"prefix" + payload)
     source.seek(6)
     fields = Fields()
-    body = RequestCompression(encoding="gzip", minimum_size=0).compress(
-        source, fields, streaming=True
+    body = AsyncBytesReader(
+        RequestCompression(
+            encoding="gzip", minimum_size=0, compress_async_stream=_gzip_stream
+        ).compress(source, fields, streaming=True)
     )
-    assert isinstance(body, AsyncBytesReader)
     client, session = _create_client()
     request = HTTPRequest(
         method="POST",
@@ -237,9 +285,9 @@ async def test_send_preserves_seekable_async_iterable_payload(compressed: bool) 
     source = SeekableChunks(payload)
     fields = Fields()
     body = (
-        RequestCompression(encoding="gzip", minimum_size=0).compress(
-            source, fields, streaming=True
-        )
+        RequestCompression(
+            encoding="gzip", minimum_size=0, compress_async_stream=_gzip_stream
+        ).compress(source, fields, streaming=True)
         if compressed
         else AsyncBytesReader(source)
     )
@@ -252,7 +300,7 @@ async def test_send_preserves_seekable_async_iterable_payload(compressed: bool) 
         fields=fields,
     )
     await client.send(request)
-    assert session.request.call_args.kwargs["data"] is body
+    assert session.request.call_args.kwargs["data"] is not None
     wire = await body.read()
     actual = gzip.decompress(wire) if compressed else wire
     assert actual == payload
@@ -269,6 +317,45 @@ async def test_send_disables_redirects() -> None:
     await client.send(_create_request())
 
     assert session.request.call_args.kwargs["allow_redirects"] is False
+
+
+async def test_trailer_fields_are_not_sent_as_headers() -> None:
+    client, session = _create_client()
+    request = _create_request()
+    request.fields.set_field(Field(name="x-amz-meta-a", values=["1"]))
+    request.fields.set_field(
+        Field(name="x-amz-checksum-crc32", values=["AAAAAA=="], kind="trailer")
+    )
+
+    await client.send(request)
+
+    assert session.request.call_args.kwargs["headers"] == [("x-amz-meta-a", "1")]
+
+
+async def test_chunked_transfer_encoding_is_requested_with_the_flag() -> None:
+    # aiohttp raises ValueError if the header is passed along with chunked=True,
+    # and only chunks a body when asked with the flag.
+    client, session = _create_client()
+    request = _create_request()
+    request.method = "PUT"
+    request.fields.set_field(Field(name="Transfer-Encoding", values=["chunked"]))
+    request.fields.set_field(Field(name="x-amz-meta-a", values=["1"]))
+
+    await client.send(request)
+
+    kwargs = session.request.call_args.kwargs
+    assert kwargs["chunked"] is True
+    assert kwargs["headers"] == [("x-amz-meta-a", "1")]
+
+
+async def test_requests_without_chunked_transfer_encoding_leave_framing_to_aiohttp() -> (
+    None
+):
+    client, session = _create_client()
+
+    await client.send(_create_request())
+
+    assert session.request.call_args.kwargs["chunked"] is None
 
 
 async def test_send_skips_automatic_content_type() -> None:
@@ -341,7 +428,7 @@ async def test_non_streaming_response_body_can_be_consumed() -> None:
 
     response = await client.send(_create_request())
 
-    assert await response.consume_body_async() == b'{"message":"hello"}'
+    assert await read_streaming_blob_async(response.body) == b'{"message":"hello"}'
     aiohttp_response.content.iter_any.assert_called_once_with()
 
 
@@ -410,3 +497,24 @@ async def test_prepare_body_does_not_consume_nonseekable_body() -> None:
 
 def test_does_not_support_duplex_streaming() -> None:
     assert AIOHTTPClient.SUPPORTS_DUPLEX_STREAMING is False
+
+
+async def test_closing_a_read_body_keeps_its_connection() -> None:
+    # The client closes the bodies of failed attempts, which it has usually read
+    # already, so that close must leave the connection reusable.
+    with LocalHTTPServer() as server:
+        server.replies = [Reply(status=503, body=b"busy"), Reply(body=b"ok")]
+        request = HTTPRequest(
+            destination=URI(scheme="http", host="127.0.0.1", port=server.port),
+            method="GET",
+            fields=Fields(),
+        )
+        async with AIOHTTPClient() as client:
+            failed = await client.send(request)
+            assert await read_streaming_blob_async(failed.body) == b"busy"
+            await cast(Any, failed.body).close()
+
+            succeeded = await client.send(request)
+            assert await read_streaming_blob_async(succeeded.body) == b"ok"
+
+        assert server.ports[0] == server.ports[1]

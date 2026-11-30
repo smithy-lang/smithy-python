@@ -1,0 +1,13 @@
+{
+  "files": {
+    "README.md": "377281dbc896249f6395f7d63d1c0f4a3f8ed12dbe286778f00717980613ed4b",
+    "pyproject.toml": "79fabc6612ef976108a5b3950e297429a576c90f9563d1d75528a5bdd92533ff",
+    "src/restxmlwithnamespace/__init__.py": "619a033058229139a02f912a44a6b8997fb35c5af6736d09edd49927876a49dd",
+    "src/restxmlwithnamespace/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/restxmlwithnamespace/_private/schemas.py": "bf8c282cb66ded22baad30d30ca84e9750c3135022ef1a0854cf4e95dc58c2bf",
+    "src/restxmlwithnamespace/models.py": "145e12580c29a5aa74560da64e03c0b087b7cfaabdd0e2deece15a3dc077fe8e",
+    "src/restxmlwithnamespace/models.pyi": "1955d2b33f1071340e3f33ba66798a92852a254a1255107b43ec5f8ad40a979d",
+    "src/restxmlwithnamespace/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "version": 1
+}

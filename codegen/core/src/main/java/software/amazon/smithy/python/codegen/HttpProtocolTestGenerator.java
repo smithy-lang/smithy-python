@@ -25,27 +25,17 @@ import software.amazon.smithy.model.knowledge.HttpBinding.Location;
 import software.amazon.smithy.model.knowledge.HttpBindingIndex;
 import software.amazon.smithy.model.knowledge.OperationIndex;
 import software.amazon.smithy.model.knowledge.TopDownIndex;
-import software.amazon.smithy.model.node.ArrayNode;
-import software.amazon.smithy.model.node.BooleanNode;
 import software.amazon.smithy.model.node.Node;
-import software.amazon.smithy.model.node.NodeVisitor;
-import software.amazon.smithy.model.node.NullNode;
-import software.amazon.smithy.model.node.NumberNode;
-import software.amazon.smithy.model.node.ObjectNode;
-import software.amazon.smithy.model.node.StringNode;
-import software.amazon.smithy.model.shapes.CollectionShape;
-import software.amazon.smithy.model.shapes.DocumentShape;
 import software.amazon.smithy.model.shapes.ListShape;
-import software.amazon.smithy.model.shapes.MapShape;
 import software.amazon.smithy.model.shapes.MemberShape;
 import software.amazon.smithy.model.shapes.OperationShape;
 import software.amazon.smithy.model.shapes.ServiceShape;
 import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.shapes.ShapeId;
 import software.amazon.smithy.model.shapes.StructureShape;
-import software.amazon.smithy.model.shapes.UnionShape;
-import software.amazon.smithy.model.traits.HttpPayloadTrait;
-import software.amazon.smithy.model.traits.OutputTrait;
+import software.amazon.smithy.model.traits.DefaultTrait;
+import software.amazon.smithy.model.traits.IdempotencyTokenTrait;
+import software.amazon.smithy.model.traits.RequiredTrait;
 import software.amazon.smithy.model.traits.StreamingTrait;
 import software.amazon.smithy.model.traits.TimestampFormatTrait.Format;
 import software.amazon.smithy.protocoltests.traits.AppliesTo;
@@ -82,6 +72,10 @@ public final class HttpProtocolTestGenerator implements Runnable {
     private static final Symbol TEST_HTTP_SERVICE_ERR_SYMBOL = Symbol.builder()
             .name("TestHttpServiceError")
             .build();
+    /** The idempotency token value protocol tests expect when the caller leaves the member unset. */
+    private static final String TEST_IDEMPOTENCY_TOKEN = "00000000-0000-4000-8000-000000000000";
+    /** The runtime function that generates auto-filled idempotency tokens. */
+    private static final String IDEMPOTENCY_TOKEN_GENERATOR = "smithy_core._pipeline._default_idempotency_token";
 
     private final PythonSettings settings;
     private final Model model;
@@ -172,6 +166,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
                 testCase,
                 String.format("%s_request_%s", testCase.getId(), operation.getId().getName()),
                 testFilter.test(operation, testCase),
+                () -> writeIdempotencyTokenPatch(operation),
                 () -> {
                     var hostSplit = testCase.getHost().orElse("example.com").split("/", 2);
                     var host = hostSplit[0];
@@ -200,10 +195,8 @@ public final class HttpProtocolTestGenerator implements Runnable {
                                 (Runnable) this::writeSigV4TestConfig);
                     }));
 
-                    // Generate the input using the expected shape and params
+                    // The test case's params are the keyword arguments of the call.
                     var inputShape = model.expectShape(operation.getInputShape(), StructureShape.class);
-                    writer.write("input_ = $C\n",
-                            (Runnable) () -> testCase.getParams().accept(new ValueNodeVisitor(inputShape)));
 
                     // Execute the command, and catch the expected exception
                     writer.addImport(SmithyPythonDependency.PYTEST.packageName(), "fail");
@@ -211,7 +204,9 @@ public final class HttpProtocolTestGenerator implements Runnable {
                     writer.addStdlibImport("urllib.parse", "parse_qsl");
                     writer.write("""
                             try:
-                                await client.$1T(input_)
+                                await client.$1T(
+                                    ${13C|}
+                                )
                                 fail("Expected '$2T' exception to be thrown!")
                             except $2T as err:
                                 actual = err.request
@@ -274,7 +269,9 @@ public final class HttpProtocolTestGenerator implements Runnable {
                             (Runnable) () -> writeExpectedHeaders(testCase, operation),
                             toLowerCase(testCase.getForbidHeaders()),
                             toLowerCase(testCase.getRequireHeaders()),
-                            writer.consumer(w -> writeRequestBodyComparison(testCase, w)));
+                            writer.consumer(w -> writeRequestBodyComparison(testCase, w)),
+                            (Runnable) () -> new ValueNodeVisitor(context, writer, inputShape)
+                                    .writeKeywordArguments(testCase.getParams()));
                 });
     }
 
@@ -504,17 +501,18 @@ public final class HttpProtocolTestGenerator implements Runnable {
                                 (Runnable) () -> writeTestBody(testCase, writer),
                                 (Runnable) this::writeSigV4TestConfig);
                     }));
-                    // Create an empty input object to pass
+                    // The input is irrelevant to the canned response, so pass only what
+                    // the client requires.
                     var inputShape = model.expectShape(operation.getInputShape(), StructureShape.class);
                     var outputShape = model.expectShape(operation.getOutputShape(), StructureShape.class);
-                    writer.write("input_ = $C\n",
-                            (Runnable) () -> (ObjectNode.builder().build()).accept(new ValueNodeVisitor(inputShape)));
 
                     // Execute the command, fail if unexpected exception
                     writer.addImport(SmithyPythonDependency.PYTEST.packageName(), "fail", "fail");
                     writer.write("""
                             try:
-                                actual = await client.$T(input_)
+                                actual = await client.$T(
+                                    ${C|}
+                                )
                             except Exception as err:
                                 fail(f"Expected a valid response, but received: {type(err).__name__}: {err}")
                             else:
@@ -525,7 +523,9 @@ public final class HttpProtocolTestGenerator implements Runnable {
                             context.symbolProvider()
                                     .toSymbol(operation)
                                     .expectProperty(SymbolProperties.OPERATION_METHOD),
-                            (Runnable) () -> testCase.getParams().accept(new ValueNodeVisitor(outputShape)),
+                            (Runnable) () -> writeRequiredArguments(inputShape),
+                            (Runnable) () -> testCase.getParams()
+                                    .accept(new ValueNodeVisitor(context, writer, outputShape)),
                             (Runnable) () -> assertResponseEqual(testCase, operation));
                 });
     }
@@ -560,16 +560,17 @@ public final class HttpProtocolTestGenerator implements Runnable {
                                 (Runnable) () -> writeTestBody(testCase, writer),
                                 (Runnable) this::writeSigV4TestConfig);
                     }));
-                    // Create an empty input object to pass
+                    // The input is irrelevant to the canned response, so pass only what
+                    // the client requires.
                     var inputShape = model.expectShape(operation.getInputShape(), StructureShape.class);
-                    writer.write("input_ = $C\n",
-                            (Runnable) () -> (Node.objectNode()).accept(new ValueNodeVisitor(inputShape)));
                     // Execute the command, fail if unexpected exception
                     writer.addImport(SmithyPythonDependency.PYTEST.packageName(), "fail", "fail");
                     writer.write(
                             """
                                     try:
-                                        await client.$1T(input_)
+                                        await client.$1T(
+                                            ${3C|}
+                                        )
                                         fail("Expected '$2L' exception to be thrown!")
                                     except Exception as err:
                                         if type(err).__name__ != $2S:
@@ -578,9 +579,53 @@ public final class HttpProtocolTestGenerator implements Runnable {
                             context.symbolProvider()
                                     .toSymbol(operation)
                                     .expectProperty(SymbolProperties.OPERATION_METHOD),
-                            error.getId().getName());
+                            error.getId().getName(),
+                            (Runnable) () -> writeRequiredArguments(inputShape));
                     // TODO: Correctly assert the status code and other values
                 });
+    }
+
+    // Writes a placeholder keyword argument for every input member the client
+    // requires, so a call can be made when the test does not care about the input.
+    private void writeRequiredArguments(StructureShape inputShape) {
+        var inputParams = new InputParams(context);
+        var arguments = Node.objectNodeBuilder();
+        for (MemberShape member : inputShape.members()) {
+            if (inputParams.isParameter(member) && inputParams.mustBeSet(member)) {
+                arguments.withMember(member.getMemberName(), placeholder(model.expectShape(member.getTarget())));
+            }
+        }
+        new ValueNodeVisitor(context, writer, inputShape).writeKeywordArguments(arguments.build());
+    }
+
+    // The smallest value of a shape that the generated models accept.
+    private Node placeholder(Shape shape) {
+        return switch (shape.getType()) {
+            case BOOLEAN -> Node.from(false);
+            case BYTE, SHORT, INTEGER, LONG, FLOAT, DOUBLE, BIG_INTEGER, BIG_DECIMAL, TIMESTAMP -> Node.from(0);
+            case INT_ENUM -> Node.from(shape.asIntEnumShape().get().getEnumValues().values().iterator().next());
+            case ENUM -> Node.from(shape.asEnumShape().get().getEnumValues().values().iterator().next());
+            case LIST -> Node.arrayNode();
+            case MAP -> Node.objectNode();
+            case STRUCTURE -> {
+                var members = Node.objectNodeBuilder();
+                for (MemberShape member : shape.members()) {
+                    if (member.hasTrait(RequiredTrait.class)
+                            && member.getMemberTrait(model, DefaultTrait.class).isEmpty()) {
+                        members.withMember(
+                                member.getMemberName(),
+                                placeholder(model.expectShape(member.getTarget())));
+                    }
+                }
+                yield members.build();
+            }
+            case UNION -> {
+                var member = shape.members().iterator().next();
+                yield Node.objectNode()
+                        .withMember(member.getMemberName(), placeholder(model.expectShape(member.getTarget())));
+            }
+            default -> Node.from("x");
+        };
     }
 
     private void assertResponseEqual(HttpMessageTestCase testCase, Shape operationOrError) {
@@ -611,7 +656,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
                 writer.write("""
                         assert isinstance(actual.$1L, $2T)
                         actual_body_content = await actual.$1L.read()
-                        expected_body_content = await $3T(expected.$1L).read()
+                        expected_body_content = await $3T(expected.$1L or b"").read()
                         """, memberName, RuntimeTypes.ASYNC_BYTE_STREAM, RuntimeTypes.ASYNC_BYTES_READER);
                 compareMediaBlob(testCase, writer);
                 continue;
@@ -643,6 +688,16 @@ public final class HttpProtocolTestGenerator implements Runnable {
             boolean shouldSkip,
             Runnable f
     ) {
+        writeTestBlock(testCase, testName, shouldSkip, () -> {}, f);
+    }
+
+    private void writeTestBlock(
+            HttpMessageTestCase testCase,
+            String testName,
+            boolean shouldSkip,
+            Runnable decorators,
+            Runnable f
+    ) {
         LOGGER.fine(String.format("Writing test block for %s", testName));
         writer.addDependency(SmithyPythonDependency.PYTEST);
 
@@ -652,6 +707,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
             writer.addImport(SmithyPythonDependency.PYTEST.packageName(), "mark", "mark");
             writer.write("@mark.xfail()");
         }
+        decorators.run();
         writer.openBlock("async def test_$L() -> None:", "", CaseUtils.toSnakeCase(testName), () -> {
             testCase.getDocumentation().ifPresent(docs -> writer.writeDocs(docs, context));
             f.run();
@@ -675,14 +731,13 @@ public final class HttpProtocolTestGenerator implements Runnable {
 
     /**
      * Returns the config construction prefix for test code.
-     * For AWS services: "config = await AsyncConfig.resolve("
-     * For non-AWS services: "config = Config("
+     * For AWS services: "config = await AsyncXConfig.resolve("
+     * For non-AWS services: "config = AsyncConfig("
      */
     private String getTestConfigPrefix() {
-        var configSymbol = CodegenUtils.getAsyncConfigSymbol(context.settings(), model)
-                .orElse(CodegenUtils.getConfigSymbol(context.settings()));
+        var configSymbol = CodegenUtils.getAsyncConfigSymbol(context.settings(), model);
         writer.addImport(configSymbol.getNamespace(), configSymbol.getName());
-        return CodegenUtils.getAsyncConfigSymbol(context.settings(), model).isPresent()
+        return CodegenUtils.isAwsService(context)
                 ? "config = await %s.resolve(".formatted(configSymbol.getName())
                 : "config = %s(".formatted(configSymbol.getName());
     }
@@ -697,6 +752,20 @@ public final class HttpProtocolTestGenerator implements Runnable {
                 aws_secret_access_key="test-secret-access-key",
                 aws_credentials_identity_resolver=$T(),
                 """, RuntimeTypes.STATIC_CREDENTIALS_RESOLVER);
+    }
+
+    /**
+     * Pins the auto-filled idempotency token so request tests can assert it.
+     * The generator is private to the runtime, so the test patches it. Only
+     * written for operations whose input has an {@code @idempotencyToken} member.
+     */
+    private void writeIdempotencyTokenPatch(OperationShape operation) {
+        var inputShape = model.expectShape(operation.getInputShape(), StructureShape.class);
+        if (inputShape.members().stream().noneMatch(member -> member.hasTrait(IdempotencyTokenTrait.class))) {
+            return;
+        }
+        writer.addStdlibImport("unittest.mock", "patch");
+        writer.write("@patch($S, new=lambda: $S)", IDEMPOTENCY_TOKEN_GENERATOR, TEST_IDEMPOTENCY_TOKEN);
     }
 
     private void writeUtilStubs(Symbol serviceSymbol) {
@@ -757,7 +826,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
                         return ${10T}(
                             status=self.status,
                             fields=self.fields,
-                            body=${11T}([self.body]),
+                            body=${11T}(self.body),
                         )
                 """,
                 TEST_HTTP_SERVICE_ERR_SYMBOL,
@@ -770,205 +839,7 @@ public final class HttpProtocolTestGenerator implements Runnable {
                 RESPONSE_TEST_ASYNC_HTTP_CLIENT_SYMBOL,
                 RuntimeTypes.TUPLES_TO_FIELDS,
                 RuntimeTypes.HTTP_RESPONSE_IMPL,
-                RuntimeTypes.ASYNC_LIST);
-    }
-
-    /**
-     * NodeVisitor implementation for converting node values for
-     * input shape(s) to proper Python values in the generated code.
-     */
-    private final class ValueNodeVisitor implements NodeVisitor<Void> {
-        private final Shape inputShape;
-
-        private ValueNodeVisitor(Shape inputShape) {
-            this.inputShape = inputShape;
-        }
-
-        @Override
-        public Void arrayNode(ArrayNode node) {
-            var openList = "[";
-            var closeList = "]";
-
-            if (inputShape.isListShape()) {
-                var target = model.expectShape(inputShape.asListShape().get().getMember().getTarget());
-                if (target.isDocumentShape()) {
-                    var docName = writer.format("$T", RuntimeTypes.DOCUMENT);
-                    openList = docName + "([";
-                    closeList = "])";
-                }
-            }
-
-            writer.openBlock(openList, closeList, () -> {
-                // The target visitor won't change if the input shape is a union
-                ValueNodeVisitor targetVisitor;
-                if (inputShape instanceof CollectionShape) {
-                    var target = model.expectShape(((CollectionShape) inputShape).getMember().getTarget());
-                    targetVisitor = new ValueNodeVisitor(target);
-                } else {
-                    targetVisitor = this;
-                }
-
-                node.getElements().forEach(elementNode -> {
-                    writer.write("$C, ", (Runnable) () -> elementNode.accept(targetVisitor));
-                });
-            });
-            return null;
-        }
-
-        @Override
-        public Void booleanNode(BooleanNode node) {
-            writer.writeInline(node.getValue() ? "True" : "False");
-            return null;
-        }
-
-        @Override
-        public Void nullNode(NullNode node) {
-            writer.writeInline("None");
-            return null;
-        }
-
-        @Override
-        public Void numberNode(NumberNode node) {
-            if (inputShape.isTimestampShape()) {
-                var parsed = CodegenUtils.parseTimestampNode(model, inputShape, node);
-                writer.writeInline(CodegenUtils.getDatetimeConstructor(writer, parsed));
-            } else if (inputShape.isFloatShape() || inputShape.isDoubleShape()) {
-                writer.writeInline("float($L)", node.getValue());
-            } else {
-                writer.writeInline("$L", node.getValue());
-            }
-            return null;
-        }
-
-        @Override
-        public Void objectNode(ObjectNode node) {
-            switch (inputShape.getType()) {
-                case STRUCTURE -> structureShape((StructureShape) inputShape, node);
-                case MAP -> mapShape((MapShape) inputShape, node);
-                case UNION -> unionShape((UnionShape) inputShape, node);
-                case DOCUMENT -> documentShape((DocumentShape) inputShape, node);
-                default -> throw new CodegenException("unexpected input shape: " + inputShape.getType());
-            }
-            return null;
-        }
-
-        @Override
-        public Void stringNode(StringNode node) {
-            if (inputShape.isBlobShape()) {
-                writer.writeInline("b$S", node.getValue());
-            } else if (inputShape.isFloatShape() || inputShape.isDoubleShape()) {
-                var value = switch (node.getValue()) {
-                    case "NaN" -> "nan";
-                    case "Infinity" -> "inf";
-                    case "-Infinity" -> "-inf";
-                    default -> throw new CodegenException("Invalid value: " + node.getValue());
-                };
-
-                writer.writeInline("float($S)", value);
-            } else {
-                writer.writeInline("$S", node.getValue());
-            }
-            return null;
-        }
-
-        private Void structureShape(StructureShape shape, ObjectNode node) {
-            writer.openBlock("$T(",
-                    ")",
-                    context.symbolProvider().toSymbol(shape),
-                    () -> structureMemberShapes(shape, node));
-            return null;
-        }
-
-        private Void structureMemberShapes(StructureShape container, ObjectNode node) {
-            for (MemberShape member : container.members()) {
-                var optionalValueNode = node.getMember(member.getMemberName());
-                if (optionalValueNode.isEmpty()) {
-                    if (isStringLikeOutputPayload(container, member)) {
-                        // Massage these outputs to always be present because it will generally be impossible to
-                        // determine the difference between an empty body and a missing body.
-                        optionalValueNode = Optional.of(Node.from(""));
-                    } else {
-                        continue;
-                    }
-                }
-                var valueNode = optionalValueNode.get();
-
-                var targetShape = model.expectShape(member.getTarget());
-
-                var formatString = "$L = $C,";
-                if (targetShape.isDocumentShape()) {
-                    var docName = writer.format("$T", RuntimeTypes.DOCUMENT);
-                    formatString = "$L = " + docName + "($C),";
-                }
-
-                writer.write(formatString,
-                        context.symbolProvider().toMemberName(member),
-                        (Runnable) () -> valueNode.accept(new ValueNodeVisitor(targetShape)));
-
-            }
-            return null;
-        }
-
-        private boolean isStringLikeOutputPayload(StructureShape container, MemberShape member) {
-            if (container.hasTrait(OutputTrait.class) && member.hasTrait(HttpPayloadTrait.class)) {
-                var target = model.expectShape(member.getTarget());
-                return target.isBlobShape() || target.isStringShape();
-            }
-            return false;
-        }
-
-        private Void mapShape(MapShape shape, ObjectNode node) {
-            writer.openBlock("{",
-                    "}",
-                    () -> node.getMembers().forEach((keyNode, valueNode) -> {
-                        var targetShape = model.expectShape(shape.getValue().getTarget());
-
-                        var formatString = "$S: $C,";
-                        if (targetShape.isDocumentShape()) {
-                            var docName = writer.format("$T", RuntimeTypes.DOCUMENT);
-                            formatString = "$S: " + docName + "($C),";
-                        }
-
-                        writer.write(formatString,
-                                keyNode.getValue(),
-                                (Runnable) () -> valueNode.accept(new ValueNodeVisitor(targetShape)));
-                    }));
-            return null;
-        }
-
-        private Void documentShape(DocumentShape shape, ObjectNode node) {
-            writer.openBlock("{",
-                    "}",
-                    () -> node.getMembers().forEach((keyNode, valueNode) -> {
-                        writer.write("$S: $C,",
-                                keyNode.getValue(),
-                                (Runnable) () -> valueNode.accept(this));
-                    }));
-            return null;
-        }
-
-        private Void unionShape(UnionShape shape, ObjectNode node) {
-            if (node.getMembers().size() == 1) {
-                node.getMembers().forEach((keyNode, valueNode) -> {
-                    var memberShape = shape.getMember(keyNode.getValue())
-                            .orElseThrow(() -> new CodegenException("unknown member: " + keyNode.getValue()));
-                    var targetShape = model.expectShape(memberShape.getTarget());
-                    unionShape(memberShape, targetShape, valueNode);
-                });
-            } else {
-                throw new CodegenException("exactly 1 named member must be set.");
-            }
-            return null;
-        }
-
-        private Void unionShape(MemberShape memberShape, Shape targetShape, Node node) {
-            writer.openBlock("$T(",
-                    ")",
-                    context.symbolProvider().toSymbol(memberShape),
-                    () -> writer.write("value = $C",
-                            (Runnable) () -> node.accept(new ValueNodeVisitor(targetShape))));
-            return null;
-        }
+                RuntimeTypes.ASYNC_BYTES_READER);
     }
 
     /**

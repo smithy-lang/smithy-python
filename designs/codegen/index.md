@@ -62,4 +62,9 @@ behavior of generated packages.
 
 * [Code Generator CLI](cli.md)
 * [Service and Data-Shape Selection](selection.md)
-* [Native Python Symbols](symbols.md)
+* [Python Symbols](symbols.md)
+* [Python Writer](writer.md)
+* [Standalone Types Generation](types.md)
+* [Code Generation Partitioning](partitioning.md)
+* [Python Codegen Snapshots](snapshots.md)
+* [Python Client Generation](client.md)

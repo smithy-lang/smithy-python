@@ -1,7 +1,7 @@
 name: Build smithy-python
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review]
+    types: [opened, synchronize]
     branches: [develop]
 
 concurrency:
@@ -12,12 +12,12 @@ env:
   DOWNLOAD_FOLDER: '.build-scripts/'
   SCRIPT_LOCATION: 'workflows/start-pull-request-build/pull-request-build-v1.sh'
   IAM_ROLE_ARN: 'arn:aws:iam::644726205228:role/SmithyPythonGitHubRole'
-  ROLE_SESSION_DURATION_SECONDS: 2700
+  ROLE_SESSION_DURATION_SECONDS: 3600
 
 jobs:
   aws-sdk-pr-build:
-    # Skip draft PRs and PRs from forked repos (they don't have access)
-    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    # Skip PRs from forked repos (they don't have access)
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -49,4 +49,4 @@ jobs:
             --branch "$HEAD_REF" \
             --pr-number "$PR_NUMBER" \
             --run-id "$RUN_ID"
-        timeout-minutes: 45
+        timeout-minutes: 60

@@ -1,0 +1,13 @@
+{
+  "files": {
+    "README.md": "b070865ebb1dc46192ea8a45f0961e1b0f812dfccd069537cfc04311b3327660",
+    "pyproject.toml": "7565450fbc245df3daf2f61a7de068d6ad818ebb7c01a149ffa17fc7e933032f",
+    "src/example_types/__init__.py": "27ea4bc5ba93a6fc6e1f11e9784565de24e9249f0d3e77a9e2fb64fa47d11012",
+    "src/example_types/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/example_types/_private/schemas.py": "ef8526008f167b2f927c5f95d0b443400af99a3ff96047a494d7cdfb262b285c",
+    "src/example_types/models.py": "262a8c40dce4fb282aca6b17214296db0c4fc1da526a50a3155cde0fe7344b6b",
+    "src/example_types/models.pyi": "a9b8b461acedf231c6e459ca59ba2c7f9a759b743f8e5efe1e43c575e3e43e70",
+    "src/example_types/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "version": 1
+}

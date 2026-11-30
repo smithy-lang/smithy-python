@@ -11,13 +11,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import software.amazon.smithy.aws.traits.ServiceTrait;
+import software.amazon.smithy.aws.traits.customizations.S3UnwrappedXmlOutputTrait;
+import software.amazon.smithy.aws.traits.protocols.AwsQueryCompatibleTrait;
+import software.amazon.smithy.aws.traits.protocols.AwsQueryErrorTrait;
 import software.amazon.smithy.model.Model;
 import software.amazon.smithy.model.knowledge.KnowledgeIndex;
 import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.shapes.ShapeId;
 import software.amazon.smithy.model.traits.AuthDefinitionTrait;
+import software.amazon.smithy.model.traits.ClientOptionalTrait;
 import software.amazon.smithy.model.traits.DefaultTrait;
 import software.amazon.smithy.model.traits.EndpointTrait;
+import software.amazon.smithy.model.traits.EnumValueTrait;
 import software.amazon.smithy.model.traits.ErrorTrait;
 import software.amazon.smithy.model.traits.EventHeaderTrait;
 import software.amazon.smithy.model.traits.EventPayloadTrait;
@@ -32,16 +37,19 @@ import software.amazon.smithy.model.traits.HttpQueryTrait;
 import software.amazon.smithy.model.traits.HttpResponseCodeTrait;
 import software.amazon.smithy.model.traits.HttpTrait;
 import software.amazon.smithy.model.traits.IdempotencyTokenTrait;
+import software.amazon.smithy.model.traits.InputTrait;
 import software.amazon.smithy.model.traits.JsonNameTrait;
 import software.amazon.smithy.model.traits.LengthTrait;
 import software.amazon.smithy.model.traits.LongPollTrait;
 import software.amazon.smithy.model.traits.MediaTypeTrait;
+import software.amazon.smithy.model.traits.OutputTrait;
 import software.amazon.smithy.model.traits.PatternTrait;
 import software.amazon.smithy.model.traits.ProtocolDefinitionTrait;
 import software.amazon.smithy.model.traits.RangeTrait;
 import software.amazon.smithy.model.traits.RequestCompressionTrait;
 import software.amazon.smithy.model.traits.RequiredTrait;
 import software.amazon.smithy.model.traits.RequiresLengthTrait;
+import software.amazon.smithy.model.traits.RetryableTrait;
 import software.amazon.smithy.model.traits.SensitiveTrait;
 import software.amazon.smithy.model.traits.SparseTrait;
 import software.amazon.smithy.model.traits.StreamingTrait;
@@ -52,9 +60,12 @@ import software.amazon.smithy.model.traits.XmlAttributeTrait;
 import software.amazon.smithy.model.traits.XmlFlattenedTrait;
 import software.amazon.smithy.model.traits.XmlNameTrait;
 import software.amazon.smithy.model.traits.XmlNamespaceTrait;
-import software.amazon.smithy.rulesengine.traits.EndpointBddTrait;
+import software.amazon.smithy.rulesengine.traits.ContextParamTrait;
+import software.amazon.smithy.rulesengine.traits.OperationContextParamsTrait;
+import software.amazon.smithy.rulesengine.traits.StaticContextParamsTrait;
 import software.amazon.smithy.utils.SetUtils;
 import software.amazon.smithy.utils.SmithyInternalApi;
+import software.amazon.smithy.waiters.WaitableTrait;
 
 /**
  * Decides which traits are emitted into generated schemas, per the schema serialization specification.
@@ -65,7 +76,8 @@ import software.amazon.smithy.utils.SmithyInternalApi;
 @SmithyInternalApi
 public final class SchemaTraitFilterIndex implements KnowledgeIndex {
 
-    // smithy-python reads this at runtime via schema.traits.get(...) in rpcv2Cbor unit detection.
+    // smithy-python reads this at runtime via schema.traits.get(...) in rpcv2Cbor and rpcv2Json
+    // unit detection.
     private static final ShapeId ORIGINAL_SHAPE_ID = ShapeId.from("smithy.synthetic#originalShapeId");
 
     // Traits a protocol/auth meta-trait references but that must still never reach a schema.
@@ -85,11 +97,17 @@ public final class SchemaTraitFilterIndex implements KnowledgeIndex {
                     SensitiveTrait.ID,
                     IdempotencyTokenTrait.ID,
                     DefaultTrait.ID, // runtime populates default values
+                    EnumValueTrait.ID, // runtime builds enum members with their wire value
                     RequiredTrait.ID, // runtime enforcement
+                    ClientOptionalTrait.ID, // runtime nullability (@required members clients treat as optional)
+                    InputTrait.ID, // runtime input-structure nullability (@input members optional)
+                    OutputTrait.ID, // runtime injects response_metadata on output structures
                     TimestampFormatTrait.ID, // read per-member by smithy_http / smithy_aws_core serde
-                    ORIGINAL_SHAPE_ID, // rpcv2Cbor unit detection
+                    ORIGINAL_SHAPE_ID, // rpcv2Cbor and rpcv2Json unit detection
                     ServiceTrait.ID, // service metadata, including sdkId used by package docs
-                    EndpointBddTrait.ID, // endpoint resolution data prepared by EndpointBddIntegration
+                    ContextParamTrait.ID, // endpoint parameter plans read these at runtime
+                    StaticContextParamsTrait.ID,
+                    OperationContextParamsTrait.ID,
                     LongPollTrait.ID, // retry backoff when a long-polling operation exhausts its quota
                     RequestCompressionTrait.ID, // read at runtime
                     JsonNameTrait.ID,
@@ -101,6 +119,7 @@ public final class SchemaTraitFilterIndex implements KnowledgeIndex {
                     StreamingTrait.ID,
                     EndpointTrait.ID,
                     ErrorTrait.ID,
+                    RetryableTrait.ID, // runtime sets the retry defaults of the error class
                     RequiresLengthTrait.ID,
                     EventHeaderTrait.ID,
                     EventPayloadTrait.ID,
@@ -113,7 +132,15 @@ public final class SchemaTraitFilterIndex implements KnowledgeIndex {
                     HttpPrefixHeadersTrait.ID,
                     HttpQueryParamsTrait.ID,
                     HttpResponseCodeTrait.ID,
-                    HostLabelTrait.ID));
+                    HostLabelTrait.ID,
+                    // awsJson1_0 and rpcv2 read these at runtime for query compatibility;
+                    // their protocol definitions don't reference them.
+                    AwsQueryCompatibleTrait.ID,
+                    AwsQueryErrorTrait.ID,
+                    // restXml reads this at runtime to take an output from its root element's text.
+                    S3UnwrappedXmlOutputTrait.ID,
+                    // The waiter runtime reads an operation's waiters from its schema.
+                    WaitableTrait.ID));
 
     private final Map<Shape, Boolean> cache = new HashMap<>();
     private final Model model;

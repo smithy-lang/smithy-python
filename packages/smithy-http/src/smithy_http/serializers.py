@@ -1,20 +1,19 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 from base64 import b64encode
-from collections.abc import Callable, Iterator, Sized
+from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime
 from decimal import Decimal
-from inspect import iscoroutinefunction
+from inspect import iscoroutine
 from io import BytesIO
 from types import TracebackType
 from typing import TYPE_CHECKING
 from urllib.parse import quote as urlquote
 
 from smithy_core import URI
-from smithy_core.aio.types import AsyncBytesProvider, AsyncBytesReader
 from smithy_core.codecs import Codec
-from smithy_core.exceptions import SerializationError
+from smithy_core.exceptions import SerializationError, UnsupportedStreamError
 from smithy_core.schemas import Schema
 from smithy_core.serializers import (
     InterceptingSerializer,
@@ -23,7 +22,6 @@ from smithy_core.serializers import (
     SpecificShapeSerializer,
 )
 from smithy_core.traits import (
-    EndpointTrait,
     HTTPHeaderTrait,
     HTTPPrefixHeadersTrait,
     HTTPQueryTrait,
@@ -34,10 +32,11 @@ from smithy_core.traits import (
 from smithy_core.types import PathPattern, TimestampFormat
 from smithy_core.utils import serialize_float
 
-from . import Field, tuples_to_fields
-from .aio import HTTPRequest as _HTTPRequest
-from .aio import HTTPResponse as _HTTPResponse
-from .aio.interfaces import HTTPRequest, HTTPResponse
+from smithy_http import HTTPRequest as _HTTPRequest
+from smithy_http import HTTPResponse as _HTTPResponse
+from smithy_http.interfaces import HTTPRequest, HTTPResponse
+
+from . import Field, Fields, tuples_to_fields
 from .bindings import Binding, RequestBindingMatcher
 from .compression import RequestCompression
 from .schema_extensions import (
@@ -49,13 +48,24 @@ from .schema_extensions import (
 from .utils import join_query_params
 
 if TYPE_CHECKING:
-    from smithy_core.aio.interfaces import StreamingBlob as AsyncStreamingBlob
+    from smithy_core.interfaces import AnyStreamingBlob as AsyncStreamingBlob
 
 
 __all__ = [
+    "CapturingSerializer",
     "HTTPBindingSerializer",
+    "HTTPHeaderMapSerializer",
+    "HTTPHeaderSerializer",
+    "HTTPPathSerializer",
+    "HTTPQueryMapSerializer",
+    "HTTPQueryMapValueSerializer",
+    "HTTPQuerySerializer",
+    "HTTPRequestBindingSerializer",
     "HTTPRequestSerializer",
+    "HTTPResponseBindingSerializer",
+    "HTTPResponseCodeSerializer",
     "HTTPResponseSerializer",
+    "RawPayloadSerializer",
 ]
 
 
@@ -71,9 +81,9 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
         self,
         payload_codec: Codec,
         http_trait: HTTPTrait,
-        endpoint_trait: EndpointTrait | None = None,
         omit_empty_payload: bool = True,
         operation_metadata: HTTPOperationSchemaMetadata | None = None,
+        event_stream_body: "Callable[[], AsyncStreamingBlob] | None" = None,
         request_compression: RequestCompression | None = None,
     ) -> None:
         """Initialize an HTTPRequestSerializer.
@@ -81,17 +91,18 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
         :param payload_codec: The codec to use to serialize the HTTP payload, if one is
             present.
         :param http_trait: The HTTP trait of the operation being handled.
-        :param endpoint_trait: The optional endpoint trait of the operation being
-            handled.
         :param omit_empty_payload: Whether an empty payload should be omitted.
         :param operation_metadata: Optional cached operation binding metadata.
+        :param event_stream_body: Creates the body that event stream events are
+            written to. Event stream inputs are unsupported without it.
+        :param request_compression: The operation's resolved compression policy.
         """
+        self._event_stream_body = event_stream_body
+        self._request_compression = request_compression
         self._http_trait = http_trait
-        self._endpoint_trait = endpoint_trait
         self._payload_codec = payload_codec
         self._omit_empty_payload = omit_empty_payload
         self._operation_metadata = operation_metadata
-        self._request_compression = request_compression
         self.result: HTTPRequest | None = None
 
     @contextmanager
@@ -100,9 +111,9 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
             payload_codec=self._payload_codec,
             schema=schema,
             http_trait=self._http_trait,
-            endpoint_trait=self._endpoint_trait,
             omit_empty_payload=self._omit_empty_payload,
             operation_metadata=self._operation_metadata,
+            event_stream_body=self._event_stream_body,
             request_compression=self._request_compression,
         )
         try:
@@ -112,28 +123,6 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
             raise
         else:
             self.result = binding_serializer.build_request()
-
-
-def _compute_content_length(
-    payload: object,
-) -> int | None:
-    if (tell := getattr(payload, "tell", None)) is not None and not iscoroutinefunction(
-        tell
-    ):
-        start: int = tell()
-        if (end := _seek(payload, 0, 2)) is not None:
-            content_length: int = end - start
-            _seek(payload, start, 0)
-            return content_length
-    return None
-
-
-def _seek(payload: object, pos: int, whence: int = 0) -> int | None:
-    if (seek := getattr(payload, "seek", None)) is not None and not iscoroutinefunction(
-        seek
-    ):
-        return seek(pos, whence)
-    return None
 
 
 class HTTPBindingSerializer(InterceptingSerializer):
@@ -150,9 +139,9 @@ class HTTPBindingSerializer(InterceptingSerializer):
         payload_codec: Codec,
         schema: Schema,
         http_trait: HTTPTrait,
-        endpoint_trait: EndpointTrait | None = None,
         omit_empty_payload: bool = True,
         operation_metadata: HTTPOperationSchemaMetadata | None = None,
+        event_stream_body: "Callable[[], AsyncStreamingBlob] | None" = None,
         request_compression: RequestCompression | None = None,
     ) -> None:
         """Initialize an HTTPBindingSerializer.
@@ -160,13 +149,15 @@ class HTTPBindingSerializer(InterceptingSerializer):
         :param payload_codec: The codec used to serialize document-bound members.
         :param schema: The structure schema whose members are being serialized.
         :param http_trait: The HTTP trait of the operation being handled.
-        :param endpoint_trait: The optional endpoint trait of the operation.
         :param omit_empty_payload: Whether an empty document payload should be omitted.
         :param operation_metadata: Optional cached operation binding metadata.
+        :param event_stream_body: Creates the body that event stream events are
+            written to. Event stream inputs are unsupported without it.
+        :param request_compression: The operation's resolved compression policy.
         """
         self._request_compression = request_compression
-        self._operation_metadata = operation_metadata or (
-            HTTPOperationSchemaMetadata.from_traits(http_trait, endpoint_trait)
+        self._operation_metadata = (
+            operation_metadata or HTTPOperationSchemaMetadata.from_traits(http_trait)
         )
         self._binding_metadata: HTTPBindingSchemaMetadata = schema.get_extension(
             HTTP_BINDING_SCHEMA_EXTENSION
@@ -175,15 +166,18 @@ class HTTPBindingSerializer(InterceptingSerializer):
         self._body_context: AbstractContextManager[ShapeSerializer] | None = None
         self._sync_payload: BytesIO | None = None
         self._raw_payload_serializer: RawPayloadSerializer | None = None
-        self._payload: AsyncBytesReader | AsyncBytesProvider | None = None
+        self._payload: AsyncStreamingBlob | None = None
         self._content_type: str | None = payload_codec.media_type
-        self._content_length: int | None = None
         self._content_length_required = False
         self._writes_document_body = False
         self._result: HTTPRequest | None = None
 
         if request_metadata.event_stream_member is not None:
-            self._payload = AsyncBytesProvider()
+            if event_stream_body is None:
+                raise UnsupportedStreamError(
+                    "Event streams are not supported by synchronous clients."
+                )
+            self._payload = event_stream_body()
             self._content_type = "application/vnd.amazon.eventstream"
             payload_serializer: ShapeSerializer = SpecificShapeSerializer()
         elif (payload_metadata := request_metadata.payload) is not None:
@@ -210,25 +204,22 @@ class HTTPBindingSerializer(InterceptingSerializer):
                 self._content_type = None
 
         self._payload_serializer = payload_serializer
-        self.header_serializer = HTTPHeaderSerializer(
+        self.header_serializer: HTTPHeaderSerializer = HTTPHeaderSerializer(
             header_names=request_metadata.header_names,
         )
-        self.query_serializer = HTTPQuerySerializer(
+        self.query_serializer: HTTPQuerySerializer = HTTPQuerySerializer(
             query_param_exclusions=(
                 request_metadata.query_names
                 | self._operation_metadata.query_literal_names
             ),
         )
-        self.path_serializer = HTTPPathSerializer(
+        self.path_serializer: HTTPPathSerializer = HTTPPathSerializer(
             self._operation_metadata.path,
             greedy_label_names=self._operation_metadata.greedy_label_names,
         )
-        self.host_prefix_serializer = HostPrefixSerializer(
-            payload_serializer,
-            self._operation_metadata.host_prefix,
-        )
 
     def before(self, schema: Schema) -> ShapeSerializer:
+        """Return the serializer for the HTTP binding of ``schema``."""
         metadata = self._binding_metadata.members[schema.expect_member_index()]
         match metadata.request_binding:
             case Binding.HEADER | Binding.PREFIX_HEADERS:
@@ -240,14 +231,11 @@ class HTTPBindingSerializer(InterceptingSerializer):
             case Binding.LABEL:
                 self.path_serializer.set_member_metadata(metadata)
                 return self.path_serializer
-            case Binding.HOST:
-                self.host_prefix_serializer.set_member_metadata(metadata)
-                return self.host_prefix_serializer
             case _:
                 return self._payload_serializer
 
     def after(self, schema: Schema) -> None:
-        pass
+        """Do nothing, since HTTP bindings write nothing after a member."""
 
     def build_request(self) -> HTTPRequest:
         """Build the HTTP request after payload serialization."""
@@ -259,21 +247,21 @@ class HTTPBindingSerializer(InterceptingSerializer):
             self._body_context = None
 
         payload = self._payload
+        content_length: int | None = None
+        raw_payload: AsyncStreamingBlob | None = None
         if self._raw_payload_serializer is not None:
             raw_payload = self._raw_payload_serializer.payload
-            if isinstance(raw_payload, Sized):
-                self._content_length = len(raw_payload)
-            payload = AsyncBytesReader(raw_payload or b"")
+            if raw_payload is None and self._content_length_required:
+                # An unset payload is sent as an empty body, whose length is 0.
+                raw_payload = b""
         elif self._sync_payload is not None:
             if (
                 self._binding_metadata.request.payload is not None
                 or self._writes_document_body
             ):
-                self._content_length = self._sync_payload.tell()
+                content_length = self._sync_payload.tell()
             self._sync_payload.seek(0)
-            payload = AsyncBytesReader(self._sync_payload)
-
-        assert payload is not None  # noqa: S101
+            payload = self._sync_payload
 
         headers = self.header_serializer.headers
         if self._content_type is not None and (
@@ -282,41 +270,40 @@ class HTTPBindingSerializer(InterceptingSerializer):
         ):
             headers.append(("content-type", self._content_type))
 
-        if self._content_length is not None:
-            headers.append(("content-length", str(self._content_length)))
-
         fields = tuples_to_fields(headers)
-        if self._content_length_required and "content-length" not in fields:
-            content_length = _compute_content_length(payload)
-            if content_length is None:
-                raise SerializationError(
-                    "This operation requires the content length of the input "
-                    "stream, but it was not provided and was unable to be computed."
-                )
-            fields.set_field(Field(name="content-length", values=[str(content_length)]))
+        _set_content_length(
+            fields, content_length, raw_payload, required=self._content_length_required
+        )
+        if self._raw_payload_serializer is not None:
+            if isinstance(raw_payload, bytes | bytearray) or raw_payload is None:
+                payload = BytesIO(raw_payload or b"")
+            else:
+                payload = raw_payload
 
-        if self._request_compression is not None:
-            raw_body = (
-                self._raw_payload_serializer.payload or b""
-                if self._raw_payload_serializer is not None
-                else self._sync_payload
+        assert payload is not None  # noqa: S101
+
+        # Compress before signing and checksums, which hash the final body.
+        if (
+            self._request_compression is not None
+            and self._binding_metadata.request.event_stream_member is None
+            and (
+                self._raw_payload_serializer is not None
+                or self._sync_payload is not None
             )
-            if raw_body is not None:
-                payload = AsyncBytesReader(
-                    self._request_compression.compress(
-                        raw_body,
-                        fields,
-                        streaming=(
-                            self._binding_metadata.request.payload is not None
-                            and self._binding_metadata.request.payload.is_streaming
-                        ),
-                    )
-                )
+        ):
+            payload = self._request_compression.compress(
+                payload,
+                fields,
+                streaming=(
+                    self._binding_metadata.request.payload is not None
+                    and self._binding_metadata.request.payload.is_streaming
+                ),
+            )
 
         self._result = _HTTPRequest(
             method=self._operation_metadata.method,
             destination=URI(
-                host=self.host_prefix_serializer.host_prefix,
+                host="",
                 path=self.path_serializer.path,
                 query=join_query_params(
                     params=self.query_serializer.query_params,
@@ -351,16 +338,12 @@ class HTTPRequestBindingSerializer(InterceptingSerializer):
         self,
         payload_serializer: ShapeSerializer,
         path_pattern: PathPattern,
-        host_prefix_pattern: str,
         binding_matcher: RequestBindingMatcher,
     ) -> None:
         self._payload_serializer = payload_serializer
-        self.header_serializer = HTTPHeaderSerializer()
-        self.query_serializer = HTTPQuerySerializer()
-        self.path_serializer = HTTPPathSerializer(path_pattern)
-        self.host_prefix_serializer = HostPrefixSerializer(
-            payload_serializer, host_prefix_pattern
-        )
+        self.header_serializer: HTTPHeaderSerializer = HTTPHeaderSerializer()
+        self.query_serializer: HTTPQuerySerializer = HTTPQuerySerializer()
+        self.path_serializer: HTTPPathSerializer = HTTPPathSerializer(path_pattern)
         self._binding_matcher = binding_matcher
 
     def before(self, schema: Schema) -> ShapeSerializer:
@@ -371,8 +354,6 @@ class HTTPRequestBindingSerializer(InterceptingSerializer):
                 return self.query_serializer
             case Binding.LABEL:
                 return self.path_serializer
-            case Binding.HOST:
-                return self.host_prefix_serializer
             case _:
                 return self._payload_serializer
 
@@ -389,6 +370,7 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
         http_trait: HTTPTrait,
         omit_empty_payload: bool = True,
         operation_metadata: HTTPOperationSchemaMetadata | None = None,
+        event_stream_body: "Callable[[], AsyncStreamingBlob] | None" = None,
     ) -> None:
         """Initialize an HTTPResponseSerializer.
 
@@ -397,7 +379,10 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
         :param http_trait: The HTTP trait of the operation being handled.
         :param omit_empty_payload: Whether an empty payload should be omitted.
         :param operation_metadata: Optional cached operation binding metadata.
+        :param event_stream_body: Creates the body that event stream events are
+            written to. Event stream outputs are unsupported without it.
         """
+        self._event_stream_body = event_stream_body
         self._operation_metadata = operation_metadata or (
             HTTPOperationSchemaMetadata.from_traits(http_trait)
         )
@@ -407,18 +392,20 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
 
     @contextmanager
     def begin_struct(self, schema: Schema) -> Iterator[ShapeSerializer]:
-        payload: AsyncBytesReader | AsyncBytesProvider
+        payload: AsyncStreamingBlob
         binding_serializer: HTTPResponseBindingSerializer
 
         content_type: str | None = self._payload_codec.media_type
         content_length: int | None = None
-        content_length_source: object | None = None
         content_length_required = False
+        raw_payload: AsyncStreamingBlob | None = None
 
         binding_metadata = schema.get_extension(HTTP_BINDING_SCHEMA_EXTENSION)
         response_metadata = binding_metadata.response
         if response_metadata.event_stream_member is not None:
-            payload = AsyncBytesProvider()
+            if self._event_stream_body is None:
+                raise UnsupportedStreamError("Event streams require an async body.")
+            payload = self._event_stream_body()
             content_type = "application/vnd.amazon.eventstream"
             binding_serializer = HTTPResponseBindingSerializer(
                 SpecificShapeSerializer(), binding_metadata
@@ -434,10 +421,12 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
                 )
                 yield binding_serializer
                 raw_payload = payload_serializer.payload
-                if isinstance(raw_payload, Sized):
-                    content_length = len(raw_payload)
-                content_length_source = raw_payload
-                payload = AsyncBytesReader(raw_payload or b"")
+                if raw_payload is None and content_length_required:
+                    raw_payload = b""
+                if isinstance(raw_payload, bytes | bytearray) or raw_payload is None:
+                    payload = BytesIO(raw_payload or b"")
+                else:
+                    payload = raw_payload
             else:
                 if payload_metadata.media_type is not None:
                     content_type = payload_metadata.media_type
@@ -449,7 +438,7 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
                 yield binding_serializer
                 content_length = sync_payload.tell()
                 sync_payload.seek(0)
-                payload = AsyncBytesReader(sync_payload)
+                payload = sync_payload
         else:
             sync_payload = BytesIO()
             payload_serializer = self._payload_codec.create_serializer(sync_payload)
@@ -469,7 +458,7 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
                 )
                 yield binding_serializer
             sync_payload.seek(0)
-            payload = AsyncBytesReader(sync_payload)
+            payload = sync_payload
 
         headers = binding_serializer.header_serializer.headers
         if content_type is not None and (
@@ -478,20 +467,10 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
         ):
             headers.append(("content-type", content_type))
 
-        if content_length is not None:
-            headers.append(("content-length", str(content_length)))
-
         fields = tuples_to_fields(headers)
-        if content_length_required and "content-length" not in fields:
-            content_length = _compute_content_length(
-                content_length_source if content_length_source is not None else payload
-            )
-            if content_length is None:
-                raise SerializationError(
-                    "This operation requires the content length of the input "
-                    "stream, but it was not provided and was unable to be computed."
-                )
-            fields.set_field(Field(name="content-length", values=[str(content_length)]))
+        _set_content_length(
+            fields, content_length, raw_payload, required=content_length_required
+        )
 
         status = binding_serializer.response_code_serializer.response_code
         if status is None:
@@ -521,11 +500,13 @@ class HTTPResponseBindingSerializer(InterceptingSerializer):
             the payload, if necessary.
         """
         self._payload_serializer = payload_serializer
-        self.header_serializer = HTTPHeaderSerializer(
+        self.header_serializer: HTTPHeaderSerializer = HTTPHeaderSerializer(
             response=True,
             header_names=binding_metadata.response.header_names,
         )
-        self.response_code_serializer = HTTPResponseCodeSerializer()
+        self.response_code_serializer: HTTPResponseCodeSerializer = (
+            HTTPResponseCodeSerializer()
+        )
         self._binding_metadata = binding_metadata
 
     def before(self, schema: Schema) -> ShapeSerializer:
@@ -610,41 +591,6 @@ class HTTPHeaderSerializer(SpecificShapeSerializer):
         """Set the cached plan for the next top-level member write."""
         self._member_metadata = metadata
 
-    def _key_for(self, schema: Schema) -> str:
-        if self._key is not None:
-            return self._key
-        if (metadata := self._member_metadata) is not None:
-            key = (
-                metadata.response_wire_name
-                if self._response
-                else metadata.request_wire_name
-            )
-            if key is not None:
-                return key
-        return schema.expect_trait(HTTPHeaderTrait).key
-
-    def _timestamp_format_for(self, schema: Schema) -> TimestampFormat:
-        if self._timestamp_format is not None:
-            return self._timestamp_format
-        if (metadata := self._member_metadata) is not None:
-            format = (
-                metadata.response_timestamp_format
-                if self._response
-                else metadata.request_timestamp_format
-            )
-            if format is not None:
-                return format
-        if (trait := schema.get_trait(TimestampFormatTrait)) is not None:
-            return trait.format
-        return TimestampFormat.HTTP_DATE
-
-    def _has_media_type_for(self, schema: Schema) -> bool:
-        if self._has_media_type is not None:
-            return self._has_media_type
-        if (metadata := self._member_metadata) is not None:
-            return metadata.media_type is not None
-        return MediaTypeTrait in schema
-
     @contextmanager
     def begin_list(self, schema: Schema, size: int) -> Iterator[ShapeSerializer]:
         metadata = self._member_metadata
@@ -720,6 +666,41 @@ class HTTPHeaderSerializer(SpecificShapeSerializer):
             )
         )
 
+    def _key_for(self, schema: Schema) -> str:
+        if self._key is not None:
+            return self._key
+        if (metadata := self._member_metadata) is not None:
+            key = (
+                metadata.response_wire_name
+                if self._response
+                else metadata.request_wire_name
+            )
+            if key is not None:
+                return key
+        return schema.expect_trait(HTTPHeaderTrait).key
+
+    def _timestamp_format_for(self, schema: Schema) -> TimestampFormat:
+        if self._timestamp_format is not None:
+            return self._timestamp_format
+        if (metadata := self._member_metadata) is not None:
+            format = (
+                metadata.response_timestamp_format
+                if self._response
+                else metadata.request_timestamp_format
+            )
+            if format is not None:
+                return format
+        if (trait := schema.get_trait(TimestampFormatTrait)) is not None:
+            return trait.format
+        return TimestampFormat.HTTP_DATE
+
+    def _has_media_type_for(self, schema: Schema) -> bool:
+        if self._has_media_type is not None:
+            return self._has_media_type
+        if (metadata := self._member_metadata) is not None:
+            return metadata.media_type is not None
+        return MediaTypeTrait in schema
+
 
 class HTTPHeaderMapSerializer(MapSerializer):
     """Binds a mapping property of a serializeable shape to multiple HTTP headers."""
@@ -741,7 +722,7 @@ class HTTPHeaderMapSerializer(MapSerializer):
         self._header_names = header_names
         self._delegate = CapturingSerializer()
 
-    def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]):
+    def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]) -> None:
         header_name = self._prefix + key
         if header_name.lower() in self._header_names:
             return
@@ -796,24 +777,6 @@ class HTTPQuerySerializer(SpecificShapeSerializer):
     def set_member_metadata(self, metadata: HTTPMemberBindingMetadata) -> None:
         """Set the cached plan for the next top-level member write."""
         self._member_metadata = metadata
-
-    def _key_for(self, schema: Schema) -> str:
-        if self._key is not None:
-            return self._key
-        if (metadata := self._member_metadata) is not None:
-            if metadata.request_wire_name is not None:
-                return metadata.request_wire_name
-        return schema.expect_trait(HTTPQueryTrait).key
-
-    def _timestamp_format_for(self, schema: Schema) -> TimestampFormat:
-        if self._timestamp_format is not None:
-            return self._timestamp_format
-        if (metadata := self._member_metadata) is not None:
-            if metadata.request_timestamp_format is not None:
-                return metadata.request_timestamp_format
-        if (trait := schema.get_trait(TimestampFormatTrait)) is not None:
-            return trait.format
-        return TimestampFormat.DATE_TIME
 
     @contextmanager
     def begin_list(self, schema: Schema, size: int) -> Iterator[ShapeSerializer]:
@@ -871,6 +834,24 @@ class HTTPQuerySerializer(SpecificShapeSerializer):
             )
         )
 
+    def _key_for(self, schema: Schema) -> str:
+        if self._key is not None:
+            return self._key
+        if (metadata := self._member_metadata) is not None:
+            if metadata.request_wire_name is not None:
+                return metadata.request_wire_name
+        return schema.expect_trait(HTTPQueryTrait).key
+
+    def _timestamp_format_for(self, schema: Schema) -> TimestampFormat:
+        if self._timestamp_format is not None:
+            return self._timestamp_format
+        if (metadata := self._member_metadata) is not None:
+            if metadata.request_timestamp_format is not None:
+                return metadata.request_timestamp_format
+        if (trait := schema.get_trait(TimestampFormatTrait)) is not None:
+            return trait.format
+        return TimestampFormat.DATE_TIME
+
 
 class HTTPPathSerializer(SpecificShapeSerializer):
     """Binds properties of a serializable shape to the HTTP URI path."""
@@ -899,20 +880,6 @@ class HTTPPathSerializer(SpecificShapeSerializer):
     def set_member_metadata(self, metadata: HTTPMemberBindingMetadata) -> None:
         """Set the cached plan for the next top-level member write."""
         self._member_metadata = metadata
-
-    def _name_for(self, schema: Schema) -> str:
-        if (metadata := self._member_metadata) is not None:
-            if metadata.request_wire_name is not None:
-                return metadata.request_wire_name
-        return schema.expect_member_name()
-
-    def _timestamp_format_for(self, schema: Schema) -> TimestampFormat:
-        if (metadata := self._member_metadata) is not None:
-            if metadata.request_timestamp_format is not None:
-                return metadata.request_timestamp_format
-        if (trait := schema.get_trait(TimestampFormatTrait)) is not None:
-            return trait.format
-        return TimestampFormat.DATE_TIME
 
     @property
     def path(self) -> str:
@@ -963,6 +930,20 @@ class HTTPPathSerializer(SpecificShapeSerializer):
             str(self._timestamp_format_for(schema).serialize(value))
         )
 
+    def _name_for(self, schema: Schema) -> str:
+        if (metadata := self._member_metadata) is not None:
+            if metadata.request_wire_name is not None:
+                return metadata.request_wire_name
+        return schema.expect_member_name()
+
+    def _timestamp_format_for(self, schema: Schema) -> TimestampFormat:
+        if (metadata := self._member_metadata) is not None:
+            if metadata.request_timestamp_format is not None:
+                return metadata.request_timestamp_format
+        if (trait := schema.get_trait(TimestampFormatTrait)) is not None:
+            return trait.format
+        return TimestampFormat.DATE_TIME
+
 
 class HTTPQueryMapSerializer(MapSerializer):
     """Binds properties of a serializable shape to a map of HTTP query params."""
@@ -981,13 +962,15 @@ class HTTPQueryMapSerializer(MapSerializer):
         self._query_params = query_params
         self._query_param_exclusions = query_param_exclusions
 
-    def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]):
+    def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]) -> None:
         if key in self._query_param_exclusions:
             return
         value_writer(HTTPQueryMapValueSerializer(key, self._query_params))
 
 
 class HTTPQueryMapValueSerializer(SpecificShapeSerializer):
+    """Binds the values of one map entry to HTTP query params with a shared key."""
+
     def __init__(self, key: str, query_params: list[tuple[str, str]]) -> None:
         """Initialize an HTTPQueryMapValueSerializer.
 
@@ -1004,54 +987,6 @@ class HTTPQueryMapValueSerializer(SpecificShapeSerializer):
     @contextmanager
     def begin_list(self, schema: Schema, size: int) -> Iterator[ShapeSerializer]:
         yield self
-
-
-class HostPrefixSerializer(SpecificShapeSerializer):
-    """Binds properites of a serializable shape to the HTTP URI host.
-
-    These properties are also bound to the payload.
-    """
-
-    def __init__(
-        self,
-        payload_serializer: ShapeSerializer,
-        host_prefix_pattern: str,
-    ) -> None:
-        """Initialize a HostPrefixSerializer.
-
-        :param host_prefix_pattern: The pattern to bind properties to.
-        :param payload_serializer: The payload serializer to additionally write
-            properties to.
-        """
-        self._prefix_params: dict[str, str] = {}
-        self._host_prefix_pattern = host_prefix_pattern
-        self._payload_serializer = payload_serializer
-        self._member_metadata: HTTPMemberBindingMetadata | None = None
-
-    def set_member_metadata(self, metadata: HTTPMemberBindingMetadata) -> None:
-        """Set the cached plan for the next top-level member write."""
-        self._member_metadata = metadata
-
-    def _name_for(self, schema: Schema) -> str:
-        if (
-            self._member_metadata is not None
-            and self._member_metadata.request_wire_name is not None
-        ):
-            return self._member_metadata.request_wire_name
-        return schema.expect_member_name()
-
-    @property
-    def host_prefix(self) -> str:
-        """The formatted host prefix.
-
-        This must not be accessed before serialization is complete, otherwise an
-        exception will be raised.
-        """
-        return self._host_prefix_pattern.format(**self._prefix_params)
-
-    def write_string(self, schema: Schema, value: str) -> None:
-        self._payload_serializer.write_string(schema, value)
-        self._prefix_params[self._name_for(schema)] = urlquote(value, safe=".")
 
 
 class HTTPResponseCodeSerializer(SpecificShapeSerializer):
@@ -1072,3 +1007,74 @@ class HTTPResponseCodeSerializer(SpecificShapeSerializer):
 
     def write_integer(self, schema: Schema, value: int) -> None:
         self.response_code = value
+
+
+def _set_content_length(
+    fields: Fields,
+    content_length: int | None,
+    raw_payload: "AsyncStreamingBlob | None",
+    *,
+    required: bool,
+) -> None:
+    # A length the caller already set, such as with a modeled Content-Length
+    # member, takes precedence and isn't computed again.
+    if "content-length" in fields:
+        return
+
+    # A body sent with Transfer-Encoding can't also have a Content-Length.
+    if "transfer-encoding" not in fields:
+        if raw_payload is not None:
+            content_length = _compute_content_length(raw_payload)
+        if content_length is not None:
+            fields.set_field(Field(name="content-length", values=[str(content_length)]))
+            return
+
+    if required:
+        raise SerializationError(
+            "This operation requires the content length of the input stream, but "
+            "it was not provided and was unable to be computed. Provide a "
+            "seekable stream or set the content length explicitly."
+        )
+
+
+def _compute_content_length(payload: "AsyncStreamingBlob") -> int | None:
+    """Determine the length of a raw payload without consuming it.
+
+    ``bytes`` and ``bytearray`` report their length, and synchronously seekable
+    streams are measured from their current position to the end. The length of any
+    other stream, including async streams, is unknown.
+    """
+    if isinstance(payload, bytes | bytearray):
+        return len(payload)
+
+    tell = getattr(payload, "tell", None)
+    seek = getattr(payload, "seek", None)
+    if tell is None or seek is None:
+        return None
+
+    try:
+        if (seekable := getattr(payload, "seekable", None)) is not None:
+            if _is_coroutine(is_seekable := seekable()) or not is_seekable:
+                return None
+        if _is_coroutine(start := tell()) or _is_coroutine(seek(0, 2)):
+            return None
+    except (OSError, ValueError, NotImplementedError):
+        # Pipes raise io.UnsupportedOperation, closed files raise ValueError, and
+        # AsyncBytesReader raises NotImplementedError if its source can't tell.
+        return None
+
+    # The stream is now at its end, so errors are raised instead of sending it on
+    # with an empty body.
+    end: int = tell()
+    seek(start, 0)
+    # A stream positioned past its end has nothing left to send.
+    return max(end - start, 0)
+
+
+def _is_coroutine(result: object) -> bool:
+    # Wrappers of async methods return a coroutine without being declared with
+    # ``async def``. Closing it avoids a "never awaited" warning.
+    if iscoroutine(result):
+        result.close()
+        return True
+    return False

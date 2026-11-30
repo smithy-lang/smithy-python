@@ -22,8 +22,11 @@ the following process options:
 * `--output PATH` selects the output directory. It defaults to the Smithy run
   plugin's output directory (`SMITHY_PLUGIN_DIR`) when invoked by Smithy.
 
-Settings specific to each artifact will be added with the functionality that
-consumes them.
+`client` and `types` both require `--package NAME` and
+`--package-version VERSION`, and accept `--package-description TEXT`. `client`
+also accepts `--protocol SHAPE_ID`, which selects one protocol trait when the
+service has more than one. See [Python Client Generation](client.md#protocols).
+`types` also accepts `--selector SELECTOR` and `--include-operation-io`.
 
 ### Service Selection
 
@@ -33,33 +36,34 @@ generate as follows:
 * `--service SHAPE_ID` selects a specific service shape. The ID MUST be absolute
   and MUST NOT identify a member. The shape MUST exist in the model and MUST be
   a service that is not marked `@mixin`.
-* When `--service` is omitted and the model contains exactly one non-mixin
-  service shape, that service is used.
-* When `--service` is omitted and the model contains more than one non-mixin
-  service shape, the command fails with an invocation error that lists the
-  candidates.
+* For `client`, omitting `--service` selects the sole non-mixin service. Multiple
+  services produce an invocation error that lists the candidates. A model
+  without a service also fails.
+* For `types`, omitting `--service` does not infer one. Selection starts from
+  eligible declarations across the model even when the model contains one or
+  more services.
 
-The `client` artifact requires a resolved service. The `types` artifact does
-not. The CLI MUST NOT synthesize a placeholder service to satisfy generation.
+The CLI MUST NOT synthesize a placeholder service to satisfy generation.
 
 ### Generated Shapes
 
-When a service is resolved, both artifacts generate the data shapes in the
+When a service is resolved, both artifacts select the data shapes in the
 service closure: every shape reachable from the service through its operations,
 resources, errors, and members. This matches the surface produced by the other
 Smithy code generators. Data shapes in the model that are not connected to the
-service are not generated, and the CLI reports how many were left out.
+service are not selected, and the CLI reports how many were left out. `types`
+uses operation input and output structures as roots only with
+`--include-operation-io`, and never uses `@private` declarations as roots.
 
-When no service is resolved, the `types` artifact generates every data shape in
-the model. Smithy guarantees case-insensitively unique shape names only within a
-service closure, so in this mode the command fails when two shapes have
-case-insensitively equal names, identifying the conflicting shape IDs.
+When no service is resolved, the `types` artifact starts with eligible
+declaration shapes across the model. Its selector and input/output settings
+filter those roots before member-target dependencies are added. Smithy
+guarantees case-insensitively unique shape names only within a service closure,
+so the command fails when two final declarations have case-insensitively equal
+names, identifying the conflicting shape IDs.
 
 Trait definitions, prelude shapes, and shapes marked `@mixin` are never
-generated. Builds that need a different set of shapes, such as types that are
-not bound to any operation, apply smithy-build transforms in the projection.
-An option to generate every shape in the model regardless of the service MAY be
-added when there is a need for it.
+generated. Projection transforms apply before the artifact's selector.
 
 The command MUST return zero after successful generation and non-zero when
 arguments, settings, the model, or generation are invalid. Diagnostics are
@@ -84,7 +88,15 @@ command identifies the artifact to generate:
         "client": {
             "plugins": {
                 "run::python-client": {
-                    "command": ["smithy-python", "generate", "client"]
+                    "command": [
+                        "smithy-python",
+                        "generate",
+                        "client",
+                        "--package",
+                        "example_client",
+                        "--package-version",
+                        "1.0.0"
+                    ]
                 }
             }
         }
@@ -92,10 +104,8 @@ command identifies the artifact to generate:
 }
 ```
 
-Artifact-specific options will be appended to `command` after they are defined.
-The `run` plugin can also pass settings through its `env` property, so an option
-MAY additionally be read from an environment variable. A command-line option
-takes precedence over its environment variable.
+Artifact options are appended to `command`. The CLI reads no options from
+environment variables; it reads only the `SMITHY_*` variables listed below.
 
 The `smithy-python` executable MUST be installed or otherwise available on the
 Smithy process's `PATH`. Smithy passes no arguments other than those in
@@ -128,8 +138,8 @@ The `run` plugin provides the following environment variables:
 | `SMITHY_ARTIFACT_NAME` | Custom artifact name from the plugin ID. |
 | `SMITHY_INCLUDES_PRELUDE` | Whether the JSON AST includes prelude shapes. |
 
-The CLI uses this context to interpret the model. Protocol and platform
-integrations MAY also use it while generating files.
+The CLI uses only `SMITHY_PLUGIN_DIR` from this context. Protocol and platform
+integrations MAY use the rest while generating files.
 
 Smithy omits prelude shapes by default. A build MAY set `sendPrelude` to `true`
 in the `run` plugin configuration when those shapes are needed.

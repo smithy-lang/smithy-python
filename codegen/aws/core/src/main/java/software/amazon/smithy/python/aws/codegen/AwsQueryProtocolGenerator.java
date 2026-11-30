@@ -17,14 +17,7 @@ import software.amazon.smithy.utils.SmithyInternalApi;
 
 @SmithyInternalApi
 public final class AwsQueryProtocolGenerator implements ProtocolGenerator {
-    private static final Set<String> TESTS_TO_SKIP = Set.of(
-
-            // TODO: support idempotency token autofill
-            "QueryProtocolIdempotencyTokenAutoFill",
-
-            // TODO: support of the endpoint trait
-            "AwsQueryEndpointTraitWithHostLabel",
-            "AwsQueryEndpointTrait");
+    private static final Set<String> TESTS_TO_SKIP = Set.of();
 
     @Override
     public ShapeId getProtocol() {

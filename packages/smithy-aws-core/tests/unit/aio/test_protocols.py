@@ -5,50 +5,66 @@ import gzip
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
+from json import JSONDecodeError
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import Mock, patch
 from xml.etree import ElementTree
 
 import pytest
-from aws_sdk_signers import AsyncSigV4Signer, AWSRequest, SigV4SigningProperties
-from ijson.common import IncompleteJSONError  # type: ignore[reportMissingTypeStubs]
+from aws_sdk_signers import AWSRequest, SigV4Signer, SigV4SigningProperties
 from smithy_aws_core.aio.protocols import (
+    AsyncAwsJson11ClientProtocol,
+    AsyncRestXmlClientProtocol,
+)
+from smithy_aws_core.auth import SigV4AuthScheme
+from smithy_aws_core.identity import AWSCredentialsIdentity
+from smithy_aws_core.identity.static import StaticCredentialsResolver
+from smithy_aws_core.protocols import (
     AWSErrorIdentifier,
     AwsJson11ClientProtocol,
     AWSJSONDocument,
     AwsQueryClientProtocol,
-    RestXmlClientProtocol,
 )
-from smithy_aws_core.auth import SigV4AuthScheme
-from smithy_aws_core.auth.sigv4 import SigV4Signer
-from smithy_aws_core.identity import AWSCredentialsIdentity
-from smithy_aws_core.identity.static import StaticCredentialsResolver
 from smithy_aws_event_stream.events import EventMessage
 from smithy_core import URI as _URI
-from smithy_core.aio.client import ClientCall, RequestPipeline
-from smithy_core.aio.interfaces import ProtocolSettings
-from smithy_core.aio.retries import StandardRetryStrategy
-from smithy_core.aio.types import AsyncBytesReader
-from smithy_core.aio.utils import close
+from smithy_core.aio.program import run_program_async
+from smithy_core.aio.utils import read_streaming_blob_async
 from smithy_core.auth import DefaultAuthResolver
+from smithy_core.client import ClientCall, RequestPipeline
 from smithy_core.deserializers import ShapeDeserializer
 from smithy_core.documents import TypeRegistry
 from smithy_core.endpoints import Endpoint
 from smithy_core.exceptions import CallError, DiscriminatorError, ModeledError
 from smithy_core.interceptors import InterceptorChain
-from smithy_core.interfaces import URI
+from smithy_core.interfaces import ProtocolSettings, URI, is_bytes_reader
 from smithy_core.prelude import INTEGER, STRING
-from smithy_core.retries import ExponentialRetryBackoffStrategy
+from smithy_core.retries import (
+    ExponentialRetryBackoffStrategy,
+    StandardRetryStrategy,
+)
 from smithy_core.schemas import APIOperation, Schema
 from smithy_core.serializers import ShapeSerializer
 from smithy_core.shapes import ShapeID, ShapeType
 from smithy_core.traits import RequestCompressionTrait, Trait
 from smithy_core.types import TypedProperties
-from smithy_http import Fields, tuples_to_fields
-from smithy_http.aio import HTTPRequest, HTTPResponse
+from smithy_core.utils import read_streaming_blob
+from smithy_http import Fields, HTTPRequest, HTTPResponse, tuples_to_fields
 from smithy_http.compression import RequestCompression
 from smithy_json import JSONSettings
+
+_SERVICE_SCHEMA = Schema.collection(
+    id=ShapeID("com.test#Service"),
+    shape_type=ShapeType.SERVICE,
+)
+
+
+class _StubRegistry:
+    def __init__(self, classes: dict[str, type]) -> None:
+        self._classes = classes
+
+    def build(self, name: str) -> type:
+        return self._classes[name]
 
 
 @pytest.mark.parametrize(
@@ -219,12 +235,17 @@ def _mock_operation(
     operation.schema = schema
     operation.error_schemas = error_schemas or []
     operation.input_stream_member = None
+    operation.output_stream_member = None
     return cast("APIOperation[Any, Any]", operation)
 
 
-def _aws_json11_protocol() -> AwsJson11ClientProtocol:
-    return AwsJson11ClientProtocol(
-        ProtocolSettings(namespace="com.test", service_target="JsonService")
+def _aws_json11_protocol() -> AsyncAwsJson11ClientProtocol:
+    return AsyncAwsJson11ClientProtocol(
+        ProtocolSettings(
+            namespace="com.test",
+            service_target="JsonService",
+            service_schema=_SERVICE_SCHEMA,
+        )
     )
 
 
@@ -242,7 +263,7 @@ async def test_aws_json11_serializes_base_request_shape() -> None:
     assert request.fields["content-type"].as_string() == "application/x-amz-json-1.1"
     assert request.fields["x-amz-target"].as_string() == "JsonService.EmptyOperation"
     assert request.fields["content-length"].as_string() == "2"
-    assert await request.consume_body_async() == b"{}"
+    assert await read_streaming_blob_async(request.body) == b"{}"
 
 
 @pytest.mark.parametrize("kind", ["json", "query"])
@@ -255,6 +276,7 @@ async def test_aws_protocol_compresses_serialized_request(kind: str) -> None:
                 namespace="com.test",
                 service_target="QueryService",
                 version="2020-01-08",
+                service_schema=_SERVICE_SCHEMA,
             )
         )
     )
@@ -263,9 +285,8 @@ async def test_aws_protocol_compresses_serialized_request(kind: str) -> None:
         shape_type=ShapeType.OPERATION,
         traits=[RequestCompressionTrait({"encodings": ["gzip"]})],
     )
-    operation = _mock_operation(schema)
     request = protocol.serialize_request(
-        operation=operation,
+        operation=_mock_operation(schema),
         input=_TestInput(name="example"),
         endpoint=_URI(host="example.com"),
         context=TypedProperties(
@@ -277,7 +298,7 @@ async def test_aws_protocol_compresses_serialized_request(kind: str) -> None:
             }
         ),
     )
-    compressed = await request.consume_body_async()
+    compressed = await read_streaming_blob_async(request.body)
     assert request.fields["content-encoding"].as_string() == "gzip"
     assert request.fields["content-length"].as_string() == str(len(compressed))
     expected = (
@@ -288,29 +309,39 @@ async def test_aws_protocol_compresses_serialized_request(kind: str) -> None:
     assert gzip.decompress(compressed) == expected
 
 
-async def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
+def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
     canonical_payloads: list[str] = []
     transmitted: list[bytes] = []
 
-    class RecordingSigner(AsyncSigV4Signer):
-        async def canonical_request(
-            self, *, signing_properties: SigV4SigningProperties, request: AWSRequest
-        ) -> str:
-            canonical = await super().canonical_request(
-                signing_properties=signing_properties, request=request
+    class RecordingSigner(SigV4Signer):
+        def sign(
+            self,
+            *,
+            request: AWSRequest,
+            identity: Any,
+            properties: SigV4SigningProperties,
+        ) -> AWSRequest:
+            signed = super().sign(
+                request=request, identity=identity, properties=properties
+            )
+            # Rebuild the canonical request the signature covers, from the signed
+            # request's date, and keep its payload hash.
+            date = signed.fields["x-amz-date"].as_string()
+            canonical = self.canonical_request(
+                signing_properties={**properties, "date": date}, request=signed
             )
             canonical_payloads.append(canonical.splitlines()[-1])
-            return canonical
+            return signed
 
     class EndpointResolver:
-        async def resolve_endpoint(self, params: Any) -> Endpoint:
+        def resolve_endpoint(self, params: Any) -> Endpoint:
             return Endpoint(uri=_URI(scheme="https", host="example.com"))
 
     class RetryTransport:
         TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = ()
 
-        async def send(self, request: Any, **kwargs: Any) -> HTTPResponse:
-            wire = await request.consume_body_async()
+        def send(self, request: Any, **kwargs: Any) -> HTTPResponse:
+            wire = read_streaming_blob(request.body)
             transmitted.append(wire)
             assert request.fields["content-encoding"].as_string() == "gzip"
             assert "content-encoding" in request.fields["authorization"].as_string()
@@ -323,9 +354,7 @@ async def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
                 else b"{}",
             )
 
-    scheme = SigV4AuthScheme(
-        service="testservice", signer=cast(SigV4Signer, RecordingSigner())
-    )
+    scheme = SigV4AuthScheme(service="testservice", signer=cast(Any, RecordingSigner()))
     config = SimpleNamespace(
         region="us-west-2",
         aws_access_key_id=None,
@@ -339,9 +368,7 @@ async def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
         disable_request_compression=False,
         request_min_compression_size_bytes=0,
     )
-    operation = APIOperation(
-        input=_TestInput,
-        output=_EmptyOutput,
+    operation: APIOperation[Any, Any] = APIOperation(
         static_schema=(
             ShapeType.OPERATION.value,
             "com.test",
@@ -351,7 +378,9 @@ async def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
             _EMPTY_OUTPUT_SCHEMA,
             (),
         ),
-        error_registry=TypeRegistry({}),
+        model_registry=_StubRegistry(
+            {"TestInput": _TestInput, "EmptyOutput": _EmptyOutput}
+        ),
         effective_auth_schemes=[scheme.scheme_id],
     )
     call = ClientCall(
@@ -367,9 +396,17 @@ async def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
             backoff_strategy=ExponentialRetryBackoffStrategy(backoff_scale_value=0),
         ),
     )
-    output = await RequestPipeline(
-        protocol=_aws_json11_protocol(), transport=RetryTransport()
-    )(call)
+    protocol = AwsJson11ClientProtocol(
+        ProtocolSettings(
+            namespace="com.test",
+            service_target="JsonService",
+            service_schema=_SERVICE_SCHEMA,
+        )
+    )
+    pipeline: RequestPipeline[Any, Any] = RequestPipeline(
+        protocol=cast(Any, protocol), transport=cast(Any, RetryTransport())
+    )
+    output = pipeline(call)
     assert isinstance(output, _EmptyOutput)
     assert len(transmitted) == 2
     assert transmitted[0] == transmitted[1]
@@ -377,48 +414,24 @@ async def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
     assert canonical_payloads == [sha256(transmitted[0]).hexdigest()] * 2
 
 
-@pytest.mark.parametrize("source_kind", ["sync", "async_no_tell"])
-async def test_signed_compressed_seekable_stream_is_not_fully_buffered(
-    source_kind: str,
-) -> None:
-    class AsyncSeekableNoTell:
-        def __init__(self, data: bytes) -> None:
-            self.buffer = BytesIO(data)
-
-        async def read(self, size: int = -1) -> bytes:
-            return self.buffer.read(size)
-
-        async def seek(self, offset: int, whence: int = 0) -> int:
-            return self.buffer.seek(offset, whence)
-
-        async def close(self) -> None:
-            self.buffer.close()
-
-        @property
-        def closed(self) -> bool:
-            return self.buffer.closed
-
+def test_signed_compressed_seekable_stream_is_not_fully_buffered() -> None:
     payload = b"".join(
         sha256(index.to_bytes(4, "big")).digest() for index in range(8192)
     )
-    if source_kind == "sync":
-        source = BytesIO(b"prefix" + payload)
-        source.seek(6)
-    else:
-        source = AsyncSeekableNoTell(b"prefix" + payload)
-        await source.seek(6)
+    source = BytesIO(b"prefix" + payload)
+    source.seek(6)
     fields = Fields()
     body = RequestCompression(encoding="gzip", minimum_size=0).compress(
         source, fields, streaming=True
     )
-    assert isinstance(body, AsyncBytesReader)
+    assert is_bytes_reader(body)
     request = HTTPRequest(
         destination=_URI(scheme="https", host="example.com"),
         method="POST",
         fields=fields,
         body=body,
     )
-    signed = await AsyncSigV4Signer().sign(
+    signed = SigV4Signer().sign(
         request=cast(AWSRequest, request),
         identity=AWSCredentialsIdentity(
             access_key_id="test-key", secret_access_key="test-secret"
@@ -431,32 +444,31 @@ async def test_signed_compressed_seekable_stream_is_not_fully_buffered(
         },
     )
     assert signed.body is body
-    assert body.seekable()
-    assert body.tell() == 0
-    wire = await body.read()
+    reader = cast(Any, body)
+    assert reader.seekable()
+    assert reader.tell() == 0
+    wire = reader.read()
     assert gzip.decompress(wire) == payload
     assert signed.fields["X-Amz-Content-SHA256"].as_string() == sha256(wire).hexdigest()
-    await body.seek(0)
-    assert await body.read() == wire
-    await body.seek(17)
-    assert body.tell() == 17
-    assert await body.read(31) == wire[17:48]
-    assert await body.seek(5, 1) == 53
-    assert await body.read(3) == wire[53:56]
-    assert await body.seek(-19, 2) == len(wire) - 19
-    assert await body.read() == wire[-19:]
-    assert await body.seek(len(wire) + 100) == len(wire)
-    assert await body.read() == b""
+    reader.seek(0)
+    assert reader.read() == wire
+    reader.seek(17)
+    assert reader.tell() == 17
+    assert reader.read(31) == wire[17:48]
+    assert reader.seek(5, 1) == 53
+    assert reader.read(3) == wire[53:56]
+    assert reader.seek(-19, 2) == len(wire) - 19
+    assert reader.read() == wire[-19:]
+    assert reader.seek(len(wire) + 100) == len(wire)
+    assert reader.read() == b""
     with pytest.raises(ValueError, match="Negative"):
-        await body.seek(-1)
+        reader.seek(-1)
     with pytest.raises(ValueError, match="whence"):
-        await body.seek(0, 99)
-    await body.seek(0)
-    assert await body.read() == wire
-    await close(body)
+        reader.seek(0, 99)
+    reader.close()
     assert source.closed
     with pytest.raises(ValueError, match="closed"):
-        await body.seek(0)
+        reader.seek(0)
 
 
 async def test_aws_json11_resolves_body_error_with_content_type_parameters() -> None:
@@ -471,7 +483,8 @@ async def test_aws_json11_resolves_body_error_with_content_type_parameters() -> 
     operation = _mock_operation(_operation_schema("FailingOperation"))
 
     with pytest.raises(_ModeledJSONError):
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=response,
@@ -492,7 +505,8 @@ async def test_aws_json11_ignores_body_error_with_unexpected_content_type() -> N
     operation = _mock_operation(_operation_schema("FailingOperation"))
 
     with pytest.raises(CallError) as exc_info:
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=response,
@@ -510,7 +524,8 @@ async def test_aws_json11_deserializes_empty_response_body() -> None:
     operation = _mock_operation(_operation_schema("EmptyOperation"))
     cast(Any, operation).output = _EmptyOutput
 
-    output = await protocol.deserialize_response(
+    output = await _deserialize_response(
+        protocol,
         operation=operation,
         request=cast(HTTPRequest, Mock()),
         response=HTTPResponse(status=200, fields=Fields(), body=b""),
@@ -542,7 +557,8 @@ async def test_aws_json11_sets_retry_after_on_modeled_error() -> None:
     )
 
     with pytest.raises(_ModeledJSONError) as exc_info:
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=response,
@@ -565,7 +581,8 @@ async def test_aws_json11_sets_retry_after_on_generic_error() -> None:
     )
 
     with pytest.raises(CallError) as exc_info:
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=response,
@@ -592,7 +609,8 @@ async def test_aws_json11_resolves_modeled_error_from_header_other_namespace() -
     )
 
     with pytest.raises(_ModeledJSONError):
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=response,
@@ -614,7 +632,8 @@ async def test_aws_json11_resolves_modeled_error_from_header_only_shapeid() -> N
     )
 
     with pytest.raises(_ModeledJSONError):
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=response,
@@ -654,7 +673,8 @@ async def test_aws_json11_resolves_modeled_error_from_header_name_fallback() -> 
     )
 
     with pytest.raises(_ModeledJSONError):
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=response,
@@ -681,7 +701,8 @@ async def test_aws_json11_resolves_modeled_error_from_body_name_fallback() -> No
     )
 
     with pytest.raises(_ModeledJSONError):
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=response,
@@ -701,12 +722,12 @@ async def test_aws_json11_raises_parse_error_for_invalid_error_body() -> None:
         body=b'{"__type":',
     )
 
-    # The message depends on which ijson backend is in use.
     with pytest.raises(
-        IncompleteJSONError,
-        match=r"premature EOF|parse error|Incomplete JSON content",
+        JSONDecodeError,
+        match="Expecting value",
     ):
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=response,
@@ -718,7 +739,10 @@ async def test_aws_json11_raises_parse_error_for_invalid_error_body() -> None:
 async def test_aws_query_serializes_base_request_shape() -> None:
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     request = protocol.serialize_request(
@@ -734,7 +758,7 @@ async def test_aws_query_serializes_base_request_shape() -> None:
         request.fields["content-type"].as_string()
         == "application/x-www-form-urlencoded"
     )
-    body = await request.consume_body_async()
+    body = await read_streaming_blob_async(request.body)
     assert request.fields["content-length"].as_string() == str(len(body))
     assert body == b"Action=TestOperation&Version=2020-01-08&name=example"
 
@@ -742,7 +766,10 @@ async def test_aws_query_serializes_base_request_shape() -> None:
 async def test_aws_query_resolves_modeled_error_from_query_error_trait() -> None:
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     with patch(
@@ -750,7 +777,8 @@ async def test_aws_query_resolves_modeled_error_from_query_error_trait() -> None
         wraps=ElementTree.fromstring,
     ) as parse:
         with pytest.raises(_ModeledQueryError) as exc_info:
-            await protocol.deserialize_response(
+            await _deserialize_response(
+                protocol,
                 operation=_mock_operation(
                     _operation_schema("FailingOperation"),
                     error_schemas=[_INVALID_ACTION_ERROR_SCHEMA],
@@ -777,7 +805,10 @@ async def test_aws_query_resolves_modeled_error_from_query_error_trait() -> None
 async def test_aws_query_parses_success_body_once() -> None:
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     operation = _mock_operation(_operation_schema("EmptyOperation"))
@@ -788,7 +819,8 @@ async def test_aws_query_parses_success_body_once() -> None:
         "smithy_aws_core._private.query._xml.fromstring",
         wraps=ElementTree.fromstring,
     ) as parse:
-        output = await protocol.deserialize_response(
+        output = await _deserialize_response(
+            protocol,
             operation=operation,
             request=cast(HTTPRequest, Mock()),
             response=HTTPResponse(
@@ -809,11 +841,15 @@ async def test_aws_query_resolves_modeled_error_from_default_namespace_fallback(
 ):
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     with pytest.raises(_ModeledQueryError) as exc_info:
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=_mock_operation(_operation_schema("FailingOperation")),
             request=cast(HTTPRequest, Mock()),
             response=HTTPResponse(
@@ -836,11 +872,15 @@ async def test_aws_query_resolves_modeled_error_from_default_namespace_fallback(
 async def test_aws_query_returns_generic_error_for_unknown_code() -> None:
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     with pytest.raises(CallError) as exc_info:
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=_mock_operation(_operation_schema("FailingOperation")),
             request=cast(HTTPRequest, Mock()),
             response=HTTPResponse(
@@ -865,7 +905,10 @@ async def test_aws_query_returns_generic_error_for_unknown_code() -> None:
 async def test_aws_query_parses_invalid_error_body_once() -> None:
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
 
@@ -874,7 +917,8 @@ async def test_aws_query_parses_invalid_error_body_once() -> None:
         wraps=ElementTree.fromstring,
     ) as parse:
         with pytest.raises(CallError):
-            await protocol.deserialize_response(
+            await _deserialize_response(
+                protocol,
                 operation=_mock_operation(_operation_schema("FailingOperation")),
                 request=cast(HTTPRequest, Mock()),
                 response=HTTPResponse(
@@ -892,7 +936,10 @@ async def test_aws_query_parses_invalid_error_body_once() -> None:
 async def test_aws_query_reports_request_id_from_the_response_body() -> None:
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     context = TypedProperties()
@@ -905,8 +952,9 @@ async def test_aws_query_reports_request_id_from_the_response_body() -> None:
             b"<RequestId>body-request-id</RequestId></ErrorResponse>"
         ),
     )
-    with pytest.raises(_ModeledQueryError):
-        await protocol.deserialize_response(
+    with pytest.raises(_ModeledQueryError) as exc_info:
+        await _deserialize_response(
+            protocol,
             operation=_mock_operation(
                 _operation_schema("FailingOperation"),
                 error_schemas=[_INVALID_ACTION_ERROR_SCHEMA],
@@ -922,12 +970,16 @@ async def test_aws_query_reports_request_id_from_the_response_body() -> None:
     metadata = protocol.extract_response_metadata(response=response, context=context)
     assert metadata.request_id == "body-request-id"
     assert metadata.http_status_code == 400
+    assert exc_info.value.response_metadata.error_code == "InvalidAction"
 
 
 async def test_aws_query_prefers_a_request_id_header_when_one_is_sent() -> None:
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     context = TypedProperties()
@@ -949,7 +1001,10 @@ async def test_aws_query_prefers_a_request_id_header_when_one_is_sent() -> None:
 async def test_aws_query_reports_no_request_id_when_the_body_has_none() -> None:
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     response = HTTPResponse(
@@ -965,7 +1020,10 @@ async def test_aws_query_reports_no_request_id_when_the_body_has_none() -> None:
 async def test_aws_query_does_not_report_a_previous_attempts_request_id() -> None:
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     context = TypedProperties()
@@ -1004,7 +1062,10 @@ async def test_aws_query_does_not_report_a_previous_attempts_request_id_when_des
 ):
     protocol = AwsQueryClientProtocol(
         ProtocolSettings(
-            namespace="com.test", service_target="QueryService", version="2020-01-08"
+            namespace="com.test",
+            service_target="QueryService",
+            version="2020-01-08",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
     context = TypedProperties()
@@ -1044,7 +1105,8 @@ async def _deserialize_query_error(
     rather than reaching into the protocol's private storage key.
     """
     with pytest.raises(_ModeledQueryError):
-        await protocol.deserialize_response(
+        await _deserialize_response(
+            protocol,
             operation=_mock_operation(
                 _operation_schema("FailingOperation"),
                 error_schemas=[_INVALID_ACTION_ERROR_SCHEMA],
@@ -1073,20 +1135,19 @@ class _NoSuchBucket(ModeledError):
         return cls()
 
 
-def _rest_xml_protocol() -> RestXmlClientProtocol:
-    return RestXmlClientProtocol(
+def _rest_xml_protocol() -> AsyncRestXmlClientProtocol:
+    return AsyncRestXmlClientProtocol(
         ProtocolSettings(
             namespace="com.test",
             service_target="XmlService",
             xml_namespace="https://xml.example.com",
+            service_schema=_SERVICE_SCHEMA,
         )
     )
 
 
 def _rest_xml_operation() -> APIOperation[Any, Any]:
     return APIOperation(
-        input=_EmptyInput,
-        output=_EmptyOutput,
         static_schema=(
             ShapeType.OPERATION.value,
             "com.test",
@@ -1096,7 +1157,9 @@ def _rest_xml_operation() -> APIOperation[Any, Any]:
             _EMPTY_OUTPUT_SCHEMA,
             (_NO_SUCH_BUCKET_SCHEMA,),
         ),
-        error_registry=TypeRegistry({}),
+        model_registry=_StubRegistry(
+            {"EmptyInput": _EmptyInput, "EmptyOutput": _EmptyOutput}
+        ),
         effective_auth_schemes=[],
     )
 
@@ -1107,7 +1170,8 @@ async def test_rest_xml_modeled_error_falls_back_to_message_element() -> None:
         wraps=ElementTree.fromstring,
     ) as parse:
         with pytest.raises(_NoSuchBucket) as exc_info:
-            await _rest_xml_protocol().deserialize_response(
+            await _deserialize_response(
+                _rest_xml_protocol(),
                 operation=_rest_xml_operation(),
                 request=cast(HTTPRequest, Mock()),
                 response=HTTPResponse(
@@ -1127,6 +1191,148 @@ async def test_rest_xml_modeled_error_falls_back_to_message_element() -> None:
     assert exc_info.value.message == "The specified bucket does not exist"
     assert str(exc_info.value) == "The specified bucket does not exist"
     parse.assert_called_once()
+
+
+_LOCATION_OUTPUT_SCHEMA = Schema.collection(
+    id=ShapeID("com.test#LocationOutput"),
+    members={"LocationConstraint": {"target": STRING}},
+)
+
+
+@dataclass
+class _LocationOutput:
+    location_constraint: str | None = None
+
+    @classmethod
+    def deserialize(cls, deserializer: ShapeDeserializer) -> "_LocationOutput":
+        kwargs: dict[str, Any] = {}
+
+        def consumer(schema: Schema, de: ShapeDeserializer) -> None:
+            kwargs["location_constraint"] = de.read_string(schema)
+
+        deserializer.read_struct(_LOCATION_OUTPUT_SCHEMA, consumer)
+        return cls(**kwargs)
+
+
+def _unwrapped_operation(*, unwrapped: bool) -> APIOperation[Any, Any]:
+    traits: dict[str, Any] = {
+        "smithy.api#http": {"method": "GET", "code": 200, "uri": "/"}
+    }
+    if unwrapped:
+        traits["aws.customizations#s3UnwrappedXmlOutput"] = None
+    return APIOperation(
+        static_schema=(
+            ShapeType.OPERATION.value,
+            "com.test",
+            "GetLocation",
+            traits,
+            _EMPTY_INPUT_SCHEMA,
+            _LOCATION_OUTPUT_SCHEMA,
+            (),
+        ),
+        model_registry=_StubRegistry(
+            {"EmptyInput": _EmptyInput, "LocationOutput": _LocationOutput}
+        ),
+        effective_auth_schemes=[],
+    )
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            b'<?xml version="1.0" encoding="UTF-8"?>'
+            b'<LocationConstraint xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+            b"us-west-2</LocationConstraint>",
+            "us-west-2",
+        ),
+        (b"<LocationConstraint/>", None),
+    ],
+)
+async def test_rest_xml_unwrapped_output_reads_the_root_element_text(
+    body: bytes, expected: str | None
+) -> None:
+    output = await _deserialize_response(
+        _rest_xml_protocol(),
+        operation=_unwrapped_operation(unwrapped=True),
+        request=cast(HTTPRequest, Mock()),
+        response=HTTPResponse(status=200, fields=tuples_to_fields([]), body=body),
+        error_registry=TypeRegistry({}),
+        context=TypedProperties(),
+    )
+
+    assert output.location_constraint == expected
+
+
+async def test_rest_xml_output_without_the_trait_reads_a_child_element() -> None:
+    output = await _deserialize_response(
+        _rest_xml_protocol(),
+        operation=_unwrapped_operation(unwrapped=False),
+        request=cast(HTTPRequest, Mock()),
+        response=HTTPResponse(
+            status=200,
+            fields=tuples_to_fields([]),
+            body=b"<LocationOutput><LocationConstraint>x</LocationConstraint></LocationOutput>",
+        ),
+        error_registry=TypeRegistry({}),
+        context=TypedProperties(),
+    )
+    bare = await _deserialize_response(
+        _rest_xml_protocol(),
+        operation=_unwrapped_operation(unwrapped=False),
+        request=cast(HTTPRequest, Mock()),
+        response=HTTPResponse(
+            status=200,
+            fields=tuples_to_fields([]),
+            body=b"<LocationConstraint>x</LocationConstraint>",
+        ),
+        error_registry=TypeRegistry({}),
+        context=TypedProperties(),
+    )
+
+    assert output.location_constraint == "x"
+    assert bare.location_constraint is None
+
+
+@dataclass(kw_only=True)
+class _NotRetrySafeError(ModeledError):
+    is_retry_safe: bool | None = False
+
+    @classmethod
+    def deserialize(cls, deserializer: Any) -> "_NotRetrySafeError":
+        return cls("not retry safe")
+
+
+@pytest.mark.parametrize(
+    "status, error_shape, expected",
+    [
+        (500, _NoSuchBucket, True),
+        (404, _NoSuchBucket, None),
+        (503, _NotRetrySafeError, False),
+    ],
+)
+async def test_rest_xml_modeled_error_retry_safety(
+    status: int,
+    error_shape: type[_NoSuchBucket | _NotRetrySafeError],
+    expected: bool | None,
+) -> None:
+    with pytest.raises(error_shape) as exc_info:
+        await _deserialize_response(
+            _rest_xml_protocol(),
+            operation=_rest_xml_operation(),
+            request=cast(HTTPRequest, Mock()),
+            response=HTTPResponse(
+                status=status,
+                fields=tuples_to_fields([]),
+                body=b"<Error><Code>NoSuchBucket</Code></Error>",
+            ),
+            error_registry=TypeRegistry(
+                {ShapeID("com.test#NoSuchBucket"): error_shape}
+            ),
+            context=TypedProperties(),
+        )
+
+    assert exc_info.value.is_retry_safe is expected
 
 
 _STATS_SCHEMA = Schema.collection(
@@ -1179,3 +1385,11 @@ async def test_rest_xml_receives_events_with_xml_payloads() -> None:
     )
 
     assert await receiver.receive() == _StatsEvent(bytes_scanned=512)
+
+
+async def _deserialize_response(protocol: Any, **kwargs: Any) -> Any:
+    return await run_program_async(
+        protocol.deserialize_response_program(
+            **kwargs, read_body=read_streaming_blob_async
+        )
+    )

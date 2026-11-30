@@ -1,13 +1,15 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 import os
+from typing import Any
 
 from smithy_core.interfaces.identity import Identity
+from smithy_core.program import Program
 
-from ....config import load_config
-from ...components import AWSCredentialsIdentity
 from ..ordering import Standard, StandardProvider
-from ..provider import ChainSetup
+from ..provider import _ChainSetupBase  # pyright: ignore[reportPrivateUsage]
+
+__all__ = ["SharedConfigProvider"]
 
 
 class SharedConfigProvider:
@@ -23,14 +25,18 @@ class SharedConfigProvider:
         """Return the provider's standard chain position."""
         return Standard(slot=StandardProvider.SHARED_CONFIG)
 
-    async def setup(self, identity_type: type[Identity], setup: ChainSetup) -> None:
-        """Load and select the active profile for AWS credentials."""
-        if identity_type is not AWSCredentialsIdentity:
-            return
+    def setup(self, identity_type: type[Identity], setup: _ChainSetupBase) -> Any:
+        """Load and select the active profile for every identity type.
 
+        This step registers no resolvers; it only makes the shared config and the
+        active profile name available to the profile-based providers that follow it.
+        """
+        return setup._run(self._setup(setup))  # pyright: ignore[reportPrivateUsage]
+
+    def _setup(self, setup: _ChainSetupBase) -> Program[None]:
         config_file = setup.config_file
         if config_file is None:
-            config_file = await load_config()
+            config_file = yield setup._load_config  # pyright: ignore[reportPrivateUsage]
             setup.set_config_file(config_file)
 
         profile_name = setup.profile_name or os.getenv("AWS_PROFILE") or "default"

@@ -28,8 +28,7 @@ classifiers = [
   "Topic :: Software Development :: Libraries"
 ]
 dependencies = [
-    "ijson>=3.3.0",
-    "smithy-core",
+    "smithy-core~=0.13.0",
 ]
 
 [project.urls]

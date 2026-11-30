@@ -75,6 +75,14 @@ SIMPLE_TYPES: Final = frozenset(
         ShapeType.DOCUMENT,
     }
 )
+DECLARATION_TYPES: Final = frozenset(
+    {
+        ShapeType.STRUCTURE,
+        ShapeType.UNION,
+        ShapeType.ENUM,
+        ShapeType.INT_ENUM,
+    }
+)
 
 MIXIN_TRAIT: Final = ShapeId(PRELUDE_NAMESPACE, "mixin")
 UNIT: Final = ShapeId(PRELUDE_NAMESPACE, "Unit")
@@ -118,10 +126,6 @@ class Shape:
     def is_mixin(self) -> bool:
         """Whether the shape is marked with ``@mixin``."""
         return MIXIN_TRAIT in self.traits
-
-
-def _trait_id(trait: ShapeId | str) -> ShapeId:
-    return as_shape_id(trait, default_namespace=PRELUDE_NAMESPACE)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
@@ -233,6 +237,10 @@ class OperationShape(Shape):
     input: ShapeId = UNIT
     output: ShapeId = UNIT
     errors: tuple[ShapeId, ...] = ()
+
+
+def _trait_id(trait: ShapeId | str) -> ShapeId:
+    return as_shape_id(trait, default_namespace=PRELUDE_NAMESPACE)
 
 
 SHAPE_CLASSES: Final[Mapping[ShapeType, type[Shape]]] = MappingProxyType(
