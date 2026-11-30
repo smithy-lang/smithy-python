@@ -138,7 +138,7 @@ and keeps the safe set to exactly what services expect to receive unencoded.
 `packages/smithy-aws-core/src/smithy_aws_core/interceptors/recursion_detection.py`
 
 ```python
-TRACE_ID_HEADER = "X-Amzn-Trace-Id"
+_TRACE_ID_HEADER = "X-Amzn-Trace-Id"
 _LAMBDA_FUNCTION_NAME_ENV = "AWS_LAMBDA_FUNCTION_NAME"
 _TRACE_ID_ENV = "_X_AMZN_TRACE_ID"
 _SAFE_CHARS = "-=;:+&[]{}\"',"
@@ -154,10 +154,10 @@ class RecursionDetectionInterceptor(Interceptor[Any, Any, HTTPRequest, None]):
         trace_id = os.environ.get(_TRACE_ID_ENV)
         if not trace_id:
             return request
-        if TRACE_ID_HEADER in request.fields:
+        if _TRACE_ID_HEADER in request.fields:
             return request
         request.fields.set_field(
-            Field(name=TRACE_ID_HEADER, values=[quote(trace_id, safe=_SAFE_CHARS)])
+            Field(name=_TRACE_ID_HEADER, values=[quote(trace_id, safe=_SAFE_CHARS)])
         )
         return request
 ```

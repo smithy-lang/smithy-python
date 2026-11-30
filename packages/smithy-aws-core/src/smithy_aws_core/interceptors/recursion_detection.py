@@ -8,8 +8,7 @@ from smithy_core.interceptors import Interceptor, RequestContext
 from smithy_http import Field
 from smithy_http.interfaces import HTTPRequest
 
-TRACE_ID_HEADER = "X-Amzn-Trace-Id"
-"""Header carrying the X-Ray trace ID, including the Lambda invocation lineage."""
+_TRACE_ID_HEADER = "X-Amzn-Trace-Id"
 
 _LAMBDA_FUNCTION_NAME_ENV = "AWS_LAMBDA_FUNCTION_NAME"
 _TRACE_ID_ENV = "_X_AMZN_TRACE_ID"
@@ -18,7 +17,7 @@ _TRACE_ID_ENV = "_X_AMZN_TRACE_ID"
 # quote() also leaves alphanumeric characters alone.
 _SAFE_CHARS = "-=;:+&[]{}\"',"
 
-__all__ = ["TRACE_ID_HEADER", "RecursionDetectionInterceptor"]
+__all__ = ["RecursionDetectionInterceptor"]
 
 
 class RecursionDetectionInterceptor(Interceptor[Any, Any, HTTPRequest, None]):
@@ -46,10 +45,10 @@ class RecursionDetectionInterceptor(Interceptor[Any, Any, HTTPRequest, None]):
             return request
 
         # A value from the model, the caller, or a service customization wins.
-        if TRACE_ID_HEADER in request.fields:
+        if _TRACE_ID_HEADER in request.fields:
             return request
 
         request.fields.set_field(
-            Field(name=TRACE_ID_HEADER, values=[quote(trace_id, safe=_SAFE_CHARS)])
+            Field(name=_TRACE_ID_HEADER, values=[quote(trace_id, safe=_SAFE_CHARS)])
         )
         return request

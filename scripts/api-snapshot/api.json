@@ -277,8 +277,7 @@
     "logger": "Logger"
   },
   "smithy_aws_core.interceptors.recursion_detection": {
-    "RecursionDetectionInterceptor": "class",
-    "TRACE_ID_HEADER": "str"
+    "RecursionDetectionInterceptor": "class"
   },
   "smithy_aws_core.interceptors.user_agent": {
     "UserAgentInterceptor": "class"

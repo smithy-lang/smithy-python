@@ -18,12 +18,12 @@ from awsjson10.aio.client import AsyncJSONRPC10Client
 from awsjson10.aio.config import AsyncJSONRPC10Config
 from awsjson10.client import JSONRPC10Client
 from awsjson10.config import JSONRPC10Config
-from smithy_aws_core.interceptors.recursion_detection import TRACE_ID_HEADER
 from smithy_core.interceptors import Interceptor, RequestContext
 from smithy_http import Field, HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import HTTPRequest
 
 _JSON_CONTENT_TYPE = ("content-type", "application/x-amz-json-1.0")
+_TRACE_ID_HEADER = "X-Amzn-Trace-Id"
 _TRACE_ID = (
     "Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;"
     "Sampled=1;lineage=a87bd80c:0,68fd508a:5"
@@ -40,8 +40,8 @@ class _RecordingTransport:
         self._throttle_first = throttle_first
 
     def send(self, request: Any, *, request_config: Any = None) -> HTTPResponse:
-        if TRACE_ID_HEADER in request.fields:
-            self.trace_ids.append(request.fields[TRACE_ID_HEADER].values)
+        if _TRACE_ID_HEADER in request.fields:
+            self.trace_ids.append(request.fields[_TRACE_ID_HEADER].values)
         else:
             self.trace_ids.append(None)
         if self._throttle_first and len(self.trace_ids) == 1:
@@ -71,7 +71,7 @@ class _StaticTraceIdInterceptor(Interceptor[Any, Any, HTTPRequest, None]):
         self, context: RequestContext[Any, HTTPRequest]
     ) -> HTTPRequest:
         request = context.transport_request
-        request.fields.set_field(Field(name=TRACE_ID_HEADER, values=["CallerValue"]))
+        request.fields.set_field(Field(name=_TRACE_ID_HEADER, values=["CallerValue"]))
         return request
 
 

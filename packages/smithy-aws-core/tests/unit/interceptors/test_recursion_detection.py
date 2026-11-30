@@ -5,7 +5,6 @@ from unittest.mock import Mock
 
 import pytest
 from smithy_aws_core.interceptors.recursion_detection import (
-    TRACE_ID_HEADER,
     RecursionDetectionInterceptor,
 )
 from smithy_core import URI
@@ -13,6 +12,7 @@ from smithy_core.interceptors import RequestContext
 from smithy_http import Field, Fields, HTTPRequest
 from smithy_http.interfaces import HTTPRequest as HTTPRequestInterface
 
+_TRACE_ID_HEADER = "X-Amzn-Trace-Id"
 _TRACE_ID = (
     "Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;"
     "Sampled=1;lineage=a87bd80c:0,68fd508a:5,c512fbe3:2"
@@ -36,9 +36,9 @@ def _sign(request: HTTPRequest) -> HTTPRequestInterface:
 
 
 def _trace_header(request: HTTPRequestInterface) -> list[str] | None:
-    if TRACE_ID_HEADER not in request.fields:
+    if _TRACE_ID_HEADER not in request.fields:
         return None
-    return request.fields[TRACE_ID_HEADER].values
+    return request.fields[_TRACE_ID_HEADER].values
 
 
 def _set_env(
@@ -81,7 +81,7 @@ def test_omits_header_without_function_name(monkeypatch: pytest.MonkeyPatch) -> 
 # SEP test case 4.
 def test_keeps_existing_header(monkeypatch: pytest.MonkeyPatch) -> None:
     _set_env(monkeypatch, function_name="some-function", trace_id="EnvValue")
-    fields = Fields([Field(name=TRACE_ID_HEADER, values=["OriginalValue"])])
+    fields = Fields([Field(name=_TRACE_ID_HEADER, values=["OriginalValue"])])
 
     assert _trace_header(_sign(_request(fields))) == ["OriginalValue"]
 
