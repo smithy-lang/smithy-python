@@ -316,15 +316,6 @@ def _add_rules(shapes: dict[str, Any]) -> None:
     shapes["example#Greeter"]["traits"]["smithy.rules#endpointRuleSet"] = {}
 
 
-def _add_stream(shapes: dict[str, Any]) -> None:
-    shapes["example#GreetOutput"]["members"]["data"] = {"target": "example#Stream"}
-    shapes["example#Stream"] = {
-        "type": "union",
-        "members": {"tick": {"target": "smithy.api#Unit"}},
-        "traits": {"smithy.api#streaming": {}},
-    }
-
-
 def _remove_protocol(shapes: dict[str, Any]) -> None:
     del shapes["example#Greeter"]["traits"][_CBOR]
 
@@ -334,7 +325,6 @@ def _remove_protocol(shapes: dict[str, Any]) -> None:
     [
         (_add_basic_auth, "Operation example#Greet requires auth"),
         (_add_rules, "smithy.rules#endpointRuleSet"),
-        (_add_stream, "Operation example#Greet streams"),
         (_remove_protocol, "has no supported protocol"),
     ],
 )
@@ -455,6 +445,26 @@ def test_configs_get_request_compression_fields_when_an_operation_compresses(
     )
     assert config.disable_request_compression is True
     assert config.request_min_compression_size_bytes == 0
+
+
+def test_event_stream_operations_are_async_only(tmp_path: Path) -> None:
+    shapes = _shapes()
+    shapes["example#GreetOutput"]["members"]["events"] = {"target": "example#Events"}
+    shapes["example#Tick"] = {"type": "structure", "members": {}}
+    shapes["example#Events"] = {
+        "type": "union",
+        "members": {"tick": {"target": "example#Tick"}},
+        "traits": {"smithy.api#streaming": {}},
+    }
+    _generate(tmp_path, "greeter_events", shapes)
+    source = tmp_path / "src/greeter_events"
+    aio = (source / "aio/client.py").read_text()
+    assert "AsyncOutputEventStream[models.Events, models.GreetOutput]" in aio
+    assert "pipeline.output_stream(" in aio
+    assert "models._EventsDeserializer().deserialize" in aio
+    sync = (source / "client.py").read_text()
+    assert "def greet(" not in sync
+    assert "def ping(" in sync
 
 
 def test_rpcv2_json_service_sends_json_and_requires_the_json_extra(
