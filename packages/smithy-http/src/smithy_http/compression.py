@@ -19,6 +19,9 @@ from smithy_core.traits import RequestCompressionTrait, RequiresLengthTrait
 from . import Field
 from .interfaces import Fields
 
+# zlib's balanced default, used for both buffered and streamed bodies.
+_COMPRESS_LEVEL = 6
+
 
 @dataclass(frozen=True, kw_only=True)
 class RequestCompression:
@@ -75,7 +78,7 @@ class RequestCompression:
             payload = read_streaming_blob(body)
             if len(payload) < self.minimum_size:
                 return payload
-            compressed = gzip.compress(payload, mtime=0)
+            compressed = gzip.compress(payload, compresslevel=_COMPRESS_LEVEL, mtime=0)
             result = AsyncBytesReader(compressed)
             fields.set_field(
                 Field(name="content-length", values=[str(len(compressed))])
@@ -161,7 +164,7 @@ class _GzipReader(AsyncBytesReader):
 
 
 async def _gzip_chunks(reader: AsyncBytesReader) -> AsyncGenerator[bytes]:
-    compressor = zlib.compressobj(wbits=31)
+    compressor = zlib.compressobj(_COMPRESS_LEVEL, wbits=31)
     async for chunk in reader.iter_chunks(65536):
         if encoded := compressor.compress(chunk):
             yield encoded

@@ -124,6 +124,18 @@ class TestRequestCompressionConfig:
                     request_min_compression_size_bytes=minimum,
                 )
 
+    @pytest.mark.parametrize("value", ["always", "TRUE", "True", "1"])
+    async def test_invalid_environment_disable_value_is_rejected(
+        self, value: str
+    ) -> None:
+        with patch.dict(
+            os.environ, {"AWS_DISABLE_REQUEST_COMPRESSION": value}, clear=True
+        ):
+            with pytest.raises(
+                ConfigValidationError, match="disable_request_compression"
+            ):
+                await AsyncAwsConfig.resolve(region="us-west-2", fs=NullFileSystem())
+
     def test_custom_compression_encoding_is_not_a_config_option(self) -> None:
         assert "request_compression_encoding" not in AsyncAwsConfig.__dataclass_fields__
 

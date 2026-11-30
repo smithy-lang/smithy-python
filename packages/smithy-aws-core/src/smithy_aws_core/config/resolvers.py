@@ -206,7 +206,8 @@ async def resolve_disable_request_compression(
     )
     if result.value is UNSET:
         return Resolved(value=UNSET, source=result.source)  # type: ignore[arg-type]
-    value = str(result.value).lower()
+    # The SEP requires case-sensitive "true" or "false".
+    value = str(result.value)
     if value not in ("true", "false"):
         raise ConfigValidationError("disable_request_compression must be true or false")
     return Resolved(value=value == "true", source=result.source)

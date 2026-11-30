@@ -7,6 +7,8 @@ package software.amazon.smithy.python.codegen.integrations;
 import java.util.List;
 import software.amazon.smithy.aws.traits.ServiceTrait;
 import software.amazon.smithy.codegen.core.Symbol;
+import software.amazon.smithy.model.knowledge.TopDownIndex;
+import software.amazon.smithy.model.traits.RequestCompressionTrait;
 import software.amazon.smithy.python.codegen.ConfigProperty;
 import software.amazon.smithy.python.codegen.GenerationContext;
 import software.amazon.smithy.utils.SmithyInternalApi;
@@ -21,7 +23,12 @@ public final class RequestCompressionIntegration implements PythonIntegration {
         }
         return List.of(RuntimeClientPlugin.builder()
                 // AWS clients inherit the controls and resolvers from AsyncAwsConfig.
-                .servicePredicate((model, service) -> !service.hasTrait(ServiceTrait.class))
+                // Only services with a compressible operation get the controls.
+                .servicePredicate((model, service) -> !service.hasTrait(ServiceTrait.class)
+                        && TopDownIndex.of(model)
+                                .getContainedOperations(service)
+                                .stream()
+                                .anyMatch(op -> op.hasTrait(RequestCompressionTrait.class)))
                 .addConfigProperty(ConfigProperty.builder()
                         .name("disable_request_compression")
                         .type(Symbol.builder().name("bool").build())
