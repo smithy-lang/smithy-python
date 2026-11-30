@@ -18,6 +18,8 @@ __all__ = [
     "resolve_account_id_endpoint_mode_program",
     "resolve_bool",
     "resolve_bool_program",
+    "resolve_disable_host_prefix_injection",
+    "resolve_disable_host_prefix_injection_program",
     "resolve_disable_request_compression",
     "resolve_endpoint_uri",
     "resolve_max_attempts",
@@ -141,6 +143,17 @@ def resolve_use_dualstack_endpoint(ctx: SharedConfigContext) -> Resolved[bool | 
     return run_program(resolve_use_dualstack_endpoint_program(ctx))
 
 
+def resolve_disable_host_prefix_injection(
+    ctx: SharedConfigContext,
+) -> Resolved[bool | None]:
+    """Resolve whether to skip host prefixes from environment or config file.
+
+    :param ctx: The shared resolution context.
+    :returns: Resolved disable host prefix injection value with source.
+    """
+    return run_program(resolve_disable_host_prefix_injection_program(ctx))
+
+
 def resolve_account_id_endpoint_mode(ctx: SharedConfigContext) -> Resolved[str | None]:
     """Resolve the account ID endpoint mode from environment or config file.
 
@@ -232,6 +245,22 @@ def resolve_use_dualstack_endpoint_program(
             ctx,
             env_vars=("AWS_USE_DUALSTACK_ENDPOINT",),
             profile_keys=("use_dualstack_endpoint",),
+        )
+    )
+
+
+def resolve_disable_host_prefix_injection_program(
+    ctx: Any,
+) -> Program[Resolved[bool | None]]:
+    """Resolve whether to skip host prefixes as a program.
+
+    :param ctx: The shared resolution context, sync or async.
+    """
+    return (
+        yield from resolve_bool_program(
+            ctx,
+            env_vars=("AWS_DISABLE_HOST_PREFIX_INJECTION",),
+            profile_keys=("disable_host_prefix_injection",),
         )
     )
 

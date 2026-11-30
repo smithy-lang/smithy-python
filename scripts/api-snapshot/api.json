@@ -176,6 +176,8 @@
     "resolve_account_id_endpoint_mode_program": "function",
     "resolve_bool": "function",
     "resolve_bool_program": "function",
+    "resolve_disable_host_prefix_injection": "function",
+    "resolve_disable_host_prefix_injection_program": "function",
     "resolve_disable_request_compression": "function",
     "resolve_endpoint_uri": "function",
     "resolve_max_attempts": "function",
