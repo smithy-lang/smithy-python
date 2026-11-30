@@ -108,6 +108,21 @@ public class AwsClientContextParamsCodegenTest {
         assertFalse(config.contains("use_dualstack_endpoint"));
     }
 
+    @Test
+    public void resolvesDisableHostPrefixInjection(@TempDir Path tempDir) throws IOException {
+        var config = generateConfig(
+                tempDir,
+                "aws-host-prefix.smithy",
+                "example.hostprefix#HostPrefixService",
+                "hostprefix");
+        assertTrue(config.contains("    disable_host_prefix_injection: bool | None\n"));
+        assertEquals(1, count(config, "disable_host_prefix_injection: bool | None = None"));
+        assertInOrder(config,
+                "\"disable_host_prefix_injection\": FieldSpec(",
+                "default=None,",
+                "resolver=resolve_disable_host_prefix_injection_program");
+    }
+
     private static int count(String text, String fragment) {
         int count = 0;
         for (int i = text.indexOf(fragment); i >= 0; i = text.indexOf(fragment, i + 1)) {

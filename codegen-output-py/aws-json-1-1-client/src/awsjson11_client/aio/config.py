@@ -9,7 +9,10 @@ from smithy_aws_core.aio.config.aws_config import (
 )
 from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.aio.protocols import AsyncAwsJson11ClientProtocol
-from smithy_aws_core.config.resolvers import EndpointUriResolver
+from smithy_aws_core.config.resolvers import (
+    EndpointUriResolver,
+    resolve_disable_host_prefix_injection_program,
+)
 from smithy_aws_core.config.types import FieldSpec
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_core.aio.interfaces import AsyncEndpointResolver
@@ -94,7 +97,9 @@ class AsyncJsonProtocolConfig(AsyncAwsConfig):
             }
         ),
         "auth_scheme_resolver": FieldSpec(default_factory=DefaultAuthResolver),
-        "disable_host_prefix_injection": FieldSpec(default=None),
+        "disable_host_prefix_injection": FieldSpec(
+            default=None, resolver=resolve_disable_host_prefix_injection_program
+        ),
         "transport": FieldSpec(default_factory=lambda: AIOHTTPClient()),
     }
 

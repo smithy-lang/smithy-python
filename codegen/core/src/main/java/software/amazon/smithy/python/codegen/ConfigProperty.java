@@ -152,7 +152,7 @@ public final class ConfigProperty implements ToSmithyBuilder<ConfigProperty> {
     }
 
     @Override
-    public SmithyBuilder<ConfigProperty> toBuilder() {
+    public Builder toBuilder() {
         return builder()
                 .name(name)
                 .type(type)

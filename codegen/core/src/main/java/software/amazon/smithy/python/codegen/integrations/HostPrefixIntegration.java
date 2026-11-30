@@ -19,7 +19,7 @@ import software.amazon.smithy.utils.SmithyInternalApi;
 @SmithyInternalApi
 public final class HostPrefixIntegration implements PythonIntegration {
 
-    private static final ConfigProperty DISABLE_HOST_PREFIX_INJECTION = ConfigProperty.builder()
+    public static final ConfigProperty DISABLE_HOST_PREFIX_INJECTION = ConfigProperty.builder()
             .name("disable_host_prefix_injection")
             .type(Symbol.builder().name("bool").build())
             .documentation("Whether to skip prepending operations' modeled host prefixes to the endpoint host.")

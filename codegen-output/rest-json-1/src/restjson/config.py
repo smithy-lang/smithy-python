@@ -17,6 +17,7 @@ from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
 from smithy_aws_core.config.filesystem import FileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
+    resolve_disable_host_prefix_injection_program,
     resolve_use_dualstack_endpoint_program,
     resolve_use_fips_endpoint_program,
 )
@@ -715,7 +716,9 @@ class RestJsonProtocolConfig(AwsConfig):
         "aws_session_token": FieldSpec(default=None),
         "user_agent_extra": FieldSpec(default=None),
         "sdk_ua_app_id": FieldSpec(default=None),
-        "disable_host_prefix_injection": FieldSpec(default=None),
+        "disable_host_prefix_injection": FieldSpec(
+            default=None, resolver=resolve_disable_host_prefix_injection_program
+        ),
         **AwsConfig._FIELDS,
         "endpoint_uri": FieldSpec(
             default=None, resolver=EndpointUriResolver("rest_json_protocol").program

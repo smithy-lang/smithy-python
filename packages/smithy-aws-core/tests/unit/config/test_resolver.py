@@ -40,6 +40,7 @@ from smithy_aws_core.config.resolvers import (
     _sdk_ua_app_id,  # pyright: ignore[reportPrivateUsage]
     resolve_account_id_endpoint_mode_program,
     resolve_bool_program,
+    resolve_disable_host_prefix_injection_program,
     resolve_request_checksum_calculation_program,
     resolve_response_checksum_validation_program,
     resolve_use_dualstack_endpoint_program,
@@ -112,6 +113,12 @@ async def resolve_use_dualstack_endpoint(
     ctx: AsyncSharedConfigContext,
 ) -> Resolved[bool | None]:
     return await run_program_async(resolve_use_dualstack_endpoint_program(ctx))
+
+
+async def resolve_disable_host_prefix_injection(
+    ctx: AsyncSharedConfigContext,
+) -> Resolved[bool | None]:
+    return await run_program_async(resolve_disable_host_prefix_injection_program(ctx))
 
 
 async def resolve_account_id_endpoint_mode(
@@ -1481,6 +1488,11 @@ class TestResolveBool:
             resolve_use_dualstack_endpoint,
             "AWS_USE_DUALSTACK_ENDPOINT",
             "use_dualstack_endpoint",
+        ),
+        (
+            resolve_disable_host_prefix_injection,
+            "AWS_DISABLE_HOST_PREFIX_INJECTION",
+            "disable_host_prefix_injection",
         ),
     ],
 )

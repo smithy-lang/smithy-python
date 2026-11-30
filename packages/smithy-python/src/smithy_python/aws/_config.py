@@ -248,7 +248,7 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                     HOST_PREFIX_FIELD[0],
                     ("bool | None",),
                     HOST_PREFIX_FIELD[1],
-                    ("default=None",),
+                    ("default=None, resolver=", _HOST_PREFIX_RESOLVER),
                 ),
             )
             if config.host_prefix
@@ -467,6 +467,9 @@ _DATACLASS: Final = TypeReference("dataclass", "dataclasses")
 _FIELD: Final = TypeReference("field", "dataclasses")
 _FIELD_SPEC: Final = _aws("FieldSpec", "config.types")
 _ENDPOINT_URI_RESOLVER: Final = _aws("EndpointUriResolver", "config.resolvers")
+_HOST_PREFIX_RESOLVER: Final = _aws(
+    "resolve_disable_host_prefix_injection_program", "config.resolvers"
+)
 _USER_AGENT_INTERCEPTOR: Final = _aws("UserAgentInterceptor", "interceptors.user_agent")
 _SHAPE_ID: Final = _core("ShapeID", "shapes")
 _AUTH_SCHEME_RESOLVER: Final = _core("AuthSchemeResolver", "interfaces.auth")

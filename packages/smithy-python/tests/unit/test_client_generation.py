@@ -1601,6 +1601,31 @@ def test_aws_clients_with_dashed_package_names_import(
     )
 
 
+def test_aws_configs_resolve_host_prefix_injection_from_the_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "Greeter"}
+    shapes["example#Ping"].setdefault("traits", {})["smithy.api#endpoint"] = {
+        "hostPrefix": "data."
+    }
+    _aws_generate(tmp_path, "greeter_aws_prefix", shapes)
+    config_file = tmp_path / "config"
+    config_file.write_text("[default]\ndisable_host_prefix_injection = true\n")
+    monkeypatch.delenv("AWS_DISABLE_HOST_PREFIX_INJECTION", raising=False)
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    package = importlib.import_module("greeter_aws_prefix")
+    config = package.GreeterConfig.resolve(
+        profile="default",
+        config_file_path=str(config_file),
+        credentials_file_path=str(tmp_path / "credentials"),
+        region="us-east-1",
+    )
+    assert config.disable_host_prefix_injection is True
+
+
 def _add_sigv4(shapes: dict[str, Any]) -> None:
     traits = shapes["example#Greeter"]["traits"]
     traits["aws.api#service"] = {"sdkId": "Greeter"}
