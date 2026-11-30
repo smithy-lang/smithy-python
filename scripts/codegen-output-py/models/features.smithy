@@ -341,8 +341,9 @@ operation PutNote {
     }
 }
 
-/// Needs no auth.
+/// Needs no auth. Compresses its request body with gzip.
 @auth([])
+@requestCompression(encodings: ["gzip"])
 @staticContextParams(Kind: { value: "put" })
 operation PutThing {
     input := {

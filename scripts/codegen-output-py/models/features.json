@@ -1079,7 +1079,12 @@
             },
             "traits": {
                 "smithy.api#auth": [],
-                "smithy.api#documentation": "Needs no auth.",
+                "smithy.api#documentation": "Needs no auth. Compresses its request body with gzip.",
+                "smithy.api#requestCompression": {
+                    "encodings": [
+                        "gzip"
+                    ]
+                },
                 "smithy.rules#staticContextParams": {
                     "Kind": {
                         "value": "put"
