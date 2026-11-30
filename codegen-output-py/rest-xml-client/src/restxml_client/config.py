@@ -5,7 +5,10 @@ from typing import Any, ClassVar, Self, Unpack
 from smithy_aws_core.auth.sigv4 import SigV4AuthScheme
 from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
 from smithy_aws_core.config.filesystem import FileSystem
-from smithy_aws_core.config.resolvers import EndpointUriResolver
+from smithy_aws_core.config.resolvers import (
+    EndpointUriResolver,
+    resolve_disable_host_prefix_injection_program,
+)
 from smithy_aws_core.config.types import FieldSpec
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_aws_core.protocols import RestXmlClientProtocol
@@ -89,7 +92,9 @@ class RestXmlProtocolConfig(AwsConfig):
             }
         ),
         "auth_scheme_resolver": FieldSpec(default_factory=DefaultAuthResolver),
-        "disable_host_prefix_injection": FieldSpec(default=None),
+        "disable_host_prefix_injection": FieldSpec(
+            default=None, resolver=resolve_disable_host_prefix_injection_program
+        ),
         "transport": FieldSpec(default_factory=lambda: Urllib3HTTPClient()),
     }
 

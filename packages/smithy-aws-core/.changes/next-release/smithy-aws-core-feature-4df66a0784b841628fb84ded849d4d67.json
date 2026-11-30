@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `resolve_disable_host_prefix_injection` to resolve the `disable_host_prefix_injection` config option from the `AWS_DISABLE_HOST_PREFIX_INJECTION` environment variable or the shared config file."
+}
