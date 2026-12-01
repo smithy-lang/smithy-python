@@ -1396,6 +1396,7 @@
     "EC2_QUERY": "rex-ProtocolContribution",
     "REST_JSON": "rex-ProtocolContribution",
     "REST_XML": "rex-ProtocolContribution",
+    "S3ConfigIntegration": "rex-class",
     "SMITHY_AWS_CORE": "rex-Dependency"
   },
   "smithy_python.cli": {

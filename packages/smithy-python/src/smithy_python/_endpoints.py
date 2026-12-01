@@ -15,7 +15,7 @@ import base64
 import binascii
 import re
 import struct
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
@@ -58,6 +58,12 @@ class ClientContextField:
     """The Python type of the value: ``bool`` or ``str``."""
 
     documentation: str
+
+    resolver: tuple[str | TypeReference, ...] | None = None
+    """The program that resolves the field from the environment and profile.
+
+    None if the field is set in code only. Only AWS configs resolve fields.
+    """
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +110,7 @@ def plan_endpoints(
     *,
     reserved: Collection[str] = (),
     extensions: Sequence[RulesExtension] = (),
+    customize: Callable[[ClientContextField], ClientContextField] | None = None,
 ) -> EndpointPlan:
     """Lower a service's endpoint rules.
 
@@ -113,6 +120,7 @@ def plan_endpoints(
     :param service: The service.
     :param reserved: Config attribute names a client context field must not take.
     :param extensions: Rules extensions whose functions the rules may also call.
+    :param customize: Changes each client context field, such as its name.
     :raises CodegenError: If the service has only an endpointRuleSet trait, its
         endpointBdd trait is invalid, its rules call functions neither the rules
         standard library nor an extension provides, or a client context field is
@@ -128,7 +136,7 @@ def plan_endpoints(
         )
     else:
         trait = MANUAL_ENDPOINT_BDD
-    fields = client_context_fields(service, reserved=reserved)
+    fields = client_context_fields(service, reserved=reserved, customize=customize)
     bdd = lower(trait, {field.parameter: field.attribute for field in fields})
     provided = STANDARD_FUNCTIONS.union(
         *(extension.functions for extension in extensions)
@@ -148,10 +156,14 @@ def plan_endpoints(
 
 
 def client_context_fields(
-    service: _model.ServiceShape, *, reserved: Collection[str] = ()
+    service: _model.ServiceShape,
+    *,
+    reserved: Collection[str] = (),
+    customize: Callable[[ClientContextField], ClientContextField] | None = None,
 ) -> tuple[ClientContextField, ...]:
     """The config field for each ``clientContextParams`` entry, in trait order.
 
+    :param customize: Changes each field before collisions are checked.
     :raises CodegenError: If an entry's type is not boolean or string, or two
         fields, or a field and a reserved name, share an attribute.
     """
@@ -168,7 +180,18 @@ def client_context_fields(
                 f"Unsupported type {definition.get('type')} for client context "
                 f"parameter {name} of {service.id}"
             )
-        attribute = _symbols._name(name)  # pyright: ignore[reportPrivateUsage]
+        documentation = definition.get("documentation")
+        field = ClientContextField(
+            parameter=name,
+            attribute=_symbols._name(name),  # pyright: ignore[reportPrivateUsage]
+            type=type_,
+            documentation=documentation
+            if isinstance(documentation, str)
+            else f"The {name} endpoint parameter.",
+        )
+        if customize is not None:
+            field = customize(field)
+        attribute = field.attribute
         if attribute in taken:
             other = taken[attribute]
             raise _exceptions.CodegenError(
@@ -177,17 +200,7 @@ def client_context_fields(
                 + (f"{other} also maps to" if other else "the config already has")
             )
         taken[attribute] = name
-        documentation = definition.get("documentation")
-        fields.append(
-            ClientContextField(
-                parameter=name,
-                attribute=attribute,
-                type=type_,
-                documentation=documentation
-                if isinstance(documentation, str)
-                else f"The {name} endpoint parameter.",
-            )
-        )
+        fields.append(field)
     return tuple(fields)
 
 

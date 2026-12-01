@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "S3 and S3 Control clients name the `Accelerate` config field `use_accelerate_endpoint`, and resolve `use_arn_region`, `disable_multi_region_access_points` and `disable_s3_express_session_auth` from the environment and shared config file, as the Java generator does."
+}

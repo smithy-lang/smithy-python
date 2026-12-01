@@ -1626,6 +1626,81 @@ def test_aws_configs_resolve_host_prefix_injection_from_the_profile(
     assert config.disable_host_prefix_injection is True
 
 
+def _s3_shapes(sdk_id: str = "S3") -> dict[str, Any]:
+    shapes = _shapes()
+    traits = shapes["example#Greeter"]["traits"]
+    traits["aws.api#service"] = {"sdkId": sdk_id}
+    traits["smithy.rules#clientContextParams"] = {
+        "Accelerate": {"type": "boolean", "documentation": "Use S3 Accelerate."},
+        "UseArnRegion": {"type": "boolean"},
+        "DisableMultiRegionAccessPoints": {"type": "boolean"},
+        "DisableS3ExpressSessionAuth": {"type": "boolean"},
+        "ForcePathStyle": {"type": "boolean"},
+    }
+    return shapes
+
+
+@pytest.mark.parametrize("sdk_id", ["S3", "S3 Control"])
+def test_s3_configs_name_and_resolve_client_context_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sdk_id: str
+) -> None:
+    package = "greeter_s3_" + sdk_id.replace(" ", "_").lower()
+    _aws_generate(tmp_path, package, _s3_shapes(sdk_id))
+    config_file = tmp_path / "config"
+    config_file.write_text(
+        "[default]\n"
+        "s3_disable_multiregion_access_points = true\n"
+        "s3_disable_express_session_auth = false\n"
+    )
+    for name in (
+        "AWS_S3_USE_ARN_REGION",
+        "AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS",
+        "AWS_S3_DISABLE_EXPRESS_SESSION_AUTH",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AWS_S3_USE_ARN_REGION", "true")
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    module = importlib.import_module(f"{package}.config")
+    config_class = getattr(module, sdk_id.replace(" ", "") + "Config")
+    config = config_class.resolve(
+        profile="default",
+        config_file_path=str(config_file),
+        credentials_file_path=str(tmp_path / "credentials"),
+        region="us-east-1",
+    )
+    assert config.use_arn_region is True
+    assert config.disable_multi_region_access_points is True
+    assert config.disable_s3_express_session_auth is False
+    # Accelerate is renamed but set in code only, like ForcePathStyle.
+    assert config.use_accelerate_endpoint is None
+    assert config.force_path_style is None
+    assert not hasattr(config, "accelerate")
+    source = (tmp_path / "src" / package / "config.py").read_text()
+    assert '"use_accelerate_endpoint": FieldSpec(default=None),' in source
+    assert '"force_path_style": FieldSpec(default=None),' in source
+    # The rules read the renamed field.
+    endpoints = (tmp_path / "src" / package / "_private/endpoints.py").read_text()
+    assert '"accelerate"' not in endpoints
+
+
+def test_other_services_keep_client_context_field_names(tmp_path: Path) -> None:
+    _aws_generate(tmp_path, "greeter_not_s3", _s3_shapes("Not S3"))
+    source = (tmp_path / "src/greeter_not_s3/config.py").read_text()
+    assert '"accelerate": FieldSpec(default=None),' in source
+    assert '"use_arn_region": FieldSpec(default=None),' in source
+    assert "use_accelerate_endpoint" not in source
+
+
+def test_s3_client_context_fields_must_be_booleans(tmp_path: Path) -> None:
+    shapes = _s3_shapes()
+    params = shapes["example#Greeter"]["traits"]["smithy.rules#clientContextParams"]
+    params["UseArnRegion"] = {"type": "string"}
+    with pytest.raises(CodegenError, match=r"UseArnRegion .* to be a boolean"):
+        _aws_generate(tmp_path, "greeter_s3_bad", shapes)
+
+
 def _add_sigv4(shapes: dict[str, Any]) -> None:
     traits = shapes["example#Greeter"]["traits"]
     traits["aws.api#service"] = {"sdkId": "Greeter"}
