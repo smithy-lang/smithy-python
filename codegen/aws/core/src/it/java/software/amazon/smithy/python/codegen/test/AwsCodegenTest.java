@@ -200,13 +200,13 @@ public class AwsCodegenTest {
                     .fileManifest(FileManifest.create(output))
                     .settings(ObjectNode.builder()
                             .withMember("service", "example.compression#Compression")
-                            .withMember("module", "compression")
+                            .withMember("module", "gzip_service")
                             .withMember("moduleVersion", "0.0.1")
                             .build())
                     .model(model)
                     .build());
             for (String mode : new String[] {"", "aio/"}) {
-                var config = Files.readString(output.resolve("src/compression/" + mode + "config.py"));
+                var config = Files.readString(output.resolve("src/gzip_service/" + mode + "config.py"));
                 if (compressible) {
                     assertInOrder(config,
                             "\"disable_request_compression\": FieldSpec(",
