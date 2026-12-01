@@ -63,6 +63,9 @@
   "smithy_aws_core.aio.checksums": {
     "AsyncChecksumStream": "class[async]"
   },
+  "smithy_aws_core.aio.client": {
+    "AsyncAwsClient": "class[async]"
+  },
   "smithy_aws_core.aio.config": {},
   "smithy_aws_core.aio.config.aws_config": {
     "AsyncAwsConfig": "class[async]",
@@ -136,6 +139,9 @@
     "ChecksumMismatchError": "exception",
     "ChecksumStream": "class",
     "UnsupportedChecksumAlgorithmError": "exception"
+  },
+  "smithy_aws_core.client": {
+    "AwsClient": "class"
   },
   "smithy_aws_core.config": {},
   "smithy_aws_core.config.aws_config": {
@@ -272,6 +278,9 @@
     "StaticCredentialsResolver": "class"
   },
   "smithy_aws_core.interceptors": {},
+  "smithy_aws_core.interceptors.aws_request": {
+    "AwsRequestInterceptor": "class"
+  },
   "smithy_aws_core.interceptors.checksums": {
     "AwsChunkedReaderFactory": "protocol",
     "ChecksumStreamFactory": "protocol",

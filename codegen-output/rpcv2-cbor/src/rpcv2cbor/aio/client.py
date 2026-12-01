@@ -9,7 +9,6 @@ from smithy_core.aio.client import AsyncClient
 from smithy_http.plugins import smithy_request_plugin
 
 from .. import models as _models
-from .aws_request import aws_request_plugin
 from .config import AsyncConfig, Plugin
 
 from typing import TYPE_CHECKING
@@ -39,7 +38,7 @@ logger = logging.getLogger(__name__)
 class AsyncRpcV2Protocol(AsyncClient[AsyncConfig]):
     """Client for RpcV2Protocol"""
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     @_overload
     async def empty_input_output(

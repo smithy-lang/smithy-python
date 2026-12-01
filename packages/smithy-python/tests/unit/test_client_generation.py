@@ -1376,10 +1376,13 @@ def test_aws_services_get_named_resolving_clients(tmp_path: Path) -> None:
     assert "class HelloWorldConfig(AwsConfig):" in config
     assert 'EndpointUriResolver("hello_world")' in config
     client = (source / "aio/client.py").read_text()
-    assert "class AsyncHelloWorldClient(AsyncClient[AsyncHelloWorldConfig]):" in client
+    assert (
+        "class AsyncHelloWorldClient(AsyncAwsClient[AsyncHelloWorldConfig]):" in client
+    )
     assert "return await AsyncHelloWorldConfig.resolve()" in client
-    assert "_client_plugins = (aws_request_plugin, smithy_request_plugin)" in client
-    assert 'service_id="Hello_World"' in (source / "aws_request.py").read_text()
+    assert "_client_plugins = (smithy_request_plugin,)" in client
+    assert '_sdk_id = "Hello_World"' in client
+    assert not (source / "aws_request.py").exists()
     assert '"smithy-aws-core~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
 
 
@@ -1590,15 +1593,15 @@ def test_aws_clients_with_dashed_package_names_import(
     source = tmp_path / "src/aws_greeter_dashed"
     assert (
         "from aws_greeter_dashed import __version__"
-        in (source / "aws_request.py").read_text()
+        in (source / "client.py").read_text()
     )
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(tmp_path / "src")
     )
     package = importlib.import_module("aws_greeter_dashed")
-    assert package.AsyncGreeterClient._client_plugins[0].__module__ == (
-        "aws_greeter_dashed.aio.aws_request"
-    )
+    client = package.AsyncGreeterClient
+    assert client._sdk_version == package.__version__
+    assert type(client._client_plugins[0]).__name__ == "AwsRequestPlugin"
 
 
 def test_aws_configs_resolve_host_prefix_injection_from_the_profile(

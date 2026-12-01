@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `AwsClient` and `AsyncAwsClient`, the base classes of generated AWS clients. They add `AwsRequestInterceptor`, which holds the features every AWS client applies to its requests, before the client's other plugins."
+}

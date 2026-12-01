@@ -2,23 +2,22 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
 from smithy_http.plugins import smithy_request_plugin
 
-from awsjson11_client import models
-from awsjson11_client.aws_request import aws_request_plugin
+from awsjson11_client import __version__, models
 from awsjson11_client.config import JsonProtocolConfig, Plugin
 
 
-class JsonProtocolClient(Client[JsonProtocolConfig]):
+class JsonProtocolClient(AwsClient[JsonProtocolConfig]):
     "Client for JsonProtocol."
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     @overload
     def content_type_parameters(
@@ -727,6 +726,9 @@ class JsonProtocolClient(Client[JsonProtocolConfig]):
 
     def _new_config(self) -> JsonProtocolConfig:
         return JsonProtocolConfig.resolve()
+
+    _sdk_id = "Json_Protocol"
+    _sdk_version = __version__
 
     def _post_setup(self, config: JsonProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

@@ -26,7 +26,6 @@ from ..models import (
     _SubscribeEventStreamDeserializer,
     _TradeEventsDeserializer,
 )
-from .aws_request import aws_request_plugin
 from .config import AsyncConfig, Plugin
 
 from typing import TYPE_CHECKING
@@ -41,7 +40,7 @@ logger = logging.getLogger(__name__)
 class AsyncMyHandwrittenModel(AsyncClient[AsyncConfig]):
     """Client for MyHandwrittenModel"""
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     @_overload
     async def get_item(

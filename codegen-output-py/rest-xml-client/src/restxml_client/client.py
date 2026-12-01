@@ -2,23 +2,22 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
 from smithy_http.plugins import smithy_request_plugin
 
-from restxml_client import models
-from restxml_client.aws_request import aws_request_plugin
+from restxml_client import __version__, models
 from restxml_client.config import Plugin, RestXmlProtocolConfig
 
 
-class RestXmlProtocolClient(Client[RestXmlProtocolConfig]):
+class RestXmlProtocolClient(AwsClient[RestXmlProtocolConfig]):
     "A REST XML service that sends XML requests and responses."
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     @overload
     def all_query_string_types(
@@ -2604,6 +2603,9 @@ class RestXmlProtocolClient(Client[RestXmlProtocolConfig]):
 
     def _new_config(self) -> RestXmlProtocolConfig:
         return RestXmlProtocolConfig.resolve()
+
+    _sdk_id = "Rest_Xml_Protocol"
+    _sdk_version = __version__
 
     def _post_setup(self, config: RestXmlProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

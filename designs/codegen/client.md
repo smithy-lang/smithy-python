@@ -363,9 +363,12 @@ config:
 * Identity resolvers an auth scheme adds join the config's `_SHARED_FIELDS`, so
   a deep copy of the config shares them like the base credentials resolver.
 * A typed `Unpack` overrides dictionary covers the added fields.
-* Clients apply `aws_request_plugin`, which holds the features every AWS client
-  applies to its requests. Today it adds `UserAgentInterceptor` with the SDK ID,
-  the package version, `sdk_ua_app_id`, and `user_agent_extra`.
+* Clients extend `AwsClient` and `AsyncAwsClient` from `smithy-aws-core`, and set
+  `_sdk_id` and `_sdk_version`. The base client runs the AWS request plugin before
+  the client's other plugins. It adds `AwsRequestInterceptor`, which holds the
+  features every AWS client applies to its requests. Today that is the AWS
+  User-Agent, with the SDK ID, the package version, `sdk_ua_app_id`, and
+  `user_agent_extra`.
 
 The generated package depends on `smithy-aws-core`. A client context field may
 not take an `AwsConfig` field name.

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from textwrap import fill
 from typing import TYPE_CHECKING, Final
 
@@ -128,7 +129,9 @@ def write_client(
     )
     for integration in integrations:
         names = integration.client_names(service, names)
-    sync, aio = _modes(names, protocol)
+    sync, aio = (
+        _with_client_base(mode, integrations) for mode in _modes(names, protocol)
+    )
     for mode in (sync, aio):
         module = f"{import_name}.{mode.directory.replace('/', '.')}"
         _write_config(
@@ -272,6 +275,15 @@ def _new_config(
         if (changed := integration.new_config(mode, config)) is not None:
             parts = changed
     return parts
+
+
+def _with_client_base(
+    mode: ClientMode, integrations: Sequence[ClientIntegration]
+) -> ClientMode:
+    for integration in integrations:
+        if (base := integration.client_base(mode)) is not None:
+            return replace(mode, client_base=base)
+    return mode
 
 
 def _modes(

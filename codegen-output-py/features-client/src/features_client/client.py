@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_core.pagination import ItemPaginator
 from smithy_core.waiters import wait
 from smithy_http.identity import TokenIdentity
@@ -14,13 +14,12 @@ from smithy_http.identity.token import StaticTokenResolver
 from smithy_http.interfaces import HTTPClient
 from smithy_http.plugins import smithy_request_plugin
 
-from features_client import models
-from features_client.aws_request import aws_request_plugin
+from features_client import __version__, models
 from features_client.checksums import flexible_checksums_plugin
 from features_client.config import FieldNotesConfig, Plugin
 
 
-class FieldNotesClient(Client[FieldNotesConfig]):
+class FieldNotesClient(AwsClient[FieldNotesConfig]):
     """
     An AWS service that uses every client feature the generator supports.
 
@@ -29,11 +28,7 @@ class FieldNotesClient(Client[FieldNotesConfig]):
     token auth, API key auth, optional auth, and no auth.
     """
 
-    _client_plugins = (
-        aws_request_plugin,
-        flexible_checksums_plugin,
-        smithy_request_plugin,
-    )
+    _client_plugins = (flexible_checksums_plugin, smithy_request_plugin)
 
     @overload
     def describe_note(
@@ -559,6 +554,9 @@ class FieldNotesClient(Client[FieldNotesConfig]):
 
     def _new_config(self) -> FieldNotesConfig:
         return FieldNotesConfig.resolve()
+
+    _sdk_id = "Field_Notes"
+    _sdk_version = __version__
 
     def _post_setup(self, config: FieldNotesConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

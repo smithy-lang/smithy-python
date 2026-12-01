@@ -424,15 +424,6 @@ class RestXmlProtocolConfig(AwsConfig):
     aws_session_token: str | None = None
     """The session token used with temporary AWS credentials."""
 
-    user_agent_extra: str | None = None
-    """Additional suffix to be added to the User-Agent header."""
-
-    sdk_ua_app_id: str | None = None
-    """
-    A unique and opaque application ID that is appended to the User-Agent
-    header.
-    """
-
     disable_host_prefix_injection: bool | None = None
     """
     Whether to skip prepending operations' modeled host prefixes to the
@@ -451,8 +442,6 @@ class RestXmlProtocolConfig(AwsConfig):
         "aws_access_key_id": FieldSpec(default=None),
         "aws_secret_access_key": FieldSpec(default=None),
         "aws_session_token": FieldSpec(default=None),
-        "user_agent_extra": FieldSpec(default=None),
-        "sdk_ua_app_id": FieldSpec(default=None),
         "disable_host_prefix_injection": FieldSpec(
             default=None, resolver=resolve_disable_host_prefix_injection_program
         ),

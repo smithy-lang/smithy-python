@@ -2,23 +2,22 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
 from smithy_http.plugins import smithy_request_plugin
 
-from awsquery_client import models
-from awsquery_client.aws_request import aws_request_plugin
+from awsquery_client import __version__, models
 from awsquery_client.config import Plugin, QueryProtocolConfig
 
 
-class QueryProtocolClient(Client[QueryProtocolConfig]):
+class QueryProtocolClient(AwsClient[QueryProtocolConfig]):
     "A query service that sends query requests and XML responses."
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     @overload
     def datetime_offsets(
@@ -1323,6 +1322,9 @@ class QueryProtocolClient(Client[QueryProtocolConfig]):
 
     def _new_config(self) -> QueryProtocolConfig:
         return QueryProtocolConfig.resolve()
+
+    _sdk_id = "Query_Protocol"
+    _sdk_version = __version__
 
     def _post_setup(self, config: QueryProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

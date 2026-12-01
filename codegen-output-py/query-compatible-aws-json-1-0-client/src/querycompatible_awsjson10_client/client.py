@@ -2,26 +2,25 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
 from smithy_http.plugins import smithy_request_plugin
 
-from querycompatible_awsjson10_client import models
-from querycompatible_awsjson10_client.aws_request import aws_request_plugin
+from querycompatible_awsjson10_client import __version__, models
 from querycompatible_awsjson10_client.config import (
     Plugin,
     QueryCompatibleJSONRPC10Config,
 )
 
 
-class QueryCompatibleJSONRPC10Client(Client[QueryCompatibleJSONRPC10Config]):
+class QueryCompatibleJSONRPC10Client(AwsClient[QueryCompatibleJSONRPC10Config]):
     "Client for QueryCompatibleJsonRpc10."
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     @overload
     def query_compatible_operation(
@@ -64,6 +63,9 @@ class QueryCompatibleJSONRPC10Client(Client[QueryCompatibleJSONRPC10Config]):
 
     def _new_config(self) -> QueryCompatibleJSONRPC10Config:
         return QueryCompatibleJSONRPC10Config.resolve()
+
+    _sdk_id = "Query_Compatible_JSON_RPC_10"
+    _sdk_version = __version__
 
     def _post_setup(self, config: QueryCompatibleJSONRPC10Config) -> None:
         if config.aws_credentials_identity_resolver is None:

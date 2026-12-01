@@ -9,7 +9,6 @@ from smithy_core.client import Client
 from smithy_http.plugins import smithy_request_plugin
 
 from . import models as _models
-from .aws_request import aws_request_plugin
 from .config import Config, Plugin
 
 from typing import TYPE_CHECKING
@@ -39,7 +38,7 @@ logger = logging.getLogger(__name__)
 class RpcV2Protocol(Client[Config]):
     """Client for RpcV2Protocol"""
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     @_overload
     def empty_input_output(

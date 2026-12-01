@@ -5,16 +5,15 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, cast, overload as _overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
 from smithy_http.plugins import smithy_request_plugin
 
-from . import models as _models
-from .aws_request import aws_request_plugin
+from . import __version__, models as _models
 from .config import Plugin, QueryCompatibleRpcV2ProtocolConfig
 
 from typing import TYPE_CHECKING
@@ -26,10 +25,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class QueryCompatibleRpcV2ProtocolClient(Client[QueryCompatibleRpcV2ProtocolConfig]):
+class QueryCompatibleRpcV2ProtocolClient(AwsClient[QueryCompatibleRpcV2ProtocolConfig]):
     """Client for QueryCompatibleRpcV2Protocol"""
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     @_overload
     def query_compatible_operation(
@@ -98,3 +97,6 @@ class QueryCompatibleRpcV2ProtocolClient(Client[QueryCompatibleRpcV2ProtocolConf
             if config_context.profile_source is ConfigSource.OVERRIDE:
                 profile_name = config_context.profile_name
         return config_file, profile_name
+
+    _sdk_id = "Query_Compatible_RpcV2_Protocol"
+    _sdk_version = __version__

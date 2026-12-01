@@ -5,7 +5,6 @@ import logging
 from smithy_core.client import Client
 from smithy_http.plugins import smithy_request_plugin
 
-from .aws_request import aws_request_plugin
 from .config import Config
 
 
@@ -21,7 +20,7 @@ class MyHandwrittenJsonModel(Client[Config]):
     closure, default namespace, and generated client stay independent.
     """
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     def _new_config(self) -> Config:
         return Config()

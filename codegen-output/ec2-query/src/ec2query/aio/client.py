@@ -5,16 +5,15 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, cast, overload as _overload
 
+from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
 from smithy_http.plugins import smithy_request_plugin
 
-from .. import models as _models
-from .aws_request import aws_request_plugin
+from .. import __version__, models as _models
 from .config import AsyncEC2ProtocolConfig, Plugin
 
 from typing import TYPE_CHECKING
@@ -52,10 +51,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class AsyncEC2ProtocolClient(AsyncClient[AsyncEC2ProtocolConfig]):
+class AsyncEC2ProtocolClient(AsyncAwsClient[AsyncEC2ProtocolConfig]):
     """An EC2 query service that sends query requests and XML responses."""
 
-    _client_plugins = (aws_request_plugin, smithy_request_plugin)
+    _client_plugins = (smithy_request_plugin,)
 
     @_overload
     async def datetime_offsets(
@@ -1133,3 +1132,6 @@ class AsyncEC2ProtocolClient(AsyncClient[AsyncEC2ProtocolConfig]):
             if config_context.profile_source is ConfigSource.OVERRIDE:
                 profile_name = config_context.profile_name
         return config_file, profile_name
+
+    _sdk_id = "EC2_Protocol"
+    _sdk_version = __version__
