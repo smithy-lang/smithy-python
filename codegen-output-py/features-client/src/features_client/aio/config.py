@@ -10,7 +10,9 @@ from smithy_aws_core.aio.config.aws_config import (
 from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
+    resolve_disable_request_compression_program,
     resolve_request_checksum_calculation_program,
+    resolve_request_min_compression_size_bytes_program,
     resolve_response_checksum_validation_program,
     resolve_use_fips_endpoint_program,
 )
@@ -20,7 +22,9 @@ from smithy_aws_core.config.types import (
     ResponseChecksumValidation,
 )
 from smithy_aws_core.config.validators import (
+    validate_disable_request_compression,
     validate_request_checksum_calculation,
+    validate_request_min_compression_size_bytes,
     validate_response_checksum_validation,
 )
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
@@ -84,6 +88,8 @@ class _AsyncFieldNotesConfigOverrides(AsyncAwsConfigOverrides, total=False):
     use_fips_endpoint: bool | None
     request_checksum_calculation: RequestChecksumCalculation | None
     response_checksum_validation: ResponseChecksumValidation | None
+    disable_request_compression: bool | None
+    request_min_compression_size_bytes: int | None
 
 
 @dataclass(kw_only=True, repr=False, init=False)
@@ -138,6 +144,12 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
     response_checksum_validation: ResponseChecksumValidation | None = None
     "When to validate response checksums: `when_supported` (the default) or `when_required`, only when the request enables validation."
 
+    disable_request_compression: bool | None = None
+    "Disable automatic compression on operations that advertise support."
+
+    request_min_compression_size_bytes: int | None = None
+    "Minimum buffered request size for automatic compression; zero compresses all eligible requests."
+
     _FIELDS: ClassVar[dict[str, FieldSpec]] = {
         **AsyncAwsConfig._FIELDS,
         "endpoint_uri": FieldSpec(
@@ -184,6 +196,16 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
             default="when_supported",
             resolver=resolve_response_checksum_validation_program,
             validator=validate_response_checksum_validation,
+        ),
+        "disable_request_compression": FieldSpec(
+            default=False,
+            resolver=resolve_disable_request_compression_program,
+            validator=validate_disable_request_compression,
+        ),
+        "request_min_compression_size_bytes": FieldSpec(
+            default=10240,
+            resolver=resolve_request_min_compression_size_bytes_program,
+            validator=validate_request_min_compression_size_bytes,
         ),
         "transport": FieldSpec(default_factory=lambda: AIOHTTPClient()),
     }
