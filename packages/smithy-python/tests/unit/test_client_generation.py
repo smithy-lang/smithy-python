@@ -1808,6 +1808,73 @@ def test_other_clients_send_no_accept_header_plugin(tmp_path: Path) -> None:
     assert "accept_header_plugin" not in (source / "client.py").read_text()
 
 
+@pytest.mark.parametrize("sdk_id", ["DynamoDB", "DynamoDB Streams"])
+def test_dynamodb_clients_apply_dynamodb_retry_defaults(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sdk_id: str
+) -> None:
+    from smithy_core.retries import (
+        AdaptiveRetryStrategy,
+        RetryStrategyOptions,
+        StandardRetryStrategy,
+    )
+
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": sdk_id}
+    package = "greeter_" + sdk_id.replace(" ", "_").lower()
+    _aws_generate(tmp_path, package, shapes)
+    source = tmp_path / "src" / package
+    for mode in ("", "aio/"):
+        client = (source / mode / "client.py").read_text()
+        assert "dynamodb_retry_plugin" in client
+    for name in ("AWS_MAX_ATTEMPTS", "AWS_RETRY_MODE", "AWS_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    config_class = getattr(
+        importlib.import_module(f"{package}.config"),
+        sdk_id.replace(" ", "") + "Config",
+    )
+    plugin = importlib.import_module(f"{package}.retries").dynamodb_retry_plugin
+
+    def resolve(**overrides: Any) -> Any:
+        return config_class.resolve(
+            config_file_path=str(tmp_path / "config"),
+            credentials_file_path=str(tmp_path / "credentials"),
+            region="us-east-1",
+            **overrides,
+        )
+
+    config = resolve()
+    plugin(config)
+    assert isinstance(config.retry_strategy, StandardRetryStrategy)
+    assert config.retry_strategy.max_attempts == 4
+
+    config = resolve(max_attempts=7, retry_mode="adaptive")
+    plugin(config)
+    assert isinstance(config.retry_strategy, AdaptiveRetryStrategy)
+    assert config.retry_strategy.max_attempts == 7
+
+    config = resolve(retry_strategy=RetryStrategyOptions(max_attempts=2))
+    plugin(config)
+    assert config.retry_strategy.max_attempts == 2
+
+    # A strategy the user built is kept as it is.
+    strategy = StandardRetryStrategy(max_attempts=9)
+    config = resolve(retry_strategy=strategy)
+    plugin(config)
+    assert config.retry_strategy is strategy
+
+
+def test_other_aws_clients_keep_the_default_retries(tmp_path: Path) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "Greeter"}
+    _aws_generate(tmp_path, "greeter_no_ddb", shapes)
+    source = tmp_path / "src/greeter_no_ddb"
+    assert not (source / "retries.py").exists()
+    assert "dynamodb_retry_plugin" not in (source / "client.py").read_text()
+
+
 def _add_sigv4(shapes: dict[str, Any]) -> None:
     traits = shapes["example#Greeter"]["traits"]
     traits["aws.api#service"] = {"sdkId": "Greeter"}

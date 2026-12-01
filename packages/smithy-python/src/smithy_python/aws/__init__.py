@@ -10,7 +10,8 @@ gets bearer auth and the default AWS token provider chain. AWS services, and
 services whose rules use AWS functions or built-ins, resolve endpoints with the
 AWS rules extension. S3 and S3 Control clients name and resolve their client
 context fields as botocore does. API Gateway clients send
-``Accept: application/json``.
+``Accept: application/json``. DynamoDB and DynamoDB Streams clients use
+DynamoDB's retry defaults.
 Clients may also use the AWS protocols ``aws.protocols#restJson1``,
 ``awsJson1_0``, ``awsJson1_1``, ``restXml``, ``awsQuery`` and ``ec2Query``.
 """
@@ -23,6 +24,7 @@ from ._apigateway import ApiGatewayIntegration
 from ._checksums import AwsChecksumsIntegration
 from ._config import AwsConfigIntegration
 from ._dependencies import SMITHY_AWS_CORE
+from ._dynamodb import DynamoDbRetryIntegration
 from ._endpoints import AwsEndpointsIntegration
 from ._identity import AwsIdentityIntegration
 from ._protocols import (
@@ -51,6 +53,7 @@ __all__ = [
     "AwsConfigIntegration",
     "AwsEndpointsIntegration",
     "AwsIdentityIntegration",
+    "DynamoDbRetryIntegration",
     "S3ConfigIntegration",
 ]
 
@@ -61,5 +64,6 @@ AWS_INTEGRATIONS: Final = (
     AwsChecksumsIntegration(),
     S3ConfigIntegration(),
     ApiGatewayIntegration(),
+    DynamoDbRetryIntegration(),
 )
 """The integrations AWS services get, in order."""

@@ -1416,6 +1416,7 @@
     "AwsConfigIntegration": "rex-class",
     "AwsEndpointsIntegration": "rex-class",
     "AwsIdentityIntegration": "rex-class",
+    "DynamoDbRetryIntegration": "rex-class",
     "EC2_QUERY": "rex-ProtocolContribution",
     "REST_JSON": "rex-ProtocolContribution",
     "REST_XML": "rex-ProtocolContribution",
