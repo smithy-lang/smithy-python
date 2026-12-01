@@ -238,7 +238,9 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                 field.attribute,
                 (field.type, " | None"),
                 field.documentation,
-                ("default=None",),
+                ("default=None",)
+                if field.resolver is None
+                else ("default=None, resolver=", *field.resolver),
             )
             for field in endpoints.client_context_fields
         ),

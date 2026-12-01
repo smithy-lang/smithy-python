@@ -20,6 +20,7 @@ from .symbols import TypeReference
 if TYPE_CHECKING:
     from . import _auth, _endpoints
     from . import model as _model
+    from ._endpoints import ClientContextField
     from .clients import ClientPlan
     from .generation import ClientSettings, GenerationContext
     from .writer import PythonWriter
@@ -121,6 +122,17 @@ class ClientIntegration:
         parameter's field must not take."""
         del service
         return ()
+
+    def client_context_field(
+        self, service: _model.ServiceShape, field: ClientContextField
+    ) -> ClientContextField:
+        """The config field for a ``clientContextParams`` entry.
+
+        An integration may rename the field, which the endpoint rules then read,
+        or give it a resolver. Integrations apply in order.
+        """
+        del service
+        return field
 
     def write_config(self, writer: PythonWriter, config: ConfigPlan) -> bool:
         """Write the mode's config class in place of the core one.

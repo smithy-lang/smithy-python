@@ -76,6 +76,14 @@ def plan_endpoints(
     )
     for integration in integrations:
         reserved.update(integration.config_fields(service))
+
+    def customize(
+        field: _endpoints.ClientContextField,
+    ) -> _endpoints.ClientContextField:
+        for integration in integrations:
+            field = integration.client_context_field(service, field)
+        return field
+
     return _endpoints.plan_endpoints(
         service,
         reserved=reserved,
@@ -84,6 +92,7 @@ def plan_endpoints(
             for integration in integrations
             for extension in integration.rules_extensions(service)
         ],
+        customize=customize,
     )
 
 
