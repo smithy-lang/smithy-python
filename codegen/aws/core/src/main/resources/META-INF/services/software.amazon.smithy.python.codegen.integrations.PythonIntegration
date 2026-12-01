@@ -15,3 +15,4 @@ software.amazon.smithy.python.aws.codegen.AwsDefaultEndpointRuleSetIntegration
 software.amazon.smithy.python.aws.codegen.customizations.dynamodb.AwsDynamoDbRetryIntegration
 software.amazon.smithy.python.aws.codegen.customizations.s3.S3EndpointConfigIntegration
 software.amazon.smithy.python.aws.codegen.AwsAsyncConfigIntegration
+software.amazon.smithy.python.aws.codegen.AwsRequestCompressionIntegration

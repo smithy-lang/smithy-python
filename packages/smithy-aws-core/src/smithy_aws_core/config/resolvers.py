@@ -20,11 +20,15 @@ __all__ = [
     "resolve_bool_program",
     "resolve_disable_host_prefix_injection",
     "resolve_disable_host_prefix_injection_program",
+    "resolve_disable_request_compression",
+    "resolve_disable_request_compression_program",
     "resolve_endpoint_uri",
     "resolve_max_attempts",
     "resolve_region",
     "resolve_request_checksum_calculation",
     "resolve_request_checksum_calculation_program",
+    "resolve_request_min_compression_size_bytes",
+    "resolve_request_min_compression_size_bytes_program",
     "resolve_response_checksum_validation",
     "resolve_response_checksum_validation_program",
     "resolve_retry_mode",
@@ -61,6 +65,28 @@ def resolve_max_attempts(ctx: SharedConfigContext) -> Resolved[int | None]:
     :returns: Resolved max attempts value with source.
     """
     return run_program(_max_attempts(ctx))
+
+
+def resolve_disable_request_compression(
+    ctx: SharedConfigContext,
+) -> Resolved[bool]:
+    """Resolve the request compression switch from environment or config file.
+
+    :param ctx: The shared resolution context.
+    :returns: Resolved switch value with source.
+    """
+    return run_program(resolve_disable_request_compression_program(ctx))
+
+
+def resolve_request_min_compression_size_bytes(
+    ctx: SharedConfigContext,
+) -> Resolved[int | None]:
+    """Resolve the request compression threshold from environment or config file.
+
+    :param ctx: The shared resolution context.
+    :returns: Resolved threshold value with source.
+    """
+    return run_program(resolve_request_min_compression_size_bytes_program(ctx))
 
 
 def resolve_endpoint_uri(ctx: SharedConfigContext) -> Resolved[str | None]:
@@ -347,6 +373,43 @@ class EndpointUriResolver:
             return Resolved(value=value, source=ConfigSource.PROFILE)
 
         return Resolved(value=UNSET, source=ConfigSource.DEFAULT)  # type: ignore[arg-type]
+
+
+def resolve_disable_request_compression_program(ctx: Any) -> Program[Resolved[bool]]:
+    """Resolve the compression switch independently of sync or async execution.
+
+    :param ctx: The shared resolution context.
+    :returns: A program yielding the resolved switch value with its source.
+    """
+    result = yield from _resolve_str(
+        ctx,
+        env_vars=("AWS_DISABLE_REQUEST_COMPRESSION",),
+        profile_keys=("disable_request_compression",),
+    )
+    if result.value is UNSET:
+        return Resolved(value=UNSET, source=result.source)  # type: ignore[arg-type]
+    # The SEP requires case-sensitive "true" or "false".
+    value = str(result.value)
+    if value not in ("true", "false"):
+        raise ConfigValidationError("disable_request_compression must be true or false")
+    return Resolved(value=value == "true", source=result.source)
+
+
+def resolve_request_min_compression_size_bytes_program(
+    ctx: Any,
+) -> Program[Resolved[int | None]]:
+    """Resolve the compression threshold independently of sync or async execution.
+
+    :param ctx: The shared resolution context.
+    :returns: A program yielding the resolved threshold value with its source.
+    """
+    return (
+        yield from _resolve_int(
+            ctx,
+            env_vars=("AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES",),
+            profile_keys=("request_min_compression_size_bytes",),
+        )
+    )
 
 
 def _resolve_str(

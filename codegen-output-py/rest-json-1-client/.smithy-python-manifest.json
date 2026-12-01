@@ -12,9 +12,9 @@
     "src/restjson_client/_private/schemas_3.py": "a680e56c119cfd1145c3f3bfc41e052d1235998651dbfaa06f52d1b44fe1f4a1",
     "src/restjson_client/aio/__init__.py": "473fc51fef9cf762ab73c2de65aabd8036c7d440c7884bf017e4a02ad7b41ec5",
     "src/restjson_client/aio/client.py": "0777e9edc25935012dca33724ec13fa46bbc587971fb7796f94659a23bdf55e8",
-    "src/restjson_client/aio/config.py": "5c8495f985ad62c87157d0812fb2fd5db619dcefe48d3d3a817178bd17d0987b",
+    "src/restjson_client/aio/config.py": "c0675a3087e2869b04295e7f1242604bcd81db2fd8fca12a3a13970f80ec44ae",
     "src/restjson_client/client.py": "9be47fa6acb00b112d62652d64bc430930690dec514cd29617adee040255bdae",
-    "src/restjson_client/config.py": "3f25a8a76061ed9887325b722fa2512f8a897016b78ee21b1a43d547c858ef62",
+    "src/restjson_client/config.py": "33e8620199a9b741f7107abffee056ee51fa31b677acd8c94e1171fb2d16c9a0",
     "src/restjson_client/models.py": "a0efc7e2c44d9da698b89372e875a2eb694039f935724c9c4bddcbeb3e82e68a",
     "src/restjson_client/models.pyi": "737edd6bc058826260a104dc100161af44b7abeec09c2bb1451927490e007dc3",
     "src/restjson_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

@@ -178,6 +178,60 @@ public class AwsCodegenTest {
         assertFalse(config.contains("account_id_endpoint_mode"));
     }
 
+    @Test
+    public void compressionSettingsFollowTheOperationTrait(@TempDir Path tempDir) throws IOException {
+        for (boolean compressible : new boolean[] {false, true}) {
+            var model = Model.assembler(AwsCodegenTest.class.getClassLoader())
+                    .discoverModels(AwsCodegenTest.class.getClassLoader())
+                    .addUnparsedModel("compression.smithy",
+                            """
+                                    $version: "2"
+                                    namespace example.compression
+                                    use aws.api#service
+                                    use aws.protocols#restJson1
+                                    @service(sdkId: "Compression")
+                                    @restJson1
+                                    service Compression { version: "1", operations: [Send] }
+                                    COMPRESSION_TRAIT
+                                    @http(method: "POST", uri: "/")
+                                    operation Send { input := { @httpPayload body: Blob } }
+                                    """.replace("COMPRESSION_TRAIT",
+                                    compressible ? "@requestCompression(encodings: [\"gzip\"])" : ""))
+                    .assemble()
+                    .unwrap();
+            var output = tempDir.resolve(Boolean.toString(compressible));
+            new PythonClientCodegenPlugin().execute(PluginContext.builder()
+                    .fileManifest(FileManifest.create(output))
+                    .settings(ObjectNode.builder()
+                            .withMember("service", "example.compression#Compression")
+                            .withMember("module", "gzip_service")
+                            .withMember("moduleVersion", "0.0.1")
+                            .build())
+                    .model(model)
+                    .build());
+            for (String mode : new String[] {"", "aio/"}) {
+                var config = Files.readString(output.resolve("src/gzip_service/" + mode + "config.py"));
+                if (compressible) {
+                    assertInOrder(config,
+                            "\"disable_request_compression\": FieldSpec(",
+                            "default=False,",
+                            "resolver=resolve_disable_request_compression_program,",
+                            "validator=validate_disable_request_compression,");
+                    assertInOrder(config,
+                            "\"request_min_compression_size_bytes\": FieldSpec(",
+                            "default=10240,",
+                            "resolver=resolve_request_min_compression_size_bytes_program,",
+                            "validator=validate_request_min_compression_size_bytes,");
+                    assertFalse(config.contains("default=\"False\""));
+                    assertFalse(config.contains("default=\"10240\""));
+                } else {
+                    assertFalse(config.contains("disable_request_compression"));
+                    assertFalse(config.contains("request_min_compression_size_bytes"));
+                }
+            }
+        }
+    }
+
     private static void assertInOrder(String value, String... fragments) {
         var index = 0;
         for (String fragment : fragments) {

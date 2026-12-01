@@ -58,30 +58,18 @@ _PROJECTIONS: dict[str, Any] = json.loads(
 # Vectors the Java-generated clients also fail, by case ID. A defaulted member is a
 # plain field carrying its default, so the client cannot tell an unset member from
 # one set to its default, and it always serializes top-level defaults. Clients don't
-# support the httpChecksumRequired or requestCompression traits yet.
+# support the httpChecksumRequired trait yet.
 _EXPECTED_FAILURES = frozenset(
     {
         "AwsJson10ClientPopulatesDefaultValuesInInput",
         "AwsJson10ClientSkipsTopLevelDefaultValuesInInput",
         "AwsJson10ClientUsesExplicitlyProvidedMemberValuesOverDefaults",
         "AwsJson10ClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional",
-        "SDKAppliedContentEncoding_awsJson1_0",
-        "SDKAppendsGzipAndIgnoresHttpProvidedEncoding_awsJson1_0",
-        "SDKAppliedContentEncoding_awsJson1_1",
-        "SDKAppendsGzipAndIgnoresHttpProvidedEncoding_awsJson1_1",
         "RestJsonClientPopulatesDefaultValuesInInput",
         "RestJsonClientSkipsTopLevelDefaultValuesInInput",
         "RestJsonClientUsesExplicitlyProvidedMemberValuesOverDefaults",
         "RestJsonClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional",
         "RestJsonHttpChecksumRequired",
-        "SDKAppliedContentEncoding_restJson1",
-        "SDKAppendedGzipAfterProvidedEncoding_restJson1",
-        "SDKAppliedContentEncoding_restXml",
-        "SDKAppendedGzipAfterProvidedEncoding_restXml",
-        "SDKAppliedContentEncoding_awsQuery",
-        "SDKAppendsGzipAndIgnoresHttpProvidedEncoding_awsQuery",
-        "SDKAppliedContentEncoding_ec2Query",
-        "SDKAppendsGzipAndIgnoresHttpProvidedEncoding_ec2Query",
         "RpcV2CborClientPopulatesDefaultValuesInInput",
         "RpcV2CborClientSkipsTopLevelDefaultValuesInInput",
         "RpcV2CborClientUsesExplicitlyProvidedMemberValuesOverDefaults",

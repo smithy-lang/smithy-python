@@ -1,19 +1,28 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 
+import gzip
 from dataclasses import dataclass
+from hashlib import sha256
+from io import BytesIO
 from json import JSONDecodeError
+from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import Mock, patch
 from xml.etree import ElementTree
 
 import pytest
+from aws_sdk_signers import AWSRequest, SigV4Signer, SigV4SigningProperties
 from smithy_aws_core.aio.protocols import (
     AsyncAwsJson11ClientProtocol,
     AsyncRestXmlClientProtocol,
 )
+from smithy_aws_core.auth import SigV4AuthScheme
+from smithy_aws_core.identity import AWSCredentialsIdentity
+from smithy_aws_core.identity.static import StaticCredentialsResolver
 from smithy_aws_core.protocols import (
     AWSErrorIdentifier,
+    AwsJson11ClientProtocol,
     AWSJSONDocument,
     AwsQueryClientProtocol,
 )
@@ -21,17 +30,27 @@ from smithy_aws_event_stream.events import EventMessage
 from smithy_core import URI as _URI
 from smithy_core.aio.program import run_program_async
 from smithy_core.aio.utils import read_streaming_blob_async
+from smithy_core.auth import DefaultAuthResolver
+from smithy_core.client import ClientCall, RequestPipeline
 from smithy_core.deserializers import ShapeDeserializer
 from smithy_core.documents import TypeRegistry
+from smithy_core.endpoints import Endpoint
 from smithy_core.exceptions import CallError, DiscriminatorError, ModeledError
-from smithy_core.interfaces import ProtocolSettings, URI
+from smithy_core.interceptors import InterceptorChain
+from smithy_core.interfaces import ProtocolSettings, URI, is_bytes_reader
 from smithy_core.prelude import INTEGER, STRING
+from smithy_core.retries import (
+    ExponentialRetryBackoffStrategy,
+    StandardRetryStrategy,
+)
 from smithy_core.schemas import APIOperation, Schema
 from smithy_core.serializers import ShapeSerializer
 from smithy_core.shapes import ShapeID, ShapeType
-from smithy_core.traits import Trait
+from smithy_core.traits import RequestCompressionTrait, Trait
 from smithy_core.types import TypedProperties
+from smithy_core.utils import read_streaming_blob
 from smithy_http import Fields, HTTPRequest, HTTPResponse, tuples_to_fields
+from smithy_http.compression import RequestCompression
 from smithy_json import JSONSettings
 
 _SERVICE_SCHEMA = Schema.collection(
@@ -245,6 +264,211 @@ async def test_aws_json11_serializes_base_request_shape() -> None:
     assert request.fields["x-amz-target"].as_string() == "JsonService.EmptyOperation"
     assert request.fields["content-length"].as_string() == "2"
     assert await read_streaming_blob_async(request.body) == b"{}"
+
+
+@pytest.mark.parametrize("kind", ["json", "query"])
+async def test_aws_protocol_compresses_serialized_request(kind: str) -> None:
+    protocol = (
+        _aws_json11_protocol()
+        if kind == "json"
+        else AwsQueryClientProtocol(
+            ProtocolSettings(
+                namespace="com.test",
+                service_target="QueryService",
+                version="2020-01-08",
+                service_schema=_SERVICE_SCHEMA,
+            )
+        )
+    )
+    schema = Schema(
+        id=ShapeID("com.test#TestOperation"),
+        shape_type=ShapeType.OPERATION,
+        traits=[RequestCompressionTrait({"encodings": ["gzip"]})],
+    )
+    request = protocol.serialize_request(
+        operation=_mock_operation(schema),
+        input=_TestInput(name="example"),
+        endpoint=_URI(host="example.com"),
+        context=TypedProperties(
+            {
+                "config": SimpleNamespace(
+                    disable_request_compression=False,
+                    request_min_compression_size_bytes=0,
+                )
+            }
+        ),
+    )
+    compressed = await read_streaming_blob_async(request.body)
+    assert request.fields["content-encoding"].as_string() == "gzip"
+    assert request.fields["content-length"].as_string() == str(len(compressed))
+    expected = (
+        b'{"name":"example"}'
+        if kind == "json"
+        else b"Action=TestOperation&Version=2020-01-08&name=example"
+    )
+    assert gzip.decompress(compressed) == expected
+
+
+def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
+    canonical_payloads: list[str] = []
+    transmitted: list[bytes] = []
+
+    class RecordingSigner(SigV4Signer):
+        def sign(
+            self,
+            *,
+            request: AWSRequest,
+            identity: Any,
+            properties: SigV4SigningProperties,
+        ) -> AWSRequest:
+            signed = super().sign(
+                request=request, identity=identity, properties=properties
+            )
+            # Rebuild the canonical request the signature covers, from the signed
+            # request's date, and keep its payload hash.
+            date = signed.fields["x-amz-date"].as_string()
+            canonical = self.canonical_request(
+                signing_properties={**properties, "date": date}, request=signed
+            )
+            canonical_payloads.append(canonical.splitlines()[-1])
+            return signed
+
+    class EndpointResolver:
+        def resolve_endpoint(self, params: Any) -> Endpoint:
+            return Endpoint(uri=_URI(scheme="https", host="example.com"))
+
+    class RetryTransport:
+        TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = ()
+
+        def send(self, request: Any, **kwargs: Any) -> HTTPResponse:
+            wire = read_streaming_blob(request.body)
+            transmitted.append(wire)
+            assert request.fields["content-encoding"].as_string() == "gzip"
+            assert "content-encoding" in request.fields["authorization"].as_string()
+            assert int(request.fields["content-length"].as_string()) == len(wire)
+            return HTTPResponse(
+                status=429 if len(transmitted) == 1 else 200,
+                fields=Fields(),
+                body=b'{"__type":"ThrottlingException"}'
+                if len(transmitted) == 1
+                else b"{}",
+            )
+
+    scheme = SigV4AuthScheme(service="testservice", signer=cast(Any, RecordingSigner()))
+    config = SimpleNamespace(
+        region="us-west-2",
+        aws_access_key_id=None,
+        aws_secret_access_key=None,
+        aws_session_token=None,
+        aws_credentials_identity_resolver=StaticCredentialsResolver(
+            AWSCredentialsIdentity(
+                access_key_id="test-access-key", secret_access_key="test-secret-key"
+            )
+        ),
+        disable_request_compression=False,
+        request_min_compression_size_bytes=0,
+    )
+    operation: APIOperation[Any, Any] = APIOperation(
+        static_schema=(
+            ShapeType.OPERATION.value,
+            "com.test",
+            "TestOperation",
+            {"smithy.api#requestCompression": {"encodings": ["gzip"]}},
+            _INPUT_SCHEMA,
+            _EMPTY_OUTPUT_SCHEMA,
+            (),
+        ),
+        model_registry=_StubRegistry(
+            {"TestInput": _TestInput, "EmptyOutput": _EmptyOutput}
+        ),
+        effective_auth_schemes=[scheme.scheme_id],
+    )
+    call = ClientCall(
+        input=_TestInput(name="example"),
+        operation=operation,
+        context=TypedProperties({"config": config}),
+        interceptor=InterceptorChain([]),
+        auth_scheme_resolver=DefaultAuthResolver(),
+        supported_auth_schemes={scheme.scheme_id: scheme},
+        endpoint_resolver=EndpointResolver(),
+        retry_strategy=StandardRetryStrategy(
+            max_attempts=2,
+            backoff_strategy=ExponentialRetryBackoffStrategy(backoff_scale_value=0),
+        ),
+    )
+    protocol = AwsJson11ClientProtocol(
+        ProtocolSettings(
+            namespace="com.test",
+            service_target="JsonService",
+            service_schema=_SERVICE_SCHEMA,
+        )
+    )
+    pipeline: RequestPipeline[Any, Any] = RequestPipeline(
+        protocol=cast(Any, protocol), transport=cast(Any, RetryTransport())
+    )
+    output = pipeline(call)
+    assert isinstance(output, _EmptyOutput)
+    assert len(transmitted) == 2
+    assert transmitted[0] == transmitted[1]
+    assert gzip.decompress(transmitted[0]) == b'{"name":"example"}'
+    assert canonical_payloads == [sha256(transmitted[0]).hexdigest()] * 2
+
+
+def test_signed_compressed_seekable_stream_is_not_fully_buffered() -> None:
+    payload = b"".join(
+        sha256(index.to_bytes(4, "big")).digest() for index in range(8192)
+    )
+    source = BytesIO(b"prefix" + payload)
+    source.seek(6)
+    fields = Fields()
+    body = RequestCompression(encoding="gzip", minimum_size=0).compress(
+        source, fields, streaming=True
+    )
+    assert is_bytes_reader(body)
+    request = HTTPRequest(
+        destination=_URI(scheme="https", host="example.com"),
+        method="POST",
+        fields=fields,
+        body=body,
+    )
+    signed = SigV4Signer().sign(
+        request=cast(AWSRequest, request),
+        identity=AWSCredentialsIdentity(
+            access_key_id="test-key", secret_access_key="test-secret"
+        ),
+        properties={
+            "region": "us-west-2",
+            "service": "testservice",
+            "payload_signing_enabled": True,
+            "content_checksum_enabled": True,
+        },
+    )
+    assert signed.body is body
+    reader = cast(Any, body)
+    assert reader.seekable()
+    assert reader.tell() == 0
+    wire = reader.read()
+    assert gzip.decompress(wire) == payload
+    assert signed.fields["X-Amz-Content-SHA256"].as_string() == sha256(wire).hexdigest()
+    reader.seek(0)
+    assert reader.read() == wire
+    reader.seek(17)
+    assert reader.tell() == 17
+    assert reader.read(31) == wire[17:48]
+    assert reader.seek(5, 1) == 53
+    assert reader.read(3) == wire[53:56]
+    assert reader.seek(-19, 2) == len(wire) - 19
+    assert reader.read() == wire[-19:]
+    assert reader.seek(len(wire) + 100) == len(wire)
+    assert reader.read() == b""
+    with pytest.raises(ValueError, match="Negative"):
+        reader.seek(-1)
+    with pytest.raises(ValueError, match="whence"):
+        reader.seek(0, 99)
+    reader.close()
+    assert source.closed
+    with pytest.raises(ValueError, match="closed"):
+        reader.seek(0)
 
 
 async def test_aws_json11_resolves_body_error_with_content_type_parameters() -> None:

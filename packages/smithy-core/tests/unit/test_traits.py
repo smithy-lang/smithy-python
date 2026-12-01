@@ -15,6 +15,7 @@ from smithy_core.traits import (
     HTTPBearerAuthTrait,
     JSONNameTrait,
     OperationContextParamsTrait,
+    RequestCompressionTrait,
     RpcV2CborTrait,
     RpcV2JsonTrait,
     StaticContextParamsTrait,
@@ -155,3 +156,9 @@ def test_rpcv2_protocol_trait_parses_http_versions(
 def test_rpcv2_json_trait_id() -> None:
     assert RpcV2JsonTrait.id == ShapeID("smithy.protocols#rpcv2Json")
     assert RpcV2JsonTrait.id != RpcV2CborTrait.id
+
+
+def test_request_compression_trait_hydrates_encodings():
+    trait = Trait.new(ShapeID("smithy.api#requestCompression"), {"encodings": ["gzip"]})
+    assert isinstance(trait, RequestCompressionTrait)
+    assert trait.encodings == ["gzip"]

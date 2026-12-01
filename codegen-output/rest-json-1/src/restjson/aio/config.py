@@ -22,10 +22,16 @@ from smithy_aws_core.aio.protocols import AsyncRestJsonClientProtocol
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
     resolve_disable_host_prefix_injection_program,
+    resolve_disable_request_compression_program,
+    resolve_request_min_compression_size_bytes_program,
     resolve_use_dualstack_endpoint_program,
     resolve_use_fips_endpoint_program,
 )
 from smithy_aws_core.config.types import FieldSpec
+from smithy_aws_core.config.validators import (
+    validate_disable_request_compression,
+    validate_request_min_compression_size_bytes,
+)
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_aws_core.identity.components import (
     AWSCredentialsIdentity,
@@ -631,6 +637,8 @@ class _AsyncRestJsonProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False
     auth_scheme_resolver: AuthSchemeResolver | None
     use_dualstack_endpoint: bool | None
     use_fips_endpoint: bool | None
+    disable_request_compression: bool | None
+    request_min_compression_size_bytes: int | None
     disable_host_prefix_injection: bool | None
 
 
@@ -692,6 +700,15 @@ class AsyncRestJsonProtocolConfig(AsyncAwsConfig):
     aws_session_token: str | None = None
     """The session token used with temporary AWS credentials."""
 
+    disable_request_compression: bool | None = None
+    """Disable compression on operations that advertise support."""
+
+    request_min_compression_size_bytes: int | None = None
+    """
+    Minimum buffered request size for automatic compression; zero compresses
+    all.
+    """
+
     disable_host_prefix_injection: bool | None = None
     """
     Whether to skip prepending operations' modeled host prefixes to the
@@ -710,6 +727,16 @@ class AsyncRestJsonProtocolConfig(AsyncAwsConfig):
         "aws_access_key_id": FieldSpec(default=None),
         "aws_secret_access_key": FieldSpec(default=None),
         "aws_session_token": FieldSpec(default=None),
+        "disable_request_compression": FieldSpec(
+            default=False,
+            resolver=resolve_disable_request_compression_program,
+            validator=validate_disable_request_compression,
+        ),
+        "request_min_compression_size_bytes": FieldSpec(
+            default=10240,
+            resolver=resolve_request_min_compression_size_bytes_program,
+            validator=validate_request_min_compression_size_bytes,
+        ),
         "disable_host_prefix_injection": FieldSpec(
             default=None, resolver=resolve_disable_host_prefix_injection_program
         ),

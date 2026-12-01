@@ -11,9 +11,9 @@
     "src/restxml_client/_private/schemas_2.py": "3c8a541a1626dd5ee59b4d6e483b8bf70db4c55f0497a74f67fd0181d226780b",
     "src/restxml_client/aio/__init__.py": "c9dc5526981cf650810881dabd93561025805073a167c6b02a160a939d02cd9b",
     "src/restxml_client/aio/client.py": "dc81c4f9890b2a8955c8ac974a9a09f5c95aa14c9a4aae866fad54a7dd79c5a6",
-    "src/restxml_client/aio/config.py": "2c59757f6b6f2be3c08d400fa2a5b8262df19e0215fc00a6987331b6ff1ffa48",
+    "src/restxml_client/aio/config.py": "aff343ae5dabfe00aae4f07493b2378e9ff2aac353194633f7ccff3282b76468",
     "src/restxml_client/client.py": "19824d4572fcc945d5afafa9562a67f14c0b4ea5fa1550854c1804f153f8e535",
-    "src/restxml_client/config.py": "cf2d5c525d388446c2a28b8aff646e61c673cdb94acdf43eec74c8fe6e2986bb",
+    "src/restxml_client/config.py": "d2f2429ca4ff93d6e782a715cf041c18fec15a4738fd7209ccd21cd9b33b5672",
     "src/restxml_client/models.py": "7e5c04410551333822485911673cb8dd0fe24aa24a33bbd71b66f5ea5f65e1fb",
     "src/restxml_client/models.pyi": "212fe61a16371a0e3361d3d6ca79018f52a8754a50985d5cb57892616327bd6b",
     "src/restxml_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

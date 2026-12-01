@@ -17,10 +17,12 @@ from .types import (
 
 __all__ = [
     "validate_account_id_endpoint_mode",
+    "validate_disable_request_compression",
     "validate_max_attempts",
     "validate_profile",
     "validate_region",
     "validate_request_checksum_calculation",
+    "validate_request_min_compression_size_bytes",
     "validate_response_checksum_validation",
     "validate_retry_mode",
     "validate_sdk_ua_app_id",
@@ -182,6 +184,24 @@ def validate_account_id_endpoint_mode(value: object) -> None:
         raise ConfigValidationError(
             f"Invalid value for 'account_id_endpoint_mode': {value!r}. "
             f"Must be one of {_ACCOUNT_ID_ENDPOINT_MODES}."
+        )
+
+
+def validate_disable_request_compression(value: object) -> None:
+    """Require an explicit boolean for the compression disable switch."""
+    if not isinstance(value, bool):
+        raise ConfigValidationError("disable_request_compression must be a boolean")
+
+
+def validate_request_min_compression_size_bytes(value: object) -> None:
+    """Validate the standard inclusive compression threshold range."""
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or not 0 <= value <= 10485760
+    ):
+        raise ConfigValidationError(
+            "request_min_compression_size_bytes must be an integer between 0 and 10485760"
         )
 
 

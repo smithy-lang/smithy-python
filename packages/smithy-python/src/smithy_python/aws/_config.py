@@ -52,7 +52,11 @@ class AwsConfigIntegration(ClientIntegration):
         )
 
     def config_fields(self, service: _model.ServiceShape) -> Collection[str]:
-        return _BASE_FIELDS | {field.name for _, field in builtin_fields(service)}
+        return (
+            _BASE_FIELDS
+            | {"disable_request_compression", "request_min_compression_size_bytes"}
+            | {field.name for _, field in builtin_fields(service)}
+        )
 
     def write_config(self, writer: PythonWriter, config: ConfigPlan) -> bool:
         _write_config(writer, config)
@@ -168,6 +172,12 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
     endpoint_resolver = _join(mode.endpoint_resolver)
     auth_schemes = ("dict[", _SHAPE_ID, ", ", mode.auth_scheme, "]")
     auth_fields = [field for scheme in config.auth_schemes for field in scheme.fields]
+    compression = any(
+        operation.operation.has_trait(
+            _model.ShapeId("smithy.api", "requestCompression")
+        )
+        for operation in config.plan.operations
+    )
     # Fields the base config lacks: (name, annotation, documentation, FieldSpec).
     fields: list[tuple[str, tuple[Part, ...], str, tuple[Part, ...]]] = [
         (
@@ -240,6 +250,34 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
         *(
             (field.name, (field.type, " | None"), field.documentation, field.spec)
             for field in checksum_fields(config.plan)
+        ),
+        *(
+            (
+                name,
+                (TypeReference(kind, "builtins"), " | None"),
+                docs,
+                (
+                    f"default={default}, resolver=",
+                    _aws(f"resolve_{name}_program", "config.resolvers"),
+                    ", validator=",
+                    _aws(f"validate_{name}", "config.validators"),
+                ),
+            )
+            for name, kind, default, docs in (
+                (
+                    "disable_request_compression",
+                    "bool",
+                    "False",
+                    "Disable automatic compression on operations that advertise support.",
+                ),
+                (
+                    "request_min_compression_size_bytes",
+                    "int",
+                    "10240",
+                    "Minimum buffered request size for automatic compression; zero compresses all eligible requests.",
+                ),
+            )
+            if compression
         ),
     ]
     overrides = f"_{mode.config}Overrides"
