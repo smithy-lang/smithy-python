@@ -3,7 +3,6 @@
 import json
 import os
 from collections.abc import Callable, Mapping, Sequence
-from io import BytesIO
 from typing import TYPE_CHECKING, Any, cast
 
 from smithy_core import URI as _URI
@@ -53,6 +52,7 @@ from smithy_http import HTTPRequest as _HTTPRequest
 from smithy_http.interfaces import HTTPErrorIdentifier, HTTPRequest, HTTPResponse
 
 from . import tuples_to_fields
+from .compression import RequestCompression
 from .deserializers import HTTPResponseDeserializer
 from .schema_extensions import (
     HTTP_BINDING_SCHEMA_EXTENSION,
@@ -254,6 +254,9 @@ class HttpBindingClientProtocol(HttpClientProtocol):
         operation_metadata = operation.schema.get_extension(
             HTTP_OPERATION_SCHEMA_EXTENSION
         )
+        compression = RequestCompression.from_operation(
+            operation, context, compress_async_stream=self._compress_async_stream()
+        )
         if isinstance(input, SerializeableStruct):
             serializer = HTTPBindingSerializer(
                 payload_codec=self.payload_codec,
@@ -261,6 +264,7 @@ class HttpBindingClientProtocol(HttpClientProtocol):
                 http_trait=operation_metadata.http_trait,
                 operation_metadata=operation_metadata,
                 event_stream_body=self._event_stream_body,
+                request_compression=compression,
             )
             try:
                 input.serialize_members(serializer)
@@ -273,6 +277,7 @@ class HttpBindingClientProtocol(HttpClientProtocol):
             payload_codec=self.payload_codec,
             http_trait=operation_metadata.http_trait,
             operation_metadata=operation_metadata,
+            request_compression=compression,
         )
         input.serialize(serializer)
         if serializer.result is None:
@@ -308,6 +313,10 @@ class HttpBindingClientProtocol(HttpClientProtocol):
             return self._deserialize_output(operation, response, None)
         body = yield lambda: read_body(response.body)
         return self._deserialize_output(operation, response, body)
+
+    def _compress_async_stream(self) -> Any:
+        """Return what gzips an async request stream, or None for sync clients."""
+        return None
 
     def _event_stream_body(self) -> Any:
         """Create the request body that input event stream events are written to."""
@@ -744,11 +753,15 @@ class _RpcV2ProtocolBase(RpcClientProtocol):
             fields.append(("Content-Type", self._content_type))
             fields.append(("Content-Length", str(len(payload))))
 
+        http_fields = tuples_to_fields(fields)
+        body = RequestCompression.from_operation(operation, context).compress(
+            payload, http_fields
+        )
         return _HTTPRequest(
             method="POST",
             destination=_URI(host="", path=path),
-            fields=tuples_to_fields(fields),
-            body=BytesIO(payload),
+            fields=http_fields,
+            body=body,
             http2_required=http2_required,
         )
 

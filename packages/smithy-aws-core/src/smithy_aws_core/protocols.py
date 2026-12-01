@@ -38,6 +38,7 @@ from smithy_core.traits import HTTPTrait
 from smithy_core.types import PropertyKey, TimestampFormat
 from smithy_http import HTTPRequest as _HTTPRequest
 from smithy_http import tuples_to_fields
+from smithy_http.compression import RequestCompression
 from smithy_http.deserializers import HTTPResponseDeserializer
 from smithy_http.interfaces import HTTPErrorIdentifier, HTTPRequest, HTTPResponse
 from smithy_http.protocols import HttpBindingClientProtocol, RpcClientProtocol
@@ -380,21 +381,25 @@ class _AWSJSONClientProtocol(_AWSResponseMetadataMixin, RpcClientProtocol):
             )
 
         payload = self.payload_codec.serialize(shape=input)
+        fields = tuples_to_fields(
+            [
+                ("content-type", self.content_type),
+                ("content-length", str(len(payload))),
+                (
+                    "x-amz-target",
+                    f"{self._service_name}.{operation.schema.id.name}",
+                ),
+                *self._query_mode_fields(),
+            ]
+        )
+        body = RequestCompression.from_operation(operation, context).compress(
+            payload, fields
+        )
         return _HTTPRequest(
             method="POST",
             destination=_URI(host="", path="/"),
-            fields=tuples_to_fields(
-                [
-                    ("content-type", self.content_type),
-                    ("content-length", str(len(payload))),
-                    (
-                        "x-amz-target",
-                        f"{self._service_name}.{operation.schema.id.name}",
-                    ),
-                    *self._query_mode_fields(),
-                ]
-            ),
-            body=BytesIO(payload),
+            fields=fields,
+            body=body,
             http2_required=http2_required,
         )
 
@@ -601,16 +606,20 @@ class AwsQueryClientProtocol(_AWSResponseMetadataMixin, RpcClientProtocol):
         serializer.flush()
         content_length = sink.tell()
         sink.seek(0)
+        fields = tuples_to_fields(
+            [
+                ("content-type", self.content_type),
+                ("content-length", str(content_length)),
+            ]
+        )
+        body = RequestCompression.from_operation(operation, context).compress(
+            sink, fields
+        )
         return _HTTPRequest(
             method="POST",
             destination=_URI(host="", path="/"),
-            fields=tuples_to_fields(
-                [
-                    ("content-type", self.content_type),
-                    ("content-length", str(content_length)),
-                ]
-            ),
-            body=sink,
+            fields=fields,
+            body=body,
         )
 
     def _deserialize_body[

@@ -178,11 +178,15 @@
     "resolve_bool_program": "function",
     "resolve_disable_host_prefix_injection": "function",
     "resolve_disable_host_prefix_injection_program": "function",
+    "resolve_disable_request_compression": "function",
+    "resolve_disable_request_compression_program": "function",
     "resolve_endpoint_uri": "function",
     "resolve_max_attempts": "function",
     "resolve_region": "function",
     "resolve_request_checksum_calculation": "function",
     "resolve_request_checksum_calculation_program": "function",
+    "resolve_request_min_compression_size_bytes": "function",
+    "resolve_request_min_compression_size_bytes_program": "function",
     "resolve_response_checksum_validation": "function",
     "resolve_response_checksum_validation_program": "function",
     "resolve_retry_mode": "function",
@@ -201,10 +205,12 @@
   "smithy_aws_core.config.validators": {
     "logger": "Logger",
     "validate_account_id_endpoint_mode": "function",
+    "validate_disable_request_compression": "function",
     "validate_max_attempts": "function",
     "validate_profile": "function",
     "validate_region": "function",
     "validate_request_checksum_calculation": "function",
+    "validate_request_min_compression_size_bytes": "function",
     "validate_response_checksum_validation": "function",
     "validate_retry_mode": "function",
     "validate_sdk_ua_app_id": "function"
@@ -647,6 +653,7 @@
     "MediaTypeTrait": "class",
     "ORIGINAL_SHAPE_ID": "ShapeID",
     "OperationContextParamsTrait": "class",
+    "RequestCompressionTrait": "class",
     "RequiredTrait": "class",
     "RequiresLengthTrait": "class",
     "RetryableTrait": "class",
@@ -719,6 +726,7 @@
     "AsyncTokenResolverConfig": "protocol",
     "TOKEN_RESOLVER_CONFIG": "PropertyKey"
   },
+  "smithy_http.aio.compression": {},
   "smithy_http.aio.crt": {
     "AWSCRTHTTPClient": "class[async]",
     "AWSCRTHTTPClientConfig": "class",
@@ -764,6 +772,9 @@
     "Binding": "class",
     "RequestBindingMatcher": "class",
     "ResponseBindingMatcher": "class"
+  },
+  "smithy_http.compression": {
+    "RequestCompression": "class"
   },
   "smithy_http.deserializers": {
     "HTTPHeaderDeserializer": "class",

@@ -567,6 +567,7 @@
     "PropertyKey": "rex-class",
     "ProtocolSettings": "rex-class",
     "QueryShapeSerializer": "rex-class",
+    "RequestCompression": "rex-class",
     "ResponseMetadata": "rex-class",
     "RestJson1Trait": "rex-class",
     "RestXmlTrait": "rex-class",
@@ -982,6 +983,7 @@
     "URI": "rex-protocol",
     "aio": "rex-module",
     "bindings": "rex-module",
+    "compression": "rex-module",
     "deserializers": "rex-module",
     "interceptors": "rex-module",
     "interfaces": "rex-module",
@@ -995,6 +997,7 @@
   "smithy_http.aio": {
     "HTTPRequest": "rex-class",
     "HTTPResponse": "rex-class",
+    "compression": "rex-module",
     "interfaces": "rex-module",
     "protocols": "rex-module"
   },
@@ -1027,6 +1030,10 @@
     "PropertyKey": "rex-class",
     "TokenIdentity": "rex-class",
     "TokenIdentityProperties": "rex-class"
+  },
+  "smithy_http.aio.compression": {
+    "AsyncBytesReader": "rex-class[async]",
+    "StreamingBlob": "rex-type_alias"
   },
   "smithy_http.aio.crt": {
     "AsyncBytesReader": "rex-class[async]",
@@ -1151,6 +1158,19 @@
     "ShapeType": "rex-class",
     "StreamingTrait": "rex-class"
   },
+  "smithy_http.compression": {
+    "APIOperation": "rex-class",
+    "AnyStreamingBlob": "rex-type_alias",
+    "BytesReader": "rex-protocol",
+    "Field": "rex-class",
+    "Fields": "rex-protocol",
+    "RequestCompressionTrait": "rex-class",
+    "RequiresLengthTrait": "rex-class",
+    "ShapeType": "rex-class",
+    "TypedProperties": "rex-protocol",
+    "is_bytes_reader": "rex-function",
+    "read_streaming_blob": "rex-function"
+  },
   "smithy_http.deserializers": {
     "Binding": "rex-class",
     "Codec": "rex-protocol",
@@ -1256,6 +1276,7 @@
     "ORIGINAL_SHAPE_ID": "rex-ShapeID",
     "Program": "rex-type_alias",
     "ProtocolSettings": "rex-class",
+    "RequestCompression": "rex-class",
     "RequiredTrait": "rex-class",
     "ResponseMetadata": "rex-class",
     "RpcV2CborTrait": "rex-class",
@@ -1321,6 +1342,7 @@
     "MediaTypeTrait": "rex-class",
     "PathPattern": "rex-class",
     "RequestBindingMatcher": "rex-class",
+    "RequestCompression": "rex-class",
     "Schema": "rex-class",
     "SerializationError": "rex-exception",
     "ShapeSerializer": "rex-protocol",

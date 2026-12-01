@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 from urllib.parse import parse_qsl
 
-from pytest import fail, mark, raises
+from pytest import fail, raises
 from smithy_aws_core.aio.identity.static import AsyncStaticCredentialsResolver
 from smithy_core.aio.types import AsyncBytesReader
 from smithy_core.retries import SimpleRetryStrategy
@@ -784,7 +784,6 @@ async def test_ec2_query_no_input_and_output_response_no_input_and_output() -> N
         assert deep_equal(actual, expected)
 
 
-@mark.xfail()
 async def test_sdk_applied_content_encoding_ec2_query_request_put_with_content_encoding() -> (
     None
 ):
@@ -856,7 +855,6 @@ async def test_sdk_applied_content_encoding_ec2_query_request_put_with_content_e
         )
 
 
-@mark.xfail()
 async def test_sdk_appends_gzip_and_ignores_http_provided_encoding_ec2_query_request_put_with_content_encoding() -> (
     None
 ):
