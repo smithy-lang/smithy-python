@@ -12,12 +12,12 @@ from smithy_core.waiters import wait
 from smithy_http.identity import TokenIdentity
 from smithy_http.identity.token import StaticTokenResolver
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from features_client import models
+from features_client.aws_request import aws_request_plugin
 from features_client.checksums import flexible_checksums_plugin
 from features_client.config import FieldNotesConfig, Plugin
-from features_client.user_agent import aws_user_agent_plugin
 
 
 class FieldNotesClient(Client[FieldNotesConfig]):
@@ -30,9 +30,9 @@ class FieldNotesClient(Client[FieldNotesConfig]):
     """
 
     _client_plugins = (
-        aws_user_agent_plugin,
+        aws_request_plugin,
         flexible_checksums_plugin,
-        user_agent_plugin,
+        smithy_request_plugin,
     )
 
     @overload

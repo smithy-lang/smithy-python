@@ -11,11 +11,11 @@ from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from . import models as _models
+from .aws_request import aws_request_plugin
 from .config import JSONRPC10Config, Plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 class JSONRPC10Client(Client[JSONRPC10Config]):
     """Client for JsonRpc10"""
 
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
+    _client_plugins = (aws_request_plugin, smithy_request_plugin)
 
     @_overload
     def content_type_parameters(

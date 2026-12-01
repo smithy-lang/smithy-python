@@ -237,8 +237,8 @@ _DEFAULT_AUTH_RESOLVER: Final = _core("DefaultAuthResolver", "auth")
 _RETRY_STRATEGY: Final = _core("RetryStrategy", "interfaces.retries")
 _RETRY_STRATEGY_OPTIONS: Final = _core("RetryStrategyOptions", "retries")
 _SHAPE_ID: Final = _core("ShapeID", "shapes")
-_USER_AGENT_PLUGIN: Final = TypeReference(
-    "user_agent_plugin",
+_SMITHY_REQUEST_PLUGIN: Final = TypeReference(
+    "smithy_request_plugin",
     "smithy_http.plugins",
     dependencies=(_dependencies.SMITHY_HTTP,),
 )
@@ -640,7 +640,9 @@ def _write_client(
                 plan, mode, plan.settings.import_name
             )
         ]
-        writer.line("_client_plugins = (", *_items((*plugins, _USER_AGENT_PLUGIN)), ")")
+        writer.line(
+            "_client_plugins = (", *_items((*plugins, _SMITHY_REQUEST_PLUGIN)), ")"
+        )
         for operation, export, paginator, operation_waiters in zip(
             plan.operations, plan.models.operations, paginators, waiters, strict=True
         ):

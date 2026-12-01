@@ -12,12 +12,12 @@ from smithy_core.aio.waiters import wait_async
 from smithy_http.aio.identity.token import AsyncStaticTokenResolver
 from smithy_http.aio.interfaces import AsyncHTTPClient
 from smithy_http.identity import TokenIdentity
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from features_client import models
+from features_client.aio.aws_request import aws_request_plugin
 from features_client.aio.checksums import flexible_checksums_plugin
 from features_client.aio.config import AsyncFieldNotesConfig, Plugin
-from features_client.aio.user_agent import aws_user_agent_plugin
 
 
 class AsyncFieldNotesClient(AsyncClient[AsyncFieldNotesConfig]):
@@ -30,9 +30,9 @@ class AsyncFieldNotesClient(AsyncClient[AsyncFieldNotesConfig]):
     """
 
     _client_plugins = (
-        aws_user_agent_plugin,
+        aws_request_plugin,
         flexible_checksums_plugin,
-        user_agent_plugin,
+        smithy_request_plugin,
     )
 
     @overload

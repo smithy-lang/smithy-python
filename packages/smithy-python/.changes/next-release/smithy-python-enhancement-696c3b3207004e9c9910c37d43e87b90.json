@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Generated clients now apply `aws_request_plugin`, defined in the new `aws_request` module, and `smithy_request_plugin`. These replace `aws_user_agent_plugin` in the `user_agent` module and `user_agent_plugin`, with the same behavior."
+}

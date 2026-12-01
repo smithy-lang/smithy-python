@@ -13,7 +13,7 @@ from smithy_core.aio.eventstream import (
 )
 from smithy_core.aio.pagination import AsyncItemPaginator
 from smithy_core.aio.waiters import wait_async
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from .. import models as _models
 from ..models import (
@@ -26,8 +26,8 @@ from ..models import (
     _SubscribeEventStreamDeserializer,
     _TradeEventsDeserializer,
 )
+from .aws_request import aws_request_plugin
 from .config import AsyncConfig, Plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 class AsyncMyHandwrittenModel(AsyncClient[AsyncConfig]):
     """Client for MyHandwrittenModel"""
 
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
+    _client_plugins = (aws_request_plugin, smithy_request_plugin)
 
     @_overload
     async def get_item(

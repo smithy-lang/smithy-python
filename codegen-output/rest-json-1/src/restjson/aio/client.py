@@ -16,7 +16,7 @@ from smithy_core.aio.eventstream import (
     AsyncOutputEventStream,
 )
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from .. import models as _models
 from ..models import (
@@ -30,8 +30,8 @@ from ..models import (
     OutputStreamWithInitialResponseOutput,
     _EventStreamDeserializer,
 )
+from .aws_request import aws_request_plugin
 from .config import AsyncRestJsonProtocolConfig, Plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -152,7 +152,7 @@ logger = logging.getLogger(__name__)
 class AsyncRestJsonProtocolClient(AsyncClient[AsyncRestJsonProtocolConfig]):
     """Client for RestJson"""
 
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
+    _client_plugins = (aws_request_plugin, smithy_request_plugin)
 
     @_overload
     async def all_query_string_types(

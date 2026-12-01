@@ -810,7 +810,7 @@
     "QueryParamsList": "type_alias"
   },
   "smithy_http.plugins": {
-    "user_agent_plugin": "function"
+    "smithy_request_plugin": "function"
   },
   "smithy_http.protocols": {
     "HttpBindingClientProtocol": "class",

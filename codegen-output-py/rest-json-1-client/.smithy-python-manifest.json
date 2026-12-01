@@ -11,15 +11,15 @@
     "src/restjson_client/_private/schemas_2.py": "a1bcecc0a0b74cd07c0624473a3aae41ad93c297094f833b09bd9d942e657100",
     "src/restjson_client/_private/schemas_3.py": "a680e56c119cfd1145c3f3bfc41e052d1235998651dbfaa06f52d1b44fe1f4a1",
     "src/restjson_client/aio/__init__.py": "473fc51fef9cf762ab73c2de65aabd8036c7d440c7884bf017e4a02ad7b41ec5",
-    "src/restjson_client/aio/client.py": "5781221dccd9fd3ecc3ea9027f4c5548da77db15cc069770d6e7dcb8e2d2b12e",
+    "src/restjson_client/aio/aws_request.py": "3793cabae9ce323dbfd47bccb6b7814a85048dd940ee1c1997d2df1a71eaadd4",
+    "src/restjson_client/aio/client.py": "b8e5d5877b33e666dc298667e2378cf6ce15ee6a442b650cbf5432571b1cb3ee",
     "src/restjson_client/aio/config.py": "5c8495f985ad62c87157d0812fb2fd5db619dcefe48d3d3a817178bd17d0987b",
-    "src/restjson_client/aio/user_agent.py": "8e6fb66d21c2c5e59ecf31b59db9566fb217d3f95a1af63ddcb47e637613afb9",
-    "src/restjson_client/client.py": "8989d8be150fbd51646f0eaeeeab7f029f677fec9a33713f0d367eaf28c9caac",
+    "src/restjson_client/aws_request.py": "0ba22419c9bec19c58717bd40fabcb52080a144ffdc4093e93bbf11928bc99ba",
+    "src/restjson_client/client.py": "a8c8fbc813c3b0e48128ca808c23b0ea5c1fe8d301c5c4a6f1d832b61d7c1d51",
     "src/restjson_client/config.py": "3f25a8a76061ed9887325b722fa2512f8a897016b78ee21b1a43d547c858ef62",
     "src/restjson_client/models.py": "a0efc7e2c44d9da698b89372e875a2eb694039f935724c9c4bddcbeb3e82e68a",
     "src/restjson_client/models.pyi": "737edd6bc058826260a104dc100161af44b7abeec09c2bb1451927490e007dc3",
-    "src/restjson_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "src/restjson_client/user_agent.py": "694266638801aaf33af2627ee4ff5b8c0d2b55e46de206bbbdcab7cf17d1c9fc"
+    "src/restjson_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "version": 1
 }

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Unpack, overload
 
 from smithy_core.client import Client
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from rpcv2json_client import models
 from rpcv2json_client.config import Config, Plugin
@@ -12,7 +12,7 @@ from rpcv2json_client.config import Config, Plugin
 class RpcV2JsonProtocol(Client[Config]):
     "Client for RpcV2JsonProtocol."
 
-    _client_plugins = (user_agent_plugin,)
+    _client_plugins = (smithy_request_plugin,)
 
     @overload
     def big_decimal_operation(

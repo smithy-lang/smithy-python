@@ -11,11 +11,11 @@ from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from .. import models as _models
+from .aws_request import aws_request_plugin
 from .config import AsyncQueryCompatibleRpcV2ProtocolConfig, Plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -31,7 +31,7 @@ class AsyncQueryCompatibleRpcV2ProtocolClient(
 ):
     """Client for QueryCompatibleRpcV2Protocol"""
 
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
+    _client_plugins = (aws_request_plugin, smithy_request_plugin)
 
     @_overload
     async def query_compatible_operation(

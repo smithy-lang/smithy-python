@@ -84,7 +84,7 @@ class AwsConfigIntegration(ClientIntegration):
         self, plan: ClientPlan, mode: ClientMode, package: str
     ) -> tuple[TypeReference, ...]:
         del plan
-        return (TypeReference(_PLUGIN, _user_agent_module(package, mode)),)
+        return (TypeReference(_PLUGIN, _aws_request_module(package, mode)),)
 
     def write_files(
         self,
@@ -96,7 +96,7 @@ class AwsConfigIntegration(ClientIntegration):
         service = plan.selection.service
         assert service is not None  # noqa: S101 - ClientPlan requires a service
         for mode in modes:
-            module = _user_agent_module(package, mode)
+            module = _aws_request_module(package, mode)
             writer = context.files.python_module(
                 f"src/{module.replace('.', '/')}.py", module
             )
@@ -105,7 +105,9 @@ class AwsConfigIntegration(ClientIntegration):
             )
             writer.line("def ", _PLUGIN, "(config: ", config, ") -> None:")
             with writer.indent():
-                writer.line(_quote("Send the AWS user agent with every request."))
+                writer.line(
+                    _quote("Add the interceptors every AWS client applies to requests.")
+                )
                 writer.line("config.interceptors.append(")
                 with writer.indent():
                     writer.line(_USER_AGENT_INTERCEPTOR, "(")
@@ -159,8 +161,8 @@ def _sdk_id(service: _model.ServiceShape) -> str:
     return sdk_id
 
 
-def _user_agent_module(package: str, mode: ClientMode) -> str:
-    return f"{package}.{mode.directory.replace('/', '.')}user_agent"
+def _aws_request_module(package: str, mode: ClientMode) -> str:
+    return f"{package}.{mode.directory.replace('/', '.')}aws_request"
 
 
 def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
@@ -439,7 +441,7 @@ def _join(references: tuple[TypeReference, ...]) -> tuple[Part, ...]:
 
 
 _SERVICE: Final = _model.ShapeId("aws.api", "service")
-_PLUGIN: Final = "aws_user_agent_plugin"
+_PLUGIN: Final = "aws_request_plugin"
 # The fields AwsConfig and AsyncAwsConfig declare, and those every generated AWS
 # config adds.
 _BASE_FIELDS: Final = frozenset(

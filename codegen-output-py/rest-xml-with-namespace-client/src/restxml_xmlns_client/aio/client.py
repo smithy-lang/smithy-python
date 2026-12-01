@@ -8,11 +8,11 @@ from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from restxml_xmlns_client import models
+from restxml_xmlns_client.aio.aws_request import aws_request_plugin
 from restxml_xmlns_client.aio.config import AsyncRestXmlProtocolNamespaceConfig, Plugin
-from restxml_xmlns_client.aio.user_agent import aws_user_agent_plugin
 
 
 class AsyncRestXmlProtocolNamespaceClient(
@@ -28,7 +28,7 @@ class AsyncRestXmlProtocolNamespaceClient(
     See https://github.com/smithy-lang/smithy/issues/616
     """
 
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
+    _client_plugins = (aws_request_plugin, smithy_request_plugin)
 
     @overload
     async def simple_scalar_properties(

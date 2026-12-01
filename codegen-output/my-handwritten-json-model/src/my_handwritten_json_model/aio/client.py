@@ -7,12 +7,12 @@ from typing import Unpack as _Unpack, overload as _overload
 
 from smithy_core.aio.client import AsyncClient
 from smithy_core.aio.eventstream import AsyncDuplexEventStream
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from .. import models as _models
 from ..models import TradeEventStreamOutput, TradeEvents, _TradeEventsDeserializer
+from .aws_request import aws_request_plugin
 from .config import AsyncConfig, Plugin
-from .user_agent import aws_user_agent_plugin
 
 
 logger = logging.getLogger(__name__)
@@ -27,7 +27,7 @@ class AsyncMyHandwrittenJsonModel(AsyncClient[AsyncConfig]):
     closure, default namespace, and generated client stay independent.
     """
 
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
+    _client_plugins = (aws_request_plugin, smithy_request_plugin)
 
     @_overload
     async def trade_event_stream(

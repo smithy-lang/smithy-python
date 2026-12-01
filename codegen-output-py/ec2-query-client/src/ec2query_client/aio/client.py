@@ -8,17 +8,17 @@ from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.plugins import smithy_request_plugin
 
 from ec2query_client import models
+from ec2query_client.aio.aws_request import aws_request_plugin
 from ec2query_client.aio.config import AsyncEC2ProtocolConfig, Plugin
-from ec2query_client.aio.user_agent import aws_user_agent_plugin
 
 
 class AsyncEC2ProtocolClient(AsyncClient[AsyncEC2ProtocolConfig]):
     "An EC2 query service that sends query requests and XML responses."
 
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
+    _client_plugins = (aws_request_plugin, smithy_request_plugin)
 
     @overload
     async def datetime_offsets(
