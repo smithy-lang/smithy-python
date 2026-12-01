@@ -11,7 +11,7 @@ import sys
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -1699,6 +1699,48 @@ def test_s3_client_context_fields_must_be_booleans(tmp_path: Path) -> None:
     params["UseArnRegion"] = {"type": "string"}
     with pytest.raises(CodegenError, match=r"UseArnRegion .* to be a boolean"):
         _aws_generate(tmp_path, "greeter_s3_bad", shapes)
+
+
+def test_api_gateway_clients_send_the_json_accept_header(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from smithy_core import URI
+    from smithy_http import Field, Fields, HTTPRequest
+
+    shapes = _shapes()
+    service = shapes.pop("example#Greeter")
+    service["traits"]["aws.api#service"] = {"sdkId": "API Gateway"}
+    shapes["com.amazonaws.apigateway#BackplaneControlService"] = service
+    _aws_generate(tmp_path, "greeter_apigw", shapes)
+    source = tmp_path / "src/greeter_apigw"
+    for mode in ("", "aio/"):
+        assert "accept_header_plugin" in (source / mode / "client.py").read_text()
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    module = importlib.import_module("greeter_apigw.accept_header")
+    interceptor = module._AcceptHeaderInterceptor()
+
+    def send(fields: Fields) -> HTTPRequest:
+        request = HTTPRequest(
+            destination=URI(host="example.com"), method="GET", fields=fields
+        )
+        return interceptor.modify_before_signing(
+            SimpleNamespace(transport_request=request)
+        )
+
+    assert send(Fields()).fields["Accept"].as_string() == "application/json"
+    custom = Fields([Field(name="Accept", values=["text/plain"])])
+    assert send(custom).fields["Accept"].as_string() == "text/plain"
+
+
+def test_other_clients_send_no_accept_header_plugin(tmp_path: Path) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "API Gateway"}
+    _aws_generate(tmp_path, "greeter_not_apigw", shapes)
+    source = tmp_path / "src/greeter_not_apigw"
+    assert not (source / "accept_header.py").exists()
+    assert "accept_header_plugin" not in (source / "client.py").read_text()
 
 
 def _add_sigv4(shapes: dict[str, Any]) -> None:
