@@ -1,4 +1,4 @@
 {
   "type": "feature",
-  "description": "Add the request compression settings to the synchronous AwsConfig as well as AsyncAwsConfig."
+  "description": "Share model-scoped request compression setting resolution between synchronous and asynchronous generated AWS clients."
 }

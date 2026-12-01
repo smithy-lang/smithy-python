@@ -22,7 +22,6 @@ public final class RequestCompressionIntegration implements PythonIntegration {
             return List.of();
         }
         return List.of(RuntimeClientPlugin.builder()
-                // AWS clients inherit the controls and resolvers from AsyncAwsConfig.
                 // Only services with a compressible operation get the controls.
                 .servicePredicate((model, service) -> !service.hasTrait(ServiceTrait.class)
                         && TopDownIndex.of(model)

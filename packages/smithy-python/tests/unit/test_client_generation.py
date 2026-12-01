@@ -1543,6 +1543,71 @@ def test_aws_clients_get_checksums_only_for_checksum_operations(
     )
 
 
+@pytest.mark.parametrize("compressible", [False, True])
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_aws_compression_settings_follow_operation_trait(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    compressible: bool,
+    asynchronous: bool,
+) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "Greeter"}
+    if compressible:
+        shapes["example#Greet"]["traits"]["smithy.api#requestCompression"] = {
+            "encodings": ["gzip"]
+        }
+    name = f"compression_{compressible}_{asynchronous}".lower()
+    _aws_generate(tmp_path, name, shapes)
+    source = tmp_path / "src" / name
+    mode = "aio/" if asynchronous else ""
+    config_source = (source / mode / "config.py").read_text()
+    assert ("disable_request_compression" in config_source) is compressible
+    assert ("request_min_compression_size_bytes" in config_source) is compressible
+    monkeypatch.setattr(sys, "path", [str(tmp_path / "src"), *sys.path])
+    module = importlib.import_module(f"{name}.{mode.replace('/', '.')}config")
+    config_type = getattr(
+        module, "AsyncGreeterConfig" if asynchronous else "GreeterConfig"
+    )
+    kwargs: dict[str, Any] = {
+        "region": "us-west-2",
+        "config_file_path": str(tmp_path / "config"),
+        "credentials_file_path": str(tmp_path / "credentials"),
+    }
+    if compressible:
+        monkeypatch.delenv("AWS_DISABLE_REQUEST_COMPRESSION", raising=False)
+        monkeypatch.delenv("AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES", raising=False)
+        defaults = (
+            await config_type.resolve(**kwargs)
+            if asynchronous
+            else config_type.resolve(**kwargs)
+        )
+        assert defaults.disable_request_compression is False
+        assert defaults.request_min_compression_size_bytes == 10240
+    monkeypatch.setenv("AWS_DISABLE_REQUEST_COMPRESSION", "true")
+    monkeypatch.setenv("AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES", "256")
+    config = (
+        await config_type.resolve(**kwargs)
+        if asynchronous
+        else config_type.resolve(**kwargs)
+    )
+    assert hasattr(config, "disable_request_compression") is compressible
+    assert hasattr(config, "request_min_compression_size_bytes") is compressible
+    if compressible:
+        assert config.disable_request_compression is True
+        assert config.request_min_compression_size_bytes == 256
+        kwargs.update(
+            disable_request_compression=False, request_min_compression_size_bytes=0
+        )
+        config = (
+            await config_type.resolve(**kwargs)
+            if asynchronous
+            else config_type.resolve(**kwargs)
+        )
+        assert config.disable_request_compression is False
+        assert config.request_min_compression_size_bytes == 0
+
+
 def test_integrations_apply_only_to_services_they_match(tmp_path: Path) -> None:
     _aws_generate(tmp_path, "greeter_plain", _shapes())
     assert "class Config:" in (tmp_path / "src/greeter_plain/config.py").read_text()

@@ -337,7 +337,11 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                 writer.write("\"$L\": $T(", propertyName, fieldSpecSymbol);
                 writer.indent();
                 if (defaultValue != null) {
-                    writer.write("default=$S,", defaultValue);
+                    if (property.type().getName().equals("bool") || property.type().getName().equals("int")) {
+                        writer.write("default=$L,", defaultValue);
+                    } else {
+                        writer.write("default=$S,", defaultValue);
+                    }
                 } else {
                     writer.write("default=None,");
                 }

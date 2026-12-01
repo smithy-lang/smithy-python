@@ -268,11 +268,9 @@
     "SharedConfigContext": "rex-class",
     "UNSET": "rex-_UnsetType",
     "run_program": "rex-function",
-    "validate_disable_request_compression": "rex-function",
     "validate_max_attempts": "rex-function",
     "validate_profile": "rex-function",
     "validate_region": "rex-function",
-    "validate_request_min_compression_size_bytes": "rex-function",
     "validate_retry_mode": "rex-function",
     "validate_sdk_ua_app_id": "rex-function"
   },

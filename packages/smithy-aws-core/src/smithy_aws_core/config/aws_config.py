@@ -29,21 +29,17 @@ from .context import SharedConfigContext
 from .exceptions import ConfigError, ConfigValidationError
 from .filesystem import FileSystem
 from .resolvers import (
-    _disable_request_compression,  # pyright: ignore[reportPrivateUsage]
     _endpoint_uri,  # pyright: ignore[reportPrivateUsage]
     _max_attempts,  # pyright: ignore[reportPrivateUsage]
     _region,  # pyright: ignore[reportPrivateUsage]
-    _request_min_compression_size_bytes,  # pyright: ignore[reportPrivateUsage]
     _retry_mode,  # pyright: ignore[reportPrivateUsage]
     _sdk_ua_app_id,  # pyright: ignore[reportPrivateUsage]
 )
 from .types import UNSET, ConfigSource, FieldSpec, Resolved
 from .validators import (
-    validate_disable_request_compression,
     validate_max_attempts,
     validate_profile,
     validate_region,
-    validate_request_min_compression_size_bytes,
     validate_retry_mode,
     validate_sdk_ua_app_id,
 )
@@ -85,16 +81,6 @@ _BASE_FIELDS: dict[str, FieldSpec] = {
         default=RetryStrategyOptions.max_attempts,
         resolver=_max_attempts,
         validator=validate_max_attempts,
-    ),
-    "disable_request_compression": FieldSpec(
-        default=False,
-        resolver=_disable_request_compression,
-        validator=validate_disable_request_compression,
-    ),
-    "request_min_compression_size_bytes": FieldSpec(
-        default=10240,
-        resolver=_request_min_compression_size_bytes,
-        validator=validate_request_min_compression_size_bytes,
     ),
     "endpoint_uri": FieldSpec(
         default=None,
@@ -387,8 +373,6 @@ class _AwsConfigOverridesBase[TTransport, TCredentialsResolver](TypedDict, total
     region: str | None
     retry_mode: RetryStrategyType | None
     max_attempts: int | None
-    disable_request_compression: bool
-    request_min_compression_size_bytes: int
     endpoint_uri: "str | URI | None"
     aws_access_key_id: str | None
     aws_secret_access_key: str | None
@@ -430,12 +414,6 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
     max_attempts: int | None = None
     """The maximum number of attempts to make per request, including the initial
     attempt. Must be an integer of at least 1."""
-
-    disable_request_compression: bool = False
-    """Disable automatic compression on operations that advertise support."""
-
-    request_min_compression_size_bytes: int = 10240
-    """Minimum buffered request size for automatic compression; zero compresses all."""
 
     endpoint_uri: "str | URI | None" = None
     """A static URI to route requests to."""

@@ -19,7 +19,8 @@ a one-byte probe and restores the compressed position instead of scanning to EOF
 Inherently non-seekable streams remain non-seekable,
 and the payload-hashing SigV4 signer may buffer them as it does without compression.
 
-AWS client configuration accepts these settings:
+Generated AWS clients whose service models contain a `requestCompression` operation
+accept these settings (the base AWS configuration does not):
 
 - `disable_request_compression=True` disables automatic compression.
 - `request_min_compression_size_bytes=0` compresses every eligible buffered request.
