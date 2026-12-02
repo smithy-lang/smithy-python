@@ -2,8 +2,7 @@
 
 import logging
 
-from smithy_core.client import Client
-from smithy_http.plugins import smithy_request_plugin
+from smithy_http.client import HttpClient
 
 from .config import Config
 
@@ -11,7 +10,7 @@ from .config import Config
 logger = logging.getLogger(__name__)
 
 
-class MyHandwrittenJsonModel(Client[Config]):
+class MyHandwrittenJsonModel(HttpClient[Config]):
     """
     The rpcv2Json counterpart of
     smithy.python.tests.handwritten#MyHandwrittenModel, used to drive the
@@ -19,8 +18,6 @@ class MyHandwrittenJsonModel(Client[Config]):
     copies (not shared with the CBOR service) so each service's shape
     closure, default namespace, and generated client stay independent.
     """
-
-    _client_plugins = (smithy_request_plugin,)
 
     def _new_config(self) -> Config:
         return Config()

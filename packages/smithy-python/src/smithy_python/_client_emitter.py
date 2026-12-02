@@ -219,6 +219,12 @@ def _core(name: str, module: str) -> TypeReference:
     )
 
 
+def _http(name: str, module: str) -> TypeReference:
+    return TypeReference(
+        name, f"smithy_http.{module}", dependencies=(_dependencies.SMITHY_HTTP,)
+    )
+
+
 def _typing(name: str) -> TypeReference:
     return TypeReference(name, "typing")
 
@@ -240,11 +246,6 @@ _DEFAULT_AUTH_RESOLVER: Final = _core("DefaultAuthResolver", "auth")
 _RETRY_STRATEGY: Final = _core("RetryStrategy", "interfaces.retries")
 _RETRY_STRATEGY_OPTIONS: Final = _core("RetryStrategyOptions", "retries")
 _SHAPE_ID: Final = _core("ShapeID", "shapes")
-_SMITHY_REQUEST_PLUGIN: Final = TypeReference(
-    "smithy_request_plugin",
-    "smithy_http.plugins",
-    dependencies=(_dependencies.SMITHY_HTTP,),
-)
 
 
 def _generic(reference: TypeReference, *arguments: TypeReference) -> TypeReference:
@@ -295,7 +296,7 @@ def _modes(
             directory="",
             config=names.config,
             client=names.client,
-            client_base=_core("Client", "client"),
+            client_base=_http("HttpClient", "client"),
             protocol=protocol.protocol,
             transport=protocol.transport,
             transport_type=_generic(_core("ClientTransport", "interfaces"), _ANY, _ANY),
@@ -307,7 +308,7 @@ def _modes(
             directory="aio/",
             config=names.async_config,
             client=names.async_client,
-            client_base=_core("AsyncClient", "aio.client"),
+            client_base=_http("AsyncHttpClient", "aio.client"),
             protocol=protocol.async_protocol,
             transport=protocol.async_transport,
             transport_type=_generic(
@@ -652,9 +653,8 @@ def _write_client(
                 plan, mode, plan.settings.import_name
             )
         ]
-        writer.line(
-            "_client_plugins = (", *_items((*plugins, _SMITHY_REQUEST_PLUGIN)), ")"
-        )
+        if plugins:
+            writer.line("_client_plugins = (", *_items(tuple(plugins)), ")")
         for operation, export, paginator, operation_waiters in zip(
             plan.operations, plan.models.operations, paginators, waiters, strict=True
         ):

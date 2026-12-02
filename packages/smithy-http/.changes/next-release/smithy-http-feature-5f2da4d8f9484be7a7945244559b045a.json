@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `HttpClient` and `AsyncHttpClient` base classes. Generated HTTP clients inherit the shared Smithy request plugin from these bases instead of declaring it themselves."
+}

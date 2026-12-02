@@ -5,10 +5,9 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, overload as _overload
 
-from smithy_core.client import Client
 from smithy_core.pagination import ItemPaginator
 from smithy_core.waiters import wait
-from smithy_http.plugins import smithy_request_plugin
+from smithy_http.client import HttpClient
 
 from . import models as _models
 from .config import Config, Plugin
@@ -22,10 +21,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class MyHandwrittenModel(Client[Config]):
+class MyHandwrittenModel(HttpClient[Config]):
     """Client for MyHandwrittenModel"""
-
-    _client_plugins = (smithy_request_plugin,)
 
     @_overload
     def get_item(

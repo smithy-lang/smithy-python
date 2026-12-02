@@ -92,6 +92,8 @@ Dual-mode symbols (async in aio, sync twin outside):
         bearer.py
           AsyncBearerAuthScheme     BearerAuthScheme
           AsyncTokenResolverConfig  TokenResolverConfig
+      client.py
+        AsyncHttpClient  HttpClient
       identity/
         apikey.py
           AsyncAPIKeyIdentityResolver  APIKeyIdentityResolver
@@ -115,4 +117,4 @@ Dual-mode symbols (async in aio, sync twin outside):
       http_record.py
         AsyncHTTPRecorder  HTTPRecorder
         instrument_async   instrument
-59 dual-mode symbol(s).
+60 dual-mode symbol(s).

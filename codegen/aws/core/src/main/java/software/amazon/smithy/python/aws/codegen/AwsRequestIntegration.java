@@ -11,6 +11,7 @@ import software.amazon.smithy.codegen.core.Symbol;
 import software.amazon.smithy.python.codegen.CodegenUtils;
 import software.amazon.smithy.python.codegen.GenerationContext;
 import software.amazon.smithy.python.codegen.integrations.PythonIntegration;
+import software.amazon.smithy.python.codegen.integrations.SmithyRequestIntegration;
 import software.amazon.smithy.python.codegen.sections.ClientSetupSection;
 import software.amazon.smithy.python.codegen.writer.PythonWriter;
 import software.amazon.smithy.utils.CodeInterceptor;
@@ -33,6 +34,11 @@ public final class AwsRequestIntegration implements PythonIntegration {
             .name("AsyncAwsClient")
             .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
             .build();
+
+    @Override
+    public List<String> runBefore() {
+        return List.of(SmithyRequestIntegration.class.getCanonicalName());
+    }
 
     @Override
     public Optional<Symbol> getClientBaseClass(GenerationContext context) {

@@ -2,17 +2,14 @@ from __future__ import annotations
 
 from typing import Unpack, overload
 
-from smithy_core.aio.client import AsyncClient
-from smithy_http.plugins import smithy_request_plugin
+from smithy_http.aio.client import AsyncHttpClient
 
 from rpcv2cbor_client import models
 from rpcv2cbor_client.aio.config import AsyncConfig, Plugin
 
 
-class AsyncRpcV2Protocol(AsyncClient[AsyncConfig]):
+class AsyncRpcV2Protocol(AsyncHttpClient[AsyncConfig]):
     "Client for RpcV2Protocol."
-
-    _client_plugins = (smithy_request_plugin,)
 
     @overload
     async def empty_input_output(

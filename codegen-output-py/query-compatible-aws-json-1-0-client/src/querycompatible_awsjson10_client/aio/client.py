@@ -8,7 +8,6 @@ from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import smithy_request_plugin
 
 from querycompatible_awsjson10_client import __version__, models
 from querycompatible_awsjson10_client.aio.config import (
@@ -21,8 +20,6 @@ class AsyncQueryCompatibleJSONRPC10Client(
     AsyncAwsClient[AsyncQueryCompatibleJSONRPC10Config]
 ):
     "Client for QueryCompatibleJsonRpc10."
-
-    _client_plugins = (smithy_request_plugin,)
 
     @overload
     async def query_compatible_operation(

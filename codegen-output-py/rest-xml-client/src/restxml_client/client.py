@@ -8,7 +8,6 @@ from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import smithy_request_plugin
 
 from restxml_client import __version__, models
 from restxml_client.config import Plugin, RestXmlProtocolConfig
@@ -16,8 +15,6 @@ from restxml_client.config import Plugin, RestXmlProtocolConfig
 
 class RestXmlProtocolClient(AwsClient[RestXmlProtocolConfig]):
     "A REST XML service that sends XML requests and responses."
-
-    _client_plugins = (smithy_request_plugin,)
 
     @overload
     def all_query_string_types(

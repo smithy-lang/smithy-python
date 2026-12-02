@@ -8,7 +8,6 @@ from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import smithy_request_plugin
 
 from ec2query_client import __version__, models
 from ec2query_client.config import EC2ProtocolConfig, Plugin
@@ -16,8 +15,6 @@ from ec2query_client.config import EC2ProtocolConfig, Plugin
 
 class EC2ProtocolClient(AwsClient[EC2ProtocolConfig]):
     "An EC2 query service that sends query requests and XML responses."
-
-    _client_plugins = (smithy_request_plugin,)
 
     @overload
     def datetime_offsets(

@@ -735,6 +735,9 @@
     "AsyncTokenResolverConfig": "protocol",
     "TOKEN_RESOLVER_CONFIG": "PropertyKey"
   },
+  "smithy_http.aio.client": {
+    "AsyncHttpClient": "class[async]"
+  },
   "smithy_http.aio.compression": {},
   "smithy_http.aio.crt": {
     "AWSCRTHTTPClient": "class[async]",
@@ -781,6 +784,9 @@
     "Binding": "class",
     "RequestBindingMatcher": "class",
     "ResponseBindingMatcher": "class"
+  },
+  "smithy_http.client": {
+    "HttpClient": "class"
   },
   "smithy_http.compression": {
     "RequestCompression": "class"

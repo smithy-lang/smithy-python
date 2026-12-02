@@ -20,7 +20,6 @@ def _config() -> Any:
 def _generated_client(base: type[Any]) -> type[Any]:
     # Mirrors what code generation writes for an AWS client.
     class GeneratedClient(base):
-        _client_plugins = (smithy_request_plugin,)
         _sdk_id = "Hello_World"
         _sdk_version = "1.2.3"
 
@@ -32,8 +31,8 @@ def base(request: pytest.FixtureRequest) -> type[Any]:
     return request.param
 
 
-def test_base_client_adds_no_plugins_itself(base: type[Any]) -> None:
-    assert base._client_plugins == ()
+def test_base_client_adds_smithy_request_plugin(base: type[Any]) -> None:
+    assert base._client_plugins == (smithy_request_plugin,)
 
 
 def test_aws_request_plugin_runs_before_the_clients_own(base: type[Any]) -> None:
@@ -90,4 +89,27 @@ def test_client_without_plugins_still_gets_the_aws_request_plugin(
     for plugin in BareClient._client_plugins:
         plugin(config)
 
-    assert [type(i) for i in config.interceptors] == [AwsRequestInterceptor]
+    assert [type(i) for i in config.interceptors] == [
+        AwsRequestInterceptor,
+        UserAgentInterceptor,
+    ]
+
+
+def test_aws_request_plugin_runs_before_clients_own_and_smithy(
+    base: type[Any],
+) -> None:
+    def client_plugin(config: Any) -> None:
+        config.interceptors.append("client")
+
+    class GeneratedClient(base):
+        _client_plugins = (client_plugin,)
+        _sdk_id = "Hello_World"
+        _sdk_version = "1.2.3"
+
+    config = _config()
+    for plugin in GeneratedClient._client_plugins:  # pyright: ignore[reportPrivateUsage]
+        plugin(config)
+
+    assert type(config.interceptors[0]) is AwsRequestInterceptor
+    assert config.interceptors[1] == "client"
+    assert type(config.interceptors[2]) is UserAgentInterceptor

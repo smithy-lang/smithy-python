@@ -73,7 +73,7 @@
     "StreamingBlob": "rex-type_alias"
   },
   "smithy_aws_core.aio.client": {
-    "AsyncClient": "rex-class[async]"
+    "AsyncHttpClient": "rex-class[async]"
   },
   "smithy_aws_core.aio.config": {
     "AsyncAwsConfig": "rex-class[async]",
@@ -236,7 +236,7 @@
     "encode_digest": "rex-function"
   },
   "smithy_aws_core.client": {
-    "Client": "rex-class"
+    "HttpClient": "rex-class"
   },
   "smithy_aws_core.config": {
     "AwsConfig": "rex-class",
@@ -996,10 +996,12 @@
     "URI": "rex-protocol",
     "aio": "rex-module",
     "bindings": "rex-module",
+    "client": "rex-module",
     "compression": "rex-module",
     "deserializers": "rex-module",
     "interceptors": "rex-module",
     "interfaces": "rex-module",
+    "plugins": "rex-module",
     "protocols": "rex-module",
     "read_streaming_blob": "rex-function",
     "schema_extensions": "rex-module",
@@ -1010,6 +1012,7 @@
   "smithy_http.aio": {
     "HTTPRequest": "rex-class",
     "HTTPResponse": "rex-class",
+    "client": "rex-module",
     "compression": "rex-module",
     "interfaces": "rex-module",
     "protocols": "rex-module"
@@ -1043,6 +1046,9 @@
     "PropertyKey": "rex-class",
     "TokenIdentity": "rex-class",
     "TokenIdentityProperties": "rex-class"
+  },
+  "smithy_http.aio.client": {
+    "AsyncClient": "rex-class[async]"
   },
   "smithy_http.aio.compression": {
     "AsyncBytesReader": "rex-class[async]",
@@ -1170,6 +1176,9 @@
     "Schema": "rex-class",
     "ShapeType": "rex-class",
     "StreamingTrait": "rex-class"
+  },
+  "smithy_http.client": {
+    "Client": "rex-class"
   },
   "smithy_http.compression": {
     "APIOperation": "rex-class",

@@ -8,7 +8,6 @@ from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import smithy_request_plugin
 
 from awsjson10_client import __version__, models
 from awsjson10_client.config import JSONRPC10Config, Plugin
@@ -16,8 +15,6 @@ from awsjson10_client.config import JSONRPC10Config, Plugin
 
 class JSONRPC10Client(AwsClient[JSONRPC10Config]):
     "Client for JsonRpc10."
-
-    _client_plugins = (smithy_request_plugin,)
 
     @overload
     def content_type_parameters(

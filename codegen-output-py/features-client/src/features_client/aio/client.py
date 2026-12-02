@@ -12,7 +12,6 @@ from smithy_core.aio.waiters import wait_async
 from smithy_http.aio.identity.token import AsyncStaticTokenResolver
 from smithy_http.aio.interfaces import AsyncHTTPClient
 from smithy_http.identity import TokenIdentity
-from smithy_http.plugins import smithy_request_plugin
 
 from features_client import __version__, models
 from features_client.aio.checksums import flexible_checksums_plugin
@@ -28,7 +27,7 @@ class AsyncFieldNotesClient(AsyncAwsClient[AsyncFieldNotesConfig]):
     token auth, API key auth, optional auth, and no auth.
     """
 
-    _client_plugins = (flexible_checksums_plugin, smithy_request_plugin)
+    _client_plugins = (flexible_checksums_plugin,)
 
     @overload
     async def describe_note(

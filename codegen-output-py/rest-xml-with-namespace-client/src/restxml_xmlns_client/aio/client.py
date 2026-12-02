@@ -8,7 +8,6 @@ from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import smithy_request_plugin
 
 from restxml_xmlns_client import __version__, models
 from restxml_xmlns_client.aio.config import AsyncRestXmlProtocolNamespaceConfig, Plugin
@@ -26,8 +25,6 @@ class AsyncRestXmlProtocolNamespaceClient(
 
     See https://github.com/smithy-lang/smithy/issues/616
     """
-
-    _client_plugins = (smithy_request_plugin,)
 
     @overload
     async def simple_scalar_properties(

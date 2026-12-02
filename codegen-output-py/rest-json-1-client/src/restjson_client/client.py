@@ -8,7 +8,6 @@ from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import smithy_request_plugin
 
 from restjson_client import __version__, models
 from restjson_client.config import Plugin, RestJsonProtocolConfig
@@ -16,8 +15,6 @@ from restjson_client.config import Plugin, RestJsonProtocolConfig
 
 class RestJsonProtocolClient(AwsClient[RestJsonProtocolConfig]):
     "Client for RestJson."
-
-    _client_plugins = (smithy_request_plugin,)
 
     @overload
     def all_query_string_types(

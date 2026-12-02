@@ -62,12 +62,12 @@ public class AwsCodegenTest {
                 client,
                 "from smithy_aws_core.aio.client import AsyncAwsClient",
                 "(AsyncAwsClient[AsyncRESTJSONConfig]):",
-                "_client_plugins = (smithy_request_plugin,)",
                 "await self._invoke(",
                 "async def _new_config(self) -> AsyncRESTJSONConfig:",
                 "return await AsyncRESTJSONConfig.resolve()",
                 "_sdk_id = \"REST_JSON\"",
                 "_sdk_version = __version__");
+        assertFalse(client.contains("smithy_request_plugin"));
         assertFalse(Files.exists(tempDir.resolve("src/restjson/aio/aws_request.py")));
         assertFalse(client.contains("def __init__("));
         assertFalse(client.contains("def _ensure_setup("));

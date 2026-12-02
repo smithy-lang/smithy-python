@@ -8,7 +8,6 @@ from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import smithy_request_plugin
 
 from restxml_client import __version__, models
 from restxml_client.aio.config import AsyncRestXmlProtocolConfig, Plugin
@@ -16,8 +15,6 @@ from restxml_client.aio.config import AsyncRestXmlProtocolConfig, Plugin
 
 class AsyncRestXmlProtocolClient(AsyncAwsClient[AsyncRestXmlProtocolConfig]):
     "A REST XML service that sends XML requests and responses."
-
-    _client_plugins = (smithy_request_plugin,)
 
     @overload
     async def all_query_string_types(

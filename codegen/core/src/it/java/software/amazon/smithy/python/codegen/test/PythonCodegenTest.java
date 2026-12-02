@@ -50,7 +50,8 @@ public class PythonCodegenTest {
         plugin.execute(context);
 
         var client = Files.readString(tempDir.resolve("src/weather/aio/client.py"));
-        assertTrue(client.contains("class AsyncWeather(AsyncClient[AsyncConfig]):"));
+        assertTrue(client.contains("class AsyncWeather(AsyncHttpClient[AsyncConfig]):"));
+        assertFalse(client.contains("smithy_request_plugin"));
         assertTrue(client.contains("return AsyncConfig()"));
         assertFalse(client.contains("_post_setup"));
         assertTrue(client.contains("await self._invoke("));
@@ -81,7 +82,7 @@ public class PythonCodegenTest {
         assertTrue(apiKeyOption < bearerOption);
 
         var syncClient = Files.readString(tempDir.resolve("src/weather/client.py"));
-        assertTrue(syncClient.contains("class Weather(Client[Config]):"));
+        assertTrue(syncClient.contains("class Weather(HttpClient[Config]):"));
         assertTrue(syncClient.contains("return self._invoke("));
         // Sync operations carry the same docs as async ones.
         assertTrue(syncClient.contains("An instance of `GetCityOutput`."));

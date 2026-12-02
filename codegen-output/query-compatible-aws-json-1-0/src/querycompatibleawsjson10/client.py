@@ -11,7 +11,6 @@ from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import smithy_request_plugin
 
 from . import __version__, models as _models
 from .config import Plugin, QueryCompatibleJSONRPC10Config
@@ -27,8 +26,6 @@ logger = logging.getLogger(__name__)
 
 class QueryCompatibleJSONRPC10Client(AwsClient[QueryCompatibleJSONRPC10Config]):
     """Client for QueryCompatibleJsonRpc10"""
-
-    _client_plugins = (smithy_request_plugin,)
 
     @_overload
     def query_compatible_operation(

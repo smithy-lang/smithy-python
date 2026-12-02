@@ -5,8 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, overload as _overload
 
-from smithy_core.aio.client import AsyncClient
-from smithy_http.plugins import smithy_request_plugin
+from smithy_http.aio.client import AsyncHttpClient
 
 from .. import models as _models
 from .config import AsyncConfig, Plugin
@@ -37,10 +36,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class AsyncRpcV2JsonProtocol(AsyncClient[AsyncConfig]):
+class AsyncRpcV2JsonProtocol(AsyncHttpClient[AsyncConfig]):
     """Client for RpcV2JsonProtocol"""
-
-    _client_plugins = (smithy_request_plugin,)
 
     @_overload
     async def big_decimal_operation(

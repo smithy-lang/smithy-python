@@ -1380,7 +1380,7 @@ def test_aws_services_get_named_resolving_clients(tmp_path: Path) -> None:
         "class AsyncHelloWorldClient(AsyncAwsClient[AsyncHelloWorldConfig]):" in client
     )
     assert "return await AsyncHelloWorldConfig.resolve()" in client
-    assert "_client_plugins = (smithy_request_plugin,)" in client
+    assert "smithy_request_plugin" not in client
     assert '_sdk_id = "Hello_World"' in client
     assert not (source / "aws_request.py").exists()
     assert '"smithy-aws-core~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()

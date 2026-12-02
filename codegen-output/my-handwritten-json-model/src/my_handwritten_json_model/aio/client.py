@@ -5,9 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, overload as _overload
 
-from smithy_core.aio.client import AsyncClient
 from smithy_core.aio.eventstream import AsyncDuplexEventStream
-from smithy_http.plugins import smithy_request_plugin
+from smithy_http.aio.client import AsyncHttpClient
 
 from .. import models as _models
 from ..models import TradeEventStreamOutput, TradeEvents, _TradeEventsDeserializer
@@ -17,7 +16,7 @@ from .config import AsyncConfig, Plugin
 logger = logging.getLogger(__name__)
 
 
-class AsyncMyHandwrittenJsonModel(AsyncClient[AsyncConfig]):
+class AsyncMyHandwrittenJsonModel(AsyncHttpClient[AsyncConfig]):
     """
     The rpcv2Json counterpart of
     smithy.python.tests.handwritten#MyHandwrittenModel, used to drive the
@@ -25,8 +24,6 @@ class AsyncMyHandwrittenJsonModel(AsyncClient[AsyncConfig]):
     copies (not shared with the CBOR service) so each service's shape
     closure, default namespace, and generated client stay independent.
     """
-
-    _client_plugins = (smithy_request_plugin,)
 
     @_overload
     async def trade_event_stream(

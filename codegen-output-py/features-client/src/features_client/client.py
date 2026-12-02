@@ -12,7 +12,6 @@ from smithy_core.waiters import wait
 from smithy_http.identity import TokenIdentity
 from smithy_http.identity.token import StaticTokenResolver
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import smithy_request_plugin
 
 from features_client import __version__, models
 from features_client.checksums import flexible_checksums_plugin
@@ -28,7 +27,7 @@ class FieldNotesClient(AwsClient[FieldNotesConfig]):
     token auth, API key auth, optional auth, and no auth.
     """
 
-    _client_plugins = (flexible_checksums_plugin, smithy_request_plugin)
+    _client_plugins = (flexible_checksums_plugin,)
 
     @overload
     def describe_note(

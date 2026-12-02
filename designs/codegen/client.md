@@ -335,6 +335,7 @@ defaults to no change:
 | `rules_extensions` | Rules extensions the default endpoint resolver uses |
 | `endpoint_test_config` | Config fields every generated endpoint test sets |
 | `endpoint_test_builtin` | The config field that sets a built-in in an endpoint test |
+| `client_base` | The base class of each client; the first answer wins |
 | `client_plugins` | Plugins every client applies, before the core ones |
 | `write_files` | Extra modules |
 
@@ -342,6 +343,11 @@ A hook gets a `ClientMode` for the sync or async variant and, for configs, a
 `ConfigPlan` with the endpoint plan, the `BDD` constant, and the supported auth
 schemes. The core generator imports no integration. The CLI passes
 `smithy_python.aws.AWS_INTEGRATIONS`.
+
+The generated HTTP clients extend `HttpClient` and `AsyncHttpClient` from
+`smithy-http`. Those base classes install `smithy_request_plugin`, which adds
+the features every Smithy HTTP client applies. Generated clients only declare
+plugins specific to their service or operations.
 
 ## AWS Clients
 
@@ -363,9 +369,11 @@ config:
 * Identity resolvers an auth scheme adds join the config's `_SHARED_FIELDS`, so
   a deep copy of the config shares them like the base credentials resolver.
 * A typed `Unpack` overrides dictionary covers the added fields.
-* Clients extend `AwsClient` and `AsyncAwsClient` from `smithy-aws-core`, and set
-  `_sdk_id` and `_sdk_version`. The base client runs the AWS request plugin before
-  the client's other plugins. It adds `AwsRequestInterceptor`, which holds the
+* Clients extend `AwsClient` and `AsyncAwsClient` from `smithy-aws-core`, which
+  extend the Smithy HTTP base clients. They set `_sdk_id` and `_sdk_version`.
+  The AWS base runs the AWS request plugin before the client's other plugins.
+  The Smithy HTTP base runs its request plugin after those and before caller
+  plugins. `AwsRequestInterceptor` holds the
   features every AWS client applies to its requests. Today that is the AWS
   User-Agent, with the SDK ID, the package version, `sdk_ua_app_id`, and
   `user_agent_extra`.
@@ -432,9 +440,11 @@ profile with a default of `when_supported`:
 
 ## Clients and Configuration
 
-Service classes are thin subclasses of `Client[Config]` and
-`AsyncClient[AsyncConfig]`. Their methods invoke the runtime pipeline, which
-owns retries, interceptors, HTTP framing, and serde.
+Service classes are thin subclasses of their protocol's runtime base. HTTP
+services use `HttpClient[Config]` and `AsyncHttpClient[AsyncConfig]`. AWS
+services use `AwsClient[Config]` and `AsyncAwsClient[AsyncConfig]`. Their methods
+invoke the runtime pipeline, which owns retries, interceptors, HTTP framing, and
+serde.
 
 Generated packages use this layout:
 

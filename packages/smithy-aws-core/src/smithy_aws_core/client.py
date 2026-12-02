@@ -2,7 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 from typing import Any, ClassVar
 
-from smithy_core.client import Client
+from smithy_http.client import HttpClient
 
 from ._private.aws_client import (
     install_aws_request_plugin as _install_aws_request_plugin,
@@ -11,11 +11,12 @@ from ._private.aws_client import (
 __all__ = ["AwsClient"]
 
 
-class AwsClient[C](Client[C]):
+class AwsClient[C](HttpClient[C]):
     """The base of generated sync AWS clients.
 
-    It adds only the AWS request plugin, which runs before the client's other plugins
-    and the caller's. A generated client sets ``_sdk_id`` and ``_sdk_version``.
+    It adds the AWS request plugin before the client's other plugins. The Smithy HTTP
+    base adds its request plugin after those and before the caller's. A generated
+    client sets ``_sdk_id`` and ``_sdk_version``.
     """
 
     _sdk_id: ClassVar[str]
