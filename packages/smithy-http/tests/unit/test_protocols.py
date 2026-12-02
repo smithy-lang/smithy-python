@@ -1,7 +1,9 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 
+import gzip
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any, Self
 
 import pytest
@@ -19,6 +21,7 @@ from smithy_core.serializers import ShapeSerializer
 from smithy_core.shapes import ShapeID, ShapeType
 from smithy_core.traits import HTTPPayloadTrait, StreamingTrait
 from smithy_core.types import TypedProperties
+from smithy_core.utils import read_streaming_blob
 from smithy_http import Field, Fields, HTTPRequest, HTTPResponse
 from smithy_http.interfaces import HTTPErrorIdentifier
 from smithy_http.interfaces import HTTPRequest as HTTPRequestInterface
@@ -460,3 +463,92 @@ def test_http_binding_error_reports_its_code() -> None:
     )
 
     assert error.response_metadata.error_code == "ModeledError"
+
+
+def test_http_binding_compresses_absent_optional_payload_as_empty() -> None:
+    class OptionalPayloadInput:
+        SCHEMA = Schema.collection(
+            id=ShapeID("ns.foo#OptionalPayloadInput"),
+            members={
+                "payload": {
+                    "target": Schema(
+                        id=ShapeID("ns.foo#Payload"), shape_type=ShapeType.BLOB
+                    ),
+                    "traits": [HTTPPayloadTrait()],
+                }
+            },
+        )
+
+        def serialize(self, serializer: ShapeSerializer) -> None:
+            serializer.write_struct(self.SCHEMA, self)
+
+        def serialize_members(self, serializer: ShapeSerializer) -> None:
+            pass
+
+    operation: APIOperation[Any, Any] = APIOperation(
+        static_schema=(
+            ShapeType.OPERATION.value,
+            "ns.foo",
+            "OptionalPayloadOperation",
+            {
+                "smithy.api#http": {"method": "POST", "code": 200, "uri": "/"},
+                "smithy.api#requestCompression": {"encodings": ["gzip"]},
+            },
+            OptionalPayloadInput.SCHEMA,
+            MockOutput.SCHEMA,
+            (),
+        ),
+        model_registry=_StubRegistry(
+            {"OptionalPayloadInput": OptionalPayloadInput, "MockOutput": MockOutput}
+        ),
+        effective_auth_schemes=[],
+    )
+    request = MockBindingProtocol().serialize_request(
+        operation=operation,
+        input=OptionalPayloadInput(),
+        endpoint=URI(host="example.com"),
+        context=TypedProperties(
+            {"config": SimpleNamespace(request_min_compression_size_bytes=0)}
+        ),
+    )
+    assert request.fields["Content-Encoding"].as_string() == "gzip"
+    wire = read_streaming_blob(request.body)
+    assert gzip.decompress(wire) == b""
+    assert int(request.fields["Content-Length"].as_string()) == len(wire)
+
+
+def test_http_binding_protocol_compresses_modeled_request() -> None:
+    operation: APIOperation[Any, Any] = APIOperation(
+        static_schema=(
+            ShapeType.OPERATION.value,
+            "ns.foo",
+            "CompressedOperation",
+            {
+                "smithy.api#http": {
+                    "method": "POST",
+                    "code": 200,
+                    "uri": "/compressed",
+                },
+                "smithy.api#requestCompression": {"encodings": ["gzip"]},
+            },
+            StructInput.SCHEMA,
+            MockOutput.SCHEMA,
+            (),
+        ),
+        model_registry=_STUB_REGISTRY,
+        effective_auth_schemes=[],
+    )
+    config = SimpleNamespace(
+        disable_request_compression=False,
+        request_min_compression_size_bytes=0,
+    )
+    request = MockBindingProtocol().serialize_request(
+        operation=operation,
+        input=StructInput(),
+        endpoint=URI(host="example.com"),
+        context=TypedProperties({"config": config}),
+    )
+    assert request.fields["Content-Encoding"].as_string() == "gzip"
+    wire_body = read_streaming_blob(request.body)
+    assert gzip.decompress(wire_body) == b""
+    assert int(request.fields["Content-Length"].as_string()) == len(wire_body)

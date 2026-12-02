@@ -2,23 +2,19 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from ec2query_client import models
+from ec2query_client import __version__, models
 from ec2query_client.config import EC2ProtocolConfig, Plugin
-from ec2query_client.user_agent import aws_user_agent_plugin
 
 
-class EC2ProtocolClient(Client[EC2ProtocolConfig]):
+class EC2ProtocolClient(AwsClient[EC2ProtocolConfig]):
     "An EC2 query service that sends query requests and XML responses."
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @overload
     def datetime_offsets(
@@ -1010,6 +1006,9 @@ class EC2ProtocolClient(Client[EC2ProtocolConfig]):
 
     def _new_config(self) -> EC2ProtocolConfig:
         return EC2ProtocolConfig.resolve()
+
+    _sdk_id = "EC2_Protocol"
+    _sdk_version = __version__
 
     def _post_setup(self, config: EC2ProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

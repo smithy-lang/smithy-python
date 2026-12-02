@@ -38,6 +38,7 @@ from smithy_http.interfaces import HTTPRequest, HTTPResponse
 
 from . import Field, Fields, tuples_to_fields
 from .bindings import Binding, RequestBindingMatcher
+from .compression import RequestCompression
 from .schema_extensions import (
     HTTP_BINDING_SCHEMA_EXTENSION,
     HTTPBindingSchemaMetadata,
@@ -83,6 +84,7 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
         omit_empty_payload: bool = True,
         operation_metadata: HTTPOperationSchemaMetadata | None = None,
         event_stream_body: "Callable[[], AsyncStreamingBlob] | None" = None,
+        request_compression: RequestCompression | None = None,
     ) -> None:
         """Initialize an HTTPRequestSerializer.
 
@@ -93,8 +95,10 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
         :param operation_metadata: Optional cached operation binding metadata.
         :param event_stream_body: Creates the body that event stream events are
             written to. Event stream inputs are unsupported without it.
+        :param request_compression: The operation's resolved compression policy.
         """
         self._event_stream_body = event_stream_body
+        self._request_compression = request_compression
         self._http_trait = http_trait
         self._payload_codec = payload_codec
         self._omit_empty_payload = omit_empty_payload
@@ -110,6 +114,7 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
             omit_empty_payload=self._omit_empty_payload,
             operation_metadata=self._operation_metadata,
             event_stream_body=self._event_stream_body,
+            request_compression=self._request_compression,
         )
         try:
             yield binding_serializer
@@ -137,6 +142,7 @@ class HTTPBindingSerializer(InterceptingSerializer):
         omit_empty_payload: bool = True,
         operation_metadata: HTTPOperationSchemaMetadata | None = None,
         event_stream_body: "Callable[[], AsyncStreamingBlob] | None" = None,
+        request_compression: RequestCompression | None = None,
     ) -> None:
         """Initialize an HTTPBindingSerializer.
 
@@ -147,7 +153,9 @@ class HTTPBindingSerializer(InterceptingSerializer):
         :param operation_metadata: Optional cached operation binding metadata.
         :param event_stream_body: Creates the body that event stream events are
             written to. Event stream inputs are unsupported without it.
+        :param request_compression: The operation's resolved compression policy.
         """
+        self._request_compression = request_compression
         self._operation_metadata = (
             operation_metadata or HTTPOperationSchemaMetadata.from_traits(http_trait)
         )
@@ -273,6 +281,24 @@ class HTTPBindingSerializer(InterceptingSerializer):
                 payload = raw_payload
 
         assert payload is not None  # noqa: S101
+
+        # Compress before signing and checksums, which hash the final body.
+        if (
+            self._request_compression is not None
+            and self._binding_metadata.request.event_stream_member is None
+            and (
+                self._raw_payload_serializer is not None
+                or self._sync_payload is not None
+            )
+        ):
+            payload = self._request_compression.compress(
+                payload,
+                fields,
+                streaming=(
+                    self._binding_metadata.request.payload is not None
+                    and self._binding_metadata.request.payload.is_streaming
+                ),
+            )
 
         self._result = _HTTPRequest(
             method=self._operation_metadata.method,

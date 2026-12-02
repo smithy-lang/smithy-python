@@ -2,28 +2,24 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from querycompatible_awsjson10_client import models
+from querycompatible_awsjson10_client import __version__, models
 from querycompatible_awsjson10_client.aio.config import (
     AsyncQueryCompatibleJSONRPC10Config,
     Plugin,
 )
-from querycompatible_awsjson10_client.aio.user_agent import aws_user_agent_plugin
 
 
 class AsyncQueryCompatibleJSONRPC10Client(
-    AsyncClient[AsyncQueryCompatibleJSONRPC10Config]
+    AsyncAwsClient[AsyncQueryCompatibleJSONRPC10Config]
 ):
     "Client for QueryCompatibleJsonRpc10."
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @overload
     async def query_compatible_operation(
@@ -66,6 +62,9 @@ class AsyncQueryCompatibleJSONRPC10Client(
 
     async def _new_config(self) -> AsyncQueryCompatibleJSONRPC10Config:
         return await AsyncQueryCompatibleJSONRPC10Config.resolve()
+
+    _sdk_id = "Query_Compatible_JSON_RPC_10"
+    _sdk_version = __version__
 
     async def _post_setup(self, config: AsyncQueryCompatibleJSONRPC10Config) -> None:
         if config.aws_credentials_identity_resolver is None:

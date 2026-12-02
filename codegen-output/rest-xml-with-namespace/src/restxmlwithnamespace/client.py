@@ -5,18 +5,15 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, cast, overload as _overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from . import models as _models
+from . import __version__, models as _models
 from .config import Plugin, RestXmlProtocolNamespaceConfig
-from .recursion_detection import recursion_detection_plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -27,7 +24,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class RestXmlProtocolNamespaceClient(Client[RestXmlProtocolNamespaceConfig]):
+class RestXmlProtocolNamespaceClient(AwsClient[RestXmlProtocolNamespaceConfig]):
     """
     A REST XML service that sends XML requests and responses. This service
     and test case is complementary to the test cases in the `restXml`
@@ -35,12 +32,6 @@ class RestXmlProtocolNamespaceClient(Client[RestXmlProtocolNamespaceConfig]):
     trait applied to it. See
     https://github.com/smithy-lang/smithy/issues/616
     """
-
-    _client_plugins = (
-        aws_user_agent_plugin,
-        recursion_detection_plugin,
-        user_agent_plugin,
-    )
 
     @_overload
     def simple_scalar_properties(
@@ -109,3 +100,6 @@ class RestXmlProtocolNamespaceClient(Client[RestXmlProtocolNamespaceConfig]):
             if config_context.profile_source is ConfigSource.OVERRIDE:
                 profile_name = config_context.profile_name
         return config_file, profile_name
+
+    _sdk_id = "Rest_Xml_Protocol_Namespace"
+    _sdk_version = __version__

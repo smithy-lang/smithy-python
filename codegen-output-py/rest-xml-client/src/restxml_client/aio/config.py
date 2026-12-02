@@ -9,8 +9,17 @@ from smithy_aws_core.aio.config.aws_config import (
 )
 from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.aio.protocols import AsyncRestXmlClientProtocol
-from smithy_aws_core.config.resolvers import EndpointUriResolver
+from smithy_aws_core.config.resolvers import (
+    EndpointUriResolver,
+    resolve_disable_host_prefix_injection_program,
+    resolve_disable_request_compression_program,
+    resolve_request_min_compression_size_bytes_program,
+)
 from smithy_aws_core.config.types import FieldSpec
+from smithy_aws_core.config.validators import (
+    validate_disable_request_compression,
+    validate_request_min_compression_size_bytes,
+)
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_core.aio.interfaces import AsyncEndpointResolver
 from smithy_core.aio.interfaces.auth import AsyncAuthScheme
@@ -48,6 +57,8 @@ class _AsyncRestXmlProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False)
     auth_schemes: dict[ShapeID, AsyncAuthScheme[Any, Any, Any, Any]] | None
     auth_scheme_resolver: AuthSchemeResolver | None
     disable_host_prefix_injection: bool | None
+    disable_request_compression: bool | None
+    request_min_compression_size_bytes: int | None
 
 
 @dataclass(kw_only=True, repr=False, init=False)
@@ -74,6 +85,12 @@ class AsyncRestXmlProtocolConfig(AsyncAwsConfig):
     disable_host_prefix_injection: bool | None = None
     "Whether to skip prepending operations' modeled host prefixes to the endpoint host."
 
+    disable_request_compression: bool | None = None
+    "Disable automatic compression on operations that advertise support."
+
+    request_min_compression_size_bytes: int | None = None
+    "Minimum buffered request size for automatic compression; zero compresses all eligible requests."
+
     _FIELDS: ClassVar[dict[str, FieldSpec]] = {
         **AsyncAwsConfig._FIELDS,
         "endpoint_uri": FieldSpec(
@@ -94,7 +111,19 @@ class AsyncRestXmlProtocolConfig(AsyncAwsConfig):
             }
         ),
         "auth_scheme_resolver": FieldSpec(default_factory=DefaultAuthResolver),
-        "disable_host_prefix_injection": FieldSpec(default=None),
+        "disable_host_prefix_injection": FieldSpec(
+            default=None, resolver=resolve_disable_host_prefix_injection_program
+        ),
+        "disable_request_compression": FieldSpec(
+            default=False,
+            resolver=resolve_disable_request_compression_program,
+            validator=validate_disable_request_compression,
+        ),
+        "request_min_compression_size_bytes": FieldSpec(
+            default=10240,
+            resolver=resolve_request_min_compression_size_bytes_program,
+            validator=validate_request_min_compression_size_bytes,
+        ),
         "transport": FieldSpec(default_factory=lambda: AIOHTTPClient()),
     }
 

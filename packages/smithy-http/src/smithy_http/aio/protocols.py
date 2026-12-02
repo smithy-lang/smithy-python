@@ -38,6 +38,7 @@ from ..protocols import (
     RpcV2CborClientProtocol,
     RpcV2JsonClientProtocol,
 )
+from .compression import _gzip_stream  # pyright: ignore[reportPrivateUsage]
 
 __all__ = [
     "AsyncHttpEventStreamMixin",
@@ -200,6 +201,9 @@ class AsyncHttpEventStreamMixin(
     def _event_stream_body(self) -> "AsyncBytesProvider":
         _assert_event_stream()
         return AsyncBytesProvider()
+
+    def _compress_async_stream(self) -> Any:
+        return _gzip_stream
 
 
 class AsyncRpcEventStreamMixin(AsyncHttpEventStreamMixin, RpcClientProtocol):

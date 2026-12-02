@@ -25,7 +25,7 @@ from smithy_aws_core.aio.identity.environment import (
     AsyncEnvironmentCredentialsResolver,
 )
 from smithy_aws_core.aio.identity.static import AsyncStaticCredentialsResolver
-from smithy_aws_core.config.aws_config import AwsConfig
+from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
 from smithy_aws_core.config.exceptions import (
     ConfigError,
     ConfigValidationError,
@@ -40,14 +40,19 @@ from smithy_aws_core.config.resolvers import (
     _sdk_ua_app_id,  # pyright: ignore[reportPrivateUsage]
     resolve_account_id_endpoint_mode_program,
     resolve_bool_program,
+    resolve_disable_host_prefix_injection_program,
+    resolve_disable_request_compression_program,
     resolve_request_checksum_calculation_program,
+    resolve_request_min_compression_size_bytes_program,
     resolve_response_checksum_validation_program,
     resolve_use_dualstack_endpoint_program,
     resolve_use_fips_endpoint_program,
 )
 from smithy_aws_core.config.types import UNSET, ConfigSource, FieldSpec, Resolved
 from smithy_aws_core.config.validators import (
+    validate_disable_request_compression,
     validate_request_checksum_calculation,
+    validate_request_min_compression_size_bytes,
     validate_response_checksum_validation,
 )
 from smithy_core.aio.program import run_program_async
@@ -114,6 +119,12 @@ async def resolve_use_dualstack_endpoint(
     return await run_program_async(resolve_use_dualstack_endpoint_program(ctx))
 
 
+async def resolve_disable_host_prefix_injection(
+    ctx: AsyncSharedConfigContext,
+) -> Resolved[bool | None]:
+    return await run_program_async(resolve_disable_host_prefix_injection_program(ctx))
+
+
 async def resolve_account_id_endpoint_mode(
     ctx: AsyncSharedConfigContext,
 ) -> Resolved[str | None]:
@@ -130,6 +141,240 @@ async def resolve_response_checksum_validation(
     ctx: AsyncSharedConfigContext,
 ) -> Resolved[str | None]:
     return await run_program_async(resolve_response_checksum_validation_program(ctx))
+
+
+def _compression_fields(base: type[Any]) -> dict[str, FieldSpec]:
+    return {
+        **base._FIELDS,
+        "disable_request_compression": FieldSpec(
+            default=False,
+            resolver=resolve_disable_request_compression_program,
+            validator=validate_disable_request_compression,
+        ),
+        "request_min_compression_size_bytes": FieldSpec(
+            default=10240,
+            resolver=resolve_request_min_compression_size_bytes_program,
+            validator=validate_request_min_compression_size_bytes,
+        ),
+    }
+
+
+@dataclass(kw_only=True, repr=False, init=False)
+class _CompressionServiceConfig(AsyncAwsConfig):
+    disable_request_compression: bool = False
+    request_min_compression_size_bytes: int = 10240
+    _FIELDS: ClassVar[dict[str, FieldSpec]] = _compression_fields(AsyncAwsConfig)
+
+    @classmethod
+    async def resolve(cls, **overrides: Any) -> Any:
+        return await super().resolve(**overrides)
+
+
+@dataclass(kw_only=True, repr=False, init=False)
+class _SyncCompressionServiceConfig(AwsConfig):
+    disable_request_compression: bool = False
+    request_min_compression_size_bytes: int = 10240
+    _FIELDS: ClassVar[dict[str, FieldSpec]] = _compression_fields(AwsConfig)
+
+    @classmethod
+    def resolve(cls, **overrides: Any) -> Any:
+        return super().resolve(**overrides)
+
+
+class TestRequestCompressionConfig:
+    @pytest.mark.parametrize("config_class", [AwsConfig, AsyncAwsConfig])
+    def test_base_config_has_no_compression_fields(self, config_class: Any) -> None:
+        for name in (
+            "disable_request_compression",
+            "request_min_compression_size_bytes",
+        ):
+            assert name not in config_class.__dataclass_fields__
+            assert name not in config_class._FIELDS
+        for overrides in (AwsConfigOverrides, AsyncAwsConfigOverrides):
+            assert "disable_request_compression" not in overrides.__annotations__
+            assert "request_min_compression_size_bytes" not in overrides.__annotations__
+
+    async def test_defaults(self) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            config = await _CompressionServiceConfig.resolve(
+                region="us-west-2", fs=NullFileSystem()
+            )
+        assert config.disable_request_compression is False
+        assert config.request_min_compression_size_bytes == 10240
+
+    async def test_shared_profile_settings(self) -> None:
+        fs = FakeFileSystem(
+            {
+                "/fake/config": "[profile compression]\ndisable_request_compression = true\nrequest_min_compression_size_bytes = 256\n"
+            }
+        )
+        with patch.dict(os.environ, {}, clear=True):
+            config = await _CompressionServiceConfig.resolve(
+                region="us-west-2",
+                profile="compression",
+                fs=fs,
+                config_file_path="/fake/config",
+                credentials_file_path="/fake/credentials",
+            )
+        assert config.disable_request_compression is True
+        assert config.request_min_compression_size_bytes == 256
+
+    async def test_environment_overrides_profile_and_explicit_overrides_environment(
+        self,
+    ) -> None:
+        fs = FakeFileSystem(
+            {
+                "/fake/config": "[default]\ndisable_request_compression = false\nrequest_min_compression_size_bytes = 100\n"
+            }
+        )
+        with patch.dict(
+            os.environ,
+            {
+                "AWS_DISABLE_REQUEST_COMPRESSION": "true",
+                "AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES": "200",
+            },
+            clear=True,
+        ):
+            config = await _CompressionServiceConfig.resolve(
+                region="us-west-2",
+                fs=fs,
+                config_file_path="/fake/config",
+                credentials_file_path="/fake/credentials",
+            )
+            assert config.disable_request_compression is True
+            assert config.request_min_compression_size_bytes == 200
+            explicit = await _CompressionServiceConfig.resolve(
+                region="us-west-2",
+                fs=fs,
+                config_file_path="/fake/config",
+                credentials_file_path="/fake/credentials",
+                disable_request_compression=False,
+                request_min_compression_size_bytes=0,
+            )
+        assert explicit.disable_request_compression is False
+        assert explicit.request_min_compression_size_bytes == 0
+
+    @pytest.mark.parametrize("minimum", [-1, 10485761, True, 1.5, "large"])
+    async def test_invalid_threshold(self, minimum: Any) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            with pytest.raises(
+                ConfigValidationError, match="request_min_compression_size_bytes"
+            ):
+                await _CompressionServiceConfig.resolve(
+                    region="us-west-2",
+                    fs=NullFileSystem(),
+                    request_min_compression_size_bytes=minimum,
+                )
+
+    @pytest.mark.parametrize("value", ["always", "TRUE", "True", "1"])
+    async def test_invalid_environment_disable_value_is_rejected(
+        self, value: str
+    ) -> None:
+        with patch.dict(
+            os.environ, {"AWS_DISABLE_REQUEST_COMPRESSION": value}, clear=True
+        ):
+            with pytest.raises(
+                ConfigValidationError, match="disable_request_compression"
+            ):
+                await _CompressionServiceConfig.resolve(
+                    region="us-west-2", fs=NullFileSystem()
+                )
+
+    def test_custom_compression_encoding_is_not_a_config_option(self) -> None:
+        assert "request_compression_encoding" not in AsyncAwsConfig.__dataclass_fields__
+
+    async def test_invalid_environment_threshold_is_rejected(self) -> None:
+        with patch.dict(
+            os.environ,
+            {"AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES": "invalid"},
+            clear=True,
+        ):
+            with pytest.raises(ConfigValidationError, match="Invalid integer"):
+                await _CompressionServiceConfig.resolve(
+                    region="us-west-2", fs=NullFileSystem()
+                )
+
+    def test_sync_config_has_the_same_settings(self) -> None:
+        with patch.dict(
+            os.environ, {"AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES": "64"}, clear=True
+        ):
+            config = _SyncCompressionServiceConfig.resolve(
+                region="us-west-2",
+                config_file_path="/nonexistent/config",
+                credentials_file_path="/nonexistent/credentials",
+            )
+        assert config.disable_request_compression is False
+        assert config.request_min_compression_size_bytes == 64
+
+    @pytest.mark.parametrize("value", ["TRUE", "1", "always"])
+    async def test_invalid_profile_disable_value_is_rejected(self, value: str) -> None:
+        fs = FakeFileSystem(
+            {"/fake/config": f"[default]\ndisable_request_compression = {value}\n"}
+        )
+        with patch.dict(os.environ, {}, clear=True):
+            with pytest.raises(
+                ConfigValidationError, match="disable_request_compression"
+            ):
+                await _CompressionServiceConfig.resolve(
+                    region="us-west-2", fs=fs, config_file_path="/fake/config"
+                )
+
+    @pytest.mark.parametrize("minimum", [0, 10485760])
+    async def test_threshold_includes_both_bounds(self, minimum: int) -> None:
+        config = await _CompressionServiceConfig.resolve(
+            region="us-west-2",
+            fs=NullFileSystem(),
+            request_min_compression_size_bytes=minimum,
+        )
+        assert config.request_min_compression_size_bytes == minimum
+
+    def test_sync_profile_environment_and_explicit_precedence(self) -> None:
+        fs = _SyncFakeFileSystem(
+            {
+                "/fake/config": "[default]\ndisable_request_compression = true\nrequest_min_compression_size_bytes = 256\n"
+            }
+        )
+        with patch.dict(os.environ, {}, clear=True):
+            config = _SyncCompressionServiceConfig.resolve(
+                region="us-west-2", fs=fs, config_file_path="/fake/config"
+            )
+            assert config.disable_request_compression is True
+            assert config.request_min_compression_size_bytes == 256
+        with patch.dict(
+            os.environ,
+            {
+                "AWS_DISABLE_REQUEST_COMPRESSION": "false",
+                "AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES": "64",
+            },
+            clear=True,
+        ):
+            config = _SyncCompressionServiceConfig.resolve(
+                region="us-west-2", fs=fs, config_file_path="/fake/config"
+            )
+            assert config.disable_request_compression is False
+            assert config.request_min_compression_size_bytes == 64
+            config = _SyncCompressionServiceConfig.resolve(
+                region="us-west-2",
+                fs=fs,
+                disable_request_compression=True,
+                request_min_compression_size_bytes=0,
+            )
+            assert config.disable_request_compression is True
+            assert config.request_min_compression_size_bytes == 0
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"disable_request_compression": "true"},
+            {"request_min_compression_size_bytes": -1},
+            {"request_min_compression_size_bytes": 10485761},
+        ],
+    )
+    def test_sync_validation(self, overrides: dict[str, Any]) -> None:
+        with pytest.raises(ConfigValidationError):
+            _SyncCompressionServiceConfig.resolve(
+                region="us-west-2", fs=_SyncFakeFileSystem(), **overrides
+            )
 
 
 class TestResolveRegion:
@@ -1481,6 +1726,11 @@ class TestResolveBool:
             resolve_use_dualstack_endpoint,
             "AWS_USE_DUALSTACK_ENDPOINT",
             "use_dualstack_endpoint",
+        ),
+        (
+            resolve_disable_host_prefix_injection,
+            "AWS_DISABLE_HOST_PREFIX_INJECTION",
+            "disable_host_prefix_injection",
         ),
     ],
 )

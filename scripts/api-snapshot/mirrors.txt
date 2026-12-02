@@ -14,6 +14,8 @@ Dual-mode symbols (async in aio, sync twin outside):
           AsyncSigV4AuthScheme  SigV4AuthScheme
       checksums.py
         AsyncChecksumStream  ChecksumStream
+      client.py
+        AsyncAwsClient  AwsClient
       config/
         aws_config.py
           AsyncAwsConfig           AwsConfig
@@ -90,6 +92,8 @@ Dual-mode symbols (async in aio, sync twin outside):
         bearer.py
           AsyncBearerAuthScheme     BearerAuthScheme
           AsyncTokenResolverConfig  TokenResolverConfig
+      client.py
+        AsyncHttpClient  HttpClient
       identity/
         apikey.py
           AsyncAPIKeyIdentityResolver  APIKeyIdentityResolver
@@ -113,4 +117,4 @@ Dual-mode symbols (async in aio, sync twin outside):
       http_record.py
         AsyncHTTPRecorder  HTTPRecorder
         instrument_async   instrument
-58 dual-mode symbol(s).
+60 dual-mode symbol(s).

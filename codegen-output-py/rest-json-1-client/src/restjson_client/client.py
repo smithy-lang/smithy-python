@@ -2,23 +2,19 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from restjson_client import models
+from restjson_client import __version__, models
 from restjson_client.config import Plugin, RestJsonProtocolConfig
-from restjson_client.user_agent import aws_user_agent_plugin
 
 
-class RestJsonProtocolClient(Client[RestJsonProtocolConfig]):
+class RestJsonProtocolClient(AwsClient[RestJsonProtocolConfig]):
     "Client for RestJson."
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @overload
     def all_query_string_types(
@@ -4231,6 +4227,9 @@ class RestJsonProtocolClient(Client[RestJsonProtocolConfig]):
 
     def _new_config(self) -> RestJsonProtocolConfig:
         return RestJsonProtocolConfig.resolve()
+
+    _sdk_id = "Rest_Json_Protocol"
+    _sdk_version = __version__
 
     def _post_setup(self, config: RestJsonProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

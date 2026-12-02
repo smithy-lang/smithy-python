@@ -8,7 +8,9 @@ send the AWS user agent. A service with the ``aws.auth#sigv4`` trait also gets S
 auth and the default AWS credentials chain, and one with ``smithy.api#httpBearerAuth``
 gets bearer auth and the default AWS token provider chain. AWS services, and
 services whose rules use AWS functions or built-ins, resolve endpoints with the
-AWS rules extension.
+AWS rules extension. S3 and S3 Control clients name and resolve their client
+context fields as botocore does. API Gateway clients send
+``Accept: application/json``.
 Clients may also use the AWS protocols ``aws.protocols#restJson1``,
 ``awsJson1_0``, ``awsJson1_1``, ``restXml``, ``awsQuery`` and ``ec2Query``.
 """
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 from typing import Final
 
+from ._apigateway import ApiGatewayIntegration
 from ._checksums import AwsChecksumsIntegration
 from ._config import AwsConfigIntegration
 from ._dependencies import SMITHY_AWS_CORE
@@ -31,6 +34,7 @@ from ._protocols import (
     REST_JSON,
     REST_XML,
 )
+from ._s3 import S3ConfigIntegration
 
 __all__ = [
     "AWS_INTEGRATIONS",
@@ -42,10 +46,12 @@ __all__ = [
     "REST_JSON",
     "REST_XML",
     "SMITHY_AWS_CORE",
+    "ApiGatewayIntegration",
     "AwsChecksumsIntegration",
     "AwsConfigIntegration",
     "AwsEndpointsIntegration",
     "AwsIdentityIntegration",
+    "S3ConfigIntegration",
 ]
 
 AWS_INTEGRATIONS: Final = (
@@ -53,5 +59,7 @@ AWS_INTEGRATIONS: Final = (
     AwsIdentityIntegration(),
     AwsEndpointsIntegration(),
     AwsChecksumsIntegration(),
+    S3ConfigIntegration(),
+    ApiGatewayIntegration(),
 )
 """The integrations AWS services get, in order."""

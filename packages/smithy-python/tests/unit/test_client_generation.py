@@ -11,7 +11,7 @@ import sys
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
@@ -428,6 +428,33 @@ def test_streaming_blob_inputs_get_a_dictionary_form_per_client(
     sync_client = (source / "client.py").read_text()
     assert "models.GreetInputDict" in sync_client
     assert "AsyncGreetInputDict" not in sync_client
+
+
+def test_configs_get_request_compression_fields_when_an_operation_compresses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _generate(tmp_path / "plain", "greeter_uncompressed")
+    config = (tmp_path / "plain/src/greeter_uncompressed/config.py").read_text()
+    assert "request_compression" not in config
+
+    shapes = _shapes()
+    shapes["example#Ping"].setdefault("traits", {})["smithy.api#requestCompression"] = {
+        "encodings": ["gzip"]
+    }
+    _generate(tmp_path / "gzip", "greeter_compressed", shapes)
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "gzip/src")
+    )
+    package = importlib.import_module("greeter_compressed")
+    for aio in (False, True):
+        config = _config(package, _Transport(), aio=aio)
+        assert config.disable_request_compression is False
+        assert config.request_min_compression_size_bytes == 10240
+    config = package.Config(
+        disable_request_compression=True, request_min_compression_size_bytes=0
+    )
+    assert config.disable_request_compression is True
+    assert config.request_min_compression_size_bytes == 0
 
 
 def test_rpcv2_json_service_sends_json_and_requires_the_json_extra(
@@ -1376,10 +1403,15 @@ def test_aws_services_get_named_resolving_clients(tmp_path: Path) -> None:
     assert "class HelloWorldConfig(AwsConfig):" in config
     assert 'EndpointUriResolver("hello_world")' in config
     client = (source / "aio/client.py").read_text()
-    assert "class AsyncHelloWorldClient(AsyncClient[AsyncHelloWorldConfig]):" in client
+    assert (
+        "class AsyncHelloWorldClient(AsyncAwsClient[AsyncHelloWorldConfig]):" in client
+    )
     assert "return await AsyncHelloWorldConfig.resolve()" in client
-    assert "_client_plugins = (aws_user_agent_plugin, user_agent_plugin)" in client
-    assert 'service_id="Hello_World"' in (source / "user_agent.py").read_text()
+    assert "smithy_request_plugin" not in client
+    assert "recursion_detection_plugin" not in client
+    assert '_sdk_id = "Hello_World"' in client
+    assert not (source / "aws_request.py").exists()
+    assert not (source / "aio/recursion_detection.py").exists()
     assert '"smithy-aws-core~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
 
 
@@ -1543,10 +1575,75 @@ def test_aws_clients_get_checksums_only_for_checksum_operations(
     )
 
 
+@pytest.mark.parametrize("compressible", [False, True])
+@pytest.mark.parametrize("asynchronous", [False, True])
+async def test_aws_compression_settings_follow_operation_trait(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    compressible: bool,
+    asynchronous: bool,
+) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "Greeter"}
+    if compressible:
+        shapes["example#Greet"]["traits"]["smithy.api#requestCompression"] = {
+            "encodings": ["gzip"]
+        }
+    name = f"compression_{compressible}_{asynchronous}".lower()
+    _aws_generate(tmp_path, name, shapes)
+    source = tmp_path / "src" / name
+    mode = "aio/" if asynchronous else ""
+    config_source = (source / mode / "config.py").read_text()
+    assert ("disable_request_compression" in config_source) is compressible
+    assert ("request_min_compression_size_bytes" in config_source) is compressible
+    monkeypatch.setattr(sys, "path", [str(tmp_path / "src"), *sys.path])
+    module = importlib.import_module(f"{name}.{mode.replace('/', '.')}config")
+    config_type = getattr(
+        module, "AsyncGreeterConfig" if asynchronous else "GreeterConfig"
+    )
+    kwargs: dict[str, Any] = {
+        "region": "us-west-2",
+        "config_file_path": str(tmp_path / "config"),
+        "credentials_file_path": str(tmp_path / "credentials"),
+    }
+    if compressible:
+        monkeypatch.delenv("AWS_DISABLE_REQUEST_COMPRESSION", raising=False)
+        monkeypatch.delenv("AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES", raising=False)
+        defaults = (
+            await config_type.resolve(**kwargs)
+            if asynchronous
+            else config_type.resolve(**kwargs)
+        )
+        assert defaults.disable_request_compression is False
+        assert defaults.request_min_compression_size_bytes == 10240
+    monkeypatch.setenv("AWS_DISABLE_REQUEST_COMPRESSION", "true")
+    monkeypatch.setenv("AWS_REQUEST_MIN_COMPRESSION_SIZE_BYTES", "256")
+    config = (
+        await config_type.resolve(**kwargs)
+        if asynchronous
+        else config_type.resolve(**kwargs)
+    )
+    assert hasattr(config, "disable_request_compression") is compressible
+    assert hasattr(config, "request_min_compression_size_bytes") is compressible
+    if compressible:
+        assert config.disable_request_compression is True
+        assert config.request_min_compression_size_bytes == 256
+        kwargs.update(
+            disable_request_compression=False, request_min_compression_size_bytes=0
+        )
+        config = (
+            await config_type.resolve(**kwargs)
+            if asynchronous
+            else config_type.resolve(**kwargs)
+        )
+        assert config.disable_request_compression is False
+        assert config.request_min_compression_size_bytes == 0
+
+
 def test_integrations_apply_only_to_services_they_match(tmp_path: Path) -> None:
     _aws_generate(tmp_path, "greeter_plain", _shapes())
     assert "class Config:" in (tmp_path / "src/greeter_plain/config.py").read_text()
-    assert not (tmp_path / "src/greeter_plain/user_agent.py").exists()
+    assert not (tmp_path / "src/greeter_plain/aws_request.py").exists()
 
 
 def test_bearer_auth_outside_aws_keeps_the_static_token_resolver(
@@ -1590,15 +1687,162 @@ def test_aws_clients_with_dashed_package_names_import(
     source = tmp_path / "src/aws_greeter_dashed"
     assert (
         "from aws_greeter_dashed import __version__"
-        in (source / "user_agent.py").read_text()
+        in (source / "client.py").read_text()
     )
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(tmp_path / "src")
     )
     package = importlib.import_module("aws_greeter_dashed")
-    assert package.AsyncGreeterClient._client_plugins[0].__module__ == (
-        "aws_greeter_dashed.aio.user_agent"
+    client = package.AsyncGreeterClient
+    assert client._sdk_version == package.__version__
+    plugin = client._client_plugins[0]
+    assert type(plugin).__name__ == "AwsRequestPlugin"
+    config = SimpleNamespace(interceptors=[], user_agent_extra=None, sdk_ua_app_id=None)
+    plugin(config)
+    assert type(config.interceptors[0]).__name__ == "AwsRequestInterceptor"
+    assert callable(config.interceptors[0].modify_before_signing)
+
+
+def test_aws_configs_resolve_host_prefix_injection_from_the_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "Greeter"}
+    shapes["example#Ping"].setdefault("traits", {})["smithy.api#endpoint"] = {
+        "hostPrefix": "data."
+    }
+    _aws_generate(tmp_path, "greeter_aws_prefix", shapes)
+    config_file = tmp_path / "config"
+    config_file.write_text("[default]\ndisable_host_prefix_injection = true\n")
+    monkeypatch.delenv("AWS_DISABLE_HOST_PREFIX_INJECTION", raising=False)
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
     )
+    package = importlib.import_module("greeter_aws_prefix")
+    config = package.GreeterConfig.resolve(
+        profile="default",
+        config_file_path=str(config_file),
+        credentials_file_path=str(tmp_path / "credentials"),
+        region="us-east-1",
+    )
+    assert config.disable_host_prefix_injection is True
+
+
+def _s3_shapes(sdk_id: str = "S3") -> dict[str, Any]:
+    shapes = _shapes()
+    traits = shapes["example#Greeter"]["traits"]
+    traits["aws.api#service"] = {"sdkId": sdk_id}
+    traits["smithy.rules#clientContextParams"] = {
+        "Accelerate": {"type": "boolean", "documentation": "Use S3 Accelerate."},
+        "UseArnRegion": {"type": "boolean"},
+        "DisableMultiRegionAccessPoints": {"type": "boolean"},
+        "DisableS3ExpressSessionAuth": {"type": "boolean"},
+        "ForcePathStyle": {"type": "boolean"},
+    }
+    return shapes
+
+
+@pytest.mark.parametrize("sdk_id", ["S3", "S3 Control"])
+def test_s3_configs_name_and_resolve_client_context_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sdk_id: str
+) -> None:
+    package = "greeter_s3_" + sdk_id.replace(" ", "_").lower()
+    _aws_generate(tmp_path, package, _s3_shapes(sdk_id))
+    config_file = tmp_path / "config"
+    config_file.write_text(
+        "[default]\n"
+        "s3_disable_multiregion_access_points = true\n"
+        "s3_disable_express_session_auth = false\n"
+    )
+    for name in (
+        "AWS_S3_USE_ARN_REGION",
+        "AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS",
+        "AWS_S3_DISABLE_EXPRESS_SESSION_AUTH",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AWS_S3_USE_ARN_REGION", "true")
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    module = importlib.import_module(f"{package}.config")
+    config_class = getattr(module, sdk_id.replace(" ", "") + "Config")
+    config = config_class.resolve(
+        profile="default",
+        config_file_path=str(config_file),
+        credentials_file_path=str(tmp_path / "credentials"),
+        region="us-east-1",
+    )
+    assert config.use_arn_region is True
+    assert config.disable_multi_region_access_points is True
+    assert config.disable_s3_express_session_auth is False
+    # Accelerate is renamed but set in code only, like ForcePathStyle.
+    assert config.use_accelerate_endpoint is None
+    assert config.force_path_style is None
+    assert not hasattr(config, "accelerate")
+    source = (tmp_path / "src" / package / "config.py").read_text()
+    assert '"use_accelerate_endpoint": FieldSpec(default=None),' in source
+    assert '"force_path_style": FieldSpec(default=None),' in source
+    # The rules read the renamed field.
+    endpoints = (tmp_path / "src" / package / "_private/endpoints.py").read_text()
+    assert '"accelerate"' not in endpoints
+
+
+def test_other_services_keep_client_context_field_names(tmp_path: Path) -> None:
+    _aws_generate(tmp_path, "greeter_not_s3", _s3_shapes("Not S3"))
+    source = (tmp_path / "src/greeter_not_s3/config.py").read_text()
+    assert '"accelerate": FieldSpec(default=None),' in source
+    assert '"use_arn_region": FieldSpec(default=None),' in source
+    assert "use_accelerate_endpoint" not in source
+
+
+def test_s3_client_context_fields_must_be_booleans(tmp_path: Path) -> None:
+    shapes = _s3_shapes()
+    params = shapes["example#Greeter"]["traits"]["smithy.rules#clientContextParams"]
+    params["UseArnRegion"] = {"type": "string"}
+    with pytest.raises(CodegenError, match=r"UseArnRegion .* to be a boolean"):
+        _aws_generate(tmp_path, "greeter_s3_bad", shapes)
+
+
+def test_api_gateway_clients_send_the_json_accept_header(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from smithy_core import URI
+    from smithy_http import Field, Fields, HTTPRequest
+
+    shapes = _shapes()
+    service = shapes.pop("example#Greeter")
+    service["traits"]["aws.api#service"] = {"sdkId": "API Gateway"}
+    shapes["com.amazonaws.apigateway#BackplaneControlService"] = service
+    _aws_generate(tmp_path, "greeter_apigw", shapes)
+    source = tmp_path / "src/greeter_apigw"
+    for mode in ("", "aio/"):
+        assert "accept_header_plugin" in (source / mode / "client.py").read_text()
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    module = importlib.import_module("greeter_apigw.accept_header")
+    interceptor = module._AcceptHeaderInterceptor()
+
+    def send(fields: Fields) -> HTTPRequest:
+        request = HTTPRequest(
+            destination=URI(host="example.com"), method="GET", fields=fields
+        )
+        return interceptor.modify_before_signing(
+            SimpleNamespace(transport_request=request)
+        )
+
+    assert send(Fields()).fields["Accept"].as_string() == "application/json"
+    custom = Fields([Field(name="Accept", values=["text/plain"])])
+    assert send(custom).fields["Accept"].as_string() == "text/plain"
+
+
+def test_other_clients_send_no_accept_header_plugin(tmp_path: Path) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "API Gateway"}
+    _aws_generate(tmp_path, "greeter_not_apigw", shapes)
+    source = tmp_path / "src/greeter_not_apigw"
+    assert not (source / "accept_header.py").exists()
+    assert "accept_header_plugin" not in (source / "client.py").read_text()
 
 
 def _add_sigv4(shapes: dict[str, Any]) -> None:

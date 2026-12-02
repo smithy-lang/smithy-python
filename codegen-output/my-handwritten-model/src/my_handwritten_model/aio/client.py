@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, overload as _overload
 
-from smithy_core.aio.client import AsyncClient
 from smithy_core.aio.eventstream import (
     AsyncDuplexEventStream,
     AsyncInputEventStream,
@@ -13,7 +12,7 @@ from smithy_core.aio.eventstream import (
 )
 from smithy_core.aio.pagination import AsyncItemPaginator
 from smithy_core.aio.waiters import wait_async
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.aio.client import AsyncHttpClient
 
 from .. import models as _models
 from ..models import (
@@ -27,7 +26,6 @@ from ..models import (
     _TradeEventsDeserializer,
 )
 from .config import AsyncConfig, Plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -38,10 +36,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class AsyncMyHandwrittenModel(AsyncClient[AsyncConfig]):
+class AsyncMyHandwrittenModel(AsyncHttpClient[AsyncConfig]):
     """Client for MyHandwrittenModel"""
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @_overload
     async def get_item(

@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Generated HTTP clients now extend `HttpClient` and `AsyncHttpClient`, which apply `smithy_request_plugin` after service-specific plugins. Generated AWS clients extend `AwsClient` and `AsyncAwsClient`, which also apply the shared AWS request interceptor, and no longer have a generated `user_agent` module."
+}

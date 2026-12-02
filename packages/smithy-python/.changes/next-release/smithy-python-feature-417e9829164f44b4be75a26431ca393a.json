@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Generate request compression settings only for AWS services with compression-capable operations, reusing standard configuration resolution and validation."
+}

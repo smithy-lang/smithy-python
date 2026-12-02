@@ -60,11 +60,17 @@ public class AwsCodegenTest {
         var client = Files.readString(tempDir.resolve("src/restjson/aio/client.py"));
         assertInOrder(
                 client,
-                "(AsyncClient[AsyncRESTJSONConfig]):",
-                "_client_plugins = (",
+                "from smithy_aws_core.aio.client import AsyncAwsClient",
+                "(AsyncAwsClient[AsyncRESTJSONConfig]):",
                 "await self._invoke(",
                 "async def _new_config(self) -> AsyncRESTJSONConfig:",
-                "return await AsyncRESTJSONConfig.resolve()");
+                "return await AsyncRESTJSONConfig.resolve()",
+                "_sdk_id = \"REST_JSON\"",
+                "_sdk_version = __version__");
+        assertFalse(client.contains("smithy_request_plugin"));
+        assertFalse(client.contains("recursion_detection_plugin"));
+        assertFalse(Files.exists(tempDir.resolve("src/restjson/aio/aws_request.py")));
+        assertFalse(Files.exists(tempDir.resolve("src/restjson/aio/recursion_detection.py")));
         assertFalse(client.contains("def __init__("));
         assertFalse(client.contains("def _ensure_setup("));
         assertFalse(client.contains("def _prepare_call["));
@@ -172,6 +178,60 @@ public class AwsCodegenTest {
                 "default=None,",
                 "resolver=resolve_use_dualstack_endpoint_program");
         assertFalse(config.contains("account_id_endpoint_mode"));
+    }
+
+    @Test
+    public void compressionSettingsFollowTheOperationTrait(@TempDir Path tempDir) throws IOException {
+        for (boolean compressible : new boolean[] {false, true}) {
+            var model = Model.assembler(AwsCodegenTest.class.getClassLoader())
+                    .discoverModels(AwsCodegenTest.class.getClassLoader())
+                    .addUnparsedModel("compression.smithy",
+                            """
+                                    $version: "2"
+                                    namespace example.compression
+                                    use aws.api#service
+                                    use aws.protocols#restJson1
+                                    @service(sdkId: "Compression")
+                                    @restJson1
+                                    service Compression { version: "1", operations: [Send] }
+                                    COMPRESSION_TRAIT
+                                    @http(method: "POST", uri: "/")
+                                    operation Send { input := { @httpPayload body: Blob } }
+                                    """.replace("COMPRESSION_TRAIT",
+                                    compressible ? "@requestCompression(encodings: [\"gzip\"])" : ""))
+                    .assemble()
+                    .unwrap();
+            var output = tempDir.resolve(Boolean.toString(compressible));
+            new PythonClientCodegenPlugin().execute(PluginContext.builder()
+                    .fileManifest(FileManifest.create(output))
+                    .settings(ObjectNode.builder()
+                            .withMember("service", "example.compression#Compression")
+                            .withMember("module", "gzip_service")
+                            .withMember("moduleVersion", "0.0.1")
+                            .build())
+                    .model(model)
+                    .build());
+            for (String mode : new String[] {"", "aio/"}) {
+                var config = Files.readString(output.resolve("src/gzip_service/" + mode + "config.py"));
+                if (compressible) {
+                    assertInOrder(config,
+                            "\"disable_request_compression\": FieldSpec(",
+                            "default=False,",
+                            "resolver=resolve_disable_request_compression_program,",
+                            "validator=validate_disable_request_compression,");
+                    assertInOrder(config,
+                            "\"request_min_compression_size_bytes\": FieldSpec(",
+                            "default=10240,",
+                            "resolver=resolve_request_min_compression_size_bytes_program,",
+                            "validator=validate_request_min_compression_size_bytes,");
+                    assertFalse(config.contains("default=\"False\""));
+                    assertFalse(config.contains("default=\"10240\""));
+                } else {
+                    assertFalse(config.contains("disable_request_compression"));
+                    assertFalse(config.contains("request_min_compression_size_bytes"));
+                }
+            }
+        }
     }
 
     private static void assertInOrder(String value, String... fragments) {

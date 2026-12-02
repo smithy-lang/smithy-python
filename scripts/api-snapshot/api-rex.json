@@ -72,6 +72,9 @@
     "ChecksumValidator": "rex-class",
     "StreamingBlob": "rex-type_alias"
   },
+  "smithy_aws_core.aio.client": {
+    "AsyncHttpClient": "rex-class[async]"
+  },
   "smithy_aws_core.aio.config": {
     "AsyncAwsConfig": "rex-class[async]",
     "AsyncAwsConfigOverrides": "rex-class",
@@ -231,6 +234,9 @@
     "ResponseChecksumValidation": "rex-type_alias",
     "SmithyError": "rex-exception",
     "encode_digest": "rex-function"
+  },
+  "smithy_aws_core.client": {
+    "HttpClient": "rex-class"
   },
   "smithy_aws_core.config": {
     "AwsConfig": "rex-class",
@@ -476,7 +482,15 @@
     "record_features": "rex-function"
   },
   "smithy_aws_core.interceptors": {
-    "checksums": "rex-module"
+    "aws_request": "rex-module",
+    "checksums": "rex-module",
+    "user_agent": "rex-module"
+  },
+  "smithy_aws_core.interceptors.aws_request": {
+    "Field": "rex-class",
+    "HTTPRequest": "rex-protocol",
+    "RequestContext": "rex-class",
+    "UserAgentInterceptor": "rex-class"
   },
   "smithy_aws_core.interceptors.checksums": {
     "APIOperation": "rex-class",
@@ -516,12 +530,6 @@
     "member_field_name": "rex-function",
     "register_feature_id": "rex-function",
     "response_validation_order": "rex-function"
-  },
-  "smithy_aws_core.interceptors.recursion_detection": {
-    "Field": "rex-class",
-    "HTTPRequest": "rex-protocol",
-    "Interceptor": "rex-class",
-    "RequestContext": "rex-class"
   },
   "smithy_aws_core.interceptors.user_agent": {
     "AdaptiveRetryStrategy": "rex-class",
@@ -573,6 +581,7 @@
     "PropertyKey": "rex-class",
     "ProtocolSettings": "rex-class",
     "QueryShapeSerializer": "rex-class",
+    "RequestCompression": "rex-class",
     "ResponseMetadata": "rex-class",
     "RestJson1Trait": "rex-class",
     "RestXmlTrait": "rex-class",
@@ -700,6 +709,8 @@
     "utils": "rex-module"
   },
   "smithy_core.aio": {
+    "client": "rex-module",
+    "eventstream": "rex-module",
     "interfaces": "rex-module",
     "program": "rex-module",
     "types": "rex-module",
@@ -988,9 +999,12 @@
     "URI": "rex-protocol",
     "aio": "rex-module",
     "bindings": "rex-module",
+    "client": "rex-module",
+    "compression": "rex-module",
     "deserializers": "rex-module",
     "interceptors": "rex-module",
     "interfaces": "rex-module",
+    "plugins": "rex-module",
     "protocols": "rex-module",
     "read_streaming_blob": "rex-function",
     "schema_extensions": "rex-module",
@@ -1001,6 +1015,8 @@
   "smithy_http.aio": {
     "HTTPRequest": "rex-class",
     "HTTPResponse": "rex-class",
+    "client": "rex-module",
+    "compression": "rex-module",
     "interfaces": "rex-module",
     "protocols": "rex-module"
   },
@@ -1033,6 +1049,13 @@
     "PropertyKey": "rex-class",
     "TokenIdentity": "rex-class",
     "TokenIdentityProperties": "rex-class"
+  },
+  "smithy_http.aio.client": {
+    "AsyncClient": "rex-class[async]"
+  },
+  "smithy_http.aio.compression": {
+    "AsyncBytesReader": "rex-class[async]",
+    "StreamingBlob": "rex-type_alias"
   },
   "smithy_http.aio.crt": {
     "AsyncBytesReader": "rex-class[async]",
@@ -1157,6 +1180,22 @@
     "ShapeType": "rex-class",
     "StreamingTrait": "rex-class"
   },
+  "smithy_http.client": {
+    "Client": "rex-class"
+  },
+  "smithy_http.compression": {
+    "APIOperation": "rex-class",
+    "AnyStreamingBlob": "rex-type_alias",
+    "BytesReader": "rex-protocol",
+    "Field": "rex-class",
+    "Fields": "rex-protocol",
+    "RequestCompressionTrait": "rex-class",
+    "RequiresLengthTrait": "rex-class",
+    "ShapeType": "rex-class",
+    "TypedProperties": "rex-protocol",
+    "is_bytes_reader": "rex-function",
+    "read_streaming_blob": "rex-function"
+  },
   "smithy_http.deserializers": {
     "Binding": "rex-class",
     "Codec": "rex-protocol",
@@ -1262,6 +1301,7 @@
     "ORIGINAL_SHAPE_ID": "rex-ShapeID",
     "Program": "rex-type_alias",
     "ProtocolSettings": "rex-class",
+    "RequestCompression": "rex-class",
     "RequiredTrait": "rex-class",
     "ResponseMetadata": "rex-class",
     "RpcV2CborTrait": "rex-class",
@@ -1327,6 +1367,7 @@
     "MediaTypeTrait": "rex-class",
     "PathPattern": "rex-class",
     "RequestBindingMatcher": "rex-class",
+    "RequestCompression": "rex-class",
     "Schema": "rex-class",
     "SerializationError": "rex-exception",
     "ShapeSerializer": "rex-protocol",
@@ -1395,6 +1436,7 @@
     "AWS_JSON_10": "rex-ProtocolContribution",
     "AWS_JSON_11": "rex-ProtocolContribution",
     "AWS_QUERY": "rex-ProtocolContribution",
+    "ApiGatewayIntegration": "rex-class",
     "AwsChecksumsIntegration": "rex-class",
     "AwsConfigIntegration": "rex-class",
     "AwsEndpointsIntegration": "rex-class",
@@ -1402,6 +1444,7 @@
     "EC2_QUERY": "rex-ProtocolContribution",
     "REST_JSON": "rex-ProtocolContribution",
     "REST_XML": "rex-ProtocolContribution",
+    "S3ConfigIntegration": "rex-class",
     "SMITHY_AWS_CORE": "rex-Dependency"
   },
   "smithy_python.cli": {

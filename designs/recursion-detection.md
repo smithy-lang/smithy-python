@@ -69,7 +69,7 @@ This uses the public
 Lambda service
   -> Lambda-Runtime-Trace-Id response header, once per event
   -> Lambda Python runtime sets os.environ["_X_AMZN_TRACE_ID"]
-  -> RecursionDetectionInterceptor reads os.environ
+  -> AwsRequestInterceptor reads os.environ
   -> X-Amzn-Trace-Id request header
 ```
 
@@ -80,9 +80,9 @@ read the variable once would therefore keep sending the first invocation's trace
 
 ## Specification
 
-A single interceptor, `RecursionDetectionInterceptor`, runs on every request attempt
-in every environment. It modifies the request only when all of the following hold, in
-this order:
+The shared `AwsRequestInterceptor` runs on every request attempt in every
+environment. It modifies the request only when all of the following hold, in this
+order:
 
 1. `AWS_LAMBDA_FUNCTION_NAME` is set and non-empty.
 2. `_X_AMZN_TRACE_ID` is set and non-empty.
@@ -139,16 +139,10 @@ and keeps the safe set to exactly what services expect to receive unencoded.
 
 ### Runtime
 
-`packages/smithy-aws-core/src/smithy_aws_core/interceptors/recursion_detection.py`
+`packages/smithy-aws-core/src/smithy_aws_core/interceptors/aws_request.py`
 
 ```python
-_TRACE_ID_HEADER = "X-Amzn-Trace-Id"
-_LAMBDA_FUNCTION_NAME_ENV = "AWS_LAMBDA_FUNCTION_NAME"
-_TRACE_ID_ENV = "_X_AMZN_TRACE_ID"
-_SAFE_CHARS = "-=;:+&[]{}\"',"
-
-
-class RecursionDetectionInterceptor(Interceptor[Any, Any, HTTPRequest, None]):
+class AwsRequestInterceptor(UserAgentInterceptor):
     def modify_before_signing(
         self, context: RequestContext[Any, HTTPRequest]
     ) -> HTTPRequest:
@@ -166,38 +160,21 @@ class RecursionDetectionInterceptor(Interceptor[Any, Any, HTTPRequest, None]):
         return request
 ```
 
-The class lives in `smithy-aws-core` because both Lambda and this header are
-AWS-specific, leaving `smithy-http` protocol-generic. It takes the shape of
-`smithy_http.interceptors.user_agent.UserAgentInterceptor`, which adds a header from
-the same hook with the same call.
+The interceptor lives in `smithy-aws-core` because both Lambda and this header are
+AWS-specific, leaving `smithy-http` protocol-generic. It also holds the AWS fields of
+the User-Agent header. AWS-wide request features share this interceptor rather than
+adding one interceptor and plugin per feature.
 
 `modify_before_signing` runs after serialization, so a modeled trace header is
-already on the request when check 3 reads it, and it runs once per attempt, so a
-retried request is treated like any other.
+already on the request when check 3 reads it. It runs once per attempt, so a retried
+request is treated like any other.
 
-### Codegen
+### Client integration
 
-`codegen/aws/core/src/main/java/software/amazon/smithy/python/aws/codegen/AwsRecursionDetectionIntegration.java`
-
-The integration implements `PythonIntegration` and contributes nothing unless
-`CodegenUtils.isAwsService(context)` and `context.applicationProtocol().isHttpProtocol()`
-both hold. For clients that qualify it writes one plugin module, plus the sync twin
-produced by `SyncVariant.writeSyncTwin`:
-
-```python
-def recursion_detection_plugin(config: $1T) -> None:
-    config.interceptors.append($2T())
-```
-
-It declares no config properties, and it is registered in
-`codegen/aws/core/src/main/resources/META-INF/services/software.amazon.smithy.python.codegen.integrations.PythonIntegration`.
-
-A separate integration class, rather than an addition to an existing one, keeps one
-feature per class as `AwsUserAgentIntegration` and `AwsFlexibleChecksumsIntegration`
-already do.
-
-Because interceptor hooks are synchronous, one interceptor serves both client
-variants; only the generated plugin module needs a sync twin.
+`AwsClient` and `AsyncAwsClient` install `AwsRequestPlugin` when a generated AWS
+client class is defined. That plugin adds one `AwsRequestInterceptor`, so recursion
+detection needs no feature-specific codegen integration or generated plugin module.
+Both the Java and Python-native generators select these bases for AWS HTTP clients.
 
 ## Tradeoffs
 
@@ -250,7 +227,7 @@ the same intent, and the two could disagree.
 
 ### Unit Tests
 
-`packages/smithy-aws-core/tests/unit/interceptors/test_recursion_detection.py`, using
+`packages/smithy-aws-core/tests/unit/interceptors/test_aws_request.py`, using
 `monkeypatch` for the environment.
 
 | # | Case | Expected |
@@ -272,8 +249,8 @@ Functional tests drive a generated client with a recording transport, in both sy
 async modes, and cover the header on a retried attempt, the caller-interceptor
 ordering above, and a changed environment across two calls on one client.
 
-Codegen is checked through the committed snapshot: a generated AWS client lists
-`recursion_detection_plugin` in `_client_plugins`, and a non-AWS client does not.
+Codegen is checked through the committed snapshots: generated AWS clients inherit
+`AwsClient` or `AsyncAwsClient` and contain no feature-specific recursion plugin.
 
 ### End-to-End Runs
 

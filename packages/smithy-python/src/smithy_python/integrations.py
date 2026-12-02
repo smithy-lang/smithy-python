@@ -20,6 +20,7 @@ from .symbols import TypeReference
 if TYPE_CHECKING:
     from . import _auth, _endpoints
     from . import model as _model
+    from ._endpoints import ClientContextField
     from .clients import ClientPlan
     from .generation import ClientSettings, GenerationContext
     from .writer import PythonWriter
@@ -86,6 +87,10 @@ class ConfigPlan:
     """Whether an operation has an endpoint host prefix, so the config has
     ``disable_host_prefix_injection``."""
 
+    request_compression: bool = False
+    """Whether an operation has the ``requestCompression`` trait, so the config has
+    ``disable_request_compression`` and ``request_min_compression_size_bytes``."""
+
 
 class ClientIntegration:
     """Changes the clients generated for the services it matches.
@@ -121,6 +126,17 @@ class ClientIntegration:
         parameter's field must not take."""
         del service
         return ()
+
+    def client_context_field(
+        self, service: _model.ServiceShape, field: ClientContextField
+    ) -> ClientContextField:
+        """The config field for a ``clientContextParams`` entry.
+
+        An integration may rename the field, which the endpoint rules then read,
+        or give it a resolver. Integrations apply in order.
+        """
+        del service
+        return field
 
     def write_config(self, writer: PythonWriter, config: ConfigPlan) -> bool:
         """Write the mode's config class in place of the core one.
@@ -187,6 +203,14 @@ class ClientIntegration:
         :param config: The mode's config class.
         """
         del writer, plan, mode, config
+
+    def client_base(self, mode: ClientMode) -> TypeReference | None:
+        """The base class of the mode's client, in place of the core one.
+
+        None keeps the base. The first integration that returns one wins.
+        """
+        del mode
+        return None
 
     def client_plugins(
         self, plan: ClientPlan, mode: ClientMode, package: str

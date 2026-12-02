@@ -10,15 +10,13 @@
     "src/restxml_client/_private/schemas_1.py": "32d2cbea4cbf8ee61f1e0dfdab9ebd5a38181b8e3b159d591853686f9090e177",
     "src/restxml_client/_private/schemas_2.py": "3c8a541a1626dd5ee59b4d6e483b8bf70db4c55f0497a74f67fd0181d226780b",
     "src/restxml_client/aio/__init__.py": "c9dc5526981cf650810881dabd93561025805073a167c6b02a160a939d02cd9b",
-    "src/restxml_client/aio/client.py": "220cc8480780049270c22bc0707e2bf176024eb66403de2965860038c470f7ae",
-    "src/restxml_client/aio/config.py": "87a9ae039c37f0817f93486bb0f6fd6a67484ccd5e4dd8cf2fb4649a7aa17445",
-    "src/restxml_client/aio/user_agent.py": "6d7319cf63fc3dcc98c7e75b615741296d55768da04013f6943b32b2d0a751f6",
-    "src/restxml_client/client.py": "2756558bd982e7ff7ab6a1256002c601145d0c5b276c94a75525e478595ebfd3",
-    "src/restxml_client/config.py": "b48d3d598fd367e5ca112638a44c261fc9746271df53f396648268f1e30e0a97",
+    "src/restxml_client/aio/client.py": "4ca3042d0b4dda7832419d8f87f6a42e562e986e6f94a8b9d702304957d26458",
+    "src/restxml_client/aio/config.py": "aff343ae5dabfe00aae4f07493b2378e9ff2aac353194633f7ccff3282b76468",
+    "src/restxml_client/client.py": "99a025dac2b82db801eaa81eb359f5f3b47d8ea57f7517fa185632734850a996",
+    "src/restxml_client/config.py": "d2f2429ca4ff93d6e782a715cf041c18fec15a4738fd7209ccd21cd9b33b5672",
     "src/restxml_client/models.py": "7e5c04410551333822485911673cb8dd0fe24aa24a33bbd71b66f5ea5f65e1fb",
     "src/restxml_client/models.pyi": "212fe61a16371a0e3361d3d6ca79018f52a8754a50985d5cb57892616327bd6b",
-    "src/restxml_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "src/restxml_client/user_agent.py": "ec8e91e968b0514092b9b2c768d92a408f6764da99c44df82c6af0d56fa795a3"
+    "src/restxml_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "version": 1
 }

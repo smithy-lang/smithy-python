@@ -63,6 +63,9 @@
   "smithy_aws_core.aio.checksums": {
     "AsyncChecksumStream": "class[async]"
   },
+  "smithy_aws_core.aio.client": {
+    "AsyncAwsClient": "class[async]"
+  },
   "smithy_aws_core.aio.config": {},
   "smithy_aws_core.aio.config.aws_config": {
     "AsyncAwsConfig": "class[async]",
@@ -137,6 +140,9 @@
     "ChecksumStream": "class",
     "UnsupportedChecksumAlgorithmError": "exception"
   },
+  "smithy_aws_core.client": {
+    "AwsClient": "class"
+  },
   "smithy_aws_core.config": {},
   "smithy_aws_core.config.aws_config": {
     "AwsConfig": "class",
@@ -176,11 +182,17 @@
     "resolve_account_id_endpoint_mode_program": "function",
     "resolve_bool": "function",
     "resolve_bool_program": "function",
+    "resolve_disable_host_prefix_injection": "function",
+    "resolve_disable_host_prefix_injection_program": "function",
+    "resolve_disable_request_compression": "function",
+    "resolve_disable_request_compression_program": "function",
     "resolve_endpoint_uri": "function",
     "resolve_max_attempts": "function",
     "resolve_region": "function",
     "resolve_request_checksum_calculation": "function",
     "resolve_request_checksum_calculation_program": "function",
+    "resolve_request_min_compression_size_bytes": "function",
+    "resolve_request_min_compression_size_bytes_program": "function",
     "resolve_response_checksum_validation": "function",
     "resolve_response_checksum_validation_program": "function",
     "resolve_retry_mode": "function",
@@ -199,10 +211,12 @@
   "smithy_aws_core.config.validators": {
     "logger": "Logger",
     "validate_account_id_endpoint_mode": "function",
+    "validate_disable_request_compression": "function",
     "validate_max_attempts": "function",
     "validate_profile": "function",
     "validate_region": "function",
     "validate_request_checksum_calculation": "function",
+    "validate_request_min_compression_size_bytes": "function",
     "validate_response_checksum_validation": "function",
     "validate_retry_mode": "function",
     "validate_sdk_ua_app_id": "function"
@@ -270,14 +284,14 @@
     "StaticCredentialsResolver": "class"
   },
   "smithy_aws_core.interceptors": {},
+  "smithy_aws_core.interceptors.aws_request": {
+    "AwsRequestInterceptor": "class"
+  },
   "smithy_aws_core.interceptors.checksums": {
     "AwsChunkedReaderFactory": "protocol",
     "ChecksumStreamFactory": "protocol",
     "FlexibleChecksumsInterceptor": "class",
     "logger": "Logger"
-  },
-  "smithy_aws_core.interceptors.recursion_detection": {
-    "RecursionDetectionInterceptor": "class"
   },
   "smithy_aws_core.interceptors.user_agent": {
     "UserAgentInterceptor": "class"
@@ -648,6 +662,7 @@
     "MediaTypeTrait": "class",
     "ORIGINAL_SHAPE_ID": "ShapeID",
     "OperationContextParamsTrait": "class",
+    "RequestCompressionTrait": "class",
     "RequiredTrait": "class",
     "RequiresLengthTrait": "class",
     "RetryableTrait": "class",
@@ -720,6 +735,10 @@
     "AsyncTokenResolverConfig": "protocol",
     "TOKEN_RESOLVER_CONFIG": "PropertyKey"
   },
+  "smithy_http.aio.client": {
+    "AsyncHttpClient": "class[async]"
+  },
+  "smithy_http.aio.compression": {},
   "smithy_http.aio.crt": {
     "AWSCRTHTTPClient": "class[async]",
     "AWSCRTHTTPClientConfig": "class",
@@ -766,6 +785,12 @@
     "RequestBindingMatcher": "class",
     "ResponseBindingMatcher": "class"
   },
+  "smithy_http.client": {
+    "HttpClient": "class"
+  },
+  "smithy_http.compression": {
+    "RequestCompression": "class"
+  },
   "smithy_http.deserializers": {
     "HTTPHeaderDeserializer": "class",
     "HTTPHeaderListDeserializer": "class",
@@ -811,7 +836,7 @@
     "QueryParamsList": "type_alias"
   },
   "smithy_http.plugins": {
-    "user_agent_plugin": "function"
+    "smithy_request_plugin": "function"
   },
   "smithy_http.protocols": {
     "HttpBindingClientProtocol": "class",

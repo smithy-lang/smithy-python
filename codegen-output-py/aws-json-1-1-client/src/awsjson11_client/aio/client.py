@@ -2,23 +2,19 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from awsjson11_client import models
+from awsjson11_client import __version__, models
 from awsjson11_client.aio.config import AsyncJsonProtocolConfig, Plugin
-from awsjson11_client.aio.user_agent import aws_user_agent_plugin
 
 
-class AsyncJsonProtocolClient(AsyncClient[AsyncJsonProtocolConfig]):
+class AsyncJsonProtocolClient(AsyncAwsClient[AsyncJsonProtocolConfig]):
     "Client for JsonProtocol."
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @overload
     async def content_type_parameters(
@@ -727,6 +723,9 @@ class AsyncJsonProtocolClient(AsyncClient[AsyncJsonProtocolConfig]):
 
     async def _new_config(self) -> AsyncJsonProtocolConfig:
         return await AsyncJsonProtocolConfig.resolve()
+
+    _sdk_id = "Json_Protocol"
+    _sdk_version = __version__
 
     async def _post_setup(self, config: AsyncJsonProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

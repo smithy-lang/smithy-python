@@ -5,12 +5,14 @@
 package software.amazon.smithy.python.aws.codegen;
 
 import static software.amazon.smithy.python.aws.codegen.AwsEndpointRulesIntegration.BUILT_IN_FIELDS;
+import static software.amazon.smithy.python.codegen.integrations.HostPrefixIntegration.DISABLE_HOST_PREFIX_INJECTION;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import software.amazon.smithy.aws.traits.ServiceTrait;
 import software.amazon.smithy.codegen.core.CodegenException;
@@ -62,6 +64,14 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             "protocol",
             "auth_schemes",
             "auth_scheme_resolver");
+
+    private static final Symbol HOST_PREFIX_RESOLVER_SYMBOL = Symbol.builder()
+            .name("resolve_disable_host_prefix_injection_program")
+            .namespace("smithy_aws_core.config.resolvers", ".")
+            .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
+            .build();
+    private static final Consumer<PythonWriter> HOST_PREFIX_RESOLVER =
+            writer -> writer.writeInline("$T", HOST_PREFIX_RESOLVER_SYMBOL);
 
     // The service's endpoint rules parameters, in trait order.
     private static List<Parameter> endpointParameters(ServiceShape service) {
@@ -161,6 +171,9 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                     }
                 }
             }
+            // AWS configs also read the host prefix field from the environment and profile.
+            pluginProperties.computeIfPresent(DISABLE_HOST_PREFIX_INJECTION.name(),
+                    (name, property) -> property.toBuilder().resolver(HOST_PREFIX_RESOLVER).build());
 
             var asyncAwsConfigSymbol = Symbol.builder()
                     .name("AsyncAwsConfig")
@@ -324,7 +337,11 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                 writer.write("\"$L\": $T(", propertyName, fieldSpecSymbol);
                 writer.indent();
                 if (defaultValue != null) {
-                    writer.write("default=$S,", defaultValue);
+                    if (property.type().getName().equals("bool") || property.type().getName().equals("int")) {
+                        writer.write("default=$L,", defaultValue);
+                    } else {
+                        writer.write("default=$S,", defaultValue);
+                    }
                 } else {
                     writer.write("default=None,");
                 }

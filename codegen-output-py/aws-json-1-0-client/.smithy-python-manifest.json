@@ -7,15 +7,13 @@
     "src/awsjson10_client/_private/endpoints.py": "7d515fe771678e82ddbe07798d6b7e48c25c6c9bec19cec9318deb0bc5064ead",
     "src/awsjson10_client/_private/schemas.py": "0e254d9f031858bb9894d35adbceb708ad3d77db5030ce91ff0c4e150ba04657",
     "src/awsjson10_client/aio/__init__.py": "e2072bcfa8185b3654fd315c0b92205140c5d22ddfc4ac50c80bb9089bda8d75",
-    "src/awsjson10_client/aio/client.py": "c1aa051a7134d273207f087fca9a82a49c82499733743989814db9692bdfc570",
-    "src/awsjson10_client/aio/config.py": "e0cad1296e2f5ff787dc36970a313b4d513a7e41657ad4378c066eebd2f79ff8",
-    "src/awsjson10_client/aio/user_agent.py": "8e17f04fa14a0e1721e55beefbfa640c838b53be7c231f020d2ff3ed2f63f20a",
-    "src/awsjson10_client/client.py": "11a93375acec68f90242a5230c4f0b41bd38fe99a3e58e8ff116c56c7aa613b3",
-    "src/awsjson10_client/config.py": "61faff2b618079bb89719d418f14bac84981983d65fbc9fa587cb61a4779ff41",
+    "src/awsjson10_client/aio/client.py": "4396582fc3a999d6bfb64bbb2199400fe1fd3ec59686add8660f4c46426bf4c9",
+    "src/awsjson10_client/aio/config.py": "8ed4a856dae8eeff784cf153deb3a1ac6eee661e291ce75f52f0764e8fec189a",
+    "src/awsjson10_client/client.py": "3423b62704976a5ee10bc1e6a80730e971d527c1c3c25126e4f0174f2cd99b2b",
+    "src/awsjson10_client/config.py": "777feb3e8657414114b9255d1c0651b7deb3cb05a5407968e1d29f0af361d753",
     "src/awsjson10_client/models.py": "d184b6f8288bd787f23c6f119a0a1259e1a468fb487c3d9c2c710825d390636a",
     "src/awsjson10_client/models.pyi": "d816fc9ed3932d6420c929a5baf3c1a5bb406aa66cb001f24c7089d36eaef7e0",
-    "src/awsjson10_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "src/awsjson10_client/user_agent.py": "9cc5406633815f0a196c979e9e362e335772e47f6f56071770c8b59e83f6e199"
+    "src/awsjson10_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "version": 1
 }

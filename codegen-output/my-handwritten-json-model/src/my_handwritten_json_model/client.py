@@ -2,17 +2,15 @@
 
 import logging
 
-from smithy_core.client import Client
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.client import HttpClient
 
 from .config import Config
-from .user_agent import aws_user_agent_plugin
 
 
 logger = logging.getLogger(__name__)
 
 
-class MyHandwrittenJsonModel(Client[Config]):
+class MyHandwrittenJsonModel(HttpClient[Config]):
     """
     The rpcv2Json counterpart of
     smithy.python.tests.handwritten#MyHandwrittenModel, used to drive the
@@ -20,8 +18,6 @@ class MyHandwrittenJsonModel(Client[Config]):
     copies (not shared with the CBOR service) so each service's shape
     closure, default namespace, and generated client stay independent.
     """
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     def _new_config(self) -> Config:
         return Config()

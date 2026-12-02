@@ -2,23 +2,19 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.client import Client
 from smithy_http.interfaces import HTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from awsjson10_client import models
+from awsjson10_client import __version__, models
 from awsjson10_client.config import JSONRPC10Config, Plugin
-from awsjson10_client.user_agent import aws_user_agent_plugin
 
 
-class JSONRPC10Client(Client[JSONRPC10Config]):
+class JSONRPC10Client(AwsClient[JSONRPC10Config]):
     "Client for JsonRpc10."
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @overload
     def content_type_parameters(
@@ -661,6 +657,9 @@ class JSONRPC10Client(Client[JSONRPC10Config]):
 
     def _new_config(self) -> JSONRPC10Config:
         return JSONRPC10Config.resolve()
+
+    _sdk_id = "JSON_RPC_10"
+    _sdk_version = __version__
 
     def _post_setup(self, config: JSONRPC10Config) -> None:
         if config.aws_credentials_identity_resolver is None:

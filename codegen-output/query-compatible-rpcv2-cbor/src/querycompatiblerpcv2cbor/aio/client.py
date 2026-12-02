@@ -5,18 +5,15 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, cast, overload as _overload
 
+from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from .. import models as _models
+from .. import __version__, models as _models
 from .config import AsyncQueryCompatibleRpcV2ProtocolConfig, Plugin
-from .recursion_detection import recursion_detection_plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -28,15 +25,9 @@ logger = logging.getLogger(__name__)
 
 
 class AsyncQueryCompatibleRpcV2ProtocolClient(
-    AsyncClient[AsyncQueryCompatibleRpcV2ProtocolConfig]
+    AsyncAwsClient[AsyncQueryCompatibleRpcV2ProtocolConfig]
 ):
     """Client for QueryCompatibleRpcV2Protocol"""
-
-    _client_plugins = (
-        aws_user_agent_plugin,
-        recursion_detection_plugin,
-        user_agent_plugin,
-    )
 
     @_overload
     async def query_compatible_operation(
@@ -107,3 +98,6 @@ class AsyncQueryCompatibleRpcV2ProtocolClient(
             if config_context.profile_source is ConfigSource.OVERRIDE:
                 profile_name = config_context.profile_name
         return config_file, profile_name
+
+    _sdk_id = "Query_Compatible_RpcV2_Protocol"
+    _sdk_version = __version__
