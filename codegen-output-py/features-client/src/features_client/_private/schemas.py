@@ -79,9 +79,10 @@ _s72 = "smithy.rules#staticContextParams"
 _s73 = "Ping"
 _s74 = "PutNote"
 _s75 = "PutThing"
-_s76 = "FieldNotes"
-_s77 = "aws.api#service"
-_s78 = "smithy.protocols#rpcv2Cbor"
+_s76 = "smithy.api#requestCompression"
+_s77 = "FieldNotes"
+_s78 = "aws.api#service"
+_s79 = "smithy.protocols#rpcv2Cbor"
 
 CHECKSUM_ALGORITHM: StaticSchema = (
     14,
@@ -441,7 +442,10 @@ PUT_THING: StaticOperationSchema = (
     23,
     n0,
     _s75,
-    {_s72: MappingProxyType({"Kind": MappingProxyType({"value": "put"})})},
+    {
+        _s76: MappingProxyType({"encodings": ("gzip",)}),
+        _s72: MappingProxyType({"Kind": MappingProxyType({"value": "put"})}),
+    },
     PUT_THING_INPUT,
     PUT_THING_OUTPUT,
     (),
@@ -450,6 +454,6 @@ PUT_THING: StaticOperationSchema = (
 FIELD_NOTES: StaticSchema = (
     21,
     n0,
-    _s76,
-    {_s77: MappingProxyType({"sdkId": "Field Notes"}), _s78: None},
+    _s77,
+    {_s78: MappingProxyType({"sdkId": "Field Notes"}), _s79: None},
 )

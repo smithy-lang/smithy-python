@@ -531,7 +531,7 @@ class FieldNotesClient(AwsClient[FieldNotesConfig]):
         **kwargs: Unpack[models.PutThingInputDict],
     ) -> models.PutThingOutput:
         """
-        Needs no auth.
+        Needs no auth. Compresses its request body with gzip.
 
         Args:
             plugins:
