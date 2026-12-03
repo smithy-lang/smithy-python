@@ -316,15 +316,6 @@ def _add_rules(shapes: dict[str, Any]) -> None:
     shapes["example#Greeter"]["traits"]["smithy.rules#endpointRuleSet"] = {}
 
 
-def _add_stream(shapes: dict[str, Any]) -> None:
-    shapes["example#GreetOutput"]["members"]["data"] = {"target": "example#Stream"}
-    shapes["example#Stream"] = {
-        "type": "union",
-        "members": {"tick": {"target": "smithy.api#Unit"}},
-        "traits": {"smithy.api#streaming": {}},
-    }
-
-
 def _remove_protocol(shapes: dict[str, Any]) -> None:
     del shapes["example#Greeter"]["traits"][_CBOR]
 
@@ -334,7 +325,6 @@ def _remove_protocol(shapes: dict[str, Any]) -> None:
     [
         (_add_basic_auth, "Operation example#Greet requires auth"),
         (_add_rules, "smithy.rules#endpointRuleSet"),
-        (_add_stream, "Operation example#Greet streams"),
         (_remove_protocol, "has no supported protocol"),
     ],
 )
@@ -455,6 +445,26 @@ def test_configs_get_request_compression_fields_when_an_operation_compresses(
     )
     assert config.disable_request_compression is True
     assert config.request_min_compression_size_bytes == 0
+
+
+def test_event_stream_operations_are_async_only(tmp_path: Path) -> None:
+    shapes = _shapes()
+    shapes["example#GreetOutput"]["members"]["events"] = {"target": "example#Events"}
+    shapes["example#Tick"] = {"type": "structure", "members": {}}
+    shapes["example#Events"] = {
+        "type": "union",
+        "members": {"tick": {"target": "example#Tick"}},
+        "traits": {"smithy.api#streaming": {}},
+    }
+    _generate(tmp_path, "greeter_events", shapes)
+    source = tmp_path / "src/greeter_events"
+    aio = (source / "aio/client.py").read_text()
+    assert "AsyncOutputEventStream[models.Events, models.GreetOutput]" in aio
+    assert "pipeline.output_stream(" in aio
+    assert "models._EventsDeserializer().deserialize" in aio
+    sync = (source / "client.py").read_text()
+    assert "def greet(" not in sync
+    assert "def ping(" in sync
 
 
 def test_rpcv2_json_service_sends_json_and_requires_the_json_extra(
@@ -1836,6 +1846,73 @@ def test_other_clients_send_no_accept_header_plugin(tmp_path: Path) -> None:
     source = tmp_path / "src/greeter_not_apigw"
     assert not (source / "accept_header.py").exists()
     assert "accept_header_plugin" not in (source / "client.py").read_text()
+
+
+@pytest.mark.parametrize("sdk_id", ["DynamoDB", "DynamoDB Streams"])
+def test_dynamodb_clients_apply_dynamodb_retry_defaults(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sdk_id: str
+) -> None:
+    from smithy_core.retries import (
+        AdaptiveRetryStrategy,
+        RetryStrategyOptions,
+        StandardRetryStrategy,
+    )
+
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": sdk_id}
+    package = "greeter_" + sdk_id.replace(" ", "_").lower()
+    _aws_generate(tmp_path, package, shapes)
+    source = tmp_path / "src" / package
+    for mode in ("", "aio/"):
+        client = (source / mode / "client.py").read_text()
+        assert "dynamodb_retry_plugin" in client
+    for name in ("AWS_MAX_ATTEMPTS", "AWS_RETRY_MODE", "AWS_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    config_class = getattr(
+        importlib.import_module(f"{package}.config"),
+        sdk_id.replace(" ", "") + "Config",
+    )
+    plugin = importlib.import_module(f"{package}.retries").dynamodb_retry_plugin
+
+    def resolve(**overrides: Any) -> Any:
+        return config_class.resolve(
+            config_file_path=str(tmp_path / "config"),
+            credentials_file_path=str(tmp_path / "credentials"),
+            region="us-east-1",
+            **overrides,
+        )
+
+    config = resolve()
+    plugin(config)
+    assert isinstance(config.retry_strategy, StandardRetryStrategy)
+    assert config.retry_strategy.max_attempts == 4
+
+    config = resolve(max_attempts=7, retry_mode="adaptive")
+    plugin(config)
+    assert isinstance(config.retry_strategy, AdaptiveRetryStrategy)
+    assert config.retry_strategy.max_attempts == 7
+
+    config = resolve(retry_strategy=RetryStrategyOptions(max_attempts=2))
+    plugin(config)
+    assert config.retry_strategy.max_attempts == 2
+
+    # A strategy the user built is kept as it is.
+    strategy = StandardRetryStrategy(max_attempts=9)
+    config = resolve(retry_strategy=strategy)
+    plugin(config)
+    assert config.retry_strategy is strategy
+
+
+def test_other_aws_clients_keep_the_default_retries(tmp_path: Path) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "Greeter"}
+    _aws_generate(tmp_path, "greeter_no_ddb", shapes)
+    source = tmp_path / "src/greeter_no_ddb"
+    assert not (source / "retries.py").exists()
+    assert "dynamodb_retry_plugin" not in (source / "client.py").read_text()
 
 
 def _add_sigv4(shapes: dict[str, Any]) -> None:
