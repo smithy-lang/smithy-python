@@ -8,6 +8,20 @@ readme = "README.md"
 requires-python = ">=3.12"
 keywords = ["smithy", "nonquerycompatiblerpcv2cbor"]
 license = {text = "Apache-2.0"}
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Natural Language :: English",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
 dependencies = [
     "smithy-core~=0.13.0",
 ]
@@ -25,6 +39,8 @@ packages = [
 
 [tool.pyright]
 typeCheckingMode = "strict"
+# Event stream operations take TypeForm, which pyright gates behind this flag.
+enableExperimentalFeatures = true
 
 [tool.ruff]
 target-version = "py312"
@@ -34,3 +50,7 @@ ignore = ["F841"]
 
 [tool.ruff.format]
 skip-magic-trailing-comma = true
+
+[tool.pytest.ini_options]
+python_classes = ["!Test"]
+asyncio_mode = "auto"
