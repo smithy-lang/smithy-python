@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from textwrap import fill
 from typing import TYPE_CHECKING, Final
 
@@ -119,7 +120,9 @@ def write_client(
     )
     for integration in integrations:
         names = integration.client_names(service, names)
-    sync, aio = _modes(names, protocol)
+    sync, aio = (
+        _with_client_base(mode, integrations) for mode in _modes(names, protocol)
+    )
     for mode in (sync, aio):
         module = f"{import_name}.{mode.directory.replace('/', '.')}"
         _write_config(
@@ -211,6 +214,12 @@ def _core(name: str, module: str) -> TypeReference:
     )
 
 
+def _http(name: str, module: str) -> TypeReference:
+    return TypeReference(
+        name, f"smithy_http.{module}", dependencies=(_dependencies.SMITHY_HTTP,)
+    )
+
+
 def _typing(name: str) -> TypeReference:
     return TypeReference(name, "typing")
 
@@ -235,11 +244,6 @@ _DEFAULT_AUTH_RESOLVER: Final = _core("DefaultAuthResolver", "auth")
 _RETRY_STRATEGY: Final = _core("RetryStrategy", "interfaces.retries")
 _RETRY_STRATEGY_OPTIONS: Final = _core("RetryStrategyOptions", "retries")
 _SHAPE_ID: Final = _core("ShapeID", "shapes")
-_USER_AGENT_PLUGIN: Final = TypeReference(
-    "user_agent_plugin",
-    "smithy_http.plugins",
-    dependencies=(_dependencies.SMITHY_HTTP,),
-)
 
 
 def _generic(reference: TypeReference, *arguments: TypeReference) -> TypeReference:
@@ -272,6 +276,15 @@ def _new_config(
     return parts
 
 
+def _with_client_base(
+    mode: ClientMode, integrations: Sequence[ClientIntegration]
+) -> ClientMode:
+    for integration in integrations:
+        if (base := integration.client_base(mode)) is not None:
+            return replace(mode, client_base=base)
+    return mode
+
+
 def _modes(
     names: ClientNames, protocol: _protocols.ProtocolContribution
 ) -> tuple[ClientMode, ClientMode]:
@@ -281,7 +294,7 @@ def _modes(
             directory="",
             config=names.config,
             client=names.client,
-            client_base=_core("Client", "client"),
+            client_base=_http("HttpClient", "client"),
             protocol=protocol.protocol,
             transport=protocol.transport,
             transport_type=_generic(_core("ClientTransport", "interfaces"), _ANY, _ANY),
@@ -293,7 +306,7 @@ def _modes(
             directory="aio/",
             config=names.async_config,
             client=names.async_client,
-            client_base=_core("AsyncClient", "aio.client"),
+            client_base=_http("AsyncHttpClient", "aio.client"),
             protocol=protocol.async_protocol,
             transport=protocol.async_transport,
             transport_type=_generic(
@@ -676,7 +689,8 @@ def _write_client(
                 plan, mode, plan.settings.import_name
             )
         ]
-        writer.line("_client_plugins = (", *_items((*plugins, _USER_AGENT_PLUGIN)), ")")
+        if plugins:
+            writer.line("_client_plugins = (", *_items(tuple(plugins)), ")")
         for operation, export, paginator, operation_waiters in zip(
             plan.operations, plan.models.operations, paginators, waiters, strict=True
         ):

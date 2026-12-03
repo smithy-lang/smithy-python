@@ -157,11 +157,16 @@ final class ClientGenerator implements Runnable {
         // AWS configs resolve from the environment; the rest are plain dataclasses.
         var isAwsConfig = CodegenUtils.isAwsService(context);
         var configSym = CodegenUtils.getAsyncConfigSymbol(context.settings(), context.model());
+        var clientBase = context.integrations()
+                .stream()
+                .flatMap(integration -> integration.getClientBaseClass(context).stream())
+                .findFirst()
+                .orElse(RuntimeTypes.ASYNC_CLIENT);
 
         writer.openBlock("class $L($T[$T]):",
                 "",
                 serviceSymbol.getName(),
-                RuntimeTypes.ASYNC_CLIENT,
+                clientBase,
                 configSym,
                 () -> {
                     var docs = service.getTrait(DocumentationTrait.class)

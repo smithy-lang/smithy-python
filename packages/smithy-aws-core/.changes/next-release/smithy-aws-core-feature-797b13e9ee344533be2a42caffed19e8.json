@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `AwsClient` and `AsyncAwsClient`, the base classes of generated AWS clients. They extend the Smithy HTTP base clients and add `AwsRequestInterceptor` before service-specific plugins. The Smithy request interceptor follows those plugins."
+}

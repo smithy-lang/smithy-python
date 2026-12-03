@@ -204,6 +204,14 @@ class ClientIntegration:
         """
         del writer, plan, mode, config
 
+    def client_base(self, mode: ClientMode) -> TypeReference | None:
+        """The base class of the mode's client, in place of the core one.
+
+        None keeps the base. The first integration that returns one wins.
+        """
+        del mode
+        return None
+
     def client_plugins(
         self, plan: ClientPlan, mode: ClientMode, package: str
     ) -> tuple[TypeReference, ...]:

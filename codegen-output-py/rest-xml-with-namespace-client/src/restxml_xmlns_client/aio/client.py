@@ -2,21 +2,19 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from restxml_xmlns_client import models
+from restxml_xmlns_client import __version__, models
 from restxml_xmlns_client.aio.config import AsyncRestXmlProtocolNamespaceConfig, Plugin
-from restxml_xmlns_client.aio.user_agent import aws_user_agent_plugin
 
 
 class AsyncRestXmlProtocolNamespaceClient(
-    AsyncClient[AsyncRestXmlProtocolNamespaceConfig]
+    AsyncAwsClient[AsyncRestXmlProtocolNamespaceConfig]
 ):
     """
     A REST XML service that sends XML requests and responses.
@@ -27,8 +25,6 @@ class AsyncRestXmlProtocolNamespaceClient(
 
     See https://github.com/smithy-lang/smithy/issues/616
     """
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @overload
     async def simple_scalar_properties(
@@ -71,6 +67,9 @@ class AsyncRestXmlProtocolNamespaceClient(
 
     async def _new_config(self) -> AsyncRestXmlProtocolNamespaceConfig:
         return await AsyncRestXmlProtocolNamespaceConfig.resolve()
+
+    _sdk_id = "Rest_Xml_Protocol_Namespace"
+    _sdk_version = __version__
 
     async def _post_setup(self, config: AsyncRestXmlProtocolNamespaceConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

@@ -5,17 +5,15 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, cast, overload as _overload
 
+from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from .. import models as _models
+from .. import __version__, models as _models
 from .config import AsyncRestXmlProtocolNamespaceConfig, Plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -27,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 
 class AsyncRestXmlProtocolNamespaceClient(
-    AsyncClient[AsyncRestXmlProtocolNamespaceConfig]
+    AsyncAwsClient[AsyncRestXmlProtocolNamespaceConfig]
 ):
     """
     A REST XML service that sends XML requests and responses. This service
@@ -36,8 +34,6 @@ class AsyncRestXmlProtocolNamespaceClient(
     trait applied to it. See
     https://github.com/smithy-lang/smithy/issues/616
     """
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @_overload
     async def simple_scalar_properties(
@@ -106,3 +102,6 @@ class AsyncRestXmlProtocolNamespaceClient(
             if config_context.profile_source is ConfigSource.OVERRIDE:
                 profile_name = config_context.profile_name
         return config_file, profile_name
+
+    _sdk_id = "Rest_Xml_Protocol_Namespace"
+    _sdk_version = __version__

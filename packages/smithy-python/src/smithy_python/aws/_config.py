@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""AWS client names, config classes, and the AWS user agent plugin."""
+"""AWS client names, base classes, and config classes."""
 
 from __future__ import annotations
 
@@ -20,7 +20,6 @@ from ._endpoints import BuiltinField, builtin_fields, static_credentials
 
 if TYPE_CHECKING:
     from ..clients import ClientPlan
-    from ..generation import ClientSettings, GenerationContext
     from ..integrations import Part
     from ..writer import PythonWriter
 
@@ -33,7 +32,8 @@ class AwsConfigIntegration(ClientIntegration):
     The configs subclass ``AwsConfig`` and ``AsyncAwsConfig``, so they resolve
     from environment variables and shared config files, and a client creates its
     default config with ``resolve()``. Clients and configs are named for the
-    service's SDK ID, and clients send the AWS user agent.
+    service's SDK ID. The clients extend ``AwsClient`` and ``AsyncAwsClient``,
+    which apply the features every AWS client adds to its requests.
     """
 
     def matches(self, service: _model.ServiceShape) -> bool:
@@ -84,48 +84,29 @@ class AwsConfigIntegration(ClientIntegration):
     ) -> tuple[Part, ...] | None:
         return ("await ", config, ".resolve") if mode.is_async else (config, ".resolve")
 
-    def client_plugins(
-        self, plan: ClientPlan, mode: ClientMode, package: str
-    ) -> tuple[TypeReference, ...]:
-        del plan
-        return (TypeReference(_PLUGIN, _user_agent_module(package, mode)),)
+    def client_base(self, mode: ClientMode) -> TypeReference | None:
+        return (
+            _aws("AsyncAwsClient", "aio.client")
+            if mode.is_async
+            else _aws("AwsClient", "client")
+        )
 
-    def write_files(
+    def write_client_methods(
         self,
-        context: GenerationContext[ClientSettings],
+        writer: PythonWriter,
         plan: ClientPlan,
-        modes: tuple[ClientMode, ClientMode],
+        mode: ClientMode,
+        config: TypeReference,
     ) -> None:
-        package = context.settings.import_name
+        # The base client's AWS request plugin reports these.
+        del mode, config
         service = plan.selection.service
         assert service is not None  # noqa: S101 - ClientPlan requires a service
-        for mode in modes:
-            module = _user_agent_module(package, mode)
-            writer = context.files.python_module(
-                f"src/{module.replace('.', '/')}.py", module
-            )
-            config = TypeReference(
-                mode.config, f"{package}.{mode.directory.replace('/', '.')}config"
-            )
-            writer.line("def ", _PLUGIN, "(config: ", config, ") -> None:")
-            with writer.indent():
-                writer.line(_quote("Send the AWS user agent with every request."))
-                writer.line("config.interceptors.append(")
-                with writer.indent():
-                    writer.line(_USER_AGENT_INTERCEPTOR, "(")
-                    with writer.indent():
-                        writer.line("ua_suffix=config.user_agent_extra,")
-                        writer.line("ua_app_id=config.sdk_ua_app_id,")
-                        writer.line(
-                            "sdk_version=", TypeReference("__version__", package), ","
-                        )
-                        writer.line(
-                            "service_id=",
-                            _quote(_sdk_id(service).replace(" ", "_")),
-                            ",",
-                        )
-                    writer.line(")")
-                writer.line(")")
+        writer.line()
+        writer.line("_sdk_id = ", _quote(_sdk_id(service).replace(" ", "_")))
+        writer.line(
+            "_sdk_version = ", TypeReference("__version__", plan.settings.import_name)
+        )
 
 
 def _aws(name: str, module: str) -> TypeReference:
@@ -161,10 +142,6 @@ def _sdk_id(service: _model.ServiceShape) -> str:
             f"Service {service.id} has an aws.api#service trait without an sdkId"
         )
     return sdk_id
-
-
-def _user_agent_module(package: str, mode: ClientMode) -> str:
-    return f"{package}.{mode.directory.replace('/', '.')}user_agent"
 
 
 def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
@@ -477,7 +454,6 @@ def _join(references: tuple[TypeReference, ...]) -> tuple[Part, ...]:
 
 
 _SERVICE: Final = _model.ShapeId("aws.api", "service")
-_PLUGIN: Final = "aws_user_agent_plugin"
 # The fields AwsConfig and AsyncAwsConfig declare, and those every generated AWS
 # config adds.
 _BASE_FIELDS: Final = frozenset(
@@ -510,7 +486,6 @@ _ENDPOINT_URI_RESOLVER: Final = _aws("EndpointUriResolver", "config.resolvers")
 _HOST_PREFIX_RESOLVER: Final = _aws(
     "resolve_disable_host_prefix_injection_program", "config.resolvers"
 )
-_USER_AGENT_INTERCEPTOR: Final = _aws("UserAgentInterceptor", "interceptors.user_agent")
 _SHAPE_ID: Final = _core("ShapeID", "shapes")
 _AUTH_SCHEME_RESOLVER: Final = _core("AuthSchemeResolver", "interfaces.auth")
 _DEFAULT_AUTH_RESOLVER: Final = _core("DefaultAuthResolver", "auth")

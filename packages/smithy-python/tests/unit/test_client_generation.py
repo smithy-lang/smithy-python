@@ -1413,10 +1413,13 @@ def test_aws_services_get_named_resolving_clients(tmp_path: Path) -> None:
     assert "class HelloWorldConfig(AwsConfig):" in config
     assert 'EndpointUriResolver("hello_world")' in config
     client = (source / "aio/client.py").read_text()
-    assert "class AsyncHelloWorldClient(AsyncClient[AsyncHelloWorldConfig]):" in client
+    assert (
+        "class AsyncHelloWorldClient(AsyncAwsClient[AsyncHelloWorldConfig]):" in client
+    )
     assert "return await AsyncHelloWorldConfig.resolve()" in client
-    assert "_client_plugins = (aws_user_agent_plugin, user_agent_plugin)" in client
-    assert 'service_id="Hello_World"' in (source / "user_agent.py").read_text()
+    assert "smithy_request_plugin" not in client
+    assert '_sdk_id = "Hello_World"' in client
+    assert not (source / "aws_request.py").exists()
     assert '"smithy-aws-core~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
 
 
@@ -1648,7 +1651,7 @@ async def test_aws_compression_settings_follow_operation_trait(
 def test_integrations_apply_only_to_services_they_match(tmp_path: Path) -> None:
     _aws_generate(tmp_path, "greeter_plain", _shapes())
     assert "class Config:" in (tmp_path / "src/greeter_plain/config.py").read_text()
-    assert not (tmp_path / "src/greeter_plain/user_agent.py").exists()
+    assert not (tmp_path / "src/greeter_plain/aws_request.py").exists()
 
 
 def test_bearer_auth_outside_aws_keeps_the_static_token_resolver(
@@ -1692,15 +1695,15 @@ def test_aws_clients_with_dashed_package_names_import(
     source = tmp_path / "src/aws_greeter_dashed"
     assert (
         "from aws_greeter_dashed import __version__"
-        in (source / "user_agent.py").read_text()
+        in (source / "client.py").read_text()
     )
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(tmp_path / "src")
     )
     package = importlib.import_module("aws_greeter_dashed")
-    assert package.AsyncGreeterClient._client_plugins[0].__module__ == (
-        "aws_greeter_dashed.aio.user_agent"
-    )
+    client = package.AsyncGreeterClient
+    assert client._sdk_version == package.__version__
+    assert type(client._client_plugins[0]).__name__ == "AwsRequestPlugin"
 
 
 def test_aws_configs_resolve_host_prefix_injection_from_the_profile(

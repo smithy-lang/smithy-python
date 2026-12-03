@@ -8,16 +8,14 @@
     "src/features_client/_private/schemas.py": "e84a60ac15e977f5916d60f4acb107627ac50d562054229e68f9fcde438949d8",
     "src/features_client/aio/__init__.py": "2d6c204a7bbceeed5b175fe0df922722d341068027b29287cfdcbb9cb29403af",
     "src/features_client/aio/checksums.py": "95697fce8d5534f9dbf9e7999c16826ccf29d01d62a4d651ce980c2a90bf18ec",
-    "src/features_client/aio/client.py": "339d21eda0908552705d00b955fad54f70ce08944b0a3b16abc9342cd935ec68",
+    "src/features_client/aio/client.py": "735e83fd4e0825649d248be69cb6ee9360ad0578db61e48deb1693ad02d53672",
     "src/features_client/aio/config.py": "bdd93a1510e81ce706c978681b92baf8538b0abee563a210826e856b482bdff7",
-    "src/features_client/aio/user_agent.py": "05cbb5932a96cb83d55ece172f9b9b5b8aeb625782140647e177d5d5cbd18dd5",
     "src/features_client/checksums.py": "656fed64fc55e049820b1b7c36778d6e16e1607a74e7fb356613dcdd54309073",
-    "src/features_client/client.py": "957b18d5def379bd44539a76fd60119e1e06ae08834ad70d6b9e2da6c4e08b6d",
+    "src/features_client/client.py": "73f859815f3938f91bae9e98af0745e8d19ae776db7e3c1895cd0ef17c590068",
     "src/features_client/config.py": "80738ca072de58c0be5f2d4823ad5ab9f4c0ffc8ff194af3c508b436a133942d",
     "src/features_client/models.py": "17dd691ffe9049cc1751916244006ff2135d9ac89be57ef7d80951d95e630eaa",
     "src/features_client/models.pyi": "fa65739c238fa143750d65d3d839687a57a6850eccb1ad1b98cbe9d58d2635a7",
     "src/features_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "src/features_client/user_agent.py": "6d7e1477fa0123330b26d750070dcb49afe76bd14baa8bbe4b66a3d28e7ad75f",
     "tests/test_endpoints.py": "395f805a2889159097487f70f8ee3d6bfb83403ec370dc97e56e5e9304ba93a9"
   },
   "version": 1

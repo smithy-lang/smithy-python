@@ -6,7 +6,9 @@ package software.amazon.smithy.python.codegen.integrations;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import software.amazon.smithy.codegen.core.SmithyIntegration;
+import software.amazon.smithy.codegen.core.Symbol;
 import software.amazon.smithy.model.Model;
 import software.amazon.smithy.python.codegen.GenerationContext;
 import software.amazon.smithy.python.codegen.PythonSettings;
@@ -38,6 +40,18 @@ public interface PythonIntegration extends SmithyIntegration<PythonSettings, Pyt
      */
     default List<RuntimeClientPlugin> getClientPlugins(GenerationContext context) {
         return Collections.emptyList();
+    }
+
+    /**
+     * Gets the base class of the generated async client, in place of {@code AsyncClient}.
+     *
+     * <p>The sync client extends the base's sync twin. The first integration that
+     * returns a base wins.
+     *
+     * @return Returns the base class, or empty to keep the default.
+     */
+    default Optional<Symbol> getClientBaseClass(GenerationContext context) {
+        return Optional.empty();
     }
 
     default Model preprocessModel(Model model, PythonSettings settings) {

@@ -2,23 +2,19 @@ from __future__ import annotations
 
 from typing import Unpack, cast, overload
 
+from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
-from smithy_core.aio.client import AsyncClient
 from smithy_http.aio.interfaces import AsyncHTTPClient
-from smithy_http.plugins import user_agent_plugin
 
-from ec2query_client import models
+from ec2query_client import __version__, models
 from ec2query_client.aio.config import AsyncEC2ProtocolConfig, Plugin
-from ec2query_client.aio.user_agent import aws_user_agent_plugin
 
 
-class AsyncEC2ProtocolClient(AsyncClient[AsyncEC2ProtocolConfig]):
+class AsyncEC2ProtocolClient(AsyncAwsClient[AsyncEC2ProtocolConfig]):
     "An EC2 query service that sends query requests and XML responses."
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @overload
     async def datetime_offsets(
@@ -1010,6 +1006,9 @@ class AsyncEC2ProtocolClient(AsyncClient[AsyncEC2ProtocolConfig]):
 
     async def _new_config(self) -> AsyncEC2ProtocolConfig:
         return await AsyncEC2ProtocolConfig.resolve()
+
+    _sdk_id = "EC2_Protocol"
+    _sdk_version = __version__
 
     async def _post_setup(self, config: AsyncEC2ProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:
