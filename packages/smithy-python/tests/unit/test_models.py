@@ -466,7 +466,8 @@ def test_partitioned_stub_preserves_public_models(
     assert "from ._private.models_0 import (" in facade
     assert "Input," in facade
     assert "Input as Input" not in facade
-    assert "_SelectionDeserializer" not in facade
+    # Event stream clients read the union deserializers from the facade.
+    assert "class _SelectionDeserializer" not in facade
     assert any("class Input(" in path.read_text() for path in partitions)
 
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]

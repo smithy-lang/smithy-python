@@ -274,10 +274,26 @@ class _StubEmitter:
             with writer.indent():
                 for shape in shapes:
                     for name in _stub_shape_names(self.plan, shape):
-                        writer.line(name, ",")
+                        if name.startswith("_"):
+                            writer.line(
+                                name, ",  # pyright: ignore[reportPrivateUsage]"
+                            )
+                        else:
+                            writer.line(name, ",")
             writer.line(")")
             writer.line()
-        self._write_preamble()
+        # A stub re-exports only what __all__ names, so the dictionary forms and
+        # union deserializers the clients read from the facade are added.
+        exported = set(_model_exports(self.plan))
+        self._write_preamble(
+            tuple(
+                name
+                for shapes in partitions
+                for shape in shapes
+                for name in _stub_shape_names(self.plan, shape)
+                if name not in exported
+            )
+        )
         self._write_unit()
         self._write_operations()
 
@@ -293,12 +309,16 @@ class _StubEmitter:
             self.writer.line()
         self._write_shapes(shapes)
 
-    def _write_preamble(self) -> None:
+    def _write_preamble(self, reexports: tuple[str, ...] = ()) -> None:
         writer = self.writer
         writer.line("__all__ = [")
         with writer.indent():
             for name in sorted(
-                (*_model_exports(self.plan), *(o.name for o in self.plan.operations))
+                (
+                    *_model_exports(self.plan),
+                    *(o.name for o in self.plan.operations),
+                    *reexports,
+                )
             ):
                 writer.line(_quote(name), ",")
         writer.line("]")
@@ -666,6 +686,8 @@ def _stub_shape_names(plan: ModelPlan, shape: _model.Shape) -> tuple[str, ...]:
         *(plan.union_variant_names[member.id] for member in shape.members.values()),
         plan.union_unknown_names[shape.id],
         declaration,
+        # Event stream clients pass the union's deserializer.
+        f"_{declaration}Deserializer",
         *(
             (*(dicts[member.id] for member in shape.members.values()), dicts[shape.id])
             if shape.id in dicts

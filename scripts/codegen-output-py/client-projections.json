@@ -44,15 +44,6 @@
   "rest-json-1-client": {
     "description": "Python client for the rest-json-1 projection",
     "model": "models/rest-json-1.json",
-    "omitOperations": [
-      "aws.protocoltests.restjson#DuplexStream",
-      "aws.protocoltests.restjson#DuplexStreamWithDistinctStreams",
-      "aws.protocoltests.restjson#DuplexStreamWithInitialMessages",
-      "aws.protocoltests.restjson#InputStream",
-      "aws.protocoltests.restjson#InputStreamWithInitialRequest",
-      "aws.protocoltests.restjson#OutputStream",
-      "aws.protocoltests.restjson#OutputStreamWithInitialResponse"
-    ],
     "package": "restjson_client",
     "service": "aws.protocoltests.restjson#RestJson",
     "version": "0.0.1"

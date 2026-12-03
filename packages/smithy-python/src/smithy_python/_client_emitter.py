@@ -46,15 +46,6 @@ def check_supported(
                 f"Operation {shape.id} requires auth ({schemes}), which client "
                 "generation does not support yet"
             )
-        # Streaming blobs are supported. Event streams aren't yet.
-        for io in (shape.input, shape.output):
-            for member in plan.model.get_shape(io).members.values():
-                target = plan.model.get_target(member)
-                if target.has_trait("streaming") and target.type is not _BLOB:
-                    raise _exceptions.CodegenError(
-                        f"Operation {shape.id} streams {member.id}, which client "
-                        "generation does not support yet"
-                    )
 
 
 def plan_endpoints(
@@ -229,6 +220,9 @@ _ANY4: Final = (_ANY, _ANY, _ANY, _ANY)
 _CAST: Final = _typing("cast")
 _OVERLOAD: Final = _typing("overload")
 _UNPACK: Final = _typing("Unpack")
+_INPUT_STREAM: Final = _core("AsyncInputEventStream", "aio.eventstream")
+_OUTPUT_STREAM: Final = _core("AsyncOutputEventStream", "aio.eventstream")
+_DUPLEX_STREAM: Final = _core("AsyncDuplexEventStream", "aio.eventstream")
 _TYPE_CHECKING: Final = _typing("TYPE_CHECKING")
 _CALLABLE: Final = TypeReference("Callable", "collections.abc")
 _DATACLASS: Final = TypeReference("dataclass", "dataclasses")
@@ -318,7 +312,6 @@ def _modes(
 
 
 _NO_AUTH: Final = _model.ShapeId("smithy.api", "noAuth")
-_BLOB: Final = _model.ShapeType.BLOB
 _XML_NAMESPACE: Final = _model.ShapeId("smithy.api", "xmlNamespace")
 _ENDPOINT: Final = _model.ShapeId("smithy.api", "endpoint")
 HOST_PREFIX_FIELD: Final = (
@@ -687,7 +680,13 @@ def _write_client(
         for operation, export, paginator, operation_waiters in zip(
             plan.operations, plan.models.operations, paginators, waiters, strict=True
         ):
-            _write_operation(writer, plan, mode, operation, export.name, models, plugin)
+            streams = _event_streams(plan, operation)
+            if streams != (None, None) and not mode.is_async:
+                # As in the Java generator, only async clients stream events.
+                continue
+            _write_operation(
+                writer, plan, mode, operation, export.name, models, plugin, streams
+            )
             if paginator is not None:
                 _write_paginator(
                     writer,
@@ -721,15 +720,31 @@ def _write_operation(
     constant: str,
     models: TypeReference,
     plugin: TypeReference,
+    streams: tuple[str | None, str | None] = (None, None),
 ) -> None:
     name = operation.method_name
     input_name = operation.input_name
+    input_event, output_event = streams
     dict_name = (
         plan.models.async_input_dict_names.get(operation.operation.input)
         if mode.is_async
         else None
     ) or plan.models.input_dict_names[operation.operation.input]
     output: tuple[str | TypeReference, ...] = (models, ".", operation.output_name)
+    returns = f"An instance of `{operation.output_name}`."
+    if input_event is not None and output_event is not None:
+        output = (
+            _DUPLEX_STREAM,
+            *("[", models, ".", input_event, ", ", models, ".", output_event),
+            *(", ", *output, "]"),
+        )
+        returns = "An `AsyncDuplexEventStream` that sends and receives events."
+    elif input_event is not None:
+        output = (_INPUT_STREAM, "[", models, ".", input_event, ", ", *output, "]")
+        returns = "An `AsyncInputEventStream` that sends events."
+    elif output_event is not None:
+        output = (_OUTPUT_STREAM, "[", models, ".", output_event, ", ", *output, "]")
+        returns = "An `AsyncOutputEventStream` that receives events."
     plugins: tuple[str | TypeReference, ...] = (
         "plugins: list[",
         plugin,
@@ -773,7 +788,7 @@ def _write_operation(
                         "Callables that change the configuration for this call only.",
                     ),
                 ),
-                returns=f"An instance of `{operation.output_name}`.",
+                returns=returns,
             ),
         )
     writer.line()
@@ -782,7 +797,10 @@ def _write_operation(
         writer.line("self, /, *args: object, ", *plugins, ", **kwargs: object")
     writer.line(") -> ", *output, ":")
     with writer.indent():
-        writer.line("return ", "await " if mode.is_async else "", "self._invoke(")
+        if streams == (None, None):
+            writer.line("return ", "await " if mode.is_async else "", "self._invoke(")
+        else:
+            writer.line("pipeline, call = await self._prepare_call(")
         with writer.indent():
             writer.line(
                 "self._select_input(", models, ".", constant, ", args, kwargs),"
@@ -791,6 +809,57 @@ def _write_operation(
             writer.line("[],")
             writer.line("plugins,")
         writer.line(")")
+        if streams == (None, None):
+            return
+
+        def deserializer(event: str) -> tuple[str | TypeReference, ...]:
+            return (models, "._", event, "Deserializer().deserialize")
+
+        if input_event is not None and output_event is not None:
+            writer.line("return await pipeline.duplex_stream(")
+            with writer.indent():
+                writer.line("call,")
+                writer.line(models, ".", input_event, ",")
+                writer.line(models, ".", output_event, ",")
+                writer.line(
+                    *deserializer(output_event),
+                    ",  # pyright: ignore[reportPrivateUsage]",
+                )
+            writer.line(")")
+        elif input_event is not None:
+            writer.line(
+                "return await pipeline.input_stream(call, ",
+                models,
+                ".",
+                input_event,
+                ")",
+            )
+        else:
+            assert output_event is not None  # noqa: S101 - one side streams
+            writer.line("return await pipeline.output_stream(")
+            with writer.indent():
+                writer.line("call,")
+                writer.line(models, ".", output_event, ",")
+                writer.line(
+                    *deserializer(output_event),
+                    ",  # pyright: ignore[reportPrivateUsage]",
+                )
+            writer.line(")")
+
+
+def _event_streams(
+    plan: ClientPlan, operation: OperationPlan
+) -> tuple[str | None, str | None]:
+    """The declaration names of an operation's input and output event streams."""
+    names: list[str | None] = []
+    for io in (operation.operation.input, operation.operation.output):
+        name = None
+        for member in plan.model.get_shape(io).members.values():
+            target = plan.model.get_target(member)
+            if target.type is _model.ShapeType.UNION and target.has_trait("streaming"):
+                name = plan.symbols.declaration_name(target.id)
+        names.append(name)
+    return names[0], names[1]
 
 
 def _write_paginator(
