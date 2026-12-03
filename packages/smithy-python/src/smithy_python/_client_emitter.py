@@ -195,7 +195,7 @@ def write_client(
         context,
         title=f"{context.settings.package} Client Package",
         description=context.settings.package_description
-        or f"Python client for {_service_title(service)}",
+        or f"Python client for {service.title}",
     )
     _write_exports(
         init,
@@ -206,12 +206,6 @@ def write_client(
             aio.config: ".aio.config",
         },
     )
-
-
-def _service_title(service: _model.ServiceShape) -> str:
-    # As in the Java generator: the service's title, or else its shape name.
-    title = service.get_trait(_TITLE)
-    return title if isinstance(title, str) and title.strip() else service.id.name
 
 
 def _core(name: str, module: str) -> TypeReference:
@@ -333,7 +327,6 @@ def _modes(
 _NO_AUTH: Final = _model.ShapeId("smithy.api", "noAuth")
 _XML_NAMESPACE: Final = _model.ShapeId("smithy.api", "xmlNamespace")
 _ENDPOINT: Final = _model.ShapeId("smithy.api", "endpoint")
-_TITLE: Final = _model.ShapeId("smithy.api", "title")
 HOST_PREFIX_FIELD: Final = (
     "disable_host_prefix_injection",
     "Whether to skip prepending operations' modeled host prefixes to the "

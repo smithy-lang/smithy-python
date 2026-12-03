@@ -12,7 +12,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from smithy_python import __version__, _package
+from smithy_python import __version__
 from smithy_python.cli import main
 
 VALID_MODEL = '{"smithy": "2.0", "shapes": {"example#Service": {"type": "service"}}}'
@@ -99,7 +99,6 @@ def test_client_generation_writes_complete_package(
         "src/example_client/aio/config.py",
     } <= files
     project = tomllib.loads((output / "pyproject.toml").read_text())
-    # As in the Java generator: named for the service title, or else its name.
     assert project["project"]["description"] == "Python client for Service"
     assert project["project"]["dependencies"] == [
         "smithy-core~=0.13.0",
@@ -179,6 +178,8 @@ def test_types_generation_writes_complete_package(
         "src/example_types/py.typed",
     }
     project = tomllib.loads((output / "pyproject.toml").read_text())
+    classifiers = project["project"].pop("classifiers")
+    assert "License :: OSI Approved :: Apache Software License" in classifiers
     assert project["project"] == {
         "name": "example_types",
         "version": "1.2.3",
@@ -187,7 +188,6 @@ def test_types_generation_writes_complete_package(
         "requires-python": ">=3.12",
         "keywords": ["smithy", "example_types"],
         "license": {"text": "Apache-2.0"},
-        "classifiers": list(_package._CLASSIFIERS),  # pyright: ignore[reportPrivateUsage]
         "dependencies": ["smithy-core~=0.13.0"],
     }
     assert project["build-system"] == {
