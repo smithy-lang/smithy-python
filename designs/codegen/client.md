@@ -522,10 +522,17 @@ forms: `<Input>Dict` takes a stream a sync client can send, and
 `Async<Input>Dict`, which the async client takes, may also take an async stream.
 As in the Java generator, the runtime resolves the `Async` name.
 
-The generator supports operations without event streams, in every protocol
-above, that are unsigned or use API key auth, bearer token auth, or SigV4, and whose
+Operations with an event stream are generated only on async clients, as in the
+Java generator. The method returns `AsyncInputEventStream`,
+`AsyncOutputEventStream`, or `AsyncDuplexEventStream`, by which sides stream,
+and calls the matching method of the request pipeline. A receiving stream reads
+events with the event union's `_<Union>Deserializer`, which the runtime
+registry builds. A partitioned stub's facade names its dictionary forms and
+union deserializers in `__all__`, so it re-exports them.
+
+The generator supports operations in every protocol above that are unsigned or use API key auth, bearer token auth, or SigV4, and whose
 endpoint rules use the standard library. Models that require other auth
-schemes or event streams fail generation with a diagnostic naming the
+schemes fail generation with a diagnostic naming the
 operation and feature.
 
 Authentication and endpoint extension points are provider-neutral. AWS config

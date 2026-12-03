@@ -7,6 +7,11 @@ from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
+from smithy_core.aio.eventstream import (
+    AsyncDuplexEventStream,
+    AsyncInputEventStream,
+    AsyncOutputEventStream,
+)
 from smithy_http.aio.interfaces import AsyncHTTPClient
 
 from restjson_client import __version__, models
@@ -329,6 +334,163 @@ class AsyncRestJsonProtocolClient(AsyncAwsClient[AsyncRestJsonProtocolConfig]):
             models.DOCUMENT_TYPE_AS_PAYLOAD,
             [],
             plugins,
+        )
+
+    @overload
+    async def duplex_stream(
+        self,
+        request: models.DuplexStreamInput | models.DuplexStreamInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> AsyncDuplexEventStream[
+        models.EventStream, models.EventStream, models.DuplexStreamOutput
+    ]: ...
+
+    @overload
+    async def duplex_stream(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: Unpack[models.DuplexStreamInputDict],
+    ) -> AsyncDuplexEventStream[
+        models.EventStream, models.EventStream, models.DuplexStreamOutput
+    ]:
+        """
+        Invokes the DuplexStream operation.
+
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An `AsyncDuplexEventStream` that sends and receives events.
+        """
+
+    async def duplex_stream(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> AsyncDuplexEventStream[
+        models.EventStream, models.EventStream, models.DuplexStreamOutput
+    ]:
+        pipeline, call = await self._prepare_call(
+            self._select_input(models.DUPLEX_STREAM, args, kwargs),
+            models.DUPLEX_STREAM,
+            [],
+            plugins,
+        )
+        return await pipeline.duplex_stream(
+            call,
+            models.EventStream,
+            models.EventStream,
+            models._EventStreamDeserializer().deserialize,  # pyright: ignore[reportPrivateUsage]
+        )
+
+    @overload
+    async def duplex_stream_with_distinct_streams(
+        self,
+        request: models.DuplexStreamWithDistinctStreamsInput
+        | models.DuplexStreamWithDistinctStreamsInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> AsyncInputEventStream[
+        models.EventStream, models.DuplexStreamWithDistinctStreamsOutput
+    ]: ...
+
+    @overload
+    async def duplex_stream_with_distinct_streams(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: Unpack[models.DuplexStreamWithDistinctStreamsInputDict],
+    ) -> AsyncInputEventStream[
+        models.EventStream, models.DuplexStreamWithDistinctStreamsOutput
+    ]:
+        """
+        Invokes the DuplexStreamWithDistinctStreams operation.
+
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An `AsyncInputEventStream` that sends events.
+        """
+
+    async def duplex_stream_with_distinct_streams(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> AsyncInputEventStream[
+        models.EventStream, models.DuplexStreamWithDistinctStreamsOutput
+    ]:
+        pipeline, call = await self._prepare_call(
+            self._select_input(
+                models.DUPLEX_STREAM_WITH_DISTINCT_STREAMS, args, kwargs
+            ),
+            models.DUPLEX_STREAM_WITH_DISTINCT_STREAMS,
+            [],
+            plugins,
+        )
+        return await pipeline.input_stream(call, models.EventStream)
+
+    @overload
+    async def duplex_stream_with_initial_messages(
+        self,
+        request: models.DuplexStreamWithInitialMessagesInput
+        | models.DuplexStreamWithInitialMessagesInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> AsyncDuplexEventStream[
+        models.EventStream,
+        models.EventStream,
+        models.DuplexStreamWithInitialMessagesOutput,
+    ]: ...
+
+    @overload
+    async def duplex_stream_with_initial_messages(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: Unpack[models.DuplexStreamWithInitialMessagesInputDict],
+    ) -> AsyncDuplexEventStream[
+        models.EventStream,
+        models.EventStream,
+        models.DuplexStreamWithInitialMessagesOutput,
+    ]:
+        """
+        Invokes the DuplexStreamWithInitialMessages operation.
+
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An `AsyncDuplexEventStream` that sends and receives events.
+        """
+
+    async def duplex_stream_with_initial_messages(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> AsyncDuplexEventStream[
+        models.EventStream,
+        models.EventStream,
+        models.DuplexStreamWithInitialMessagesOutput,
+    ]:
+        pipeline, call = await self._prepare_call(
+            self._select_input(
+                models.DUPLEX_STREAM_WITH_INITIAL_MESSAGES, args, kwargs
+            ),
+            models.DUPLEX_STREAM_WITH_INITIAL_MESSAGES,
+            [],
+            plugins,
+        )
+        return await pipeline.duplex_stream(
+            call,
+            models.EventStream,
+            models.EventStream,
+            models._EventStreamDeserializer().deserialize,  # pyright: ignore[reportPrivateUsage]
         )
 
     @overload
@@ -1330,6 +1492,91 @@ class AsyncRestJsonProtocolClient(AsyncAwsClient[AsyncRestJsonProtocolConfig]):
             [],
             plugins,
         )
+
+    @overload
+    async def input_stream(
+        self,
+        request: models.InputStreamInput | models.InputStreamInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> AsyncInputEventStream[models.EventStream, models.InputStreamOutput]: ...
+
+    @overload
+    async def input_stream(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: Unpack[models.InputStreamInputDict],
+    ) -> AsyncInputEventStream[models.EventStream, models.InputStreamOutput]:
+        """
+        Invokes the InputStream operation.
+
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An `AsyncInputEventStream` that sends events.
+        """
+
+    async def input_stream(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> AsyncInputEventStream[models.EventStream, models.InputStreamOutput]:
+        pipeline, call = await self._prepare_call(
+            self._select_input(models.INPUT_STREAM, args, kwargs),
+            models.INPUT_STREAM,
+            [],
+            plugins,
+        )
+        return await pipeline.input_stream(call, models.EventStream)
+
+    @overload
+    async def input_stream_with_initial_request(
+        self,
+        request: models.InputStreamWithInitialRequestInput
+        | models.InputStreamWithInitialRequestInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> AsyncInputEventStream[
+        models.EventStream, models.InputStreamWithInitialRequestOutput
+    ]: ...
+
+    @overload
+    async def input_stream_with_initial_request(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: Unpack[models.InputStreamWithInitialRequestInputDict],
+    ) -> AsyncInputEventStream[
+        models.EventStream, models.InputStreamWithInitialRequestOutput
+    ]:
+        """
+        Invokes the InputStreamWithInitialRequest operation.
+
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An `AsyncInputEventStream` that sends events.
+        """
+
+    async def input_stream_with_initial_request(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> AsyncInputEventStream[
+        models.EventStream, models.InputStreamWithInitialRequestOutput
+    ]:
+        pipeline, call = await self._prepare_call(
+            self._select_input(models.INPUT_STREAM_WITH_INITIAL_REQUEST, args, kwargs),
+            models.INPUT_STREAM_WITH_INITIAL_REQUEST,
+            [],
+            plugins,
+        )
+        return await pipeline.input_stream(call, models.EventStream)
 
     @overload
     async def json_blobs(
@@ -3254,6 +3501,101 @@ class AsyncRestJsonProtocolClient(AsyncAwsClient[AsyncRestJsonProtocolConfig]):
             models.OPERATION_WITH_NESTED_STRUCTURE,
             [],
             plugins,
+        )
+
+    @overload
+    async def output_stream(
+        self,
+        request: models.OutputStreamInput | models.OutputStreamInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> AsyncOutputEventStream[models.EventStream, models.OutputStreamOutput]: ...
+
+    @overload
+    async def output_stream(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: Unpack[models.OutputStreamInputDict],
+    ) -> AsyncOutputEventStream[models.EventStream, models.OutputStreamOutput]:
+        """
+        Invokes the OutputStream operation.
+
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An `AsyncOutputEventStream` that receives events.
+        """
+
+    async def output_stream(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> AsyncOutputEventStream[models.EventStream, models.OutputStreamOutput]:
+        pipeline, call = await self._prepare_call(
+            self._select_input(models.OUTPUT_STREAM, args, kwargs),
+            models.OUTPUT_STREAM,
+            [],
+            plugins,
+        )
+        return await pipeline.output_stream(
+            call,
+            models.EventStream,
+            models._EventStreamDeserializer().deserialize,  # pyright: ignore[reportPrivateUsage]
+        )
+
+    @overload
+    async def output_stream_with_initial_response(
+        self,
+        request: models.OutputStreamWithInitialResponseInput
+        | models.OutputStreamWithInitialResponseInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> AsyncOutputEventStream[
+        models.EventStream, models.OutputStreamWithInitialResponseOutput
+    ]: ...
+
+    @overload
+    async def output_stream_with_initial_response(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: Unpack[models.OutputStreamWithInitialResponseInputDict],
+    ) -> AsyncOutputEventStream[
+        models.EventStream, models.OutputStreamWithInitialResponseOutput
+    ]:
+        """
+        Invokes the OutputStreamWithInitialResponse operation.
+
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An `AsyncOutputEventStream` that receives events.
+        """
+
+    async def output_stream_with_initial_response(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> AsyncOutputEventStream[
+        models.EventStream, models.OutputStreamWithInitialResponseOutput
+    ]:
+        pipeline, call = await self._prepare_call(
+            self._select_input(
+                models.OUTPUT_STREAM_WITH_INITIAL_RESPONSE, args, kwargs
+            ),
+            models.OUTPUT_STREAM_WITH_INITIAL_RESPONSE,
+            [],
+            plugins,
+        )
+        return await pipeline.output_stream(
+            call,
+            models.EventStream,
+            models._EventStreamDeserializer().deserialize,  # pyright: ignore[reportPrivateUsage]
         )
 
     @overload
