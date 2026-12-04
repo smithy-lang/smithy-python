@@ -1,14 +1,37 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
+from copy import copy
+from dataclasses import dataclass
 from typing import Any
 from unittest.mock import Mock
 
 import pytest
+from aws_sdk_signers import AWSCredentialIdentity as SignersCredentialIdentity
+from smithy_aws_core.business_metrics import (
+    FEATURE_IDS,
+    AwsFeatureId,
+    register_feature_id,
+)
+from smithy_aws_core.identity import AWSCredentialsIdentity
 from smithy_aws_core.interceptors.aws_request import AwsRequestInterceptor
 from smithy_core import URI
-from smithy_core.interceptors import RequestContext
+from smithy_core.auth import RESOLVED_IDENTITY
+from smithy_core.endpoints import STATIC_ENDPOINT_CONFIG
+from smithy_core.interceptors import InputContext, RequestContext
+from smithy_core.retries import (
+    RETRY_STRATEGY,
+    AdaptiveRetryStrategy,
+    SimpleRetryStrategy,
+    StandardRetryStrategy,
+)
+from smithy_core.types import TypedProperties
 from smithy_http import Field, Fields, HTTPRequest
+from smithy_http.interceptors.user_agent import USER_AGENT
+from smithy_http.interceptors.user_agent import (
+    UserAgentInterceptor as GenericUserAgentInterceptor,
+)
 from smithy_http.interfaces import HTTPRequest as HTTPRequestInterface
+from smithy_http.user_agent import UserAgent, UserAgentComponent
 
 _TRACE_ID_HEADER = "X-Amzn-Trace-Id"
 _TRACE_ID = (
@@ -64,28 +87,24 @@ def _set_env(
             monkeypatch.setenv(name, value)
 
 
-# SEP test case 1.
 def test_omits_header_outside_lambda(monkeypatch: pytest.MonkeyPatch) -> None:
     _set_env(monkeypatch)
 
     assert _trace_header(_sign(_request())) is None
 
 
-# SEP test case 2.
 def test_adds_header_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     _set_env(monkeypatch, function_name="some-function", trace_id=_TRACE_ID)
 
     assert _trace_header(_sign(_request())) == [_TRACE_ID]
 
 
-# SEP test case 3.
 def test_omits_header_without_function_name(monkeypatch: pytest.MonkeyPatch) -> None:
     _set_env(monkeypatch, trace_id=_TRACE_ID)
 
     assert _trace_header(_sign(_request())) is None
 
 
-# SEP test case 4.
 def test_keeps_existing_header(monkeypatch: pytest.MonkeyPatch) -> None:
     _set_env(monkeypatch, function_name="some-function", trace_id="EnvValue")
     fields = Fields([Field(name=_TRACE_ID_HEADER, values=["OriginalValue"])])
@@ -93,7 +112,6 @@ def test_keeps_existing_header(monkeypatch: pytest.MonkeyPatch) -> None:
     assert _trace_header(_sign(_request(fields))) == ["OriginalValue"]
 
 
-# SEP test case 5: control characters are percent encoded.
 def test_percent_encodes_control_characters(monkeypatch: pytest.MonkeyPatch) -> None:
     _set_env(monkeypatch, function_name="some-function", trace_id="first\nsecond")
 
@@ -114,7 +132,6 @@ def test_percent_encodes_every_control_character(
     assert header[0] == f"a%{ord(character):02X}b"
 
 
-# SEP test case 6: characters the SEP requires to be sent as is.
 def test_does_not_encode_trace_id_characters(monkeypatch: pytest.MonkeyPatch) -> None:
     trace_id = "test123-=;:+&[]{}\"'"
     _set_env(monkeypatch, function_name="some-function", trace_id=trace_id)
@@ -129,8 +146,6 @@ def test_does_not_encode_comma(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_reads_environment_on_every_request(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Lambda rewrites the trace ID for each invocation, and a client may be
-    # reused across them, so the interceptor must not cache the value.
     interceptor = _interceptor()
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "some-function")
     headers: list[list[str] | None] = []
@@ -175,3 +190,210 @@ def test_leaves_other_fields_alone(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert result.fields["User-Agent"].values == ["aws-sdk-python/1.0.0"]
     assert len(list(result.fields)) == 2
+
+
+def _user_agent_string() -> str:
+    properties = TypedProperties()
+    properties[USER_AGENT] = UserAgent(
+        language_metadata=[UserAgentComponent("lang", "python", "3.12")]
+    )
+    context = RequestContext[Any, Any](
+        request=Mock(), transport_request=Mock(), properties=properties
+    )
+    _interceptor().read_after_serialization(context)
+    return str(properties[USER_AGENT])
+
+
+def test_adds_execution_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AWS_EXECUTION_ENV", "AWS_Lambda_python3.12")
+    assert "lang/python#3.12 exec-env/AWS_Lambda_python3.12" in _user_agent_string()
+
+
+def test_omits_execution_env_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AWS_EXECUTION_ENV", raising=False)
+    assert "exec-env/" not in _user_agent_string()
+
+
+_BASE_USER_AGENT = "aws-sdk-python/1.0.0 ua/2.1 lang/python#3.12"
+
+
+def _user_agent_request(user_agent: str = _BASE_USER_AGENT) -> HTTPRequest:
+    # The generic user agent interceptor writes the header before signing.
+    return HTTPRequest(
+        method="POST",
+        destination=URI(host="example.com"),
+        fields=Fields([Field(name="User-Agent", values=[user_agent])]),
+        body=b"",
+    )
+
+
+def _transmit(
+    interceptor: AwsRequestInterceptor,
+    properties: TypedProperties,
+    request: HTTPRequest | None = None,
+) -> str:
+    context = RequestContext[Any, HTTPRequest](
+        request=Mock(),
+        transport_request=request if request is not None else _user_agent_request(),
+        properties=properties,
+    )
+    return interceptor.modify_before_transmit(context).fields["User-Agent"].as_string()
+
+
+def test_appends_business_metrics() -> None:
+    properties = TypedProperties()
+    register_feature_id(properties, AwsFeatureId.RETRY_MODE_STANDARD)
+    register_feature_id(properties, AwsFeatureId.ENDPOINT_OVERRIDE)
+    assert _transmit(_interceptor(), properties) == f"{_BASE_USER_AGENT} m/E,N"
+
+
+def test_skips_business_metrics_without_user_agent_header() -> None:
+    properties = TypedProperties()
+    register_feature_id(properties, AwsFeatureId.ENDPOINT_OVERRIDE)
+    request = HTTPRequest(
+        method="POST", destination=URI(host="example.com"), fields=Fields(), body=b""
+    )
+    context = RequestContext[Any, HTTPRequest](
+        request=Mock(), transport_request=request, properties=properties
+    )
+
+    result = _interceptor().modify_before_transmit(context)
+
+    assert "User-Agent" not in result.fields
+
+
+def test_leaves_header_unchanged_without_features() -> None:
+    assert _transmit(_interceptor(), TypedProperties()) == _BASE_USER_AGENT
+
+
+def test_keeps_m_prefixed_text_from_the_user() -> None:
+    properties = TypedProperties()
+    register_feature_id(properties, AwsFeatureId.ENDPOINT_OVERRIDE)
+    request = _user_agent_request(f"{_BASE_USER_AGENT} myframework m/legacy-tag")
+
+    user_agent = _transmit(_interceptor(), properties, request)
+
+    assert user_agent == f"{_BASE_USER_AGENT} myframework m/legacy-tag m/N"
+
+
+def test_retry_with_generic_interceptor_sends_business_metrics_once() -> None:
+    # Mirrors a generated client, which runs both interceptors on every attempt.
+    # A retried call must send the same User-Agent each time, with m/ only once,
+    # and without removing anything the user added, such as the m/legacy-tag in
+    # this test's suffix.
+    generic = GenericUserAgentInterceptor()
+    interceptor = AwsRequestInterceptor(
+        ua_suffix="myframework m/legacy-tag",
+        ua_app_id=None,
+        sdk_version="1.0.0",
+        service_id="svc",
+    )
+    properties = TypedProperties()
+    generic.read_before_execution(InputContext(request=Mock(), properties=properties))
+    request: Any = _user_agent_request()
+    interceptor.read_after_serialization(
+        RequestContext[Any, Any](
+            request=Mock(), transport_request=request, properties=properties
+        )
+    )
+    register_feature_id(properties, AwsFeatureId.ENDPOINT_OVERRIDE)
+
+    user_agents: list[str] = []
+    for _ in range(2):
+        # Each attempt starts from a shallow copy, as retries do.
+        context = RequestContext[Any, Any](
+            request=Mock(), transport_request=copy(request), properties=properties
+        )
+        generic.modify_before_signing(context)
+        request = interceptor.modify_before_transmit(context)
+        user_agents.append(request.fields["User-Agent"].as_string())
+
+    assert user_agents[0] == user_agents[1]
+    assert user_agents[0].endswith(" myframework m/legacy-tag m/N")
+    assert user_agents[0].count(" m/N") == 1
+
+
+@pytest.mark.parametrize(
+    ("retry_strategy", "expected"),
+    [
+        (StandardRetryStrategy(), [AwsFeatureId.RETRY_MODE_STANDARD]),
+        (AdaptiveRetryStrategy(), [AwsFeatureId.RETRY_MODE_ADAPTIVE]),
+        (SimpleRetryStrategy(), []),
+        (None, []),
+    ],
+)
+def test_registers_retry_mode(
+    retry_strategy: Any, expected: list[AwsFeatureId]
+) -> None:
+    properties = TypedProperties()
+    properties[USER_AGENT] = UserAgent()
+    if retry_strategy is not None:
+        properties[RETRY_STRATEGY] = retry_strategy
+    context = RequestContext[Any, Any](
+        request=Mock(), transport_request=Mock(), properties=properties
+    )
+    _interceptor().read_after_serialization(context)
+    assert list(properties.get(FEATURE_IDS, {})) == expected
+
+
+def test_registers_retry_mode_without_user_agent() -> None:
+    properties = TypedProperties()
+    properties[RETRY_STRATEGY] = StandardRetryStrategy()
+    context = RequestContext[Any, Any](
+        request=Mock(), transport_request=Mock(), properties=properties
+    )
+    _interceptor().read_after_serialization(context)
+    assert list(properties[FEATURE_IDS]) == [AwsFeatureId.RETRY_MODE_STANDARD]
+
+
+@dataclass
+class _EndpointConfig:
+    endpoint_uri: str | URI | None
+
+
+@pytest.mark.parametrize(
+    ("endpoint_uri", "expected"),
+    [
+        ("https://example.com", [AwsFeatureId.ENDPOINT_OVERRIDE]),
+        (URI(host="example.com"), [AwsFeatureId.ENDPOINT_OVERRIDE]),
+        (None, []),
+    ],
+)
+def test_registers_endpoint_override(
+    endpoint_uri: str | URI | None, expected: list[AwsFeatureId]
+) -> None:
+    properties = TypedProperties()
+    properties[STATIC_ENDPOINT_CONFIG] = _EndpointConfig(endpoint_uri)
+    context = RequestContext[Any, Any](
+        request=Mock(), transport_request=Mock(), properties=properties
+    )
+    _interceptor().read_after_serialization(context)
+    assert list(properties.get(FEATURE_IDS, {})) == expected
+
+
+@pytest.mark.parametrize(
+    "identity,expected",
+    [
+        (
+            AWSCredentialsIdentity(
+                access_key_id="akid", secret_access_key="s", account_id="123456789012"
+            ),
+            f"{_BASE_USER_AGENT} m/T",
+        ),
+        (
+            AWSCredentialsIdentity(access_key_id="akid", secret_access_key="s"),
+            _BASE_USER_AGENT,
+        ),
+        # Has no account_id field at all.
+        (
+            SignersCredentialIdentity(access_key_id="akid", secret_access_key="s"),
+            _BASE_USER_AGENT,
+        ),
+        (None, _BASE_USER_AGENT),
+    ],
+)
+def test_registers_resolved_account_id(identity: Any, expected: str) -> None:
+    properties = TypedProperties()
+    if identity is not None:
+        properties[RESOLVED_IDENTITY] = identity
+    assert _transmit(_interceptor(), properties) == expected

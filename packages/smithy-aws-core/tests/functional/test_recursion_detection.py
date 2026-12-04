@@ -138,7 +138,6 @@ async def test_omits_trace_id_outside_lambda(sync: bool, tmp_path: Path) -> None
 async def test_sends_current_trace_id_from_one_client(
     sync: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A client outlives one invocation, so each call must carry its own trace ID.
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "some-function")
     monkeypatch.setenv("_X_AMZN_TRACE_ID", "Root=1-first")
     transport = _transport(sync)

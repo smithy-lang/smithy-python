@@ -483,14 +483,27 @@
   },
   "smithy_aws_core.interceptors": {
     "aws_request": "rex-module",
-    "checksums": "rex-module",
-    "user_agent": "rex-module"
+    "checksums": "rex-module"
   },
   "smithy_aws_core.interceptors.aws_request": {
+    "AdaptiveRetryStrategy": "rex-class",
+    "AwsFeatureId": "rex-class",
+    "FEATURE_IDS": "rex-PropertyKey",
     "Field": "rex-class",
     "HTTPRequest": "rex-protocol",
+    "Interceptor": "rex-class",
+    "RESOLVED_IDENTITY": "rex-PropertyKey",
+    "RETRY_STRATEGY": "rex-PropertyKey",
+    "RawStringUserAgentComponent": "rex-class",
     "RequestContext": "rex-class",
-    "UserAgentInterceptor": "rex-class"
+    "STATIC_ENDPOINT_CONFIG": "rex-PropertyKey",
+    "StandardRetryStrategy": "rex-class",
+    "TypedProperties": "rex-protocol",
+    "USER_AGENT": "rex-PropertyKey",
+    "UserAgentComponent": "rex-class",
+    "encode_feature_ids": "rex-function",
+    "register_feature_id": "rex-function",
+    "smithy_core": "rex-module"
   },
   "smithy_aws_core.interceptors.checksums": {
     "APIOperation": "rex-class",
@@ -530,26 +543,6 @@
     "member_field_name": "rex-function",
     "register_feature_id": "rex-function",
     "response_validation_order": "rex-function"
-  },
-  "smithy_aws_core.interceptors.user_agent": {
-    "AdaptiveRetryStrategy": "rex-class",
-    "AwsFeatureId": "rex-class",
-    "FEATURE_IDS": "rex-PropertyKey",
-    "Field": "rex-class",
-    "HTTPRequest": "rex-protocol",
-    "Interceptor": "rex-class",
-    "RESOLVED_IDENTITY": "rex-PropertyKey",
-    "RETRY_STRATEGY": "rex-PropertyKey",
-    "RawStringUserAgentComponent": "rex-class",
-    "RequestContext": "rex-class",
-    "STATIC_ENDPOINT_CONFIG": "rex-PropertyKey",
-    "StandardRetryStrategy": "rex-class",
-    "TypedProperties": "rex-protocol",
-    "USER_AGENT": "rex-PropertyKey",
-    "UserAgentComponent": "rex-class",
-    "encode_feature_ids": "rex-function",
-    "register_feature_id": "rex-function",
-    "smithy_core": "rex-module"
   },
   "smithy_aws_core.protocols": {
     "APIOperation": "rex-class",
