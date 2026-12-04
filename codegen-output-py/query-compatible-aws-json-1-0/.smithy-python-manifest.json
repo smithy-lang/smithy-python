@@ -1,7 +1,7 @@
 {
   "files": {
-    "README.md": "9d9dc0e09a156d9f7690a98266d5ec9c0644da310a4906a8bf9c01597e72c931",
-    "pyproject.toml": "1e2b86bff158358e9ee032707c643205859bbbacf0eed1142b17f4579bc5df7e",
+    "README.md": "4f0b25c3323fcee5188675725411a9c857e9d79c8d0fd1ea0862ae25bbce8b43",
+    "pyproject.toml": "13d4aab29ae641ae79a460550c09af8a4e2059e0ab48ddcf0706231c7a78dcfa",
     "src/querycompatibleawsjson10/__init__.py": "619a033058229139a02f912a44a6b8997fb35c5af6736d09edd49927876a49dd",
     "src/querycompatibleawsjson10/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/querycompatibleawsjson10/_private/schemas.py": "013720635254c69d541da362611210ddcd9508a2b67a7cfcfc452c1461b0bd8b",

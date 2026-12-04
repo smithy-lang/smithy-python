@@ -99,11 +99,19 @@ def test_client_generation_writes_complete_package(
         "src/example_client/aio/config.py",
     } <= files
     project = tomllib.loads((output / "pyproject.toml").read_text())
-    assert project["project"]["description"] == "example_client client package"
+    assert project["project"]["description"] == "Python client for Service"
     assert project["project"]["dependencies"] == [
         "smithy-core~=0.13.0",
         "smithy-http[aiohttp,cbor,urllib3]~=0.10.0",
     ]
+    assert project["project"]["optional-dependencies"] == {
+        "awscrt": ["smithy-http[awscrt]~=0.10.0"]
+    }
+    assert "Programming Language :: Python :: 3.12" in project["project"]["classifiers"]
+    assert project["tool"]["pytest"]["ini_options"] == {
+        "python_classes": ["!Test"],
+        "asyncio_mode": "auto",
+    }
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(output / "src")
     )
@@ -170,6 +178,8 @@ def test_types_generation_writes_complete_package(
         "src/example_types/py.typed",
     }
     project = tomllib.loads((output / "pyproject.toml").read_text())
+    classifiers = project["project"].pop("classifiers")
+    assert "License :: OSI Approved :: Apache Software License" in classifiers
     assert project["project"] == {
         "name": "example_types",
         "version": "1.2.3",

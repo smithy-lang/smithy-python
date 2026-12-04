@@ -1,7 +1,7 @@
 {
   "files": {
-    "README.md": "47dc0fb73aa8673141f1fcde44fa3ba3995be83953b41c4f26e3ceb5c5b3ffda",
-    "pyproject.toml": "7f629f025f463d2e7dc967cab569cc3c0e61c16738eeb1ac5ec0c97561487c10",
+    "README.md": "9b88bfc090a4f37629590cfff8bb3312ba695e8784c2c64e70d4201319e6cc96",
+    "pyproject.toml": "3a6ba701b6ae762eaec90f87be276832d771af20be58b252e3f6831a8741ec9f",
     "src/my_handwritten_model/__init__.py": "619a033058229139a02f912a44a6b8997fb35c5af6736d09edd49927876a49dd",
     "src/my_handwritten_model/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/my_handwritten_model/_private/schemas.py": "b4fd71429d235bd395494837d26c1ea7c2edcf94233f0cca97a3555ac129048c",

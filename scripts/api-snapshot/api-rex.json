@@ -1614,7 +1614,6 @@
     "BytesWriter": "rex-protocol",
     "Codec": "rex-protocol",
     "ShapeDeserializer": "rex-protocol",
-    "ShapeID": "rex-class",
     "ShapeSerializer": "rex-protocol",
     "TimestampFormat": "rex-class",
     "XMLSettings": "rex-class",

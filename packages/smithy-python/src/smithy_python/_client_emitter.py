@@ -195,7 +195,7 @@ def write_client(
         context,
         title=f"{context.settings.package} Client Package",
         description=context.settings.package_description
-        or f"{context.settings.package} client package",
+        or f"Python client for {service.title}",
     )
     _write_exports(
         init,
