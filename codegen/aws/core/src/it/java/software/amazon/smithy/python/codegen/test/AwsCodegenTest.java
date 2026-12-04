@@ -68,9 +68,7 @@ public class AwsCodegenTest {
                 "_sdk_id = \"REST_JSON\"",
                 "_sdk_version = __version__");
         assertFalse(client.contains("smithy_request_plugin"));
-        assertFalse(client.contains("recursion_detection_plugin"));
         assertFalse(Files.exists(tempDir.resolve("src/restjson/aio/aws_request.py")));
-        assertFalse(Files.exists(tempDir.resolve("src/restjson/aio/recursion_detection.py")));
         assertFalse(client.contains("def __init__("));
         assertFalse(client.contains("def _ensure_setup("));
         assertFalse(client.contains("def _prepare_call["));

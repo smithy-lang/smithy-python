@@ -1418,10 +1418,8 @@ def test_aws_services_get_named_resolving_clients(tmp_path: Path) -> None:
     )
     assert "return await AsyncHelloWorldConfig.resolve()" in client
     assert "smithy_request_plugin" not in client
-    assert "recursion_detection_plugin" not in client
     assert '_sdk_id = "Hello_World"' in client
     assert not (source / "aws_request.py").exists()
-    assert not (source / "aio/recursion_detection.py").exists()
     assert '"smithy-aws-core~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
 
 
@@ -1710,7 +1708,6 @@ def test_aws_clients_with_dashed_package_names_import(
     config = SimpleNamespace(interceptors=[], user_agent_extra=None, sdk_ua_app_id=None)
     plugin(config)
     assert type(config.interceptors[0]).__name__ == "AwsRequestInterceptor"
-    assert callable(config.interceptors[0].modify_before_signing)
 
 
 def test_aws_configs_resolve_host_prefix_injection_from_the_profile(

@@ -6,6 +6,7 @@ Drives the generated awsJson1.0 client (``codegen-output/aws-json-1-0``) and che
 the ``X-Amzn-Trace-Id`` header the SDK puts on the wire.
 """
 
+import inspect
 import os
 from pathlib import Path
 from typing import Any
@@ -88,34 +89,25 @@ def _clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
             monkeypatch.delenv(name)
 
 
-async def _call(
-    sync: bool,
-    tmp_path: Path,
-    transport: _RecordingTransport,
-    calls: int = 1,
-    **config: Any,
-) -> list[list[str] | None]:
+async def _client(sync: bool, tmp_path: Path, transport: _RecordingTransport) -> Any:
     missing = str(tmp_path / "missing")
-    config = {
+    config: dict[str, Any] = {
         "config_file_path": missing,
         "credentials_file_path": missing,
         "region": "us-west-2",
         "aws_access_key_id": "AKID",
         "aws_secret_access_key": "secret",
         "transport": transport,
-        **config,
     }
     if sync:
-        client = JSONRPC10Client(config=JSONRPC10Config.resolve(**config))
-        for _ in range(calls):
-            client.empty_input_and_empty_output()
-    else:
-        async_client = AsyncJSONRPC10Client(
-            config=await AsyncJSONRPC10Config.resolve(**config)
-        )
-        for _ in range(calls):
-            await async_client.empty_input_and_empty_output()
-    return transport.trace_ids
+        return JSONRPC10Client(config=JSONRPC10Config.resolve(**config))
+    return AsyncJSONRPC10Client(config=await AsyncJSONRPC10Config.resolve(**config))
+
+
+async def _call(client: Any, plugins: list[Any] | None = None) -> None:
+    result = client.empty_input_and_empty_output(plugins=plugins)
+    if inspect.isawaitable(result):
+        await result
 
 
 def _transport(sync: bool, **kwargs: Any) -> _RecordingTransport:
@@ -128,11 +120,19 @@ async def test_sends_trace_id_in_lambda(
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "some-function")
     monkeypatch.setenv("_X_AMZN_TRACE_ID", _TRACE_ID)
 
-    assert await _call(sync, tmp_path, _transport(sync)) == [[_TRACE_ID]]
+    transport = _transport(sync)
+
+    await _call(await _client(sync, tmp_path, transport))
+
+    assert transport.trace_ids == [[_TRACE_ID]]
 
 
 async def test_omits_trace_id_outside_lambda(sync: bool, tmp_path: Path) -> None:
-    assert await _call(sync, tmp_path, _transport(sync)) == [None]
+    transport = _transport(sync)
+
+    await _call(await _client(sync, tmp_path, transport))
+
+    assert transport.trace_ids == [None]
 
 
 async def test_sends_current_trace_id_from_one_client(
@@ -141,28 +141,11 @@ async def test_sends_current_trace_id_from_one_client(
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "some-function")
     monkeypatch.setenv("_X_AMZN_TRACE_ID", "Root=1-first")
     transport = _transport(sync)
-    missing = str(tmp_path / "missing")
-    shared: dict[str, Any] = {
-        "config_file_path": missing,
-        "credentials_file_path": missing,
-        "region": "us-west-2",
-        "aws_access_key_id": "AKID",
-        "aws_secret_access_key": "secret",
-        "transport": transport,
-    }
+    client = await _client(sync, tmp_path, transport)
 
-    if sync:
-        client = JSONRPC10Client(config=JSONRPC10Config.resolve(**shared))
-        client.empty_input_and_empty_output()
-        monkeypatch.setenv("_X_AMZN_TRACE_ID", "Root=1-second")
-        client.empty_input_and_empty_output()
-    else:
-        async_client = AsyncJSONRPC10Client(
-            config=await AsyncJSONRPC10Config.resolve(**shared)
-        )
-        await async_client.empty_input_and_empty_output()
-        monkeypatch.setenv("_X_AMZN_TRACE_ID", "Root=1-second")
-        await async_client.empty_input_and_empty_output()
+    await _call(client)
+    monkeypatch.setenv("_X_AMZN_TRACE_ID", "Root=1-second")
+    await _call(client)
 
     assert transport.trace_ids == [["Root=1-first"], ["Root=1-second"]]
 
@@ -173,9 +156,11 @@ async def test_sends_trace_id_on_every_retry(
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "some-function")
     monkeypatch.setenv("_X_AMZN_TRACE_ID", _TRACE_ID)
 
-    trace_ids = await _call(sync, tmp_path, _transport(sync, throttle_first=True))
+    transport = _transport(sync, throttle_first=True)
 
-    assert trace_ids == [[_TRACE_ID], [_TRACE_ID]]
+    await _call(await _client(sync, tmp_path, transport))
+
+    assert transport.trace_ids == [[_TRACE_ID], [_TRACE_ID]]
 
 
 async def test_caller_interceptor_wins(
@@ -186,26 +171,10 @@ async def test_caller_interceptor_wins(
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "some-function")
     monkeypatch.setenv("_X_AMZN_TRACE_ID", _TRACE_ID)
     transport = _transport(sync)
-    missing = str(tmp_path / "missing")
-    shared: dict[str, Any] = {
-        "config_file_path": missing,
-        "credentials_file_path": missing,
-        "region": "us-west-2",
-        "aws_access_key_id": "AKID",
-        "aws_secret_access_key": "secret",
-        "transport": transport,
-    }
 
     def plugin(config: Any) -> None:
         config.interceptors.append(_StaticTraceIdInterceptor())
 
-    if sync:
-        client = JSONRPC10Client(config=JSONRPC10Config.resolve(**shared))
-        client.empty_input_and_empty_output(plugins=[plugin])
-    else:
-        async_client = AsyncJSONRPC10Client(
-            config=await AsyncJSONRPC10Config.resolve(**shared)
-        )
-        await async_client.empty_input_and_empty_output(plugins=[plugin])
+    await _call(await _client(sync, tmp_path, transport), plugins=[plugin])
 
     assert transport.trace_ids == [["CallerValue"]]
