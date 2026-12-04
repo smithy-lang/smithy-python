@@ -24,11 +24,10 @@ work nobody asked for. The services can break these loops, but only when the SDK
 passes the lineage along; a request without the header starts a fresh chain, so the
 count never reaches the limit and the loop runs until someone notices.
 
-smithy-python does not send the header today. The only existing reference to it is in
-the SigV4 signer, which excludes it from signing
-(`packages/aws-sdk-signers/src/aws_sdk_signers/_sigv4.py`). Adding it also lets X-Ray
-traces continue from a Lambda into the AWS services it calls, which the SDK cannot do
-at present.
+The SigV4 signer excludes the header from signing
+(`packages/aws-sdk-signers/src/aws_sdk_signers/_sigv4.py`), so adding it does not
+change the signature. Sending it also lets X-Ray traces continue from a Lambda into
+the AWS services it calls.
 
 ## Goals
 
@@ -43,7 +42,7 @@ at present.
 - Reading, parsing, or modifying the lineage value.
 - A client setting that turns the feature off. Customers already control termination
   on the function itself through `RecursiveLoop`.
-- Runtimes other than Lambda. No other runtime publishes a trace ID today.
+- Runtimes other than Lambda. No other runtime publishes a trace ID.
 
 ## Background
 
@@ -129,8 +128,8 @@ and keeps the safe set to exactly what services expect to receive unencoded.
 | MUST then look for `AWS_LAMBDA_FUNCTION_NAME` and `_X_AMZN_TRACE_ID` | Checks 1 and 2, read per attempt |
 | MUST add the header with the variable's value when both are set | The `set_field` call |
 | A modeled trace header the customer filled MUST take priority | Serialization precedes the hook, so check 3 sees it |
-| A custom header the customer set MUST take priority | Check 3 sees it; caller interceptors are covered in the FAQ |
-| A service customization adding the header MUST take priority | Check 3 sees it when the customization runs first; none exist today |
+| A custom header the customer set MUST take priority | Check 3 sees it; a caller's interceptor runs after this one and replaces the value |
+| A service customization adding the header MUST take priority | Check 3 sees it when the customization runs first |
 | MUST NOT insert the value without validating or percent-encoding | Always percent-encoded |
 | `0x00`-`0x1F` MUST be percent-encoded | `quote` encodes all of them |
 | Alphanumerics and `- = ; : + & [ ] { } " ' ,` MUST NOT be percent-encoded | Declared safe |
@@ -142,7 +141,7 @@ and keeps the safe set to exactly what services expect to receive unencoded.
 `packages/smithy-aws-core/src/smithy_aws_core/interceptors/aws_request.py`
 
 ```python
-class AwsRequestInterceptor(UserAgentInterceptor):
+class AwsRequestInterceptor(Interceptor[Any, Any, Any, Any]):
     def modify_before_signing(
         self, context: RequestContext[Any, HTTPRequest]
     ) -> HTTPRequest:
@@ -174,12 +173,12 @@ request is treated like any other.
 `AwsClient` and `AsyncAwsClient` install `AwsRequestPlugin` when a generated AWS
 client class is defined. That plugin adds one `AwsRequestInterceptor`, so recursion
 detection needs no feature-specific codegen integration or generated plugin module.
-Both the Java and Python-native generators select these bases for AWS HTTP clients.
+Both the Java and Python generators select these bases for AWS HTTP clients.
 
 ## Tradeoffs
 
 **The header goes to every AWS service, not only the ones that act on it.** Lambda
-currently detects loops involving Lambda functions, SQS, S3, SNS, and EventBridge
+detects loops involving Lambda functions, SQS, S3, SNS, and EventBridge
 custom event buses. The header could instead be modeled per operation and sent only
 where it is used. That was rejected: service teams would have to change their models
 for each new recursion-detection use case, and customers on older clients would never
@@ -195,98 +194,3 @@ correctness argument decides it.
 the requirement not to insert the value unchecked. Validating and raising would turn a
 malformed variable into a failed request, while encoding keeps the request working and
 matches what botocore does, so the two SDKs behave alike on the same input.
-
-## FAQ
-
-### What happens when a caller's own interceptor also sets the header?
-
-The caller wins, with no duplicate value. `_prepare` in
-`packages/smithy-core/src/smithy_core/_client.py` applies the client's own plugins
-before the caller's, so a caller's interceptor runs after this one and its `set_field`
-replaces the value. `test_caller_interceptor_wins` pins the behavior.
-
-### Every control character must be encoded. Why does no test cover `0x00`?
-
-It is not reachable. `quote` does encode it, but the operating system refuses a null
-byte inside an environment variable, so it can never arrive through
-`_X_AMZN_TRACE_ID`. The parametrized test covers `0x01`-`0x1F` and notes the omission.
-
-### Why not expose a setting to disable the header?
-
-Customers who intend to use recursive patterns already turn termination off on the
-function itself. A client setting would create a second, SDK-specific way to express
-the same intent, and the two could disagree.
-
-## Follow-Up Work
-
-- Update the Python row in the SEP implementation table once this ships.
-- Revisit if the SEP extends to runtimes beyond Lambda, which would add a source for
-  the trace ID rather than change how it is sent.
-
-## Appendix: Verification
-
-### Unit Tests
-
-`packages/smithy-aws-core/tests/unit/interceptors/test_aws_request.py`, using
-`monkeypatch` for the environment.
-
-| # | Case | Expected |
-|---|---|---|
-| 1 | Neither variable set | No header |
-| 2 | Both set | Header equals the trace ID |
-| 3 | Only `_X_AMZN_TRACE_ID` set | No header |
-| 4 | Both set, header already present | Original value kept |
-| 5 | Trace ID containing `\n` | `first%0Asecond` |
-| 6 | Trace ID of `-=;:+&[]{}"'` | Unchanged |
-| 7 | Environment changes between two calls | Each call sends its own trace ID |
-| 8 | Header present as `x-amzn-trace-id` | Original value kept |
-| 9 | Either variable empty | No header |
-
-Cases 1 through 6 are the SEP's own test cases. Cases 7 through 9 cover decisions this
-document makes.
-
-Functional tests drive a generated client with a recording transport, in both sync and
-async modes, and cover the header on a retried attempt, the caller-interceptor
-ordering above, and a changed environment across two calls on one client.
-
-Codegen is checked through the committed snapshots: generated AWS clients inherit
-`AwsClient` or `AsyncAwsClient` and contain no feature-specific recursion plugin.
-
-### End-to-End Runs
-
-The tests above set the environment themselves, so they cannot show that the Lambda
-runtime provides what this design assumes, nor that a service accepts the header the
-implementation produces. Both were confirmed by hand, once, against real resources in
-a sandbox account. Neither run is automated: they need credentials, they cost money,
-and the loop behavior they exercise belongs to Lambda rather than to the SDK.
-
-**Propagation.** A function packaged with a generated client called one operation per
-invocation and logged `_X_AMZN_TRACE_ID` beside the header the SDK sent. The two
-matched on every invocation, the operation itself succeeded, and `Root=` differed
-between invocations on a warm container. That last result is the one that matters:
-caching the variable in `__init__` would have passed every unit test and still sent
-one invocation's trace ID for the life of the client.
-
-**A real loop.** One SQS queue served as both trigger and target, and a single seeded
-message produced one chain of requests.
-
-| Signal | Result |
-|---|---|
-| Hops completed | 16 |
-| Total invocations | 16 |
-| `RecursiveInvocationsDropped` | Emitted |
-| Blocked message | Reached the source queue's dead-letter queue |
-
-The lineage count rose by one per hop while its chain identifier held constant, and
-the seventeenth invocation never ran. The chain stays intact only because the header
-propagates, so a gap at any hop would have reset the count and left the loop running.
-
-Guard rails, since a failure of this feature is what makes such a loop unbounded:
-reserved concurrency of one, a short function timeout, a batch size of one, a
-dead-letter queue on the source queue, an alarm on the invocation count, and a
-rehearsed stop by setting reserved concurrency to zero.
-
-**What the runtime actually sends.** The lineage field arrived spelled `Lineage` and
-carried a version prefix, as in `Lineage=1:0a1b2c3d:0`, matching the public X-Ray
-format. The values vary by request and remain service-owned metadata. This
-implementation never parses them, which keeps it compatible as the format evolves.
