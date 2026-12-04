@@ -11,8 +11,8 @@ from smithy_core.deserializers import ShapeDeserializer
 from smithy_core.documents import Document
 from smithy_core.interfaces import BytesReader
 from smithy_core.schemas import Schema
-from smithy_core.shapes import ShapeID, ShapeType
-from smithy_core.traits import JSONNameTrait, TimestampFormatTrait
+from smithy_core.shapes import ShapeType
+from smithy_core.traits import TimestampFormatTrait
 from smithy_core.types import TimestampFormat
 
 from ..settings import JSONSettings
@@ -22,6 +22,7 @@ from . import (
     parse_big_decimal_string,
     parse_big_integer_string,
 )
+from .schema_extensions import JSON_NAME_MEMBERS, MEMBER_NAME_MEMBERS
 
 
 class JSONShapeDeserializer(ShapeDeserializer):
@@ -42,7 +43,9 @@ class JSONShapeDeserializer(ShapeDeserializer):
             )
 
         self._settings = settings
-        self._json_names: dict[ShapeID, dict[str, Schema]] = {}
+        self._members = (
+            JSON_NAME_MEMBERS if settings.use_json_name else MEMBER_NAME_MEMBERS
+        )
 
     def is_null(self) -> bool:
         return self._value is None
@@ -62,18 +65,24 @@ class JSONShapeDeserializer(ShapeDeserializer):
         return b64decode(self._value)
 
     def read_integer(self, schema: Schema) -> int:
-        if not isinstance(self._value, int) or isinstance(self._value, bool):
-            raise JSONValueError("number", self._value)
-        return self._value
+        value = self._value
+        if type(value) is int:
+            return value
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise JSONValueError("number", value)
+        return value
 
     def read_float(self, schema: Schema) -> float:
-        match self._value:
+        value = self._value
+        if type(value) is Decimal:
+            return float(value)
+        match value:
             case Decimal() | "Infinity" | "-Infinity" | "NaN":
-                return float(self._value)
-            case int() if not isinstance(self._value, bool):
-                return self._value
+                return float(value)
+            case int() if not isinstance(value, bool):
+                return value
             case _:
-                raise JSONValueError("number", self._value)
+                raise JSONValueError("number", value)
 
     def read_big_integer(self, schema: Schema) -> int:
         if self._settings.arbitrary_precision_as_string:
@@ -94,9 +103,12 @@ class JSONShapeDeserializer(ShapeDeserializer):
                 raise JSONValueError("number", self._value)
 
     def read_string(self, schema: Schema) -> str:
-        if not isinstance(self._value, str):
-            raise JSONValueError("string", self._value)
-        return self._value
+        value = self._value
+        if type(value) is str:
+            return value
+        if not isinstance(value, str):
+            raise JSONValueError("string", value)
+        return value
 
     def read_document(self, schema: Schema) -> Document:
         return self._settings.document_class(
@@ -123,14 +135,14 @@ class JSONShapeDeserializer(ShapeDeserializer):
         consumer: Callable[[Schema, ShapeDeserializer], None],
     ) -> None:
         value = self._value
-        if not isinstance(value, Mapping):
+        # json.loads produces dicts; checking dict first skips the slower ABC check.
+        if not isinstance(value, (dict, Mapping)):
             raise JSONValueError("object", value)
 
-        struct_schema = schema.member_target or schema
-        members = self._members_by_wire_name(struct_schema)
+        members = schema.get_extension(self._members).get
         try:
             for key, member_value in value.items():
-                member = members.get(key)
+                member = members(key)
                 if member is None:
                     continue
                 if member_value is None and member.shape_type is not ShapeType.DOCUMENT:
@@ -146,8 +158,10 @@ class JSONShapeDeserializer(ShapeDeserializer):
         consumer: Callable[[ShapeDeserializer], None],
     ) -> None:
         value = self._value
-        if not isinstance(value, Sequence) or isinstance(value, str):
-            raise JSONValueError("array", value)
+        # json.loads produces lists; checking list first skips the slower checks.
+        if not isinstance(value, list):
+            if not isinstance(value, Sequence) or isinstance(value, str):
+                raise JSONValueError("array", value)
 
         try:
             for member_value in value:
@@ -162,7 +176,8 @@ class JSONShapeDeserializer(ShapeDeserializer):
         consumer: Callable[[str, ShapeDeserializer], None],
     ) -> None:
         value = self._value
-        if not isinstance(value, Mapping):
+        # json.loads produces dicts; checking dict first skips the slower ABC check.
+        if not isinstance(value, (dict, Mapping)):
             raise JSONValueError("object", value)
 
         try:
@@ -171,21 +186,6 @@ class JSONShapeDeserializer(ShapeDeserializer):
                 consumer(key, self)
         finally:
             self._value = value
-
-    def _members_by_wire_name(self, schema: Schema) -> Mapping[str, Schema]:
-        if not self._settings.use_json_name:
-            return schema.members
-
-        members = self._json_names.get(schema.id)
-        if members is None:
-            members = {}
-            for member_name, member in schema.members.items():
-                json_name = member.get_trait(JSONNameTrait)
-                members[json_name.value if json_name is not None else member_name] = (
-                    member
-                )
-            self._json_names[schema.id] = members
-        return members
 
 
 def _reject_constant(value: str) -> None:
