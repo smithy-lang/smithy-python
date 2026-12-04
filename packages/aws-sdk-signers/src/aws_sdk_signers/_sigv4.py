@@ -134,7 +134,10 @@ class SigV4SignerBase:
             identity=identity,
         )
 
-        canonical_request = yield from self._canonical_request(
+        (
+            canonical_request,
+            signing_fields,
+        ) = yield from self._canonical_request_and_fields(
             new_signing_properties, new_request
         )
         string_to_sign = self.string_to_sign(
@@ -147,7 +150,6 @@ class SigV4SignerBase:
             sha256,
         ).hexdigest()
 
-        signing_fields = self._normalize_signing_fields(request=new_request)
         credential = (
             f"{identity.access_key_id}/{credential_scope(new_signing_properties)}"
         )
@@ -163,6 +165,14 @@ class SigV4SignerBase:
     def _canonical_request(
         self, signing_properties: SigV4SigningProperties, request: AWSRequest
     ) -> Program[str]:
+        canonical_request, _ = yield from self._canonical_request_and_fields(
+            signing_properties, request
+        )
+        return canonical_request
+
+    def _canonical_request_and_fields(
+        self, signing_properties: SigV4SigningProperties, request: AWSRequest
+    ) -> Program[tuple[str, dict[str, str]]]:
         # The payload goes first so its field modifications are in place before the
         # canonical fields are chosen.
         canonical_payload = yield from self._format_canonical_payload(
@@ -174,7 +184,7 @@ class SigV4SignerBase:
         canonical_query = self._format_canonical_query(query=request.destination.query)
         normalized_fields = self._normalize_signing_fields(request=request)
         canonical_fields = self._format_canonical_fields(fields=normalized_fields)
-        return (
+        canonical_request = (
             f"{request.method.upper()}\n"
             f"{canonical_path}\n"
             f"{canonical_query}\n"
@@ -182,6 +192,7 @@ class SigV4SignerBase:
             f"{';'.join(normalized_fields)}\n"
             f"{canonical_payload}"
         )
+        return canonical_request, normalized_fields
 
     def _hash_body(self, request: AWSRequest) -> Any:
         """Effect: hash a request body that isn't None, returning the hex digest."""
