@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Removed `smithy_aws_core.interceptors.user_agent.UserAgentInterceptor`. Its AWS User-Agent behavior now lives in `AwsRequestInterceptor`, which every generated AWS client already installs."
+}

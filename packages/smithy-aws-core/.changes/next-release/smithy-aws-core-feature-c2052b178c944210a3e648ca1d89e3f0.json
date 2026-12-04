@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "AWS clients running in Lambda now propagate the invocation's `X-Amzn-Trace-Id` through the shared `AwsRequestInterceptor`, letting services detect and halt runaway workloads."
+}

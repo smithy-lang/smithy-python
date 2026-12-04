@@ -293,9 +293,6 @@
     "FlexibleChecksumsInterceptor": "class",
     "logger": "Logger"
   },
-  "smithy_aws_core.interceptors.user_agent": {
-    "UserAgentInterceptor": "class"
-  },
   "smithy_aws_core.interfaces": {},
   "smithy_aws_core.protocols": {
     "AWSErrorIdentifier": "class",
