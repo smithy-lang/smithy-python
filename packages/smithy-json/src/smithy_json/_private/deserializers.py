@@ -68,7 +68,7 @@ class JSONShapeDeserializer(ShapeDeserializer):
 
     def read_float(self, schema: Schema) -> float:
         match self._value:
-            case Decimal() | "Infinity" | "-Infinity" | "NaN":
+            case Decimal() | str("Infinity" | "-Infinity" | "NaN"):
                 return float(self._value)
             case int() if not isinstance(self._value, bool):
                 return self._value
@@ -88,7 +88,7 @@ class JSONShapeDeserializer(ShapeDeserializer):
                 return self._value
             case int() if not isinstance(self._value, bool):
                 return Decimal(self._value)
-            case "Infinity" | "-Infinity" | "NaN":
+            case str("Infinity" | "-Infinity" | "NaN"):
                 return Decimal(self._value)
             case _:
                 raise JSONValueError("number", self._value)

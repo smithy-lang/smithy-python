@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import datetime
 from abc import ABCMeta, abstractmethod
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from decimal import Decimal
 from typing import TYPE_CHECKING, Never, Protocol, runtime_checkable
@@ -269,7 +269,7 @@ class InterceptingSerializer(ShapeSerializer, metaclass=ABCMeta):
         ...
 
     @contextmanager
-    def begin_struct(self, schema: "Schema") -> Iterator[ShapeSerializer]:
+    def begin_struct(self, schema: "Schema") -> Generator[ShapeSerializer]:
         delegate = self.before(schema)
 
         try:
@@ -281,7 +281,7 @@ class InterceptingSerializer(ShapeSerializer, metaclass=ABCMeta):
             self.after(schema)
 
     @contextmanager
-    def begin_list(self, schema: "Schema", size: int) -> Iterator[ShapeSerializer]:
+    def begin_list(self, schema: "Schema", size: int) -> Generator[ShapeSerializer]:
         delegate = self.before(schema)
 
         try:
@@ -293,7 +293,7 @@ class InterceptingSerializer(ShapeSerializer, metaclass=ABCMeta):
             self.after(schema)
 
     @contextmanager
-    def begin_map(self, schema: "Schema", size: int) -> Iterator[MapSerializer]:
+    def begin_map(self, schema: "Schema", size: int) -> Generator[MapSerializer]:
         delegate = self.before(schema)
 
         try:
