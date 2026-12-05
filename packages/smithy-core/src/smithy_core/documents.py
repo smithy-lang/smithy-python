@@ -1,7 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 import datetime
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from decimal import Decimal
 from typing import TypeGuard, override
@@ -497,7 +497,7 @@ class _DocumentSerializer(ShapeSerializer):
 
     @override
     @contextmanager
-    def begin_struct(self, schema: "Schema") -> Iterator[ShapeSerializer]:
+    def begin_struct(self, schema: "Schema") -> Generator[ShapeSerializer]:
         delegate = _DocumentStructSerializer(schema)
         try:
             yield delegate
@@ -508,7 +508,7 @@ class _DocumentSerializer(ShapeSerializer):
 
     @override
     @contextmanager
-    def begin_list(self, schema: "Schema", size: int) -> Iterator[ShapeSerializer]:
+    def begin_list(self, schema: "Schema", size: int) -> Generator[ShapeSerializer]:
         delegate = _DocumentListSerializer(schema)
         try:
             yield delegate
@@ -519,7 +519,7 @@ class _DocumentSerializer(ShapeSerializer):
 
     @override
     @contextmanager
-    def begin_map(self, schema: "Schema", size: int) -> Iterator[MapSerializer]:
+    def begin_map(self, schema: "Schema", size: int) -> Generator[MapSerializer]:
         delegate = _DocumentMapSerializer(schema)
         try:
             yield delegate

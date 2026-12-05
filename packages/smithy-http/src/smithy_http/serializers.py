@@ -1,7 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 from base64 import b64encode
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime
 from decimal import Decimal
@@ -106,7 +106,7 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
         self.result: HTTPRequest | None = None
 
     @contextmanager
-    def begin_struct(self, schema: Schema) -> Iterator[ShapeSerializer]:
+    def begin_struct(self, schema: Schema) -> Generator[ShapeSerializer]:
         binding_serializer = HTTPBindingSerializer(
             payload_codec=self._payload_codec,
             schema=schema,
@@ -391,7 +391,7 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
         self._omit_empty_payload = omit_empty_payload
 
     @contextmanager
-    def begin_struct(self, schema: Schema) -> Iterator[ShapeSerializer]:
+    def begin_struct(self, schema: Schema) -> Generator[ShapeSerializer]:
         payload: AsyncStreamingBlob
         binding_serializer: HTTPResponseBindingSerializer
 
@@ -592,7 +592,7 @@ class HTTPHeaderSerializer(SpecificShapeSerializer):
         self._member_metadata = metadata
 
     @contextmanager
-    def begin_list(self, schema: Schema, size: int) -> Iterator[ShapeSerializer]:
+    def begin_list(self, schema: Schema, size: int) -> Generator[ShapeSerializer]:
         metadata = self._member_metadata
         delegate = HTTPHeaderSerializer(
             key=self._key_for(schema),
@@ -611,7 +611,7 @@ class HTTPHeaderSerializer(SpecificShapeSerializer):
         yield delegate
 
     @contextmanager
-    def begin_map(self, schema: Schema, size: int) -> Iterator[MapSerializer]:
+    def begin_map(self, schema: Schema, size: int) -> Generator[MapSerializer]:
         metadata = self._member_metadata
         prefix = (
             (
@@ -779,7 +779,7 @@ class HTTPQuerySerializer(SpecificShapeSerializer):
         self._member_metadata = metadata
 
     @contextmanager
-    def begin_list(self, schema: Schema, size: int) -> Iterator[ShapeSerializer]:
+    def begin_list(self, schema: Schema, size: int) -> Generator[ShapeSerializer]:
         metadata = self._member_metadata
         yield HTTPQuerySerializer(
             key=self._key_for(schema),
@@ -790,7 +790,7 @@ class HTTPQuerySerializer(SpecificShapeSerializer):
         )
 
     @contextmanager
-    def begin_map(self, schema: Schema, size: int) -> Iterator[MapSerializer]:
+    def begin_map(self, schema: Schema, size: int) -> Generator[MapSerializer]:
         yield HTTPQueryMapSerializer(
             self.query_params,
             query_param_exclusions=self._query_param_exclusions,
@@ -985,7 +985,7 @@ class HTTPQueryMapValueSerializer(SpecificShapeSerializer):
         self._query_params.append((self._key, value))
 
     @contextmanager
-    def begin_list(self, schema: Schema, size: int) -> Iterator[ShapeSerializer]:
+    def begin_list(self, schema: Schema, size: int) -> Generator[ShapeSerializer]:
         yield self
 
 

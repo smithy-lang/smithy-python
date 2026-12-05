@@ -12,9 +12,8 @@ from smithy_aws_core.aio.identity.imds import (
     AsyncEC2Metadata,
     AsyncIMDSCredentialsResolver,
     AsyncTokenCache,
-    Config,
 )
-from smithy_aws_core.identity.imds import Token
+from smithy_aws_core.identity.imds import Config, Token
 from smithy_core import URI
 from smithy_core.retries import SimpleRetryStrategy
 from smithy_http import HTTPRequest

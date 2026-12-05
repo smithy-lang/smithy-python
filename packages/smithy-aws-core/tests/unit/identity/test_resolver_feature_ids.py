@@ -2,7 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 import json
 import subprocess
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from inspect import isawaitable
 from typing import Any
@@ -45,7 +45,7 @@ _OWN_FEATURE = {
 
 
 @contextmanager
-def _credential_sources(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def _credential_sources(monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "akid")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
     process = AsyncMock(returncode=0)
