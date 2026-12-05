@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import datetime
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from io import BytesIO
 from typing import Never
@@ -49,7 +49,7 @@ class EventSerializer(SpecificShapeSerializer):
         return self._result
 
     @contextmanager
-    def begin_struct(self, schema: "Schema") -> Iterator[ShapeSerializer]:
+    def begin_struct(self, schema: "Schema") -> Generator[ShapeSerializer]:
         # Event stream definitions are unions. Nothing about the union shape actually
         # matters for the purposes of event stream serialization though, we just care
         # about the specific member we're serializing. So here we yield immediately,

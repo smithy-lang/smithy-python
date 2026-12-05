@@ -744,7 +744,9 @@ def _operation(name: str, input_ref: object, output_ref: object) -> StaticSchema
     )
 
 
-def test_import_and_one_operation_does_not_build_every_shape() -> None:
+def test_import_and_one_operation_does_not_build_every_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Importing the operation table (constructing APIOperation objects) must build no
     # model classes and hydrate no schemas; using one operation must build only that
     # operation's input, leaving sibling operations' shapes and unrelated shapes alone.
@@ -779,25 +781,22 @@ def test_import_and_one_operation_does_not_build_every_shape() -> None:
     )
 
     hydrations: list[object] = []
-    original = dm.hydrate
+    original = _schema_compact.hydrate
 
     def _counting(tup: StaticSchema) -> object:
         hydrations.append(tup)
         return original(tup)
 
-    dm.hydrate = _counting
-    try:
-        # Construct the operation table the way generated models.py does.
-        op_a: APIOperation[Any, Any] = APIOperation(
-            static_schema=mod.OP_A, model_registry=registry
-        )
-        APIOperation(static_schema=mod.OP_B, model_registry=registry)
-        assert registry._classes == {}  # no class built by constructing the table
-        assert hydrations == []  # no schema hydrated by constructing the table
+    monkeypatch.setattr(dm, "hydrate", _counting)
+    # Construct the operation table the way generated models.py does.
+    op_a: APIOperation[Any, Any] = APIOperation(
+        static_schema=mod.OP_A, model_registry=registry
+    )
+    APIOperation(static_schema=mod.OP_B, model_registry=registry)
+    assert registry._classes == {}  # no class built by constructing the table
+    assert hydrations == []  # no schema hydrated by constructing the table
 
-        built: type = op_a.input  # using one operation
-        assert built.__name__ == "AInput"
-        # Only AInput was built; sibling and unrelated shapes stayed lazy.
-        assert set(registry._classes) == {"AInput"}
-    finally:
-        dm.hydrate = original
+    built: type = op_a.input  # using one operation
+    assert built.__name__ == "AInput"
+    # Only AInput was built; sibling and unrelated shapes stayed lazy.
+    assert set(registry._classes) == {"AInput"}

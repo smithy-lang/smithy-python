@@ -102,7 +102,7 @@ async def test_initial_request_is_signed_first() -> None:
         async def get_identity(self, *, properties: Any) -> Any:
             return object()
 
-    signing_config = SigningConfig(
+    signing_config: SigningConfig[Any, Any, Any, Any] = SigningConfig(
         signer=_RecordingSigner(),  # type: ignore[arg-type]
         signing_properties={},  # type: ignore[arg-type]
         identity_resolver=_StubResolver(),  # type: ignore[arg-type]

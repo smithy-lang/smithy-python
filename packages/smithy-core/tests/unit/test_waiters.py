@@ -1,6 +1,7 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 import asyncio
+import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -165,7 +166,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> _Clock:
     monkeypatch.setattr(sync_waiters, "sleep", clock.sleep)
     monkeypatch.setattr(async_waiters, "sleep", clock.sleep_async)
     # Delays take the top of each jitter range.
-    monkeypatch.setattr(_waiters.random, "random", lambda: 1.0)
+    monkeypatch.setattr(random, "random", lambda: 1.0)
     return clock
 
 
@@ -251,7 +252,7 @@ def test_callers_override_the_delays(aio: bool, clock: _Clock) -> None:
 def test_delays_are_jittered_from_min_delay(
     monkeypatch: pytest.MonkeyPatch, clock: _Clock
 ) -> None:
-    monkeypatch.setattr(_waiters.random, "random", lambda: 0.0)
+    monkeypatch.setattr(random, "random", lambda: 0.0)
     service = _Service(clock, *([_Output()] * 3), _Output(status="READY"))
 
     _wait(False, service, "ThingReady", max_wait_time=100)

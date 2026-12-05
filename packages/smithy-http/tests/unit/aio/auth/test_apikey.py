@@ -10,13 +10,10 @@ from smithy_core.exceptions import SmithyIdentityError
 from smithy_core.traits import APIKeyLocation
 from smithy_core.types import TypedProperties
 from smithy_http import Field, Fields, HTTPRequest
-from smithy_http.aio.auth.apikey import (
-    APIKeyIdentityProperties,
-    AsyncAPIKeyAuthScheme,
-)
+from smithy_http.aio.auth.apikey import AsyncAPIKeyAuthScheme
 from smithy_http.aio.identity.apikey import AsyncAPIKeyIdentityResolver
 from smithy_http.auth.apikey import APIKeySigner
-from smithy_http.identity import APIKeyIdentity
+from smithy_http.identity import APIKeyIdentity, APIKeyIdentityProperties
 
 
 class _FakeBody(AsyncIterable[bytes]):

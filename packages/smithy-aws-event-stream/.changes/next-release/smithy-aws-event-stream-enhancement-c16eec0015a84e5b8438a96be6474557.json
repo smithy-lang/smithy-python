@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Annotated the `@contextmanager` serializer methods as returning `Generator` instead of `Iterator`, which typeshed deprecates for context managers."
+}
