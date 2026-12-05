@@ -23,9 +23,6 @@ from . import (
     parse_big_integer_string,
 )
 
-# Smithy's string encodings of non-finite numbers.
-_NON_FINITE = ("Infinity", "-Infinity", "NaN")
-
 
 class JSONShapeDeserializer(ShapeDeserializer):
     """Deserializes Smithy shapes from a fully materialized JSON value."""
@@ -71,10 +68,8 @@ class JSONShapeDeserializer(ShapeDeserializer):
 
     def read_float(self, schema: Schema) -> float:
         match self._value:
-            case Decimal():
+            case Decimal() | str("Infinity" | "-Infinity" | "NaN"):
                 return float(self._value)
-            case str() as value if value in _NON_FINITE:
-                return float(value)
             case int() if not isinstance(self._value, bool):
                 return self._value
             case _:
@@ -93,8 +88,8 @@ class JSONShapeDeserializer(ShapeDeserializer):
                 return self._value
             case int() if not isinstance(self._value, bool):
                 return Decimal(self._value)
-            case str() as value if value in _NON_FINITE:
-                return Decimal(value)
+            case str("Infinity" | "-Infinity" | "NaN"):
+                return Decimal(self._value)
             case _:
                 raise JSONValueError("number", self._value)
 

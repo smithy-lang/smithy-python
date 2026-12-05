@@ -7,6 +7,7 @@ configured, the first event signed -- it seeds the event signature chain off the
 request signature, so a user event must never precede or outrank it.
 """
 
+from collections.abc import Mapping
 from io import BytesIO
 from typing import Any
 
@@ -15,6 +16,8 @@ from smithy_aws_event_stream._private.serializers import EventSerializer
 from smithy_aws_event_stream.aio import AsyncAWSEventPublisher
 from smithy_aws_event_stream.events import Event, EventMessage
 from smithy_aws_event_stream.signing import SigningConfig
+from smithy_core.aio.interfaces.identity import AsyncIdentityResolver
+from smithy_core.interfaces.identity import Identity
 from smithy_json import JSONCodec
 
 from .._private import (
@@ -22,6 +25,17 @@ from .._private import (
     EventStreamOperationInputOutput,
     MessageEvent,
 )
+
+type _Properties = Mapping[str, Any]
+
+# The signing config shape an async publisher accepts.
+type _AsyncSigningConfig = SigningConfig[
+    Identity, _Properties, _Properties, AsyncIdentityResolver[Identity, _Properties]
+]
+
+
+class _StubIdentity(Identity):
+    """An identity the stub resolver returns and the recording signer ignores."""
 
 
 class _CollectingWriter:
@@ -87,26 +101,29 @@ async def test_initial_request_is_signed_first() -> None:
 
     class _RecordingSigner:
         def sign(
-            self, *, event: EventMessage, identity: Any, properties: Any
+            self, *, event: EventMessage, identity: Identity, properties: _Properties
         ) -> EventMessage:
             signed_order.append(str(event.headers.get(":event-type")))
             return event
 
         def sign_empty(
-            self, *, event: EventMessage, identity: Any, properties: Any
+            self, *, event: EventMessage, identity: Identity, properties: _Properties
         ) -> EventMessage:
             signed_order.append("<empty>")
             return event
 
     class _StubResolver:
-        async def get_identity(self, *, properties: Any) -> Any:
-            return object()
+        async def get_identity(self, *, properties: _Properties) -> Identity:
+            return _StubIdentity()
 
-    signing_config: SigningConfig[Any, Any, Any, Any] = SigningConfig(
-        signer=_RecordingSigner(),  # type: ignore[arg-type]
-        signing_properties={},  # type: ignore[arg-type]
-        identity_resolver=_StubResolver(),  # type: ignore[arg-type]
-        identity_properties={},  # type: ignore[arg-type]
+        async def invalidate(self) -> None:
+            pass
+
+    signing_config: _AsyncSigningConfig = SigningConfig(
+        signer=_RecordingSigner(),
+        signing_properties={},
+        identity_resolver=_StubResolver(),
+        identity_properties={},
     )
 
     writer = _CollectingWriter()
