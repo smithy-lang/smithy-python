@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Gave `ShapeSerializer.flush` an explicit no-op body, so type checkers no longer treat it as abstract and report serializers that inherit it as impossible to instantiate."
+}
