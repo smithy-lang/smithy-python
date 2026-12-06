@@ -231,7 +231,11 @@ class ShapeSerializer(Protocol):
         raise UnsupportedStreamError()
 
     def flush(self) -> None:
-        """Flush the underlying data."""
+        """Flush the underlying data.
+
+        Defaults to a no-op for serializers that write directly to their sink.
+        """
+        return None
 
 
 @runtime_checkable
