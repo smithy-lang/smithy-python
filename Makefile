@@ -1,6 +1,6 @@
 .DEFAULT_GOAL:=help
 
-.PHONY: help check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests generate-codegen-output-py check-codegen-output-py test-codegen-output-py api-snapshot aio-check changelog-check canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
+.PHONY: help check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests generate-codegen-output-py check-codegen-output-py test-codegen-output-py api-snapshot aio-check changelog-check canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
 
 help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -274,6 +274,13 @@ check-py: ## Runs checks (formatting, lints, type-checking) on the python packag
 	uv run ruff check packages --config pyproject.toml
 	uv run ruff format --check --config pyproject.toml
 	uv run pyright packages
+	uv run pyrefly check packages/*/ --baseline pyrefly-baseline.json --error-stale-baseline
+
+
+# pyrefly-baseline.json holds the pyrefly errors that predate adopting it. check-py
+# fails on new errors, and on baseline entries that a fix has made stale.
+pyrefly-baseline: ## Removes fixed errors from the pyrefly baseline.
+	uv run pyrefly check packages/*/ --baseline pyrefly-baseline.json --prune-baseline --summary=none
 
 
 # Packages with a native extension, each built from a Cargo.toml in the package root.
