@@ -130,7 +130,7 @@ STRING_MAP = Schema.collection(
 
 
 @dataclass
-class _HTTPMapping(Protocol):
+class _HTTPMapping:
     boolean_member: bool | None = None
     boolean_list_member: list[bool] = field(default_factory=list[bool])
     integer_member: int | None = None
