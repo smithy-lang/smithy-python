@@ -163,14 +163,14 @@ changelog-check: ## Asserts the latest commit's package source changes carry cha
 
 
 what-will-release: ## Catches malformed changelog fragments and unreadable package metadata before a release, and shows what would publish.
-	uv run python scripts/release/plan.py $(WWR_ARGS)
+	uv run --no-project python scripts/release/plan.py $(WWR_ARGS)
 
 
 wwr: ## Catches malformed changelog fragments and unreadable package metadata before a release, and shows what would publish.
 	$(MAKE) what-will-release
 
 wwr-json: ## Gives release tooling the release plan as JSON on stdout, with no table or make echo to strip.
-	@uv run python scripts/release/plan.py --json -
+	@uv run --no-project python scripts/release/plan.py --json -
 
 
 canonical-imports: ## Prevents re-export imports, which hide where symbols live and invite cycles.
