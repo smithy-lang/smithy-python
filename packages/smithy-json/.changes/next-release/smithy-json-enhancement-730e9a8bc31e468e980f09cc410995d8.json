@@ -1,4 +1,0 @@
-{
-  "type": "enhancement",
-  "description": "Narrowed the non-finite number strings (`Infinity`, `-Infinity`, `NaN`) to `str` before converting them when deserializing floats and big decimals, so newer type checkers accept the conversion. Behavior is unchanged."
-}

@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Compress request bodies for synchronous clients too, including sync streaming bodies, which stay seekable after compression."
-}

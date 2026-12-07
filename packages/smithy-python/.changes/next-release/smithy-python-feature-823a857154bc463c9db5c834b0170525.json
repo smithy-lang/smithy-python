@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "DynamoDB and DynamoDB Streams clients use DynamoDB's retry defaults in the standard and adaptive retry modes, as the Java generator does: 4 attempts and a 25 ms backoff scale, unless set in config."
-}

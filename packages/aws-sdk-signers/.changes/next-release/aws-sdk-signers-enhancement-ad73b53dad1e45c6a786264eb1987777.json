@@ -1,4 +1,0 @@
-{
-  "type": "enhancement",
-  "description": "Reduced the time and allocations of SigV4 signing by reusing the normalized signing fields."
-}

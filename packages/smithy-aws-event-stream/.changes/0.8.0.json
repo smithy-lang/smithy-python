@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "enhancement",
+      "description": "Annotated the `@contextmanager` serializer methods as returning `Generator` instead of `Iterator`, which typeshed deprecates for context managers."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-core` from `~=0.13.0` to `~=0.14.0`."
+    }
+  ]
+}

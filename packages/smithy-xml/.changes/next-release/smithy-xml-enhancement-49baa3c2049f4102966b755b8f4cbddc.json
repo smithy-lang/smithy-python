@@ -1,4 +1,0 @@
-{
-  "type": "enhancement",
-  "description": "XMLCodec reads XML traits once per schema instead of once per value, and skips escaping numbers, booleans, timestamps and base64. Serializing is about 20% faster and deserializing about 50% faster."
-}

@@ -1,0 +1,56 @@
+{
+  "changes": [
+    {
+      "type": "feature",
+      "description": "Added `HTTPBearerAuthTrait` for the `smithy.api#httpBearerAuth` trait."
+    },
+    {
+      "type": "feature",
+      "description": "Add a typed requestCompression trait that preserves the ordered content encodings advertised by an operation."
+    },
+    {
+      "type": "feature",
+      "description": "Added `wait` in `smithy_core.waiters` and `wait_async` in `smithy_core.aio.waiters`, which poll an operation until its modeled waiter succeeds. Waits that fail raise `WaiterFailureError`. Waits that time out raise `WaiterTimeoutError`. Also added `WaitableTrait` to `smithy_core.traits`."
+    },
+    {
+      "type": "feature",
+      "description": "Added `ErrorResponseMetadata`, a `ResponseMetadata` subclass with an `error_code`. `CallError.response_metadata` is now an `ErrorResponseMetadata`."
+    },
+    {
+      "type": "feature",
+      "description": "Add `Paginator` and `ItemPaginator` in `smithy_core.pagination`, their async twins in `smithy_core.aio.pagination`, and `PaginationError`, which generated clients use to iterate the pages and items of paginated operations. Their `stop_on_same_token` option, `True` by default, ends pagination at a page whose token equals the one its request sent. Operation input members whose Python name would be `stop_on_same_token` are built as `stop_on_same_token_`, like `plugins`, adding more underscores if a sibling already uses that name."
+    },
+    {
+      "type": "enhancement",
+      "description": "Added `RetryableTrait` to `smithy_core.traits`."
+    },
+    {
+      "type": "enhancement",
+      "description": "Annotated the `@contextmanager` serializer methods as returning `Generator` instead of `Iterator`, which typeshed deprecates for context managers."
+    },
+    {
+      "type": "enhancement",
+      "description": "Cached the operation stream, long polling and idempotency token members so they are no longer recomputed on each access."
+    },
+    {
+      "type": "enhancement",
+      "description": "Type checkers no longer report `ShapeSerializer` subclasses that don't override `flush` as abstract."
+    },
+    {
+      "type": "bugfix",
+      "description": "Reject endpoint URLs resolved from endpoint rules that contain userinfo or a fragment."
+    },
+    {
+      "type": "bugfix",
+      "description": "Close asynchronous request-body generators through aclose and await general close awaitables so partial streamed requests release their sources."
+    },
+    {
+      "type": "bugfix",
+      "description": "Preserve the logical cursor and unread bytes when seeking asynchronous iterable request bodies."
+    },
+    {
+      "type": "bugfix",
+      "description": "Fixed modeled errors with the `@retryable` trait not being retry-safe in generated clients."
+    }
+  ]
+}

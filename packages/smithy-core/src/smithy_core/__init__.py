@@ -10,7 +10,7 @@ from .exceptions import SmithyError
 
 __all__ = ["URI", "HostType", "SmithyError", "interfaces", "rfc3986"]
 
-__version__ = "0.13.1"
+__version__ = "0.14.0"
 
 
 class HostType(Enum):

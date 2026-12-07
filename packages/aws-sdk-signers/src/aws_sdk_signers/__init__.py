@@ -15,7 +15,7 @@ from .signers import (
 )
 
 __license__ = "Apache-2.0"
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 
 __all__ = (
     "URI",

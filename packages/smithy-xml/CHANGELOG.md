@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7.0
+
+### Enhancements
+* XMLCodec reads XML traits once per schema instead of once per value, and skips escaping numbers, booleans, timestamps and base64. Serializing is about 20% faster and deserializing about 50% faster.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.13.0` to `~=0.14.0`.
+
 ## v0.6.0
 
 ### Dependencies

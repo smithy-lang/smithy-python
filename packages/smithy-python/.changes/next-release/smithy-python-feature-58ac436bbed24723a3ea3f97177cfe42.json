@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Generated async clients support event stream operations, returning AsyncInputEventStream, AsyncOutputEventStream or AsyncDuplexEventStream. Sync clients leave them out, as the Java generator does."
-}

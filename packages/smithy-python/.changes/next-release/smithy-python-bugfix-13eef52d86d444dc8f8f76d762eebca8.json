@@ -1,4 +1,0 @@
-{
-  "type": "bugfix",
-  "description": "Fixed generated schemas not keeping the `@retryable` trait."
-}

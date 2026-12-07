@@ -14,7 +14,7 @@ from .http_record import HTTPRecorder as HTTPRecorder
 from .http_record import HTTPRecordError as HTTPRecordError
 from .http_record import instrument as instrument
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 __all__ = (
     "ConformanceError",
     "HTTPMockController",

@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.14.0
+
+### Features
+* Added `HTTPBearerAuthTrait` for the `smithy.api#httpBearerAuth` trait.
+* Add a typed requestCompression trait that preserves the ordered content encodings advertised by an operation.
+* Added `wait` in `smithy_core.waiters` and `wait_async` in `smithy_core.aio.waiters`, which poll an operation until its modeled waiter succeeds. Waits that fail raise `WaiterFailureError`. Waits that time out raise `WaiterTimeoutError`. Also added `WaitableTrait` to `smithy_core.traits`.
+* Added `ErrorResponseMetadata`, a `ResponseMetadata` subclass with an `error_code`. `CallError.response_metadata` is now an `ErrorResponseMetadata`.
+* Add `Paginator` and `ItemPaginator` in `smithy_core.pagination`, their async twins in `smithy_core.aio.pagination`, and `PaginationError`, which generated clients use to iterate the pages and items of paginated operations. Their `stop_on_same_token` option, `True` by default, ends pagination at a page whose token equals the one its request sent. Operation input members whose Python name would be `stop_on_same_token` are built as `stop_on_same_token_`, like `plugins`, adding more underscores if a sibling already uses that name.
+
+### Enhancements
+* Added `RetryableTrait` to `smithy_core.traits`.
+* Annotated the `@contextmanager` serializer methods as returning `Generator` instead of `Iterator`, which typeshed deprecates for context managers.
+* Cached the operation stream, long polling and idempotency token members so they are no longer recomputed on each access.
+* Type checkers no longer report `ShapeSerializer` subclasses that don't override `flush` as abstract.
+
+### Bug fixes
+* Reject endpoint URLs resolved from endpoint rules that contain userinfo or a fragment.
+* Close asynchronous request-body generators through aclose and await general close awaitables so partial streamed requests release their sources.
+* Preserve the logical cursor and unread bytes when seeking asynchronous iterable request bodies.
+* Fixed modeled errors with the `@retryable` trait not being retry-safe in generated clients.
+
 ## v0.13.1
 
 ### Bug fixes

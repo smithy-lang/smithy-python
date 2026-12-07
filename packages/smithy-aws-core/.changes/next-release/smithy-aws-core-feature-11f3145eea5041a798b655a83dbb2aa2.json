@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Share model-scoped request compression setting resolution between synchronous and asynchronous generated AWS clients."
-}
