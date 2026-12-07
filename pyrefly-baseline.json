@@ -79,34 +79,6 @@
       "severity": "error"
     },
     {
-      "column": 37,
-      "path": "packages/smithy-aws-core/src/smithy_aws_core/_private/query/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `QueryStructSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 35,
-      "path": "packages/smithy-aws-core/src/smithy_aws_core/_private/query/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `QueryListSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "packages/smithy-aws-core/src/smithy_aws_core/_private/query/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `Ec2QueryStructSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "packages/smithy-aws-core/src/smithy_aws_core/_private/query/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `Ec2QueryListSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
       "column": 29,
       "path": "packages/smithy-aws-core/src/smithy_aws_core/protocols.py",
       "name": "missing-attribute",
@@ -128,66 +100,10 @@
       "severity": "error"
     },
     {
-      "column": 50,
-      "path": "packages/smithy-aws-event-stream/src/smithy_aws_event_stream/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `EventHeaderSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 58,
-      "path": "packages/smithy-aws-event-stream/src/smithy_aws_event_stream/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `RawPayloadSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "packages/smithy-aws-event-stream/src/smithy_aws_event_stream/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `EventStreamBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "packages/smithy-aws-event-stream/src/smithy_aws_event_stream/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `EventStreamBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "packages/smithy-aws-event-stream/src/smithy_aws_event_stream/aio/__init__.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `EventSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
       "column": 13,
       "path": "packages/smithy-aws-event-stream/src/smithy_aws_event_stream/events.py",
       "name": "unsupported-operation",
       "concise_description": "Cannot set item in `Mapping[str, UUID | bool | bytes | datetime | int | str]`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "packages/smithy-aws-event-stream/tests/unit/_private/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `EventSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "packages/smithy-aws-event-stream/tests/unit/_private/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `EventSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "packages/smithy-aws-event-stream/tests/unit/aio/test_publisher.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `EventSerializer` because the following members are abstract: `flush`",
       "severity": "error"
     },
     {
@@ -247,48 +163,6 @@
       "severity": "error"
     },
     {
-      "column": 41,
-      "path": "packages/smithy-core/src/smithy_core/documents.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_DocumentSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "packages/smithy-core/src/smithy_core/documents.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_DocumentStructSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 43,
-      "path": "packages/smithy-core/src/smithy_core/documents.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_DocumentListSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "packages/smithy-core/src/smithy_core/documents.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_DocumentSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "packages/smithy-core/src/smithy_core/documents.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_DocumentSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "packages/smithy-core/src/smithy_core/documents.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_DocumentSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
       "column": 16,
       "path": "packages/smithy-core/src/smithy_core/endpoints/_engine.py",
       "name": "bad-return",
@@ -338,20 +212,6 @@
       "severity": "error"
     },
     {
-      "column": 37,
-      "path": "packages/smithy-core/tests/unit/test_documents.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_DocumentSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "packages/smithy-core/tests/unit/test_documents.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_DocumentSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
       "column": 21,
       "path": "packages/smithy-core/tests/unit/test_documents.py",
       "name": "missing-attribute",
@@ -394,20 +254,6 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "packages/smithy-core/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_BlobRecorder` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "packages/smithy-core/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_BlobRecorder` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
       "column": 45,
       "path": "packages/smithy-http/src/smithy_http/aio/aiohttp.py",
       "name": "bad-argument-type",
@@ -419,27 +265,6 @@
       "path": "packages/smithy-http/src/smithy_http/aio/aiohttp.py",
       "name": "bad-argument-type",
       "concise_description": "Argument `AsyncIterable[bytes] | AwaitableBytesReader | BytesReader | bytearray | bytes | None` is not assignable to parameter `data` with type `AsyncIterable[bytes] | AwaitableBytesReader | BytesReader | bytearray | bytes` in function `smithy_core.aio.types.AsyncBytesReader.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "packages/smithy-http/src/smithy_http/aio/protocols.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `EventSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "packages/smithy-http/src/smithy_http/protocols.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 43,
-      "path": "packages/smithy-http/src/smithy_http/protocols.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPRequestSerializer` because the following members are abstract: `flush`",
       "severity": "error"
     },
     {
@@ -461,160 +286,6 @@
       "path": "packages/smithy-http/src/smithy_http/protocols.py",
       "name": "missing-attribute",
       "concise_description": "Class `ModeledError` has no class attribute `deserialize`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 74,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `SpecificShapeSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 68,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `RawPayloadSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 76,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPHeaderSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 73,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPQuerySerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 70,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPPathSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 76,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPHeaderSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 73,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPQuerySerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 70,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPPathSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 63,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `SpecificShapeSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 58,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `RawPayloadSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 67,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 67,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 71,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 67,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 76,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPHeaderSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseCodeSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPHeaderSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `CapturingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPQuerySerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "packages/smithy-http/src/smithy_http/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPQueryMapValueSerializer` because the following members are abstract: `flush`",
       "severity": "error"
     },
     {
@@ -961,31 +632,10 @@
       "severity": "error"
     },
     {
-      "column": 39,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPRequestSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
       "column": 22,
       "path": "packages/smithy-http/tests/unit/test_serializers.py",
       "name": "bad-instantiation",
       "concise_description": "Cannot instantiate `HTTPQuery` because the following members are abstract: `ID`, `SCHEMA`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPBindingSerializer` because the following members are abstract: `flush`",
       "severity": "error"
     },
     {
@@ -996,20 +646,6 @@
       "severity": "error"
     },
     {
-      "column": 39,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "packages/smithy-http/tests/unit/test_serializers.py",
       "name": "bad-instantiation",
@@ -1017,122 +653,10 @@
       "severity": "error"
     },
     {
-      "column": 40,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPRequestSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 40,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 43,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPBindingSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPResponseSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPRequestSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "packages/smithy-http/tests/unit/test_serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `HTTPRequestSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "packages/smithy-json/src/smithy_json/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `JSONStructSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "packages/smithy-json/src/smithy_json/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `JSONListSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
       "column": 35,
       "path": "packages/smithy-test/src/smithy_test/_endpoints.py",
       "name": "bad-specialization",
       "concise_description": "`None` is not assignable to upper bound `SerializeableShape` of type variable `I`",
-      "severity": "error"
-    },
-    {
-      "column": 35,
-      "path": "packages/smithy-xml/src/smithy_xml/__init__.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `XMLShapeSerializer` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "packages/smithy-xml/src/smithy_xml/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_StructWriter` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "packages/smithy-xml/src/smithy_xml/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_StructWriter` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "packages/smithy-xml/src/smithy_xml/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_ListWriter` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "packages/smithy-xml/src/smithy_xml/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_ListWriter` because the following members are abstract: `flush`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "packages/smithy-xml/src/smithy_xml/_private/serializers.py",
-      "name": "bad-instantiation",
-      "concise_description": "Cannot instantiate `_ListWriter` because the following members are abstract: `flush`",
       "severity": "error"
     }
   ]

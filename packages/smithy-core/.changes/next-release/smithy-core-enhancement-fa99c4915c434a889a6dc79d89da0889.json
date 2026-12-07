@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Type checkers no longer report `ShapeSerializer` subclasses that don't override `flush` as abstract."
+}
