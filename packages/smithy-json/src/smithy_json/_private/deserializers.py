@@ -12,7 +12,6 @@ from smithy_core.documents import Document
 from smithy_core.interfaces import BytesReader
 from smithy_core.schemas import Schema
 from smithy_core.shapes import ShapeType
-from smithy_core.traits import TimestampFormatTrait
 from smithy_core.types import TimestampFormat
 
 from ..settings import JSONSettings
@@ -22,7 +21,11 @@ from . import (
     parse_big_decimal_string,
     parse_big_integer_string,
 )
-from .schema_extensions import JSON_NAME_MEMBERS, MEMBER_NAME_MEMBERS
+from .schema_extensions import (
+    JSON_NAME_MEMBERS,
+    MEMBER_NAME_MEMBERS,
+    TIMESTAMP_FORMAT,
+)
 
 
 class JSONShapeDeserializer(ShapeDeserializer):
@@ -114,8 +117,8 @@ class JSONShapeDeserializer(ShapeDeserializer):
     def read_timestamp(self, schema: Schema) -> datetime.datetime:
         format = self._settings.default_timestamp_format
         if self._settings.use_timestamp_format:
-            if format_trait := schema.get_trait(TimestampFormatTrait):
-                format = format_trait.format
+            if (modeled := schema.get_extension(TIMESTAMP_FORMAT)) is not None:
+                format = modeled
 
         match format:
             case TimestampFormat.EPOCH_SECONDS:

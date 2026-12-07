@@ -11,11 +11,13 @@ from smithy_core.exceptions import ExpectationNotMetError
 from smithy_core.prelude import DOCUMENT
 from smithy_core.schemas import Schema
 from smithy_core.shapes import ShapeID, ShapeType
-from smithy_core.traits import JSONNameTrait, TimestampFormatTrait
 from smithy_core.utils import expect_type
 
 from ..settings import JSONSettings
 from . import parse_big_decimal_string, parse_big_integer_string
+from .schema_extensions import JSON_NAME_TO_MEMBER_NAME, TIMESTAMP_FORMAT
+
+_NO_JSON_NAMES: Mapping[str, str] = {}
 
 
 class JSONDocument(Document):
@@ -30,15 +32,12 @@ class JSONDocument(Document):
     ) -> None:
         super().__init__(value, schema=schema)
         self._settings = settings or JSONSettings(document_class=type(self))
-        self._json_names: dict[str, str] = {}
-
+        self._json_names: Mapping[str, str] = _NO_JSON_NAMES
         if self._settings.use_json_name and schema.shape_type in (
             ShapeType.STRUCTURE,
             ShapeType.UNION,
         ):
-            for member_name, member_schema in schema.members.items():
-                if json_name := member_schema.get_trait(JSONNameTrait):
-                    self._json_names[json_name.value] = member_name
+            self._json_names = schema.get_extension(JSON_NAME_TO_MEMBER_NAME)
 
     def __setitem__(
         self,
@@ -92,8 +91,8 @@ class JSONDocument(Document):
     def as_timestamp(self) -> datetime:
         format = self._settings.default_timestamp_format
         if self._settings.use_timestamp_format:
-            if format_trait := self._schema.get_trait(TimestampFormatTrait):
-                format = format_trait.format
+            if (modeled := self._schema.get_extension(TIMESTAMP_FORMAT)) is not None:
+                format = modeled
 
         match self._value:
             case float() | int() | str():

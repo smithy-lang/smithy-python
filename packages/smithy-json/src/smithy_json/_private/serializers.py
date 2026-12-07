@@ -22,11 +22,10 @@ from smithy_core.interfaces import BytesWriter
 from smithy_core.schemas import Schema
 from smithy_core.serializers import MapSerializer, ShapeSerializer
 from smithy_core.shapes import ShapeType
-from smithy_core.traits import TimestampFormatTrait
 
 from ..settings import JSONSettings
 from . import Flushable
-from .schema_extensions import JSON_NAME_KEY, MEMBER_NAME_KEY
+from .schema_extensions import JSON_NAME_KEY, MEMBER_NAME_KEY, TIMESTAMP_FORMAT
 
 _INF: float = float("inf")
 _NEG_INF: float = float("-inf")
@@ -152,8 +151,8 @@ def _big_decimal_text(settings: JSONSettings, schema: Schema, value: Decimal) ->
 def _timestamp_text(settings: JSONSettings, schema: Schema, value: datetime) -> str:
     format = settings.default_timestamp_format
     if settings.use_timestamp_format:
-        if format_trait := schema.get_trait(TimestampFormatTrait):
-            format = format_trait.format
+        if (modeled := schema.get_extension(TIMESTAMP_FORMAT)) is not None:
+            format = modeled
     serialized = format.serialize(value)
     if isinstance(serialized, str):
         return encode_basestring(serialized)
