@@ -1703,7 +1703,11 @@ def test_aws_clients_with_dashed_package_names_import(
     package = importlib.import_module("aws_greeter_dashed")
     client = package.AsyncGreeterClient
     assert client._sdk_version == package.__version__
-    assert type(client._client_plugins[0]).__name__ == "AwsRequestPlugin"
+    plugin = client._client_plugins[0]
+    assert type(plugin).__name__ == "AwsRequestPlugin"
+    config = SimpleNamespace(interceptors=[], user_agent_extra=None, sdk_ua_app_id=None)
+    plugin(config)
+    assert type(config.interceptors[0]).__name__ == "AwsRequestInterceptor"
 
 
 def test_aws_configs_resolve_host_prefix_injection_from_the_profile(
