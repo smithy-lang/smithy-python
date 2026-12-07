@@ -9,7 +9,13 @@ from my_handwritten_model.models import (
     DifferentShapeName,
     Gamma,
     GammaPayload,
+    GetItemInput,
+    GetItemInputDict,
+    GetItemOutput,
     HeartbeatEvent,
+    ListItemsInput,
+    ListItemsInputDict,
+    ListItemsOutput,
     LogEvent,
     MetricEvent,
     NotificationEvent,
@@ -37,7 +43,11 @@ Alpha()
 DifferentShapeName()
 Gamma()
 GammaPayload()
+GetItemInput()
+GetItemOutput()
 HeartbeatEvent()
+ListItemsInput()
+ListItemsOutput()
 LogEvent()
 MetricEvent()
 NotificationEvent()
@@ -47,9 +57,11 @@ SubscribeToEventsInput()
 SubscribeToEventsOutput()
 TradeEventStreamInput()
 TradeEventStreamOutput()
-_params_0: PublishEventsInputDict = {}
-_params_1: SubscribeToEventsInputDict = {}
-_params_2: TradeEventStreamInputDict = {}
+_params_0: GetItemInputDict = {"id": _}
+_params_1: ListItemsInputDict = {}
+_params_2: PublishEventsInputDict = {}
+_params_3: SubscribeToEventsInputDict = {}
+_params_4: TradeEventStreamInputDict = {}
 
 
 def _request[T](form: type[T]) -> T:
@@ -58,6 +70,14 @@ def _request[T](form: type[T]) -> T:
 
 async def check_async_calls(client: AsyncMyHandwrittenModel) -> None:
     pass
+    await client.get_item(id=_)
+    await client.get_item(**_request(GetItemInputDict))
+    await client.get_item(_request(GetItemInput))
+    await client.get_item(_request(GetItemInputDict))
+    await client.list_items()
+    await client.list_items(**_request(ListItemsInputDict))
+    await client.list_items(_request(ListItemsInput))
+    await client.list_items(_request(ListItemsInputDict))
     await client.publish_events()
     await client.publish_events(**_request(PublishEventsInputDict))
     await client.publish_events(_request(PublishEventsInput))
@@ -74,3 +94,11 @@ async def check_async_calls(client: AsyncMyHandwrittenModel) -> None:
 
 def check_sync_calls(client: MyHandwrittenModel) -> None:
     pass
+    client.get_item(id=_)
+    client.get_item(**_request(GetItemInputDict))
+    client.get_item(_request(GetItemInput))
+    client.get_item(_request(GetItemInputDict))
+    client.list_items()
+    client.list_items(**_request(ListItemsInputDict))
+    client.list_items(_request(ListItemsInput))
+    client.list_items(_request(ListItemsInputDict))

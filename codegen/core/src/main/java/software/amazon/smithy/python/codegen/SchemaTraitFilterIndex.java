@@ -49,6 +49,7 @@ import software.amazon.smithy.model.traits.RangeTrait;
 import software.amazon.smithy.model.traits.RequestCompressionTrait;
 import software.amazon.smithy.model.traits.RequiredTrait;
 import software.amazon.smithy.model.traits.RequiresLengthTrait;
+import software.amazon.smithy.model.traits.RetryableTrait;
 import software.amazon.smithy.model.traits.SensitiveTrait;
 import software.amazon.smithy.model.traits.SparseTrait;
 import software.amazon.smithy.model.traits.StreamingTrait;
@@ -64,6 +65,7 @@ import software.amazon.smithy.rulesengine.traits.OperationContextParamsTrait;
 import software.amazon.smithy.rulesengine.traits.StaticContextParamsTrait;
 import software.amazon.smithy.utils.SetUtils;
 import software.amazon.smithy.utils.SmithyInternalApi;
+import software.amazon.smithy.waiters.WaitableTrait;
 
 /**
  * Decides which traits are emitted into generated schemas, per the schema serialization specification.
@@ -117,6 +119,7 @@ public final class SchemaTraitFilterIndex implements KnowledgeIndex {
                     StreamingTrait.ID,
                     EndpointTrait.ID,
                     ErrorTrait.ID,
+                    RetryableTrait.ID, // runtime sets the retry defaults of the error class
                     RequiresLengthTrait.ID,
                     EventHeaderTrait.ID,
                     EventPayloadTrait.ID,
@@ -135,7 +138,9 @@ public final class SchemaTraitFilterIndex implements KnowledgeIndex {
                     AwsQueryCompatibleTrait.ID,
                     AwsQueryErrorTrait.ID,
                     // restXml reads this at runtime to take an output from its root element's text.
-                    S3UnwrappedXmlOutputTrait.ID));
+                    S3UnwrappedXmlOutputTrait.ID,
+                    // The waiter runtime reads an operation's waiters from its schema.
+                    WaitableTrait.ID));
 
     private final Map<Shape, Boolean> cache = new HashMap<>();
     private final Model model;

@@ -1,21 +1,19 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 
-from typing import Any
 from xml.etree.ElementTree import Element, fromstring, parse
 
 from smithy_core.codecs import Codec
 from smithy_core.deserializers import ShapeDeserializer
 from smithy_core.interfaces import BytesReader, BytesWriter
 from smithy_core.serializers import ShapeSerializer
-from smithy_core.shapes import ShapeID
 from smithy_core.types import TimestampFormat
 
 from ._private.deserializers import XMLShapeDeserializer as _XMLShapeDeserializer
 from ._private.serializers import XMLShapeSerializer as _XMLShapeSerializer
 from .settings import XMLSettings
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 __all__ = ("XMLCodec", "XMLSettings")
 
 
@@ -42,15 +40,13 @@ class XMLCodec(Codec):
             default_timestamp_format=default_timestamp_format,
             default_namespace=default_namespace,
         )
-        # Member element renderings, shared by every serializer this codec creates.
-        self._elements: dict[ShapeID, Any] = {}
 
     @property
     def media_type(self) -> str:
         return "application/xml"
 
     def create_serializer(self, sink: BytesWriter) -> ShapeSerializer:
-        return _XMLShapeSerializer(sink, self._settings, self._elements)
+        return _XMLShapeSerializer(sink, self._settings)
 
     def create_deserializer(
         self,

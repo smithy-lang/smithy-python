@@ -29,6 +29,10 @@ from .._private.schemas import MY_HANDWRITTEN_MODEL
 if TYPE_CHECKING:
     from smithy_core.interceptors import Interceptor
     from ..models import (
+        GetItemInput,
+        GetItemOutput,
+        ListItemsInput,
+        ListItemsOutput,
         PublishEventsInput,
         PublishEventsOutput,
         SubscribeToEventsInput,
@@ -38,6 +42,8 @@ if TYPE_CHECKING:
     )
 
     _ServiceInterceptor = Union[
+        Interceptor[GetItemInput, GetItemOutput, Any, Any],
+        Interceptor[ListItemsInput, ListItemsOutput, Any, Any],
         Interceptor[PublishEventsInput, PublishEventsOutput, Any, Any],
         Interceptor[SubscribeToEventsInput, SubscribeToEventsOutput, Any, Any],
         Interceptor[TradeEventStreamInput, TradeEventStreamOutput, Any, Any],
@@ -102,12 +108,6 @@ class AsyncConfig:
     either a configured RetryStrategy or RetryStrategyOptions to create one.
     """
 
-    sdk_ua_app_id: str | None
-    """
-    A unique and opaque application ID that is appended to the User-Agent
-    header.
-    """
-
     transport: AsyncClientTransport[Any, Any] | None
     """
     The transport to use to send requests (e.g. an HTTP client). Operations
@@ -115,9 +115,6 @@ class AsyncConfig:
     such as AWSCRTHTTPClient. Transports are assumed not to support duplex
     streaming unless they explicitly set SUPPORTS_DUPLEX_STREAMING to True.
     """
-
-    user_agent_extra: str | None
-    """Additional suffix to be added to the User-Agent header."""
 
     def __init__(
         self,
@@ -133,9 +130,7 @@ class AsyncConfig:
         | None = None,
         region: str | None = None,
         retry_strategy: RetryStrategy | RetryStrategyOptions | None = None,
-        sdk_ua_app_id: str | None = None,
         transport: AsyncClientTransport[Any, Any] | None = None,
-        user_agent_extra: str | None = None,
     ):
         self.auth_scheme_resolver = auth_scheme_resolver or DefaultAuthResolver()
         self.auth_schemes = auth_schemes or {}
@@ -150,9 +145,7 @@ class AsyncConfig:
         ) or AsyncRpcV2CborClientProtocol(_PROTOCOL_SETTINGS)
         self.region = region
         self.retry_strategy = retry_strategy
-        self.sdk_ua_app_id = sdk_ua_app_id
         self.transport = transport or AIOHTTPClient()
-        self.user_agent_extra = user_agent_extra
 
 
 Plugin: TypeAlias = Callable[[AsyncConfig], None]

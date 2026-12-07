@@ -475,7 +475,7 @@ class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
 
         return operation_error_schemas(self.static_schema)
 
-    @property
+    @cached_property
     def idempotency_token_member(self) -> Schema | None:
         """The input schema member that serves as the idempotency token."""
         for member in self.input_schema.members.values():
@@ -483,7 +483,7 @@ class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
                 return member
         return None
 
-    @property
+    @cached_property
     def input_stream_member(self) -> Schema | None:
         """The input schema member that contains an event stream or data stream."""
         for member in self.input_schema.members.values():
@@ -491,7 +491,7 @@ class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
                 return member
         return None
 
-    @property
+    @cached_property
     def output_stream_member(self) -> Schema | None:
         """The output schema member that contains an event stream or data stream."""
         for member in self.output_schema.members.values():
@@ -499,7 +499,7 @@ class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
                 return member
         return None
 
-    @property
+    @cached_property
     def long_polling(self) -> bool:
         """Whether the service may hold the request open until information is
         available."""

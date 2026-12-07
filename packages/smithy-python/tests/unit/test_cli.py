@@ -99,11 +99,19 @@ def test_client_generation_writes_complete_package(
         "src/example_client/aio/config.py",
     } <= files
     project = tomllib.loads((output / "pyproject.toml").read_text())
-    assert project["project"]["description"] == "example_client client package"
+    assert project["project"]["description"] == "Python client for Service"
     assert project["project"]["dependencies"] == [
         "smithy-core~=0.13.0",
         "smithy-http[aiohttp,cbor,urllib3]~=0.10.0",
     ]
+    assert project["project"]["optional-dependencies"] == {
+        "awscrt": ["smithy-http[awscrt]~=0.10.0"]
+    }
+    assert "Programming Language :: Python :: 3.12" in project["project"]["classifiers"]
+    assert project["tool"]["pytest"]["ini_options"] == {
+        "python_classes": ["!Test"],
+        "asyncio_mode": "auto",
+    }
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(output / "src")
     )
@@ -170,6 +178,8 @@ def test_types_generation_writes_complete_package(
         "src/example_types/py.typed",
     }
     project = tomllib.loads((output / "pyproject.toml").read_text())
+    classifiers = project["project"].pop("classifiers")
+    assert "License :: OSI Approved :: Apache Software License" in classifiers
     assert project["project"] == {
         "name": "example_types",
         "version": "1.2.3",
@@ -280,6 +290,27 @@ def test_types_generation_packages_dotted_modules_from_namespace_root(
     assert capsys.readouterr().err == ""
 
 
+def test_types_generation_keeps_dashes_in_the_distribution_name(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output = tmp_path / "output"
+    source = b'{"smithy": "2.0", "shapes": {"example#Data": {"type": "structure"}}}'
+
+    assert _run_types(output, source=source, package="dashed-types") == 0
+    project = tomllib.loads((output / "pyproject.toml").read_text())
+    assert project["project"]["name"] == "dashed-types"
+    assert project["project"]["keywords"] == ["smithy", "dashed-types"]
+    wheel = project["tool"]["hatch"]["build"]["targets"]["wheel"]
+    assert wheel["packages"] == ["src/dashed_types"]
+
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(output / "src")
+    )
+    models = importlib.import_module("dashed_types.models")
+    assert models.Data.__module__ == "dashed_types.models"
+
+
 @pytest.mark.parametrize(
     ("argv", "expected_usage"),
     [
@@ -382,11 +413,7 @@ def test_types_generation_requires_package_settings(
 @pytest.mark.parametrize(
     ("option", "value", "expected"),
     [
-        (
-            "--package",
-            "invalid-package",
-            "Invalid Python package or distribution name",
-        ),
+        ("--package", "example-", "Invalid Python package or distribution name"),
         ("--package", "_example", "Invalid Python package or distribution name"),
         ("--package", "example_", "Invalid Python package or distribution name"),
         ("--package", "café", "Invalid Python package or distribution name"),

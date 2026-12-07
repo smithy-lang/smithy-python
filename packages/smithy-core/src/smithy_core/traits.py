@@ -33,6 +33,7 @@ __all__ = [
     "EventHeaderTrait",
     "EventPayloadTrait",
     "HTTPAPIKeyAuthTrait",
+    "HTTPBearerAuthTrait",
     "HTTPChecksumRequiredTrait",
     "HTTPErrorTrait",
     "HTTPHeaderTrait",
@@ -50,8 +51,10 @@ __all__ = [
     "LongPollTrait",
     "MediaTypeTrait",
     "OperationContextParamsTrait",
+    "RequestCompressionTrait",
     "RequiredTrait",
     "RequiresLengthTrait",
+    "RetryableTrait",
     "RpcV2CborTrait",
     "RpcV2JsonTrait",
     "SensitiveTrait",
@@ -61,6 +64,7 @@ __all__ = [
     "TimestampFormatTrait",
     "Trait",
     "UnitTypeTrait",
+    "WaitableTrait",
     "XMLAttributeTrait",
     "XMLFlattenedTrait",
     "XMLNameTrait",
@@ -195,6 +199,21 @@ class ErrorTrait(Trait, id=ShapeID("smithy.api#error")):
 
 
 @dataclass(init=False, frozen=True)
+class RetryableTrait(Trait, id=ShapeID("smithy.api#retryable")):
+    """Indicates that an error may be retried by the client."""
+
+    def __post_init__(self) -> None:
+        assert self.document_value is None or isinstance(self.document_value, Mapping)
+
+    @property
+    def throttling(self) -> bool:
+        """Whether the error is a throttling error."""
+        if not isinstance(self.document_value, Mapping):
+            return False
+        return self.document_value.get("throttling") is True
+
+
+@dataclass(init=False, frozen=True)
 class RequiredTrait(Trait, id=ShapeID("smithy.api#required")):
     """Marks a member as required."""
 
@@ -232,6 +251,20 @@ class StreamingTrait(Trait, id=ShapeID("smithy.api#streaming")):
 
     def __post_init__(self) -> None:
         assert self.document_value is None
+
+
+@dataclass(init=False, frozen=True)
+class RequestCompressionTrait(Trait, id=ShapeID("smithy.api#requestCompression")):
+    """The priority-ordered content encodings supported by an operation."""
+
+    @property
+    def encodings(self) -> list[str]:
+        """The encodings the operation accepts, in priority order."""
+        assert isinstance(self.document_value, Mapping)
+        encodings = self.document_value["encodings"]
+        assert isinstance(encodings, Sequence) and not isinstance(encodings, str)
+        assert all(isinstance(encoding, str) for encoding in encodings)
+        return list(encodings)  # type: ignore
 
 
 @dataclass(init=False, frozen=True)
@@ -509,6 +542,14 @@ class HTTPAPIKeyAuthTrait(Trait, id=ShapeID("smithy.api#httpApiKeyAuth")):
 
 
 @dataclass(init=False, frozen=True)
+class HTTPBearerAuthTrait(Trait, id=ShapeID("smithy.api#httpBearerAuth")):
+    """Configures bearer token auth for a service."""
+
+    def __post_init__(self) -> None:
+        assert self.document_value is None
+
+
+@dataclass(init=False, frozen=True)
 class RpcV2CborTrait(Trait, id=ShapeID("smithy.protocols#rpcv2Cbor")):
     """The ``smithy.protocols#rpcv2Cbor`` protocol trait."""
 
@@ -645,6 +686,20 @@ class OperationContextParamsTrait(
             assert isinstance(path, str)
             paths[name] = path
         object.__setattr__(self, "paths", paths)
+
+
+@dataclass(init=False, frozen=True)
+class WaitableTrait(Trait, id=ShapeID("smithy.waiters#waitable")):
+    """Defines an operation's waiters, keyed by waiter name."""
+
+    waiters: Mapping[str, "DocumentValue"] = field(
+        repr=False, hash=False, compare=False
+    )
+
+    def __init__(self, value: "DocumentValue | DynamicTrait" = None):
+        super().__init__(value)
+        assert isinstance(self.document_value, Mapping)
+        object.__setattr__(self, "waiters", self.document_value)
 
 
 def _parse_http_protocol_values(

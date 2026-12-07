@@ -204,6 +204,12 @@ class ServiceShape(Shape):
     errors: tuple[ShapeId, ...] = ()
     rename: Mapping[ShapeId, str] = field(default_factory=lambda: MappingProxyType({}))
 
+    @property
+    def title(self) -> str:
+        """The service's ``@title``, or its shape name when it has none."""
+        title = self.get_trait("title")
+        return title if isinstance(title, str) and title.strip() else self.id.name
+
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class ResourceShape(Shape):

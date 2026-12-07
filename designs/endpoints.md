@@ -610,7 +610,9 @@ result. A label value that isn't a valid host label raises
 `EndpointResolutionError` before the request is sent. Host labels don't change
 serialization, so a label member is still sent to its own binding. Setting
 `disable_host_prefix_injection`, a config field of clients with `@endpoint`
-operations, turns the prefix off.
+operations, turns the prefix off. AWS clients also read it from the
+`AWS_DISABLE_HOST_PREFIX_INJECTION` environment variable or the
+`disable_host_prefix_injection` shared config key.
 
 ### Endpoint Auth Schemes
 

@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 from smithy_python.cli import main as generate
 
@@ -33,17 +34,24 @@ def main() -> None:
     args = parser.parse_args()
 
     # A fresh tree also detects removed projections and obsolete partitions.
-    with TemporaryDirectory(prefix="smithy-python-snapshots-") as temporary:
+    with (
+        TemporaryDirectory(prefix="smithy-python-snapshots-") as temporary,
+        TemporaryDirectory(prefix="smithy-python-models-") as models,
+    ):
         staged = Path(temporary)
         for artifact, inputs, options in _ARTIFACTS:
             projections = json.loads((_INPUTS / inputs).read_text())
             for name, settings in sorted(projections.items()):
+                model = _INPUTS / settings["model"]
+                if "omitOperations" in settings:
+                    model = Path(models) / f"{name}.json"
+                    model.write_text(json.dumps(projection_model(settings)))
                 result = generate(
                     (
                         "generate",
                         artifact,
                         "--model",
-                        str(_INPUTS / settings["model"]),
+                        str(model),
                         "--output",
                         str(staged / name),
                         "--service",
@@ -86,6 +94,23 @@ def main() -> None:
             sys.stdout.write("codegen-output-py is up to date; no files changed.\n")
 
 
+def projection_model(settings: dict[str, Any]) -> dict[str, Any]:
+    """A projection's model AST, without the service operations it omits.
+
+    A client projection omits the operations that need features client
+    generation doesn't support yet, such as streaming.
+    """
+    model: dict[str, Any] = json.loads((_INPUTS / settings["model"]).read_text())
+    omitted = set(settings.get("omitOperations", ()))
+    service = model["shapes"][settings["service"]]
+    service["operations"] = [
+        operation
+        for operation in service.get("operations", ())
+        if operation["target"] not in omitted
+    ]
+    return model
+
+
 def _files(root: Path) -> dict[str, bytes]:
     return {
         path.relative_to(root).as_posix(): path.read_bytes()
@@ -104,7 +129,11 @@ def _format_output(output: Path) -> None:
     for command in ("check", "format"):
         args = [sys.executable, "-m", "ruff", command]
         if command == "check":
-            args.append("--fix")
+            # The staged tree is outside the repository, where the config's
+            # tests ignore doesn't reach, so apply it to the staged tests too.
+            args.extend(
+                ("--fix", "--extend-per-file-ignores", f"{output}/**/tests/*:S")
+            )
         subprocess.run(  # noqa: S603
             [*args, str(output), "--config", str(config), "--no-cache"],
             check=True,

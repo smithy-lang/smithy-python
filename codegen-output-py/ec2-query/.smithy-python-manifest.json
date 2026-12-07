@@ -1,12 +1,12 @@
 {
   "files": {
-    "README.md": "88060523405669e4b71bf32d9f2888d510765cf5d1aa0514b652de95144609a1",
-    "pyproject.toml": "e0809d90933a2cb59f46fb11358c808d44caf077317a0761a4f81c797fc99fde",
+    "README.md": "b87290de2ccec3f8970bcb673b34d4e006e881e502a81694ade19536c85b5611",
+    "pyproject.toml": "a39382fd4aca85612cb731f9ea96d45549ffea88d7aaf195cc56eb5c319005c1",
     "src/ec2query/__init__.py": "619a033058229139a02f912a44a6b8997fb35c5af6736d09edd49927876a49dd",
     "src/ec2query/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/ec2query/_private/schemas.py": "d5aed93dfd4bcd0e2352724f6390abe866531874f9e6b74ca01c71fc06b99ad1",
     "src/ec2query/models.py": "ce705a922131d6b8c1b864d288be281bd7bca1d77a4240d6aee1aa5accbc2267",
-    "src/ec2query/models.pyi": "c4f72b8db1ccb61492be4d8fea8d636cd7e0cfd37d3b39a2bf919107dbae7088",
+    "src/ec2query/models.pyi": "1700e24aeafcd2999ec0d025e9a4a54fdabd050474bf3f62e29061a422bb0a8c",
     "src/ec2query/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "version": 1

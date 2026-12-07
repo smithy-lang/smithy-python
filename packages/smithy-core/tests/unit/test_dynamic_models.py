@@ -61,6 +61,7 @@ def _struct(name: str, members: tuple[tuple[str, object], ...]) -> StaticSchema:
 
 
 _ERROR_TRAIT = "smithy.api#error"
+_RETRYABLE_TRAIT = "smithy.api#retryable"
 
 
 def _error_struct(
@@ -68,12 +69,13 @@ def _error_struct(
     members: tuple[tuple[str, object], ...],
     *,
     fault: str = "client",
+    traits: dict[str, object] | None = None,
 ) -> StaticSchema:
     return (
         ShapeType.STRUCTURE.value,
         NS,
         name,
-        {_ERROR_TRAIT: fault},
+        {_ERROR_TRAIT: fault, **(traits or {})},
         tuple(m[0] for m in members),
         tuple((m[1], 0) for m in members),
     )
@@ -578,6 +580,32 @@ def test_modeled_error_uses_modeled_fault() -> None:
     assert cls.deserialize(cast(ShapeDeserializer, _De())).fault == "server"
 
 
+@pytest.mark.parametrize(
+    "traits, is_retry_safe, is_throttling_error",
+    [
+        ({}, None, False),
+        ({_RETRYABLE_TRAIT: None}, True, False),
+        ({_RETRYABLE_TRAIT: {"throttling": True}}, True, True),
+        ({_RETRYABLE_TRAIT: {"throttling": False}}, True, False),
+    ],
+)
+def test_modeled_error_uses_modeled_retry_info(
+    traits: dict[str, object], is_retry_safe: bool | None, is_throttling_error: bool
+) -> None:
+    _schema_compact._cache.clear()
+    mod = _module(BOOM=_error_struct("Boom", (), traits=traits))
+    registry = ModelRegistry(mod, index={"Boom": "BOOM"}, shape_names={"Boom"})
+    cls = cast(_ModeledErrorClass, registry.build("Boom"))
+
+    class _De:
+        def read_struct(self, schema: Schema, consumer: Any) -> None:
+            pass
+
+    for error in (cls(), cls.deserialize(cast(ShapeDeserializer, _De()))):
+        assert error.is_retry_safe is is_retry_safe
+        assert error.is_throttling_error is is_throttling_error
+
+
 def test_enum_member_deserialize_coerces_to_enum_class() -> None:
     # A member whose target is an enum must deserialize to the enum class, not the
     # raw wire string (the eager generator wrapped it as EnumClass(read_string(...))).
@@ -716,7 +744,9 @@ def _operation(name: str, input_ref: object, output_ref: object) -> StaticSchema
     )
 
 
-def test_import_and_one_operation_does_not_build_every_shape() -> None:
+def test_import_and_one_operation_does_not_build_every_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Importing the operation table (constructing APIOperation objects) must build no
     # model classes and hydrate no schemas; using one operation must build only that
     # operation's input, leaving sibling operations' shapes and unrelated shapes alone.
@@ -751,25 +781,22 @@ def test_import_and_one_operation_does_not_build_every_shape() -> None:
     )
 
     hydrations: list[object] = []
-    original = dm.hydrate
+    original = _schema_compact.hydrate
 
     def _counting(tup: StaticSchema) -> object:
         hydrations.append(tup)
         return original(tup)
 
-    dm.hydrate = _counting
-    try:
-        # Construct the operation table the way generated models.py does.
-        op_a: APIOperation[Any, Any] = APIOperation(
-            static_schema=mod.OP_A, model_registry=registry
-        )
-        APIOperation(static_schema=mod.OP_B, model_registry=registry)
-        assert registry._classes == {}  # no class built by constructing the table
-        assert hydrations == []  # no schema hydrated by constructing the table
+    monkeypatch.setattr(dm, "hydrate", _counting)
+    # Construct the operation table the way generated models.py does.
+    op_a: APIOperation[Any, Any] = APIOperation(
+        static_schema=mod.OP_A, model_registry=registry
+    )
+    APIOperation(static_schema=mod.OP_B, model_registry=registry)
+    assert registry._classes == {}  # no class built by constructing the table
+    assert hydrations == []  # no schema hydrated by constructing the table
 
-        built: type = op_a.input  # using one operation
-        assert built.__name__ == "AInput"
-        # Only AInput was built; sibling and unrelated shapes stayed lazy.
-        assert set(registry._classes) == {"AInput"}
-    finally:
-        dm.hydrate = original
+    built: type = op_a.input  # using one operation
+    assert built.__name__ == "AInput"
+    # Only AInput was built; sibling and unrelated shapes stayed lazy.
+    assert set(registry._classes) == {"AInput"}

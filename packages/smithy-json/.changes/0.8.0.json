@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "enhancement",
+      "description": "Narrowed the non-finite number strings (`Infinity`, `-Infinity`, `NaN`) to `str` before converting them when deserializing floats and big decimals, so newer type checkers accept the conversion. Behavior is unchanged."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-core` from `~=0.13.0` to `~=0.14.0`."
+    }
+  ]
+}

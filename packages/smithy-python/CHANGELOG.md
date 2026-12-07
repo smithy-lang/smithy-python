@@ -1,5 +1,45 @@
 # Changelog
 
+## v0.7.0
+
+### Breaking Changes
+* Generated HTTP clients now extend `HttpClient` and `AsyncHttpClient`, which apply `smithy_request_plugin` after service-specific plugins. Generated AWS clients extend `AwsClient` and `AsyncAwsClient`, which also apply the shared AWS request interceptor, and no longer have a generated `user_agent` module.
+
+### Features
+* Generated clients have a `paginate_<operation>` method for each operation with the `@paginated` trait, which lazily iterates its pages and, when the trait names items, its items. Pagination ends at a page with no token or, unless `stop_on_same_token=False` is passed, at a page whose token equals the one its request sent. An operation input member whose Python name would be `stop_on_same_token` is generated as `stop_on_same_token_`, adding more underscores if a sibling already uses that name.
+* Added `aws.protocols#restJson1` support to generated clients, using the `smithy-aws-core` REST JSON protocol.
+* Added a `wait_until_<waiter>` client method for each waiter of an operation's `@waitable` trait. Operation input members named `max_wait_time`, `min_delay`, or `max_delay` now get a trailing underscore.
+* Generate SigV4 auth for AWS clients. Configs default to the SigV4 auth scheme for the service's signing name, and clients fall back to the default AWS credentials chain. Treat aws.auth#sigv4 as an auth scheme even when the AST omits its definition. Generated endpoint tests take shared config fields from integrations.
+* Generated clients support operations with streaming blob inputs and outputs. The async client takes an Async-prefixed dictionary form for inputs with a streaming body.
+* Generate request compression settings only for AWS services with compression-capable operations, reusing standard configuration resolution and validation.
+* Generated non-AWS clients whose operations have the smithy.api#requestCompression trait get the disable_request_compression and request_min_compression_size_bytes config fields.
+* Generate clients for services with `httpBearerAuth`. Configs get `token` and `token_identity_resolver` fields and default to the bearer token auth scheme. AWS clients fall back to the default AWS token provider chain when the config has no token, and share the identity resolvers their auth schemes add across deep copies.
+* Added `aws.protocols#restXml` support to generated clients, using the `smithy-aws-core` REST XML protocol.
+* Generate AWS clients for services with the aws.api#service trait. Their configs resolve from the environment and shared config files, and their clients send the AWS user agent. Add ClientIntegration so integrations can change generated clients.
+* DynamoDB and DynamoDB Streams clients use DynamoDB's retry defaults in the standard and adaptive retry modes, as the Java generator does: 4 attempts and a 25 ms backoff scale, unless set in config.
+* Resolve AWS endpoints with the AWS rules extension, so rules can call aws.partition and other AWS functions. AWS configs get fields for the AWS built-ins their rules declare, and generated endpoint tests set AWS built-ins.
+* Generate clients for services with `httpApiKeyAuth`. Configs get `api_key` and `api_key_identity_resolver` fields, default to the API key auth scheme, and add `set_auth_scheme`.
+* Added `aws.protocols#awsQuery` and `aws.protocols#ec2Query` support to generated clients, using the `smithy-aws-core` query protocols.
+* S3 and S3 Control clients name the `Accelerate` config field `use_accelerate_endpoint`, and resolve `use_arn_region`, `disable_multi_region_access_points` and `disable_s3_express_session_auth` from the environment and shared config file, as the Java generator does.
+* Generated AWS clients add and validate flexible checksums for operations with the aws.protocols#httpChecksum trait, with the request_checksum_calculation and response_checksum_validation config fields.
+* Added the `disable_host_prefix_injection` config field to generated clients whose operations have modeled host prefixes. AWS clients also resolve it from the `AWS_DISABLE_HOST_PREFIX_INJECTION` environment variable or the shared config file.
+* Generated async clients support event stream operations, returning AsyncInputEventStream, AsyncOutputEventStream or AsyncDuplexEventStream. Sync clients leave them out, as the Java generator does.
+* Added `aws.protocols#awsJson1_0` and `aws.protocols#awsJson1_1` support to generated clients, using the `smithy-aws-core` JSON RPC protocols.
+* API Gateway clients send `Accept: application/json` unless the request sets an Accept header, as the Java generator does.
+
+### Enhancements
+* Generated error stubs now declare `response_metadata` as `ErrorResponseMetadata`.
+* Generated client methods document their arguments and return values in Google style, like the Java generator, instead of reStructuredText.
+* Generated AWS clients convert HTML documentation to Markdown docstrings, without Pandoc.
+* Generated pyproject.toml files match the Java generator's: they list the same classifiers, offer an `awscrt` extra, and configure pytest. A client package's default description names the service's title.
+* Allow dashes in `--package`. The distribution name in `pyproject.toml` keeps the package name as given. The import name replaces dashes with underscores.
+
+### Bug fixes
+* Fixed generated schemas not keeping the `@retryable` trait.
+
+### Dependencies
+* Allow pytest-asyncio 1.x releases up to 2.0 in generated packages' test dependencies.
+
 ## v0.6.0
 
 ### Features

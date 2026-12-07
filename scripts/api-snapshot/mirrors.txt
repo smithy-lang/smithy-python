@@ -14,6 +14,8 @@ Dual-mode symbols (async in aio, sync twin outside):
           AsyncSigV4AuthScheme  SigV4AuthScheme
       checksums.py
         AsyncChecksumStream  ChecksumStream
+      client.py
+        AsyncAwsClient  AwsClient
       config/
         aws_config.py
           AsyncAwsConfig           AwsConfig
@@ -69,6 +71,9 @@ Dual-mode symbols (async in aio, sync twin outside):
           AsyncEventReceiver   EventReceiver
         identity.py
           AsyncIdentityResolver  IdentityResolver
+      pagination.py
+        AsyncItemPaginator  ItemPaginator
+        AsyncPaginator      Paginator
       program.py
         run_program_async  run_program
       types.py
@@ -76,15 +81,24 @@ Dual-mode symbols (async in aio, sync twin outside):
         AsyncSeekableBytesReader  SeekableBytesReader  (smithy_core.interfaces)
       utils.py
         read_streaming_blob_async  read_streaming_blob
+      waiters.py
+        wait_async  wait
   smithy_http/
     aio/
       auth/
         apikey.py
           AsyncAPIKeyAuthScheme      APIKeyAuthScheme
           AsyncAPIKeyResolverConfig  APIKeyResolverConfig
+        bearer.py
+          AsyncBearerAuthScheme     BearerAuthScheme
+          AsyncTokenResolverConfig  TokenResolverConfig
+      client.py
+        AsyncHttpClient  HttpClient
       identity/
         apikey.py
           AsyncAPIKeyIdentityResolver  APIKeyIdentityResolver
+        token.py
+          AsyncStaticTokenResolver  StaticTokenResolver
       interfaces/
         __init__.py
           AsyncHTTPClient  HTTPClient
@@ -100,4 +114,7 @@ Dual-mode symbols (async in aio, sync twin outside):
       http_mock.py
         AsyncHTTPMockController  HTTPMockController
         mock_async               mock
-50 dual-mode symbol(s).
+      http_record.py
+        AsyncHTTPRecorder  HTTPRecorder
+        instrument_async   instrument
+60 dual-mode symbol(s).

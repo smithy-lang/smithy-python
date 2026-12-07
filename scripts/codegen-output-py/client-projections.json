@@ -1,9 +1,65 @@
 {
-  "endpoint-rules-client": {
-    "description": "Python client for the endpoint rules fixture",
-    "model": "models/endpoint-rules.json",
-    "package": "endpoint_rules_client",
-    "service": "example.endpoints#EndpointService",
+  "aws-json-1-0-client": {
+    "description": "Python client for the aws-json-1-0 projection",
+    "model": "models/aws-json-1-0.json",
+    "package": "awsjson10_client",
+    "service": "aws.protocoltests.json10#JsonRpc10",
+    "version": "0.0.1"
+  },
+  "aws-json-1-1-client": {
+    "description": "Python client for the aws-json-1-1 projection",
+    "model": "models/aws-json-1-1.json",
+    "package": "awsjson11_client",
+    "service": "aws.protocoltests.json#JsonProtocol",
+    "version": "0.0.1"
+  },
+  "aws-query-client": {
+    "description": "Python client for the aws-query projection",
+    "model": "models/aws-query.json",
+    "package": "awsquery_client",
+    "service": "aws.protocoltests.query#AwsQuery",
+    "version": "0.0.1"
+  },
+  "ec2-query-client": {
+    "description": "Python client for the ec2-query projection",
+    "model": "models/ec2-query.json",
+    "package": "ec2query_client",
+    "service": "aws.protocoltests.ec2#AwsEc2",
+    "version": "0.0.1"
+  },
+  "features-client": {
+    "description": "Python client for the client features fixture",
+    "model": "models/features.json",
+    "package": "features_client",
+    "service": "example.features#FieldNotes",
+    "version": "0.0.1"
+  },
+  "query-compatible-aws-json-1-0-client": {
+    "description": "Python client for the query-compatible-aws-json-1-0 projection",
+    "model": "models/query-compatible-aws-json-1-0.json",
+    "package": "querycompatible_awsjson10_client",
+    "service": "aws.protocoltests.json10#QueryCompatibleJsonRpc10",
+    "version": "0.0.1"
+  },
+  "rest-json-1-client": {
+    "description": "Python client for the rest-json-1 projection",
+    "model": "models/rest-json-1.json",
+    "package": "restjson_client",
+    "service": "aws.protocoltests.restjson#RestJson",
+    "version": "0.0.1"
+  },
+  "rest-xml-client": {
+    "description": "Python client for the rest-xml projection",
+    "model": "models/rest-xml.json",
+    "package": "restxml_client",
+    "service": "aws.protocoltests.restxml#RestXml",
+    "version": "0.0.1"
+  },
+  "rest-xml-with-namespace-client": {
+    "description": "Python client for the rest-xml-with-namespace projection",
+    "model": "models/rest-xml-with-namespace.json",
+    "package": "restxml_xmlns_client",
+    "service": "aws.protocoltests.restxml.xmlns#RestXmlWithNamespace",
     "version": "0.0.1"
   },
   "rpcv2-cbor-client": {

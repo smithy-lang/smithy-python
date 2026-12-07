@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.1
+
+### Enhancements
+* Reduced the time and allocations of SigV4 signing by reusing the normalized signing fields.
+
 ## v0.6.0
 
 ### Breaking Changes

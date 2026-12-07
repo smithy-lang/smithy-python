@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.6.0
+
+### Features
+* Added instrument and instrument_async to record a test against a live service and play it back offline.
+
+### Enhancements
+* The HTTP mock now replaces the bearer token of AWS clients whose service uses bearer auth: `token` becomes `HTTP_MOCK` and `token_identity_resolver` a static resolver, so a mocked client never consults the default token identity chain.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.13.0` to `~=0.14.0`.
+* Bump `smithy-http` from `~=0.10.0` to `~=0.11.0`.
+* Bump `smithy-aws-core` from `~=0.16.0` to `~=0.17.0`.
+
 ## v0.5.0
 
 ### Bug fixes

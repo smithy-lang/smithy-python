@@ -60,18 +60,90 @@ public class AwsCodegenTest {
         var client = Files.readString(tempDir.resolve("src/restjson/aio/client.py"));
         assertInOrder(
                 client,
-                "(AsyncClient[AsyncRESTJSONConfig]):",
-                "_client_plugins = (",
+                "from smithy_aws_core.aio.client import AsyncAwsClient",
+                "(AsyncAwsClient[AsyncRESTJSONConfig]):",
                 "await self._invoke(",
                 "async def _new_config(self) -> AsyncRESTJSONConfig:",
-                "return await AsyncRESTJSONConfig.resolve()");
+                "return await AsyncRESTJSONConfig.resolve()",
+                "_sdk_id = \"REST_JSON\"",
+                "_sdk_version = __version__");
+        assertFalse(client.contains("smithy_request_plugin"));
+        assertFalse(Files.exists(tempDir.resolve("src/restjson/aio/aws_request.py")));
         assertFalse(client.contains("def __init__("));
         assertFalse(client.contains("def _ensure_setup("));
         assertFalse(client.contains("def _prepare_call["));
 
+        // Bearer auth: the config gets the token fields and the AWS setup hook defaults
+        // the resolver: static when a ``token`` is configured, the default token chain
+        // otherwise. No SigV4 on this service, so no credentials chain is wired.
+        assertTrue(config.contains("token: str | None = None"));
+        // The formatter wraps the long annotation, so match its parts.
+        assertInOrder(config,
+                "token_identity_resolver: (",
+                "AsyncIdentityResolver[TokenIdentity, TokenIdentityProperties] | None",
+                ") = None");
+        assertTrue(config.contains("\"token_identity_resolver\": FieldSpec(default=None)"));
+        assertTrue(config.contains("ShapeID(\"smithy.api#httpBearerAuth\"): AsyncBearerAuthScheme()"));
+        // Deep copies of the config share the auth schemes' identity resolvers.
+        assertInOrder(config,
+                "_SHARED_FIELDS: ClassVar[tuple[str, ...]] = (",
+                "*AsyncAwsConfig._SHARED_FIELDS,",
+                "\"api_key_identity_resolver\",",
+                "\"token_identity_resolver\",",
+                ")");
+        var syncConfig = Files.readString(tempDir.resolve("src/restjson/config.py"));
+        assertInOrder(syncConfig,
+                "_SHARED_FIELDS: ClassVar[tuple[str, ...]] = (",
+                "*AwsConfig._SHARED_FIELDS,",
+                "\"api_key_identity_resolver\",",
+                "\"token_identity_resolver\",",
+                ")");
+        assertInOrder(
+                client,
+                "async def _post_setup(self, config: AsyncRESTJSONConfig) -> None:",
+                "if config.token_identity_resolver is None:",
+                "if config.token is not None:",
+                "config.token_identity_resolver = AsyncStaticTokenResolver()",
+                "else:",
+                "config_file, profile_name = await self._profile_overrides(config)",
+                "config.token_identity_resolver = await AsyncIdentityChain.create(",
+                "TokenIdentity,",
+                "config_file=config_file,",
+                "profile_name=profile_name,",
+                "region_override=config.region,",
+                "http_client=cast(AsyncHTTPClient | None, config.transport),",
+                "async def _profile_overrides(",
+                "config_file = await config_context.parsed_profiles()",
+                "if config_context.profile_source is ConfigSource.OVERRIDE:",
+                "return config_file, profile_name");
+        assertTrue(client.contains("from smithy_http.aio.identity.token import AsyncStaticTokenResolver"));
+        assertTrue(client.contains("from smithy_aws_core.aio.identity.chain import AsyncIdentityChain"));
+        assertTrue(client.contains("from smithy_http.identity import TokenIdentity"));
+        assertFalse(client.contains("aws_credentials_identity_resolver"));
+
+        var syncClient = Files.readString(tempDir.resolve("src/restjson/client.py"));
+        assertInOrder(
+                syncClient,
+                "def _post_setup(self, config: RESTJSONConfig) -> None:",
+                "if config.token_identity_resolver is None:",
+                "if config.token is not None:",
+                "config.token_identity_resolver = StaticTokenResolver()",
+                "else:",
+                "config_file, profile_name = self._profile_overrides(config)",
+                "config.token_identity_resolver = IdentityChain.create(",
+                "TokenIdentity,",
+                "http_client=cast(HTTPClient | None, config.transport),",
+                "def _profile_overrides(",
+                "config_file = config_context.parsed_profiles()");
+        assertTrue(syncClient.contains("from smithy_http.identity.token import StaticTokenResolver"));
+        assertTrue(syncClient.contains("from smithy_aws_core.identity.chain.resolver import IdentityChain"));
+        assertFalse(syncClient.contains("async def _post_setup"));
+        assertFalse(syncClient.contains("async def _profile_overrides"));
+
         var schemas = Files.readString(tempDir.resolve("src/restjson/_private/schemas.py"));
         assertTrue(schemas.contains("aws.protocols#restJson1"));
         assertTrue(schemas.contains("smithy.api#httpApiKeyAuth"));
+        assertTrue(schemas.contains("smithy.api#httpBearerAuth"));
         assertTrue(schemas.contains("\"name\": \"weather-auth\""));
         assertTrue(schemas.contains("aws.api#service"));
         assertTrue(schemas.contains("\"sdkId\": \"REST JSON\""));
@@ -104,6 +176,60 @@ public class AwsCodegenTest {
                 "default=None,",
                 "resolver=resolve_use_dualstack_endpoint_program");
         assertFalse(config.contains("account_id_endpoint_mode"));
+    }
+
+    @Test
+    public void compressionSettingsFollowTheOperationTrait(@TempDir Path tempDir) throws IOException {
+        for (boolean compressible : new boolean[] {false, true}) {
+            var model = Model.assembler(AwsCodegenTest.class.getClassLoader())
+                    .discoverModels(AwsCodegenTest.class.getClassLoader())
+                    .addUnparsedModel("compression.smithy",
+                            """
+                                    $version: "2"
+                                    namespace example.compression
+                                    use aws.api#service
+                                    use aws.protocols#restJson1
+                                    @service(sdkId: "Compression")
+                                    @restJson1
+                                    service Compression { version: "1", operations: [Send] }
+                                    COMPRESSION_TRAIT
+                                    @http(method: "POST", uri: "/")
+                                    operation Send { input := { @httpPayload body: Blob } }
+                                    """.replace("COMPRESSION_TRAIT",
+                                    compressible ? "@requestCompression(encodings: [\"gzip\"])" : ""))
+                    .assemble()
+                    .unwrap();
+            var output = tempDir.resolve(Boolean.toString(compressible));
+            new PythonClientCodegenPlugin().execute(PluginContext.builder()
+                    .fileManifest(FileManifest.create(output))
+                    .settings(ObjectNode.builder()
+                            .withMember("service", "example.compression#Compression")
+                            .withMember("module", "gzip_service")
+                            .withMember("moduleVersion", "0.0.1")
+                            .build())
+                    .model(model)
+                    .build());
+            for (String mode : new String[] {"", "aio/"}) {
+                var config = Files.readString(output.resolve("src/gzip_service/" + mode + "config.py"));
+                if (compressible) {
+                    assertInOrder(config,
+                            "\"disable_request_compression\": FieldSpec(",
+                            "default=False,",
+                            "resolver=resolve_disable_request_compression_program,",
+                            "validator=validate_disable_request_compression,");
+                    assertInOrder(config,
+                            "\"request_min_compression_size_bytes\": FieldSpec(",
+                            "default=10240,",
+                            "resolver=resolve_request_min_compression_size_bytes_program,",
+                            "validator=validate_request_min_compression_size_bytes,");
+                    assertFalse(config.contains("default=\"False\""));
+                    assertFalse(config.contains("default=\"10240\""));
+                } else {
+                    assertFalse(config.contains("disable_request_compression"));
+                    assertFalse(config.contains("request_min_compression_size_bytes"));
+                }
+            }
+        }
     }
 
     private static void assertInOrder(String value, String... fragments) {

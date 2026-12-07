@@ -1,0 +1,299 @@
+{
+  "min_severity": "error",
+  "errors": [
+    {
+      "column": 5,
+      "path": "packages/aws-sdk-signers/src/aws_sdk_signers/_http.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.scheme` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/aws-sdk-signers/src/aws_sdk_signers/_http.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.username` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/aws-sdk-signers/src/aws_sdk_signers/_http.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.password` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/aws-sdk-signers/src/aws_sdk_signers/_http.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.host` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/aws-sdk-signers/src/aws_sdk_signers/_http.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.port` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/aws-sdk-signers/src/aws_sdk_signers/_http.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.path` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/aws-sdk-signers/src/aws_sdk_signers/_http.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.query` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/aws-sdk-signers/src/aws_sdk_signers/_http.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.fragment` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 16,
+      "path": "packages/smithy-aws-checksums/src/smithy_aws_checksums/__init__.py",
+      "name": "bad-return",
+      "concise_description": "Returned type `CRC32 | CRC32C | CRC64NVME | XXHash128 | XXHash3 | XXHash64` is not assignable to declared return type `Checksum`",
+      "severity": "error"
+    },
+    {
+      "column": 33,
+      "path": "packages/smithy-aws-checksums/tests/unit/test_checksums.py",
+      "name": "unsafe-overlap",
+      "concise_description": "Runtime checkable protocol `Checksum` has an unsafe overlap with type `CRC32C`",
+      "severity": "error"
+    },
+    {
+      "column": 29,
+      "path": "packages/smithy-aws-core/src/smithy_aws_core/_private/query/errors.py",
+      "name": "missing-attribute",
+      "concise_description": "Class `ModeledError` has no class attribute `deserialize`",
+      "severity": "error"
+    },
+    {
+      "column": 29,
+      "path": "packages/smithy-aws-core/src/smithy_aws_core/protocols.py",
+      "name": "missing-attribute",
+      "concise_description": "Class `ModeledError` has no class attribute `deserialize`",
+      "severity": "error"
+    },
+    {
+      "column": 29,
+      "path": "packages/smithy-aws-core/src/smithy_aws_core/protocols.py",
+      "name": "missing-attribute",
+      "concise_description": "Class `ModeledError` has no class attribute `deserialize`",
+      "severity": "error"
+    },
+    {
+      "column": 31,
+      "path": "packages/smithy-aws-core/tests/unit/endpoints/test_aws_library.py",
+      "name": "bad-specialization",
+      "concise_description": "`None` is not assignable to upper bound `SerializeableShape` of type variable `I`",
+      "severity": "error"
+    },
+    {
+      "column": 13,
+      "path": "packages/smithy-aws-event-stream/src/smithy_aws_event_stream/events.py",
+      "name": "unsupported-operation",
+      "concise_description": "Cannot set item in `Mapping[str, UUID | bool | bytes | datetime | int | str]`",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/__init__.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.scheme` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/__init__.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.username` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/__init__.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.password` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/__init__.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.host` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/__init__.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.port` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/__init__.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.path` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/__init__.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.query` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/__init__.py",
+      "name": "bad-override",
+      "concise_description": "Class member `URI.fragment` overrides parent class `URI` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 16,
+      "path": "packages/smithy-core/src/smithy_core/endpoints/_engine.py",
+      "name": "bad-return",
+      "concise_description": "Returned type `tuple[int, Sequence[Any], Sequence[Any], Sequence[Any]]` is not assignable to declared return type `tuple[int, tuple[Any, ...], tuple[Any, ...], tuple[Any, ...]]`",
+      "severity": "error"
+    },
+    {
+      "column": 7,
+      "path": "packages/smithy-core/src/smithy_core/interfaces/retries.py",
+      "name": "bad-class-definition",
+      "concise_description": "`@dataclass` cannot be applied to Protocol `RetryToken`",
+      "severity": "error"
+    },
+    {
+      "column": 39,
+      "path": "packages/smithy-core/src/smithy_core/retries.py",
+      "name": "bad-assignment",
+      "concise_description": "`float` is not assignable to attribute `_measured_rate` with type `int`",
+      "severity": "error"
+    },
+    {
+      "column": 53,
+      "path": "packages/smithy-core/src/smithy_core/retries.py",
+      "name": "bad-assignment",
+      "concise_description": "`float` is not assignable to attribute `_last_calculated_time_bucket` with type `int`",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/types.py",
+      "name": "bad-override",
+      "concise_description": "Class member `PropertyKey.key` overrides parent class `PropertyKey` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 5,
+      "path": "packages/smithy-core/src/smithy_core/types.py",
+      "name": "bad-override",
+      "concise_description": "Class member `PropertyKey.value_type` overrides parent class `PropertyKey` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 9,
+      "path": "packages/smithy-core/src/smithy_core/types.py",
+      "name": "bad-override",
+      "concise_description": "Class member `TypedProperties.__setitem__` overrides parent class `UserDict` in an inconsistent manner",
+      "severity": "error"
+    },
+    {
+      "column": 21,
+      "path": "packages/smithy-core/tests/unit/test_documents.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of type `Decimal | Document | DocumentSerdeShape | bool | bytes | datetime | dict[Unknown, Unknown] | float | int | list[Unknown] | str | Any` has no attribute `append`",
+      "severity": "error"
+    },
+    {
+      "column": 21,
+      "path": "packages/smithy-core/tests/unit/test_documents.py",
+      "name": "missing-attribute",
+      "concise_description": "Object of type `Decimal | Document | DocumentSerdeShape | bool | bytes | datetime | dict[Unknown, Unknown] | float | int | list[Unknown] | str | Any` has no attribute `append`",
+      "severity": "error"
+    },
+    {
+      "column": 21,
+      "path": "packages/smithy-core/tests/unit/test_documents.py",
+      "name": "unsupported-operation",
+      "concise_description": "Cannot set item in `Decimal`",
+      "severity": "error"
+    },
+    {
+      "column": 21,
+      "path": "packages/smithy-core/tests/unit/test_documents.py",
+      "name": "unsupported-operation",
+      "concise_description": "Cannot set item in `Decimal`",
+      "severity": "error"
+    },
+    {
+      "column": 29,
+      "path": "packages/smithy-core/tests/unit/test_schemas.py",
+      "name": "bad-assignment",
+      "concise_description": "`list[Any] | tuple[Any, ...]` is not assignable to `list[Any]`",
+      "severity": "error"
+    },
+    {
+      "column": 16,
+      "path": "packages/smithy-core/tests/unit/test_schemas.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `list[DynamicTrait | SensitiveTrait]` is not assignable to parameter `traits` with type `dict[ShapeID, DynamicTrait | Trait]` in function `smithy_core.schemas.Schema.__replace__`",
+      "severity": "error"
+    },
+    {
+      "column": 45,
+      "path": "packages/smithy-http/src/smithy_http/aio/aiohttp.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `AsyncIterable[bytes] | AwaitableBytesReader | BytesReader | bytearray | bytes | None` is not assignable to parameter `body` with type `AsyncIterable[bytes] | AwaitableBytesReader | BytesReader | bytearray | bytes` in function `AIOHTTPClient._prepare_body`",
+      "severity": "error"
+    },
+    {
+      "column": 37,
+      "path": "packages/smithy-http/src/smithy_http/aio/aiohttp.py",
+      "name": "bad-argument-type",
+      "concise_description": "Argument `AsyncIterable[bytes] | AwaitableBytesReader | BytesReader | bytearray | bytes | None` is not assignable to parameter `data` with type `AsyncIterable[bytes] | AwaitableBytesReader | BytesReader | bytearray | bytes` in function `smithy_core.aio.types.AsyncBytesReader.__init__`",
+      "severity": "error"
+    },
+    {
+      "column": 29,
+      "path": "packages/smithy-http/src/smithy_http/protocols.py",
+      "name": "missing-attribute",
+      "concise_description": "Class `ModeledError` has no class attribute `deserialize`",
+      "severity": "error"
+    },
+    {
+      "column": 10,
+      "path": "packages/smithy-http/src/smithy_http/protocols.py",
+      "name": "bad-return",
+      "concise_description": "Function declared to return `OperationOutput` but is missing an explicit `return`",
+      "severity": "error"
+    },
+    {
+      "column": 29,
+      "path": "packages/smithy-http/src/smithy_http/protocols.py",
+      "name": "missing-attribute",
+      "concise_description": "Class `ModeledError` has no class attribute `deserialize`",
+      "severity": "error"
+    },
+    {
+      "column": 35,
+      "path": "packages/smithy-test/src/smithy_test/_endpoints.py",
+      "name": "bad-specialization",
+      "concise_description": "`None` is not assignable to upper bound `SerializeableShape` of type variable `I`",
+      "severity": "error"
+    }
+  ]
+}

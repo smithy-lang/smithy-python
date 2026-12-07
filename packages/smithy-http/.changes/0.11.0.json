@@ -1,0 +1,60 @@
+{
+  "changes": [
+    {
+      "type": "breaking",
+      "description": "Renamed `smithy_http.plugins.user_agent_plugin` to `smithy_request_plugin`. It now holds every feature that all Smithy HTTP clients apply to their requests. Import `smithy_request_plugin` instead."
+    },
+    {
+      "type": "feature",
+      "description": "Added `HttpClient` and `AsyncHttpClient` base classes. Generated HTTP clients inherit the shared Smithy request plugin from these bases instead of declaring it themselves."
+    },
+    {
+      "type": "feature",
+      "description": "Compress eligible HTTP request bodies with gzip before signing, with configurable thresholds and streaming support that preserves seekable sources without buffering the entire compressed payload."
+    },
+    {
+      "type": "feature",
+      "description": "HTTP binding and RPCv2 protocols now report the error code in the `response_metadata.error_code` of the errors they raise. Query-compatible services report the awsQuery code from the `x-amzn-query-error` header."
+    },
+    {
+      "type": "feature",
+      "description": "Added support for `smithy.api#httpBearerAuth`: `TokenIdentity`, `TokenIdentityProperties`, `StaticTokenResolver`/`AsyncStaticTokenResolver`, `BearerAuthScheme`/`AsyncBearerAuthScheme` and `BearerSigner`. The signer only signs requests bound for `https` endpoints and rejects an empty token."
+    },
+    {
+      "type": "feature",
+      "description": "Compress request bodies for synchronous clients too, including sync streaming bodies, which stay seekable after compression."
+    },
+    {
+      "type": "feature",
+      "description": "Protocols now retry errors with a known throttling or transient error code, such as `ThrottlingException`, and errors with a 500, 502, 503 or 504 status code. RPCv2 protocols now also retry unmodeled 408 and 429 errors, as the other protocols do."
+    },
+    {
+      "type": "enhancement",
+      "description": "Annotated the `@contextmanager` serializer methods as returning `Generator` instead of `Iterator`, which typeshed deprecates for context managers."
+    },
+    {
+      "type": "bugfix",
+      "description": "Probe seekable request bodies with a bounded read and restore their positions instead of scanning to EOF before transmission."
+    },
+    {
+      "type": "bugfix",
+      "description": "JSON error bodies with no error type are now unmodeled errors instead of parse failures."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-core` from `~=0.13.0` to `~=0.14.0`."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-cbor` from `~=0.5.0` to `~=0.6.0`."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-json` from `~=0.7.0` to `~=0.8.0`."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-aws-event-stream` from `~=0.7.0` to `~=0.8.0`."
+    }
+  ]
+}

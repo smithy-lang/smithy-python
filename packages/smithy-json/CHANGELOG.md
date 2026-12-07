@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.8.0
+
+### Enhancements
+* Narrowed the non-finite number strings (`Infinity`, `-Infinity`, `NaN`) to `str` before converting them when deserializing floats and big decimals, so newer type checkers accept the conversion. Behavior is unchanged.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.13.0` to `~=0.14.0`.
+
 ## v0.7.0
 
 ### Dependencies

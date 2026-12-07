@@ -80,3 +80,13 @@ cache-keys = [
 
 [tool.ruff]
 src = ["src"]
+
+[tool.pyrefly]
+project-includes = ["src", "tests", "build_backend"]
+# Every package has a top-level `tests` package, so each package resolves its own.
+search-path = [".", "src"]
+# Honor the `# pyright: ignore` comments pyright already relies on.
+enabled-ignores = ["type", "pyrefly", "pyright"]
+# Match each baseline entry to a single error, so a new error in a file that
+# already has baseline entries still fails the check.
+baseline-matching-mode = "column-ordered"

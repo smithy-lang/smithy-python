@@ -101,14 +101,14 @@ class SchemaGenerator:
 
     def generate(self, context: GenerationContext[ModelArtifactSettings]) -> None:
         """Register ``<package>._private.schemas`` with the file manifest."""
-        package = context.settings.package
-        directory = package.replace(".", "/")
+        import_name = context.settings.import_name
+        directory = import_name.replace(".", "/")
         plan = context.plan.schemas
         size = context.settings.schema_partition_size
         if size is None or len(plan.shapes) <= size:
             writer = context.files.python_module(
                 f"src/{directory}/_private/schemas.py",
-                f"{package}._private.schemas",
+                f"{import_name}._private.schemas",
             )
             _write_schema_module(writer, plan, plan.shapes)
             return
@@ -118,7 +118,7 @@ class SchemaGenerator:
         _write_schema_facade(
             context.files.python_module(
                 f"src/{directory}/_private/schemas.py",
-                f"{package}._private.schemas",
+                f"{import_name}._private.schemas",
             ),
             plan,
             partitions,
@@ -128,7 +128,7 @@ class SchemaGenerator:
             _write_schema_module(
                 context.files.python_module(
                     f"src/{directory}/_private/{module}.py",
-                    f"{package}._private.{module}",
+                    f"{import_name}._private.{module}",
                 ),
                 plan,
                 shapes,
@@ -335,6 +335,7 @@ _INCLUDED_TRAITS: Final = frozenset(
             "smithy.api#streaming",
             "smithy.api#endpoint",
             "smithy.api#error",
+            "smithy.api#retryable",
             "smithy.api#requiresLength",
             "smithy.api#eventHeader",
             "smithy.api#eventPayload",
@@ -348,6 +349,15 @@ _INCLUDED_TRAITS: Final = frozenset(
             "smithy.api#httpQueryParams",
             "smithy.api#httpResponseCode",
             "smithy.api#hostLabel",
+            # awsJson1_0 and rpcv2 read these at runtime for query compatibility.
+            "aws.protocols#awsQueryCompatible",
+            "aws.protocols#awsQueryError",
+            # The flexible checksums interceptor reads this from operations.
+            "aws.protocols#httpChecksum",
+            # restXml reads this to take an output from its root element's text.
+            "aws.customizations#s3UnwrappedXmlOutput",
+            # The waiter runtime reads an operation's waiters from its schema.
+            "smithy.waiters#waitable",
         ),
     )
 )

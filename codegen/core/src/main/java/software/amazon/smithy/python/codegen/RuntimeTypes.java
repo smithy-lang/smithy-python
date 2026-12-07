@@ -57,6 +57,8 @@ public final class RuntimeTypes {
             createSymbol("response", "ResponseMetadata", SmithyPythonDependency.SMITHY_CORE);
     public static final Symbol EMPTY_RESPONSE_METADATA =
             createSymbol("response", "EMPTY_RESPONSE_METADATA", SmithyPythonDependency.SMITHY_CORE);
+    public static final Symbol ERROR_RESPONSE_METADATA =
+            createSymbol("response", "ErrorResponseMetadata", SmithyPythonDependency.SMITHY_CORE);
 
     // smithy_core.exceptions
     public static final Symbol MODELED_ERROR =
@@ -116,6 +118,17 @@ public final class RuntimeTypes {
             createSymbol("aio.eventstream", "AsyncInputEventStream", SmithyPythonDependency.SMITHY_CORE);
     public static final Symbol OUTPUT_EVENT_STREAM =
             createSymbol("aio.eventstream", "AsyncOutputEventStream", SmithyPythonDependency.SMITHY_CORE);
+
+    // smithy_core.aio.pagination; the sync variant maps these to smithy_core.pagination.
+    public static final Symbol ASYNC_PAGINATOR =
+            createSymbol("aio.pagination", "AsyncPaginator", SmithyPythonDependency.SMITHY_CORE);
+    public static final Symbol ASYNC_ITEM_PAGINATOR =
+            createSymbol("aio.pagination", "AsyncItemPaginator", SmithyPythonDependency.SMITHY_CORE);
+
+    // Not mapped by SyncVariant, since their names don't follow the Async convention.
+    public static final Symbol ASYNC_WAIT =
+            createSymbol("aio.waiters", "wait_async", SmithyPythonDependency.SMITHY_CORE);
+    public static final Symbol WAIT = createSymbol("waiters", "wait", SmithyPythonDependency.SMITHY_CORE);
 
     // smithy_core.aio.interfaces
     public static final Symbol ASYNC_BYTE_STREAM =
@@ -182,6 +195,10 @@ public final class RuntimeTypes {
     // smithy_http.aio.identity.apikey
     public static final Symbol API_KEY_IDENTITY_RESOLVER =
             createSymbol("aio.identity.apikey", "AsyncAPIKeyIdentityResolver", SmithyPythonDependency.SMITHY_HTTP);
+
+    // smithy_http.aio.identity.token
+    public static final Symbol STATIC_TOKEN_RESOLVER =
+            createSymbol("aio.identity.token", "AsyncStaticTokenResolver", SmithyPythonDependency.SMITHY_HTTP);
 
     // smithy_aws_core.aio.protocols 
     public static final Symbol REST_JSON_CLIENT_PROTOCOL = createSymbol(

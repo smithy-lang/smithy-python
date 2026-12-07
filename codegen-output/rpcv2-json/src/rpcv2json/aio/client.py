@@ -5,12 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, overload as _overload
 
-from smithy_core.aio.client import AsyncClient
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.aio.client import AsyncHttpClient
 
 from .. import models as _models
 from .config import AsyncConfig, Plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -18,6 +16,7 @@ if TYPE_CHECKING:
     from ..models import (
         BigDecimalOperationOutput,
         BigIntegerOperationOutput,
+        DiscriminatedUnionOperationOutput,
         EmptyInputOutputOutput,
         FractionalSecondsOutput,
         GreetingWithErrorsOutput,
@@ -37,10 +36,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class AsyncRpcV2JsonProtocol(AsyncClient[AsyncConfig]):
+class AsyncRpcV2JsonProtocol(AsyncHttpClient[AsyncConfig]):
     """Client for RpcV2JsonProtocol"""
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @_overload
     async def big_decimal_operation(
@@ -122,6 +119,48 @@ class AsyncRpcV2JsonProtocol(AsyncClient[AsyncConfig]):
         return await self._invoke(
             self._select_input(_models.BIG_INTEGER_OPERATION, args, kwargs),
             _models.BIG_INTEGER_OPERATION,
+            [],
+            plugins,
+        )
+
+    @_overload
+    async def discriminated_union_operation(
+        self,
+        request: _models.DiscriminatedUnionOperationInput
+        | _models.DiscriminatedUnionOperationInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> DiscriminatedUnionOperationOutput: ...
+
+    @_overload
+    async def discriminated_union_operation(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: _Unpack[_models.DiscriminatedUnionOperationInputDict],
+    ) -> DiscriminatedUnionOperationOutput:
+        """
+        Invokes the DiscriminatedUnionOperation operation.
+
+        Args:
+            plugins:
+                A list of callables that modify the configuration dynamically.
+                Changes made by these plugins only apply for the duration of the
+                operation execution and will not affect any other operation
+                invocations.
+
+        Returns:
+            An instance of `DiscriminatedUnionOperationOutput`.
+        """
+
+    async def discriminated_union_operation(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> DiscriminatedUnionOperationOutput:
+        return await self._invoke(
+            self._select_input(_models.DISCRIMINATED_UNION_OPERATION, args, kwargs),
+            _models.DISCRIMINATED_UNION_OPERATION,
             [],
             plugins,
         )

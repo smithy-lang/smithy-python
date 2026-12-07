@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import BinaryIO, Final
 
 from . import __version__
+from . import aws as _aws
 from . import clients as _clients
 from . import dependencies as _dependencies
 from . import exceptions as _exceptions
@@ -131,7 +132,10 @@ def _add_package_options(parser: argparse.ArgumentParser, artifact: str) -> None
     parser.add_argument(
         "--package",
         required=True,
-        help="Import package and distribution name for the generated artifact.",
+        help=(
+            "Package name for the generated artifact. The distribution name "
+            "uses it as given. The import name replaces dashes with underscores."
+        ),
     )
     parser.add_argument(
         "--package-version",
@@ -246,7 +250,7 @@ def _generate_types(
         symbols = _symbols.SymbolProvider(
             model,
             selection,
-            package=settings.package,
+            package=settings.import_name,
             reserved_member_names=_models._model_reserved_member_names(  # pyright: ignore[reportPrivateUsage]
                 model
             ),
@@ -281,10 +285,14 @@ def _generate_client(
         protocol=args.protocol,
     )
     try:
-        plan = _clients.ClientPlan.from_model(model, settings, service_id=args.service)
+        plan = _clients.ClientPlan.from_model(
+            model, settings, service_id=args.service, protocols=_aws.AWS_PROTOCOLS
+        )
     except ValueError as error:
         raise InvalidInvocationError(str(error)) from error
-    generator = _clients.ClientGenerator(plan)
+    generator = _clients.ClientGenerator(
+        plan, protocols=_aws.AWS_PROTOCOLS, integrations=_aws.AWS_INTEGRATIONS
+    )
     context = generator.context()
     generator.generate(context)
     context.files.commit(output_dir)

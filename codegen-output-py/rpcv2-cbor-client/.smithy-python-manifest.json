@@ -1,18 +1,18 @@
 {
   "files": {
-    "README.md": "5342d0e6fd3d9d50c76bad8f4c6559812437b588fc964cf42f4f7706d0b327f6",
-    "pyproject.toml": "53732e2227b62434a68ef88b5470c476791f3720d59e31b89c58c95e0a75e2d4",
+    "README.md": "898f41a9fb17533bd7fe2a3755cbab9c583b0934f919543f4d6f69014c8d0338",
+    "pyproject.toml": "b1a6230e0c4e3491fc5a592796c2dfbe2455e14390b6e49ae019265cb04a6be4",
     "src/rpcv2cbor_client/__init__.py": "c8267efbae8c45cca2f1c7f4dccc6da6ce3fc6c99488ed58988b0747b85af0c5",
     "src/rpcv2cbor_client/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/rpcv2cbor_client/_private/endpoints.py": "7d515fe771678e82ddbe07798d6b7e48c25c6c9bec19cec9318deb0bc5064ead",
     "src/rpcv2cbor_client/_private/schemas.py": "cad2513bd74593541b05ebf5f96823205d254ac69b4d5eb075744503cfa8ba81",
     "src/rpcv2cbor_client/aio/__init__.py": "31ed3d77a0cc3cc768d548990ef7216e9eb278a7161cb34f1f74d3310100f497",
-    "src/rpcv2cbor_client/aio/client.py": "0c1d028b3cbb670a97219aaeed13f21a6fabcee6e5c57313d727aee616b7dc8e",
-    "src/rpcv2cbor_client/aio/config.py": "2585543e3bcb534f078e97b9d5d41205545f430de575ab859e8c08f6eb8a11e1",
-    "src/rpcv2cbor_client/client.py": "5db8d2f687a182c4ea67f88a77201a45bf38632d055effdcf3d21b35b6b5f508",
-    "src/rpcv2cbor_client/config.py": "f59a5615bdd6a588199a73aabd1a5985e5590a56b846676ac914086d24b872aa",
+    "src/rpcv2cbor_client/aio/client.py": "786e34c42dfff936a777a5236768f25852126849bdf0d2a89c4a39aa4dc6d454",
+    "src/rpcv2cbor_client/aio/config.py": "7df54703949cf3169f2e0120229f19eb7432df9b03813c2e718e5877d711af32",
+    "src/rpcv2cbor_client/client.py": "e25c593bed2343ac79fd17500a0ed7fe13ccd08211099d924d84680e77fbdd81",
+    "src/rpcv2cbor_client/config.py": "74d2852501f5ca5063e974a9fb7872cf7192d65783e2363da540d3f5fbb637a5",
     "src/rpcv2cbor_client/models.py": "4f7443ca5d6a248346c39518734d165e4c6aa272347da8b12938dd4300368681",
-    "src/rpcv2cbor_client/models.pyi": "1034372fafed1220d9ba996c3a50a274c43a6cd8932c7091011fab068078067f",
+    "src/rpcv2cbor_client/models.pyi": "d7c756843f2392e432b9330aa5f3f75c396b0d931ba9d0318dce6718f36d8352",
     "src/rpcv2cbor_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "version": 1

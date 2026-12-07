@@ -383,6 +383,19 @@ def _token_operation(
             "_models__",
             id="models-beside-sibling",
         ),
+        # The paginators' SDK option is reserved on every operation input.
+        pytest.param(
+            ("stopOnSameToken", "stop_on_same_token_"),
+            "stopOnSameToken",
+            True,
+            "stop_on_same_token__",
+            id="sdk-option-beside-sibling",
+        ),
+        pytest.param(
+            ("maxWaitTime",), "maxWaitTime", True, "max_wait_time_", id="max-wait"
+        ),
+        pytest.param(("minDelay",), "minDelay", True, "min_delay_", id="min-delay"),
+        pytest.param(("maxDelay",), "maxDelay", True, "max_delay_", id="max-delay"),
         # The sibling that already has the suffixed name keeps it.
         pytest.param(
             ("plugins", "plugins_"),

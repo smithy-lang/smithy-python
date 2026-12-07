@@ -1,0 +1,22 @@
+{
+  "files": {
+    "README.md": "978d8fea5aa2d9e42d8fb56e47df31001c342b7dc9658f2e0354640cd0eb3d4a",
+    "pyproject.toml": "56742234bb1543fd4b1c1573c344993f36b994588f1bd9d2027ba603d4b3b224",
+    "src/restxml_client/__init__.py": "b5a47df1b7e014cde52ee081a4ae42d82033d348b93a1954e1dc30776046207a",
+    "src/restxml_client/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/restxml_client/_private/endpoints.py": "7d515fe771678e82ddbe07798d6b7e48c25c6c9bec19cec9318deb0bc5064ead",
+    "src/restxml_client/_private/schemas.py": "3182b24328495d0db4ce1975dce97d8f4b3cab18e6910641fa27d34df8629086",
+    "src/restxml_client/_private/schemas_0.py": "34f7fe09c98c5b7bf7daffc980f14fbdbb47b608f4b8690034827fd554bcd2c1",
+    "src/restxml_client/_private/schemas_1.py": "32d2cbea4cbf8ee61f1e0dfdab9ebd5a38181b8e3b159d591853686f9090e177",
+    "src/restxml_client/_private/schemas_2.py": "3c8a541a1626dd5ee59b4d6e483b8bf70db4c55f0497a74f67fd0181d226780b",
+    "src/restxml_client/aio/__init__.py": "c9dc5526981cf650810881dabd93561025805073a167c6b02a160a939d02cd9b",
+    "src/restxml_client/aio/client.py": "4ca3042d0b4dda7832419d8f87f6a42e562e986e6f94a8b9d702304957d26458",
+    "src/restxml_client/aio/config.py": "aff343ae5dabfe00aae4f07493b2378e9ff2aac353194633f7ccff3282b76468",
+    "src/restxml_client/client.py": "99a025dac2b82db801eaa81eb359f5f3b47d8ea57f7517fa185632734850a996",
+    "src/restxml_client/config.py": "d2f2429ca4ff93d6e782a715cf041c18fec15a4738fd7209ccd21cd9b33b5672",
+    "src/restxml_client/models.py": "7e5c04410551333822485911673cb8dd0fe24aa24a33bbd71b66f5ea5f65e1fb",
+    "src/restxml_client/models.pyi": "212fe61a16371a0e3361d3d6ca79018f52a8754a50985d5cb57892616327bd6b",
+    "src/restxml_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "version": 1
+}

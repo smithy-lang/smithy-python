@@ -9,6 +9,7 @@ buffering the structure's children.
 """
 
 import datetime
+import re
 from base64 import b64encode
 from collections.abc import Callable
 from decimal import Decimal
@@ -18,11 +19,9 @@ from typing import NamedTuple, Self
 from smithy_core.documents import Document
 from smithy_core.exceptions import SerializationError
 from smithy_core.interfaces import BytesWriter
-from smithy_core.schemas import Schema
+from smithy_core.schemas import Schema, SchemaExtension
 from smithy_core.serializers import MapSerializer, ShapeSerializer
-from smithy_core.shapes import ShapeID
 from smithy_core.traits import (
-    TimestampFormatTrait,
     XMLAttributeTrait,
     XMLFlattenedTrait,
     XMLNamespaceTrait,
@@ -30,6 +29,7 @@ from smithy_core.traits import (
 from smithy_core.utils import serialize_float
 
 from ..settings import XMLSettings
+from .schema_extensions import XML_MEMBER_EXTENSION
 from .traits import direct_trait, member_xml_name, root_xml_name
 
 
@@ -41,14 +41,9 @@ class XMLShapeSerializer(ShapeSerializer):
     The document is written to the sink when the root element closes.
     """
 
-    def __init__(
-        self,
-        sink: BytesWriter,
-        settings: XMLSettings,
-        elements: "dict[ShapeID, _Element]",
-    ) -> None:
+    def __init__(self, sink: BytesWriter, settings: XMLSettings) -> None:
         self._sink = sink
-        self._ctx = _Context(settings, elements)
+        self._ctx = _Context(settings)
 
     def begin_struct(self, schema: Schema) -> "_StructWriter":
         start, end = self._root(schema)
@@ -103,8 +98,13 @@ class XMLShapeSerializer(ShapeSerializer):
         self._sink.write(f"{start}>{_escape_text(text)}{end}".encode())
 
 
+_TEXT_SPECIALS = re.compile(r"[&<>\r]")
+
+
 def _escape_text(value: str) -> str:
     # Carriage returns are encoded so XML end-of-line normalization keeps them.
+    if _TEXT_SPECIALS.search(value) is None:
+        return value
     return (
         value.replace("&", "&amp;")
         .replace("<", "&lt;")
@@ -155,42 +155,34 @@ def _member_element(schema: Schema) -> _Element:
     )
 
 
+_ELEMENT_EXTENSION = SchemaExtension(_member_element)
+"""The ``_Element`` rendering of a member schema."""
+
+
 class _Context:
-    """State shared by every writer of one serializer.
+    """State shared by every writer of one serializer."""
 
-    Element renderings are cached by member shape ID on the codec so they are
-    computed once per member rather than once per value.
-    """
+    __slots__ = ("parts", "settings")
 
-    __slots__ = ("_elements", "parts", "settings")
-
-    def __init__(
-        self, settings: XMLSettings, elements: dict[ShapeID, _Element]
-    ) -> None:
+    def __init__(self, settings: XMLSettings) -> None:
         self.parts: list[str] = []
         self.settings = settings
-        self._elements = elements
-
-    def element(self, schema: Schema) -> _Element:
-        try:
-            return self._elements[schema.id]
-        except KeyError:
-            element = self._elements[schema.id] = _member_element(schema)
-            return element
 
     def format_timestamp(self, schema: Schema, value: datetime.datetime) -> str:
         format = self.settings.default_timestamp_format
         if self.settings.use_timestamp_format:
-            if (trait := schema.get_trait(TimestampFormatTrait)) is not None:
-                format = trait.format
+            modeled = schema.get_extension(XML_MEMBER_EXTENSION).timestamp_format
+            if modeled is not None:
+                format = modeled
         return str(format.serialize(value))
 
 
 class _ValueWriter(ShapeSerializer):
-    """Base writer that renders each value as text inside some element.
+    """Base writer for values nested inside some element.
 
-    Subclasses decide which element (``_element``) wraps a value and how the text
-    is placed (``_write_text``).
+    Subclasses decide which element (``_element``) wraps a nested shape, and
+    implement the scalar ``write_*`` methods directly so each value costs one
+    element lookup and one append.
     """
 
     _ctx: _Context
@@ -205,7 +197,7 @@ class _ValueWriter(ShapeSerializer):
             # Each item is written as the member's own element, with no wrapper.
             return _ListWriter(self._ctx, element._replace(is_flattened=False), None)
         self._ctx.parts.append(f"{element.start}>")
-        item = self._ctx.element(schema.members["member"])
+        item = schema.members["member"].get_extension(_ELEMENT_EXTENSION)
         return _ListWriter(self._ctx, item, element.end)
 
     def begin_map(self, schema: Schema, size: int) -> "_MapWriter":
@@ -218,35 +210,10 @@ class _ValueWriter(ShapeSerializer):
     def write_null(self, schema: Schema) -> None:
         pass
 
-    def write_boolean(self, schema: Schema, value: bool) -> None:
-        self._write_text(schema, "true" if value else "false")
-
-    def write_integer(self, schema: Schema, value: int) -> None:
-        self._write_text(schema, str(value))
-
-    def write_float(self, schema: Schema, value: float) -> None:
-        self._write_text(schema, serialize_float(value))
-
-    def write_big_decimal(self, schema: Schema, value: Decimal) -> None:
-        self._write_text(schema, serialize_float(value))
-
-    def write_string(self, schema: Schema, value: str) -> None:
-        self._write_text(schema, value)
-
-    def write_blob(self, schema: Schema, value: bytes) -> None:
-        self._write_text(schema, b64encode(value).decode("ascii"))
-
-    def write_timestamp(self, schema: Schema, value: datetime.datetime) -> None:
-        self._write_text(schema, self._ctx.format_timestamp(schema, value))
-
     def write_document(self, schema: Schema, value: Document) -> None:
         raise SerializationError("XML does not support document types.")
 
     def _element(self, schema: Schema) -> _Element: ...
-
-    def _write_text(self, schema: Schema, text: str) -> None:
-        element = self._element(schema)
-        self._ctx.parts.append(f"{element.start}>{_escape_text(text)}{element.end}")
 
 
 class _StructWriter(_ValueWriter):
@@ -260,6 +227,7 @@ class _StructWriter(_ValueWriter):
         sink: BytesWriter | None = None,
     ) -> None:
         self._ctx = ctx
+        self._append = ctx.parts.append
         self._start = start
         self._end = end
         self._sink = sink
@@ -287,15 +255,47 @@ class _StructWriter(_ValueWriter):
             self._sink.write("".join(parts).encode("utf-8"))
             parts.clear()
 
-    def _element(self, schema: Schema) -> _Element:
-        return self._ctx.element(schema)
+    def write_boolean(self, schema: Schema, value: bool) -> None:
+        self._write_plain(schema, "true" if value else "false")
 
-    def _write_text(self, schema: Schema, text: str) -> None:
-        element = self._ctx.element(schema)
-        if element.is_attribute:
-            self._attributes += f' {element.name}="{_escape_attr(text)}"'
+    def write_integer(self, schema: Schema, value: int) -> None:
+        e = schema.get_extension(_ELEMENT_EXTENSION)
+        if e.is_attribute:
+            self._attributes += f' {e.name}="{value}"'
         else:
-            self._ctx.parts.append(f"{element.start}>{_escape_text(text)}{element.end}")
+            self._append(f"{e.start}>{value}{e.end}")
+
+    def write_float(self, schema: Schema, value: float) -> None:
+        self._write_plain(schema, serialize_float(value))
+
+    def write_big_decimal(self, schema: Schema, value: Decimal) -> None:
+        self._write_plain(schema, serialize_float(value))
+
+    def write_string(self, schema: Schema, value: str) -> None:
+        e = schema.get_extension(_ELEMENT_EXTENSION)
+        if e.is_attribute:
+            self._attributes += f' {e.name}="{_escape_attr(value)}"'
+        elif _TEXT_SPECIALS.search(value) is None:
+            self._append(f"{e.start}>{value}{e.end}")
+        else:
+            self._append(f"{e.start}>{_escape_text(value)}{e.end}")
+
+    def write_blob(self, schema: Schema, value: bytes) -> None:
+        self._write_plain(schema, b64encode(value).decode("ascii"))
+
+    def write_timestamp(self, schema: Schema, value: datetime.datetime) -> None:
+        self._write_plain(schema, self._ctx.format_timestamp(schema, value))
+
+    def _element(self, schema: Schema) -> _Element:
+        return schema.get_extension(_ELEMENT_EXTENSION)
+
+    def _write_plain(self, schema: Schema, text: str) -> None:
+        """Write text that has no character XML escapes."""
+        e = schema.get_extension(_ELEMENT_EXTENSION)
+        if e.is_attribute:
+            self._attributes += f' {e.name}="{text}"'
+        else:
+            self._append(f"{e.start}>{text}{e.end}")
 
 
 class _ListWriter(_ValueWriter):
@@ -303,7 +303,10 @@ class _ListWriter(_ValueWriter):
 
     def __init__(self, ctx: _Context, item: _Element, end: str | None) -> None:
         self._ctx = ctx
+        self._append = ctx.parts.append
         self._item = item
+        self._item_start = f"{item.start}>"
+        self._item_end = item.end
         self._end = end
 
     def __enter__(self) -> Self:
@@ -317,6 +320,33 @@ class _ListWriter(_ValueWriter):
     ) -> None:
         if exc_type is None and self._end is not None:
             self._ctx.parts.append(self._end)
+
+    def write_boolean(self, schema: Schema, value: bool) -> None:
+        self._append(
+            f"{self._item_start}{'true' if value else 'false'}{self._item_end}"
+        )
+
+    def write_integer(self, schema: Schema, value: int) -> None:
+        self._append(f"{self._item_start}{value}{self._item_end}")
+
+    def write_float(self, schema: Schema, value: float) -> None:
+        self._append(f"{self._item_start}{serialize_float(value)}{self._item_end}")
+
+    def write_big_decimal(self, schema: Schema, value: Decimal) -> None:
+        self._append(f"{self._item_start}{serialize_float(value)}{self._item_end}")
+
+    def write_string(self, schema: Schema, value: str) -> None:
+        if _TEXT_SPECIALS.search(value) is not None:
+            value = _escape_text(value)
+        self._append(f"{self._item_start}{value}{self._item_end}")
+
+    def write_blob(self, schema: Schema, value: bytes) -> None:
+        text = b64encode(value).decode("ascii")
+        self._append(f"{self._item_start}{text}{self._item_end}")
+
+    def write_timestamp(self, schema: Schema, value: datetime.datetime) -> None:
+        text = self._ctx.format_timestamp(schema, value)
+        self._append(f"{self._item_start}{text}{self._item_end}")
 
     def _element(self, schema: Schema) -> _Element:
         return self._item
@@ -341,11 +371,11 @@ class _MapWriter(MapSerializer):
         self._entry_start = f"{entry_start}>"
         self._entry_end = entry_end
         self._end = end
-        key = ctx.element(schema.members["key"])
+        key = schema.members["key"].get_extension(_ELEMENT_EXTENSION)
         self._key_start = f"{key.start}>"
         self._key_end = key.end
         self._value_writer = _ListWriter(
-            ctx, ctx.element(schema.members["value"]), None
+            ctx, schema.members["value"].get_extension(_ELEMENT_EXTENSION), None
         )
 
     def __enter__(self) -> Self:

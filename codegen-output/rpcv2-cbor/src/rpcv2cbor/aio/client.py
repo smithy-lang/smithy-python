@@ -5,12 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Unpack as _Unpack, overload as _overload
 
-from smithy_core.aio.client import AsyncClient
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.aio.client import AsyncHttpClient
 
 from .. import models as _models
 from .config import AsyncConfig, Plugin
-from .user_agent import aws_user_agent_plugin
 
 from typing import TYPE_CHECKING
 
@@ -36,10 +34,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class AsyncRpcV2Protocol(AsyncClient[AsyncConfig]):
+class AsyncRpcV2Protocol(AsyncHttpClient[AsyncConfig]):
     """Client for RpcV2Protocol"""
-
-    _client_plugins = (aws_user_agent_plugin, user_agent_plugin)
 
     @_overload
     async def empty_input_output(

@@ -184,7 +184,7 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
         self,
         request: http_aio_interfaces.HTTPRequest,
         *,
-        request_config: http_aio_interfaces.HTTPRequestConfiguration | None = None,
+        request_config: http_interfaces.HTTPRequestConfiguration | None = None,
     ) -> AsyncAWSCRTHTTPResponse:
         """Send HTTP request using awscrt client.
 

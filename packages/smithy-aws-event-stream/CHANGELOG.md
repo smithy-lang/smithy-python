@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.8.0
+
+### Enhancements
+* Annotated the `@contextmanager` serializer methods as returning `Generator` instead of `Iterator`, which typeshed deprecates for context managers.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.13.0` to `~=0.14.0`.
+
 ## v0.7.0
 
 ### Enhancements

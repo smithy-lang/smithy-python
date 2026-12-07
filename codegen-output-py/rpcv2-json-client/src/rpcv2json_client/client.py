@@ -2,17 +2,14 @@ from __future__ import annotations
 
 from typing import Unpack, overload
 
-from smithy_core.client import Client
-from smithy_http.plugins import user_agent_plugin
+from smithy_http.client import HttpClient
 
 from rpcv2json_client import models
 from rpcv2json_client.config import Config, Plugin
 
 
-class RpcV2JsonProtocol(Client[Config]):
+class RpcV2JsonProtocol(HttpClient[Config]):
     "Client for RpcV2JsonProtocol."
-
-    _client_plugins = (user_agent_plugin,)
 
     @overload
     def big_decimal_operation(
@@ -34,8 +31,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the BigDecimalOperation operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `BigDecimalOperationOutput`.
         """
 
     def big_decimal_operation(
@@ -68,8 +69,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the BigIntegerOperation operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `BigIntegerOperationOutput`.
         """
 
     def big_integer_operation(
@@ -102,8 +107,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the EmptyInputOutput operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `EmptyInputOutputOutput`.
         """
 
     def empty_input_output(
@@ -136,8 +145,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the FractionalSeconds operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `FractionalSecondsOutput`.
         """
 
     def fractional_seconds(
@@ -177,8 +190,12 @@ class RpcV2JsonProtocol(Client[Config]):
         Implementations must be able to successfully take a response and
         properly deserialize successful and error responses.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `GreetingWithErrorsOutput`.
         """
 
     def greeting_with_errors(
@@ -211,8 +228,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the NoInputOutput operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `NoInputOutputOutput`.
         """
 
     def no_input_output(
@@ -246,8 +267,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the OperationWithDefaults operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `OperationWithDefaultsOutput`.
         """
 
     def operation_with_defaults(
@@ -280,8 +305,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the OptionalInputOutput operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `OptionalInputOutputOutput`.
         """
 
     def optional_input_output(
@@ -314,8 +343,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the RecursiveShapes operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `RecursiveShapesOutput`.
         """
 
     def recursive_shapes(
@@ -348,8 +381,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         The example tests basic map serialization.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `RpcV2JsonDenseMapsOutput`.
         """
 
     def rpc_v2_json_dense_maps(
@@ -388,8 +425,12 @@ class RpcV2JsonProtocol(Client[Config]):
         3. Lists of lists.
         4. Lists of structures.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `RpcV2JsonListsOutput`.
         """
 
     def rpc_v2_json_lists(
@@ -422,8 +463,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the RpcV2JsonSparseMaps operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `RpcV2JsonSparseMapsOutput`.
         """
 
     def rpc_v2_json_sparse_maps(
@@ -457,8 +502,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the SimpleScalarProperties operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `SimpleScalarPropertiesOutput`.
         """
 
     def simple_scalar_properties(
@@ -492,8 +541,12 @@ class RpcV2JsonProtocol(Client[Config]):
         """
         Invokes the SparseNullsOperation operation.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `SparseNullsOperationOutput`.
         """
 
     def sparse_nulls_operation(
@@ -531,8 +584,12 @@ class RpcV2JsonProtocol(Client[Config]):
         Members targeting `DateTime` (date-time), `HttpDate` (http-date), and
         `EpochSeconds` (epoch-seconds) must all serialize as JSON numbers.
 
-        :param plugins: Callables that change the configuration for this call
-        only.
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An instance of `TimestampFormatIgnoredOutput`.
         """
 
     def timestamp_format_ignored(

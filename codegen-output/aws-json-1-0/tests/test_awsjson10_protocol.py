@@ -2974,7 +2974,6 @@ async def test_aws_json10_client_error_corrects_with_default_values_when_server_
         assert deep_equal(actual, expected)
 
 
-@mark.xfail()
 async def test_sdk_applied_content_encoding_aws_json1_0_request_put_with_content_encoding() -> (
     None
 ):
@@ -3046,7 +3045,6 @@ async def test_sdk_applied_content_encoding_aws_json1_0_request_put_with_content
         )
 
 
-@mark.xfail()
 async def test_sdk_appends_gzip_and_ignores_http_provided_encoding_aws_json1_0_request_put_with_content_encoding() -> (
     None
 ):

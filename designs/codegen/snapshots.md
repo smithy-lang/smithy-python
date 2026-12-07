@@ -27,12 +27,12 @@ service IDs, and package versions from
 | `rpcv2-json` | `rpcv2json` | 57 |
 | `query-compatible-rpcv2-cbor` | `querycompatiblerpcv2cbor` | 2 |
 | `non-query-compatible-rpcv2-cbor` | `nonquerycompatiblerpcv2cbor` | 0 |
-| `my-handwritten-model` | `my_handwritten_model` | 20 |
+| `my-handwritten-model` | `my_handwritten_model` | 27 |
 | `my-handwritten-json-model` | `my_handwritten_json_model` | 10 |
 | `types` | `example_types` | 10 |
 | `partitioned-types` | `partitioned_types` | 270 |
 
-The fourteen reference projections contribute 725 data schemas. The original
+The fourteen reference projections contribute 732 data schemas. The original
 example adds service renames, string and integer enums, unknown enum and union
 values, a Unit union member, collections, a modeled error, and streaming
 members. The Python partition stress fixture extends that example with 260
@@ -62,6 +62,14 @@ projections, generated with the public `client` command.
 
 | Projection | Import package | Operations | Protocol vectors |
 | --- | --- | ---: | ---: |
+| `aws-json-1-0-client` | `awsjson10_client` | 16 | 67 |
+| `aws-json-1-1-client` | `awsjson11_client` | 18 | 118 |
+| `aws-query-client` | `awsquery_client` | 33 | 77 |
+| `ec2-query-client` | `ec2query_client` | 25 | 59 |
+| `query-compatible-aws-json-1-0-client` | `querycompatible_awsjson10_client` | 1 | 3 |
+| `rest-json-1-client` | `restjson_client` | 113 | 244 |
+| `rest-xml-client` | `restxml_client` | 65 | 178 |
+| `rest-xml-with-namespace-client` | `restxml_xmlns_client` | 1 | 2 |
 | `rpcv2-cbor-client` | `rpcv2cbor_client` | 14 | 72 |
 | `rpcv2-json-client` | `rpcv2json_client` | 15 | 73 |
 
@@ -69,7 +77,9 @@ Each reuses the model input of the types projection with the same base name. Its
 import package differs from the types snapshot's, so both resolve in one Pyright
 project. Each client snapshot adds `client.py`, `config.py`, and their `aio`
 counterparts to the types files, plus service and operation schemas and lazy
-operation exports. Tests compare the RPCv2 CBOR client's operation methods with
+operation exports. A projection's `omitOperations` removes service operations
+that need features client generation doesn't support yet. No projection
+omits any today. Tests compare the RPCv2 CBOR client's operation methods with
 the Java client and send one call through fake sync and async transports.
 
 ## Inputs and maintenance
@@ -91,9 +101,14 @@ The models used by client projections also keep their client protocol vectors in
 declares them. Server-only vectors are left out. `models/provenance.json` records
 each file's hash. `tests/test_client_protocol_vectors.py` runs every vector
 through the sync and async clients of the matching snapshot. A request vector
-checks the method, path, headers, and decoded body the client sends. A response
+checks the method, host, path, query, headers, and body the client sends. JSON
+and CBOR bodies are compared decoded, XML bodies parsed, and other bodies as
+bytes. Vectors keep their model's key order, since XML map entries are sent in
+order. A response
+vector's request is the smallest input the operation accepts. A response
 vector checks the output model or error it returns. Vectors that the Java client
-also fails are marked as strict expected failures.
+also fails or skips, and known runtime gaps, are marked as strict expected
+failures.
 
 To refresh reference inputs when their models change, obtain assembled JSON ASTs
 and run:

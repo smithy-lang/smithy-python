@@ -11,15 +11,13 @@ from smithy_core.deserializers import ShapeDeserializer, SpecificShapeDeserializ
 from smithy_core.documents import Document
 from smithy_core.exceptions import SmithyError
 from smithy_core.schemas import Schema
-from smithy_core.shapes import ShapeID
-from smithy_core.traits import (
-    TimestampFormatTrait,
-    XMLAttributeTrait,
-    XMLFlattenedTrait,
-)
 
 from ..settings import XMLSettings
-from .traits import member_xml_name
+from .schema_extensions import (
+    XML_MAP_EXTENSION,
+    XML_MEMBER_EXTENSION,
+    XML_STRUCT_EXTENSION,
+)
 
 
 class XMLParseError(SmithyError):
@@ -37,10 +35,8 @@ class XMLShapeDeserializer(ShapeDeserializer):
         wrapper_elements: tuple[str, ...] = (),
         *,
         elements: tuple[Element, ...] | None = None,
-        xml_names: dict[ShapeID, dict[str, Schema]] | None = None,
     ) -> None:
         self._settings = settings
-        self._xml_names = xml_names if xml_names is not None else {}
         self._elements = elements
         self._from_wrapper = bool(wrapper_elements)
 
@@ -93,8 +89,9 @@ class XMLShapeDeserializer(ShapeDeserializer):
     def read_timestamp(self, schema: Schema) -> datetime.datetime:
         format = self._settings.default_timestamp_format
         if self._settings.use_timestamp_format:
-            if format_trait := schema.get_trait(TimestampFormatTrait):
-                format = format_trait.format
+            modeled = schema.get_extension(XML_MEMBER_EXTENSION).timestamp_format
+            if modeled is not None:
+                format = modeled
         return format.deserialize(self._read_text())
 
     def read_struct(
@@ -103,36 +100,36 @@ class XMLShapeDeserializer(ShapeDeserializer):
         consumer: Callable[[Schema, ShapeDeserializer], None],
     ) -> None:
         element = self._element
-        xml_names = self._get_xml_names(schema)
+        info = schema.get_extension(XML_STRUCT_EXTENSION)
 
-        if not self._from_wrapper:
-            for member_schema in schema.members.values():
-                if member_schema.get_trait(XMLAttributeTrait) is None:
-                    continue
-                expected_name = _local_attr_name(member_xml_name(member_schema))
-                for attribute_name, value in element.attrib.items():
-                    if _local_name(attribute_name) == expected_name:
-                        consumer(
-                            member_schema,
-                            _AttributeDeserializer(value, self._settings),
-                        )
-                        break
+        if info.attributes and not self._from_wrapper:
+            attrib = {
+                _local_name(name): value for name, value in element.attrib.items()
+            }
+            for name, member_schema in info.attributes:
+                if (value := attrib.get(name)) is not None:
+                    consumer(
+                        member_schema, _AttributeDeserializer(value, self._settings)
+                    )
 
+        elements_get = info.elements.get
+        flattened_names = info.flattened
         flattened: dict[str, list[Element]] = {}
+        settings = self._settings
         for child in element:
-            name = _local_name(child.tag)
-            member_schema = xml_names.get(name)
+            tag = child.tag
+            name = tag if tag[0] != "{" else tag.split("}", 1)[1]
+            member_schema = elements_get(name)
             if member_schema is None:
                 continue
-            if member_schema.get_trait(XMLFlattenedTrait) is not None:
+            if name in flattened_names:
                 flattened.setdefault(name, []).append(child)
             else:
-                consumer(member_schema, self._for_element(child))
+                consumer(member_schema, _child(settings, child, None))
 
         for name, elements in flattened.items():
             consumer(
-                xml_names[name],
-                self._for_elements(elements),
+                info.elements[name], _child(settings, elements[0], tuple(elements))
             )
 
     def read_list(
@@ -141,23 +138,25 @@ class XMLShapeDeserializer(ShapeDeserializer):
         consumer: Callable[[ShapeDeserializer], None],
     ) -> None:
         elements: Iterable[Element]
-        if schema.get_trait(XMLFlattenedTrait) is not None:
+        if schema.get_extension(XML_MEMBER_EXTENSION).flattened:
             elements = self._elements or (self._element,)
         else:
             elements = self._element
 
+        settings = self._settings
         for element in elements:
-            consumer(self._for_element(element))
+            consumer(_child(settings, element, None))
 
     def read_map(
         self,
         schema: Schema,
         consumer: Callable[[str, ShapeDeserializer], None],
     ) -> None:
-        key_tag = member_xml_name(schema.members["key"])
-        value_tag = member_xml_name(schema.members["value"])
+        names = schema.get_extension(XML_MAP_EXTENSION)
+        key_tag = names.key_name
+        value_tag = names.value_name
         entries: Iterable[Element]
-        if schema.get_trait(XMLFlattenedTrait) is not None:
+        if schema.get_extension(XML_MEMBER_EXTENSION).flattened:
             entries = self._elements or (self._element,)
         else:
             entries = self._element
@@ -182,36 +181,22 @@ class XMLShapeDeserializer(ShapeDeserializer):
                     raise XMLParseError(
                         "Map key element must appear before value element"
                     )
-                consumer(key, self._for_element(child))
+                consumer(key, _child(self._settings, child, None))
 
     def _read_text(self) -> str:
         return self._element.text or ""
 
-    def _for_element(self, element: Element) -> "XMLShapeDeserializer":
-        return XMLShapeDeserializer(
-            settings=self._settings,
-            root=element,
-            xml_names=self._xml_names,
-        )
 
-    def _for_elements(self, elements: list[Element]) -> "XMLShapeDeserializer":
-        return XMLShapeDeserializer(
-            settings=self._settings,
-            root=elements[0],
-            elements=tuple(elements),
-            xml_names=self._xml_names,
-        )
-
-    def _get_xml_names(self, schema: Schema) -> dict[str, Schema]:
-        if schema.id in self._xml_names:
-            return self._xml_names[schema.id]
-        result = {
-            member_xml_name(member_schema): member_schema
-            for member_schema in schema.members.values()
-            if member_schema.get_trait(XMLAttributeTrait) is None
-        }
-        self._xml_names[schema.id] = result
-        return result
+def _child(
+    settings: XMLSettings, element: Element, elements: tuple[Element, ...] | None
+) -> XMLShapeDeserializer:
+    # A member's deserializer has no wrapper elements to validate, so skip __init__.
+    child = XMLShapeDeserializer.__new__(XMLShapeDeserializer)
+    child._settings = settings  # pyright: ignore[reportPrivateUsage]
+    child._elements = elements  # pyright: ignore[reportPrivateUsage]
+    child._from_wrapper = False  # pyright: ignore[reportPrivateUsage]
+    child._element = element  # pyright: ignore[reportPrivateUsage]
+    return child
 
 
 def _local_name(tag: str) -> str:
@@ -219,11 +204,6 @@ def _local_name(tag: str) -> str:
     if tag.startswith("{"):
         return tag.split("}", 1)[1]
     return tag
-
-
-def _local_attr_name(name: str) -> str:
-    """Strip a namespace prefix from a modeled attribute name: prefix:local -> local."""
-    return name.rpartition(":")[2]
 
 
 def _validate_element_name(expected: str, elem: Element) -> None:
@@ -292,7 +272,8 @@ class _AttributeDeserializer(SpecificShapeDeserializer):
     def read_timestamp(self, schema: Schema) -> datetime.datetime:
         format = self._settings.default_timestamp_format
         if self._settings.use_timestamp_format:
-            if format_trait := schema.get_trait(TimestampFormatTrait):
-                format = format_trait.format
+            modeled = schema.get_extension(XML_MEMBER_EXTENSION).timestamp_format
+            if modeled is not None:
+                format = modeled
 
         return format.deserialize(self._value)

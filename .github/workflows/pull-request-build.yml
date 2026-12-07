@@ -12,7 +12,7 @@ env:
   DOWNLOAD_FOLDER: '.build-scripts/'
   SCRIPT_LOCATION: 'workflows/start-pull-request-build/pull-request-build-v1.sh'
   IAM_ROLE_ARN: 'arn:aws:iam::644726205228:role/SmithyPythonGitHubRole'
-  ROLE_SESSION_DURATION_SECONDS: 2700
+  ROLE_SESSION_DURATION_SECONDS: 3600
 
 jobs:
   aws-sdk-pr-build:
@@ -26,7 +26,7 @@ jobs:
       contents: read
     steps:
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5
         with:
           role-to-assume: ${{ env.IAM_ROLE_ARN }}
           role-session-name: PullRequestBuildGitHubAction
@@ -49,4 +49,4 @@ jobs:
             --branch "$HEAD_REF" \
             --pr-number "$PR_NUMBER" \
             --run-id "$RUN_ID"
-        timeout-minutes: 45
+        timeout-minutes: 60

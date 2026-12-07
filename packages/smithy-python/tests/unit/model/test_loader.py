@@ -268,6 +268,21 @@ def test_service_without_version() -> None:
     assert svc.rename == {}
 
 
+@pytest.mark.parametrize(
+    ("traits", "expected"),
+    [
+        ({"smithy.api#title": "Example Service"}, "Example Service"),
+        ({"smithy.api#title": "  "}, "Svc"),
+        ({}, "Svc"),
+    ],
+)
+def test_service_title_falls_back_to_shape_name(
+    traits: dict[str, Any], expected: str
+) -> None:
+    model = _load({f"{NS}#Svc": {"type": "service", "traits": traits}})
+    assert model.expect_shape(_id("Svc"), ServiceShape).title == expected
+
+
 # --- Ordering -------------------------------------------------------------
 
 

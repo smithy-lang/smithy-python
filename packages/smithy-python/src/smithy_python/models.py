@@ -10,6 +10,7 @@ from json import dumps
 from textwrap import wrap
 from typing import TYPE_CHECKING, Final
 
+from . import _docs
 from . import dependencies as _dependencies
 from . import exceptions as _exceptions
 from . import model as _model
@@ -28,17 +29,17 @@ class ModelGenerator:
     def generate(self, context: GenerationContext[ModelArtifactSettings]) -> None:
         """Register ``models.py`` and ``models.pyi`` with the file manifest."""
         _validate_member_names(context)
-        package = context.settings.package
-        directory = package.replace(".", "/")
+        import_name = context.settings.import_name
+        directory = import_name.replace(".", "/")
         _write_runtime(
             context.files.python_module(
-                f"src/{directory}/models.py", f"{package}.models"
+                f"src/{directory}/models.py", f"{import_name}.models"
             ),
             context.plan.models,
         )
         facade = _StubEmitter(
             context.files.python_module(
-                f"src/{directory}/models.pyi", f"{package}.models"
+                f"src/{directory}/models.pyi", f"{import_name}.models"
             ),
             context,
         )
@@ -58,7 +59,7 @@ class ModelGenerator:
             _StubEmitter(
                 context.files.python_module(
                     f"src/{directory}/_private/{module}.pyi",
-                    f"{package}._private.{module}",
+                    f"{import_name}._private.{module}",
                 ),
                 context,
                 external_bases=True,
@@ -78,6 +79,10 @@ _SHAPE_SERIALIZER: Final = _core_reference("ShapeSerializer", "serializers")
 _SHAPE_DESERIALIZER: Final = _core_reference("ShapeDeserializer", "deserializers")
 _UNKNOWN_ENUM_MIXIN: Final = _core_reference("UnknownEnumMixin", "types")
 _RESPONSE_METADATA: Final = _core_reference("ResponseMetadata", "response")
+_STREAMING_BLOB: Final = _core_reference("StreamingBlob", "aio.interfaces")
+# The writer aliases it, since the async StreamingBlob has the same name.
+_SYNC_STREAMING_BLOB: Final = _core_reference("StreamingBlob", "interfaces")
+_ERROR_RESPONSE_METADATA: Final = _core_reference("ErrorResponseMetadata", "response")
 _DATACLASS: Final = _symbols.TypeReference("dataclass", "dataclasses")
 _SELF: Final = _symbols.TypeReference("Self", "typing")
 _STR_ENUM: Final = _symbols.TypeReference("StrEnum", "enum")
@@ -117,17 +122,21 @@ _MODEL_MEMBER_NAMES: Final = frozenset(
 _ERROR_MEMBER_NAMES: Final = frozenset(
     {"is_retry_safe", "retry_after", "is_throttling_error", "fault"}
 )
-# The names every generated client method uses besides its input members: the
-# parameters it declares, and the models module alias its body references.
-# The runtime escapes them on operation inputs, whose members are that method's
-# keyword parameters, so the generated stub has to as well.
-# CAUTION: mirrors smithy_core._model_naming._RESERVED_INPUT_MEMBERS.
-_OPERATION_PARAMETER_NAMES: Final = frozenset({"self", "plugins", "_models"})
+# The runtime escapes client method parameter names on operation inputs, whose
+# members are those methods' keyword parameters, so the generated stub has to as
+# well. The symbol provider escapes them past sibling names, like the runtime.
+_OPERATION_PARAMETER_NAMES: Final = _symbols._OPERATION_PARAMETER_NAMES  # pyright: ignore[reportPrivateUsage]
 _RESPONSE_METADATA_DOC: Final = (
     "Metadata about the response that produced this output.\n\n"
     "Use this to recover the request identifiers a service's support team needs "
     "in order to investigate a call. Members of the metadata are individually "
     "optional."
+)
+_ERROR_RESPONSE_METADATA_DOC: Final = (
+    "Metadata about the response that produced this error.\n\n"
+    "Use this to read the error code or to recover the request identifiers a "
+    "service's support team needs in order to investigate a call. Members of the "
+    "metadata are individually optional."
 )
 _SERVICE_ERROR_DOC: Final = (
     "Base error for all errors in the service.\n\n"
@@ -232,8 +241,9 @@ class _StubEmitter:
         self.model = context.model
         self.plan = context.plan.models
         self.symbols = context.symbols
-        self.module = f"{context.settings.package}.models"
+        self.module = f"{context.settings.import_name}.models"
         self.external_bases = external_bases
+        self.html = _docs.documentation_is_html(context.selection.service)
         self.serde_shape = "_SerdeShape"
         self.service_error: str | _symbols.TypeReference = (
             _symbols.TypeReference("ServiceError", "..models")
@@ -264,10 +274,26 @@ class _StubEmitter:
             with writer.indent():
                 for shape in shapes:
                     for name in _stub_shape_names(self.plan, shape):
-                        writer.line(name, ",")
+                        if name.startswith("_"):
+                            writer.line(
+                                name, ",  # pyright: ignore[reportPrivateUsage]"
+                            )
+                        else:
+                            writer.line(name, ",")
             writer.line(")")
             writer.line()
-        self._write_preamble()
+        # A stub re-exports only what __all__ names, so the dictionary forms and
+        # union deserializers the clients read from the facade are added.
+        exported = set(_model_exports(self.plan))
+        self._write_preamble(
+            tuple(
+                name
+                for shapes in partitions
+                for shape in shapes
+                for name in _stub_shape_names(self.plan, shape)
+                if name not in exported
+            )
+        )
         self._write_unit()
         self._write_operations()
 
@@ -283,12 +309,16 @@ class _StubEmitter:
             self.writer.line()
         self._write_shapes(shapes)
 
-    def _write_preamble(self) -> None:
+    def _write_preamble(self, reexports: tuple[str, ...] = ()) -> None:
         writer = self.writer
         writer.line("__all__ = [")
         with writer.indent():
             for name in sorted(
-                (*_model_exports(self.plan), *(o.name for o in self.plan.operations))
+                (
+                    *_model_exports(self.plan),
+                    *(o.name for o in self.plan.operations),
+                    *reexports,
+                )
             ):
                 writer.line(_quote(name), ",")
         writer.line("]")
@@ -340,25 +370,63 @@ class _StubEmitter:
         name = self.plan.input_dict_names.get(shape.id)
         if name is None:
             return
-        writer = self.writer
         model_name = self.plan.declaration_names.get(shape.id, "Unit")
+        async_name = self.plan.async_input_dict_names.get(shape.id)
+        if async_name is None:
+            self._write_structure_dict_form(
+                shape, name, f"Dictionary form of `{model_name}`.", _STREAMING_BLOB
+            )
+            return
+        # A sync client can't send an async stream, so each client gets a form.
+        self._write_structure_dict_form(
+            shape,
+            name,
+            f"Dictionary form of `{model_name}` that either client accepts. Its "
+            "streaming body is one a sync client can send. Use "
+            f"`{async_name}` for an async stream.",
+            _SYNC_STREAMING_BLOB,
+        )
+        self._write_structure_dict_form(
+            shape,
+            async_name,
+            f"Dictionary form of `{model_name}` for the async client. Its "
+            "streaming body may also be an async stream.",
+            _STREAMING_BLOB,
+        )
+
+    def _write_structure_dict_form(
+        self,
+        shape: _model.Shape,
+        name: str,
+        summary: str,
+        streaming_blob: _symbols.TypeReference,
+    ) -> None:
+        writer = self.writer
         writer.line()
         writer.line("class ", name, "(", _TYPED_DICT, ", total=False):")
         with writer.indent():
-            writer.line(_quote(f"Dictionary form of `{model_name}`."))
+            _write_docstring(writer, summary)
             for member in shape.members.values():
                 if _is_event_stream_member(self.model, member) or (
                     shape.has_trait("error")
                     and member.name.lower() in _ERROR_MESSAGE_NAMES
                 ):
                     continue
-                parts = self._dict_type(member.target)
+                target = self.model.get_shape(member.target)
+                parts: tuple[_SourcePart, ...] = (
+                    (streaming_blob,)
+                    if target.type is _model.ShapeType.BLOB
+                    and target.has_trait("streaming")
+                    else self._dict_type(member.target)
+                )
                 if self._must_be_set(shape, member):
                     parts = (_REQUIRED, "[", *parts, "]")
                 else:
                     parts = (*parts, " | None")
                 writer.line(self.symbols.member_name(member.id), ": ", *parts)
-                if docs := _member_documentation(member, shape.id in self.inputs):
+                if docs := _member_documentation(
+                    member, shape.id in self.inputs, self.html
+                ):
                     _write_docstring(writer, docs)
 
     # A union's dictionary form sets exactly one variant, so a type checker
@@ -380,7 +448,7 @@ class _StubEmitter:
                     ": ",
                     *self._dict_type(member.target),
                 )
-                if docs := _documentation(member):
+                if docs := _documentation(member, self.html):
                     _write_docstring(writer, docs)
         writer.line()
         writer.line(name, " = ", *_join_types(variants))
@@ -481,7 +549,8 @@ class _StubEmitter:
             carries_metadata = error or shape.id in self.outputs
             _write_docstring(
                 writer,
-                _documentation(shape) or f"Dataclass for {shape.id.name} structure.",
+                _documentation(shape, self.html)
+                or f"Dataclass for {shape.id.name} structure.",
             )
             if members or carries_metadata:
                 writer.line()
@@ -504,9 +573,14 @@ class _StubEmitter:
                     reference,
                     "" if mandatory else " = ...",
                 )
-                if docs := _member_documentation(member, shape.id in self.inputs):
+                if docs := _member_documentation(
+                    member, shape.id in self.inputs, self.html
+                ):
                     _write_docstring(writer, docs)
-            if carries_metadata:
+            if error:
+                writer.line("response_metadata: ", _ERROR_RESPONSE_METADATA, " = ...")
+                _write_docstring(writer, _ERROR_RESPONSE_METADATA_DOC)
+            elif carries_metadata:
                 writer.line("response_metadata: ", _RESPONSE_METADATA, " = ...")
                 _write_docstring(writer, _RESPONSE_METADATA_DOC)
 
@@ -519,7 +593,7 @@ class _StubEmitter:
             writer.line("@", _DATACLASS)
             writer.line("class ", name, "(", self.serde_shape, "):")
             with writer.indent():
-                if docs := _documentation(member):
+                if docs := _documentation(member, self.html):
                     _write_docstring(writer, docs)
                     writer.line()
                 writer.line("value: ", self._type_reference(member.target))
@@ -537,7 +611,7 @@ class _StubEmitter:
 
         name = self.plan.declaration_names[shape.id]
         writer.line(name, " = ", *_join_types(variants))
-        if docs := _documentation(shape):
+        if docs := _documentation(shape, self.html):
             _write_docstring(writer, docs)
         writer.line()
         writer.line("class _", name, "Deserializer:")
@@ -556,7 +630,7 @@ class _StubEmitter:
         base = _INT_ENUM if shape.type is _model.ShapeType.INT_ENUM else _STR_ENUM
         writer.line("class ", name, "(", _UNKNOWN_ENUM_MIXIN, ", ", base, "):")
         with writer.indent():
-            docs = _documentation(shape)
+            docs = _documentation(shape, self.html)
             if docs:
                 _write_docstring(writer, docs)
                 if shape.members:
@@ -568,7 +642,7 @@ class _StubEmitter:
                     " = ",
                     _literal(member.name if value is None else value),
                 )
-                if docs := _documentation(member):
+                if docs := _documentation(member, self.html):
                     _write_docstring(writer, docs)
             if not docs and not shape.members:
                 writer.line("pass")
@@ -604,11 +678,16 @@ def _stub_shape_names(plan: ModelPlan, shape: _model.Shape) -> tuple[str, ...]:
     declaration = plan.declaration_names[shape.id]
     dicts = plan.input_dict_names
     if shape.type is not _model.ShapeType.UNION:
-        return (declaration, *((dicts[shape.id],) if shape.id in dicts else ()))
+        forms = (dicts[shape.id],) if shape.id in dicts else ()
+        if shape.id in plan.async_input_dict_names:
+            forms = (*forms, plan.async_input_dict_names[shape.id])
+        return (declaration, *forms)
     return (
         *(plan.union_variant_names[member.id] for member in shape.members.values()),
         plan.union_unknown_names[shape.id],
         declaration,
+        # Event stream clients pass the union's deserializer.
+        f"_{declaration}Deserializer",
         *(
             (*(dicts[member.id] for member in shape.members.values()), dicts[shape.id])
             if shape.id in dicts
@@ -690,18 +769,26 @@ def _join_types(
     return tuple(parts)
 
 
-def _documentation(shape: _model.Shape) -> str | None:
+def _documentation(shape: _model.Shape, html: bool = False) -> str | None:
+    """A shape's documentation as Markdown.
+
+    :param html: Whether the documentation is HTML, as AWS services' is.
+    """
     value = shape.get_trait("documentation")
-    return value if isinstance(value, str) else None
+    if not isinstance(value, str):
+        return None
+    return (_docs.html_to_markdown(value) or None) if html else value
 
 
 # Matches CodegenUtils.IDEMPOTENCY_TOKEN_DOCS in the Java generator, and botocore.
 _AUTOPOPULATED_NOTE = "This field is autopopulated if not provided."
 
 
-def _member_documentation(member: _model.MemberShape, in_input: bool) -> str | None:
+def _member_documentation(
+    member: _model.MemberShape, in_input: bool, html: bool = False
+) -> str | None:
     """A member's docs, noting that the client fills an unset idempotency token."""
-    docs = _documentation(member)
+    docs = _documentation(member, html)
     if not (in_input and member.has_trait("idempotencyToken")):
         return docs
     return f"{docs}\n\n{_AUTOPOPULATED_NOTE}" if docs else _AUTOPOPULATED_NOTE

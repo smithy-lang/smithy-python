@@ -5,14 +5,15 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
-from . import _client_emitter
+from . import _client_emitter, _pagination, _waiters
 from . import dependencies as _dependencies
 from . import files as _files
 from . import generation as _generation
+from . import integrations as _integrations
 from . import model as _model
 from . import models as _models
 from . import protocols as _protocols
@@ -33,9 +34,17 @@ class ClientGenerator:
         protocols: Mapping[
             _model.ShapeId, _protocols.ProtocolContribution
         ] = _protocols.DEFAULT_PROTOCOLS,
+        integrations: Sequence[_integrations.ClientIntegration] = (),
     ) -> None:
+        """Create a generator for a planned client.
+
+        :param protocols: The protocol contributions by protocol ID.
+        :param integrations: Integrations that may change the generated clients.
+            Those that match the service apply, in order.
+        """
         self._plan = plan
         self._protocols = protocols
+        self._integrations = tuple(integrations)
 
     def generate(
         self, context: _generation.GenerationContext[_generation.ClientSettings]
@@ -52,11 +61,20 @@ class ClientGenerator:
         protocol = _protocols.select_protocol(
             service, context.settings.protocol, self._protocols
         )
-        _client_emitter.check_supported(plan)
-        endpoints = _client_emitter.plan_endpoints(plan)
+        integrations = tuple(
+            integration
+            for integration in self._integrations
+            if integration.matches(service)
+        )
+        _client_emitter.check_supported(plan, integrations)
+        endpoints = _client_emitter.plan_endpoints(plan, integrations)
+        paginators = _pagination.plan_paginators(plan)
+        waiters = _waiters.plan_waiters(plan, paginators)
         _schemas.SchemaGenerator().generate(context)
         _models.ModelGenerator().generate(context)
-        _client_emitter.write_client(context, plan, protocol, endpoints)
+        _client_emitter.write_client(
+            context, plan, protocol, endpoints, paginators, waiters, integrations
+        )
 
     def context(
         self,
@@ -111,14 +129,19 @@ class ClientPlan:
         settings: _generation.ClientSettings,
         *,
         service_id: str | None = None,
+        protocols: Collection[_model.ShapeId] = _protocols.DEFAULT_PROTOCOLS,
     ) -> ClientPlan:
-        """Resolve a service, normalize its I/O, and plan in deterministic order."""
+        """Resolve a service, normalize its I/O, and plan in deterministic order.
+
+        :param protocols: The IDs of the protocols the client may use, whose
+            traits the service schema keeps.
+        """
         selection = _selection.select_shapes(
             model, service_id=service_id, require_service=True
         )
         service = selection.service
         assert service is not None  # noqa: S101 - required service invariant
-        model = normalize_client_model(model, service, package=settings.package)
+        model = normalize_client_model(model, service, package=settings.import_name)
         selection = _selection.select_shapes(
             model, service_id=str(service.id), require_service=True
         )
@@ -127,7 +150,7 @@ class ClientPlan:
         symbols = _symbols.ClientSymbolProvider(
             model,
             selection,
-            package=settings.package,
+            package=settings.import_name,
             operations=operations,
             reserved_member_names=_models._model_reserved_member_names(model),  # pyright: ignore[reportPrivateUsage]
         )
@@ -136,7 +159,7 @@ class ClientPlan:
             (*selection.shapes, *operations, service),
             symbols,
             retained_traits=(
-                *_protocols.DEFAULT_PROTOCOLS,
+                *protocols,
                 *(() if settings.protocol is None else (settings.protocol,)),
             ),
         )
@@ -161,7 +184,8 @@ class ClientPlan:
                 symbols,
                 schemas.names,
                 operation_models,
-                _input_dict_names(model, operations, symbols),
+                dict_names := _input_dict_names(model, operations, symbols),
+                _streaming_dict_names(model, operations, dict_names),
             ),
             operations=tuple(
                 OperationPlan(
@@ -262,10 +286,22 @@ _AUTH = _model.ShapeId("smithy.api", "auth")
 _AUTH_DEFINITION = _model.ShapeId("smithy.api", "authDefinition")
 _OPTIONAL_AUTH = _model.ShapeId("smithy.api", "optionalAuth")
 _NO_AUTH = _model.ShapeId("smithy.api", "noAuth")
-# The embedded prelude omits trait definitions, so its auth traits are listed.
-_PRELUDE_AUTH_SCHEMES = frozenset(
-    _model.ShapeId("smithy.api", name)
-    for name in ("httpApiKeyAuth", "httpBasicAuth", "httpBearerAuth", "httpDigestAuth")
+# The embedded prelude omits trait definitions, and JSON ASTs usually leave out the
+# definitions of the AWS auth traits, so those auth traits are listed.
+_KNOWN_AUTH_SCHEMES = frozenset(
+    (
+        *(
+            _model.ShapeId("smithy.api", name)
+            for name in (
+                "httpApiKeyAuth",
+                "httpBasicAuth",
+                "httpBearerAuth",
+                "httpDigestAuth",
+            )
+        ),
+        _model.ShapeId("aws.auth", "sigv4"),
+        _model.ShapeId("aws.auth", "sigv4a"),
+    )
 )
 
 
@@ -284,7 +320,7 @@ def _effective_auth_schemes(
         (
             trait_id
             for trait_id in service.traits
-            if trait_id in _PRELUDE_AUTH_SCHEMES
+            if trait_id in _KNOWN_AUTH_SCHEMES
             or (
                 (definition := model.find_shape(trait_id)) is not None
                 and definition.has_trait(_AUTH_DEFINITION)
@@ -379,6 +415,35 @@ def _input_dict_names(
 
 
 _DICT_TYPES = frozenset({_model.ShapeType.STRUCTURE, _model.ShapeType.UNION})
+_ASYNC_PREFIX = "Async"
+
+
+def _streaming_dict_names(
+    model: _model.Model,
+    operations: tuple[_model.OperationShape, ...],
+    names: Mapping[_model.ShapeId, str],
+) -> Mapping[_model.ShapeId, str]:
+    """Name the async forms of operation inputs that have a streaming blob.
+
+    CAUTION: smithy_core._dynamic_models.ModelRegistry._is_dict_name resolves
+    these names at runtime by taking the ``Async`` prefix back off.
+    """
+    return MappingProxyType(
+        {
+            operation.input: _ASYNC_PREFIX + names[operation.input]
+            for operation in operations
+            if _has_streaming_blob(model, model.get_shape(operation.input))
+        }
+    )
+
+
+def _has_streaming_blob(model: _model.Model, shape: _model.Shape) -> bool:
+    """Whether a structure has a streaming blob member."""
+    return any(
+        (target := model.get_target(member)).type is _model.ShapeType.BLOB
+        and target.has_trait("streaming")
+        for member in shape.members.values()
+    )
 
 
 def _declaration_name(

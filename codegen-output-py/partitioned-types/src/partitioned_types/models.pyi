@@ -262,6 +262,8 @@ from ._private.models_0 import (
     PartitionItem241,
     RenamedExample,
     Status,
+    _EventStreamDeserializer,  # pyright: ignore[reportPrivateUsage]
+    _ExampleValueDeserializer,  # pyright: ignore[reportPrivateUsage]
 )
 from ._private.models_1 import (
     PartitionItem242,
@@ -561,6 +563,8 @@ __all__ = [
     "ServiceError",
     "Status",
     "Unit",
+    "_EventStreamDeserializer",
+    "_ExampleValueDeserializer",
 ]
 
 class _SerdeShape:

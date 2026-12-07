@@ -12,13 +12,16 @@ from smithy_core.traits import (
     DynamicTrait,
     ErrorFault,
     ErrorTrait,
+    HTTPBearerAuthTrait,
     JSONNameTrait,
     OperationContextParamsTrait,
+    RequestCompressionTrait,
     RpcV2CborTrait,
     RpcV2JsonTrait,
     StaticContextParamsTrait,
     Trait,
     UnitTypeTrait,
+    WaitableTrait,
 )
 
 
@@ -58,6 +61,12 @@ def test_trait_factory_constructs_default_trait():
 def test_unit_schema_uses_canonical_trait_id():
     trait = UNIT.get_trait(ShapeID("smithy.api#unitType"))
     assert isinstance(trait, UnitTypeTrait)
+
+
+def test_trait_factory_constructs_http_bearer_auth_trait():
+    trait = Trait.new(ShapeID("smithy.api#httpBearerAuth"))
+    assert isinstance(trait, HTTPBearerAuthTrait)
+    assert trait.document_value is None
 
 
 def test_cant_construct_base_trait():
@@ -101,6 +110,13 @@ def test_trait_factory_constructs_operation_context_params_trait():
     assert trait.paths == {"DeleteObjectKeys": "Delete.Objects[*].Key"}
 
 
+def test_trait_factory_constructs_waitable_trait():
+    waiters: DocumentValue = {"ThingExists": {"acceptors": []}}
+    trait = Trait.new(WaitableTrait.id, waiters)
+    assert isinstance(trait, WaitableTrait)
+    assert trait.waiters == waiters
+
+
 @pytest.mark.parametrize("trait_cls", [RpcV2CborTrait, RpcV2JsonTrait])
 @pytest.mark.parametrize(
     "value, expected_http, expected_event_stream_http",
@@ -140,3 +156,9 @@ def test_rpcv2_protocol_trait_parses_http_versions(
 def test_rpcv2_json_trait_id() -> None:
     assert RpcV2JsonTrait.id == ShapeID("smithy.protocols#rpcv2Json")
     assert RpcV2JsonTrait.id != RpcV2CborTrait.id
+
+
+def test_request_compression_trait_hydrates_encodings():
+    trait = Trait.new(ShapeID("smithy.api#requestCompression"), {"encodings": ["gzip"]})
+    assert isinstance(trait, RequestCompressionTrait)
+    assert trait.encodings == ["gzip"]

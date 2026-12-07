@@ -1,0 +1,1130 @@
+{
+    "smithy": "2.0",
+    "shapes": {
+        "example.features#ChecksumAlgorithm": {
+            "type": "enum",
+            "members": {
+                "CRC32": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "CRC32"
+                    }
+                },
+                "SHA256": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "SHA256"
+                    }
+                }
+            }
+        },
+        "example.features#ChecksumMode": {
+            "type": "enum",
+            "members": {
+                "ENABLED": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "ENABLED"
+                    }
+                }
+            }
+        },
+        "example.features#DescribeNote": {
+            "type": "operation",
+            "input": {
+                "target": "example.features#DescribeNoteInput"
+            },
+            "output": {
+                "target": "example.features#DescribeNoteOutput"
+            },
+            "errors": [
+                {
+                    "target": "example.features#NoteNotFound"
+                }
+            ],
+            "traits": {
+                "smithy.api#auth": [],
+                "smithy.api#documentation": "Describes a note and its state. Needs no auth.",
+                "smithy.api#readonly": {},
+                "smithy.waiters#waitable": {
+                    "NoteSaved": {
+                        "documentation": "Waits until the note is saved.",
+                        "minDelay": 1,
+                        "maxDelay": 4,
+                        "acceptors": [
+                            {
+                                "state": "success",
+                                "matcher": {
+                                    "output": {
+                                        "path": "state",
+                                        "expected": "SAVED",
+                                        "comparator": "stringEquals"
+                                    }
+                                }
+                            },
+                            {
+                                "state": "failure",
+                                "matcher": {
+                                    "output": {
+                                        "path": "state",
+                                        "expected": "REJECTED",
+                                        "comparator": "stringEquals"
+                                    }
+                                },
+                                "message": "reason"
+                            },
+                            {
+                                "state": "retry",
+                                "matcher": {
+                                    "errorType": "NoteNotFound"
+                                }
+                            }
+                        ]
+                    },
+                    "NoteDeleted": {
+                        "acceptors": [
+                            {
+                                "state": "success",
+                                "matcher": {
+                                    "errorType": "NoteNotFound"
+                                }
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "example.features#DescribeNoteInput": {
+            "type": "structure",
+            "members": {
+                "id": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#required": {}
+                    }
+                }
+            },
+            "traits": {
+                "smithy.api#input": {}
+            }
+        },
+        "example.features#DescribeNoteOutput": {
+            "type": "structure",
+            "members": {
+                "id": {
+                    "target": "smithy.api#String"
+                },
+                "state": {
+                    "target": "example.features#NoteState"
+                },
+                "reason": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "smithy.api#output": {}
+            }
+        },
+        "example.features#Echo": {
+            "type": "operation",
+            "input": {
+                "target": "smithy.api#Unit"
+            },
+            "output": {
+                "target": "smithy.api#Unit"
+            },
+            "traits": {
+                "smithy.api#auth": [
+                    "smithy.api#httpApiKeyAuth"
+                ],
+                "smithy.api#documentation": "Uses API key auth, but sends no key when it has none.",
+                "smithy.api#optionalAuth": {}
+            }
+        },
+        "example.features#FieldNotes": {
+            "type": "service",
+            "version": "2026-11-20",
+            "operations": [
+                {
+                    "target": "example.features#DescribeNote"
+                },
+                {
+                    "target": "example.features#Echo"
+                },
+                {
+                    "target": "example.features#GetNote"
+                },
+                {
+                    "target": "example.features#GetThing"
+                },
+                {
+                    "target": "example.features#ListNotes"
+                },
+                {
+                    "target": "example.features#Ping"
+                },
+                {
+                    "target": "example.features#PutNote"
+                },
+                {
+                    "target": "example.features#PutThing"
+                }
+            ],
+            "traits": {
+                "aws.api#service": {
+                    "sdkId": "Field Notes"
+                },
+                "aws.auth#sigv4": {
+                    "name": "fieldnotes"
+                },
+                "smithy.api#documentation": "<p>An AWS service that uses every client feature the generator supports.</p> <p>Its endpoint rules read config, input, and operation values. Its operations use <a href=\"https://smithy.io/2.0/aws/aws-auth.html\">SigV4</a>, bearer token auth, API key auth, optional auth, and no auth.</p>",
+                "smithy.api#httpApiKeyAuth": {
+                    "name": "Authorization",
+                    "in": "header",
+                    "scheme": "ApiKey"
+                },
+                "smithy.api#httpBearerAuth": {},
+                "smithy.protocols#rpcv2Cbor": {},
+                "smithy.rules#clientContextParams": {
+                    "Stage": {
+                        "type": "string",
+                        "documentation": "The deployment stage."
+                    },
+                    "ForcePathStyle": {
+                        "type": "boolean",
+                        "documentation": "Forces path-style addressing."
+                    }
+                },
+                "smithy.rules#endpointBdd": {
+                    "version": "1.1",
+                    "parameters": {
+                        "Endpoint": {
+                            "builtIn": "SDK::Endpoint",
+                            "required": false,
+                            "documentation": "A custom endpoint.",
+                            "type": "string"
+                        },
+                        "Region": {
+                            "builtIn": "AWS::Region",
+                            "required": false,
+                            "documentation": "The region.",
+                            "type": "string"
+                        },
+                        "UseFIPS": {
+                            "builtIn": "AWS::UseFIPS",
+                            "required": true,
+                            "default": false,
+                            "documentation": "Whether to use a FIPS endpoint.",
+                            "type": "boolean"
+                        },
+                        "Stage": {
+                            "required": false,
+                            "documentation": "The deployment stage.",
+                            "type": "string"
+                        },
+                        "ForcePathStyle": {
+                            "required": true,
+                            "default": false,
+                            "documentation": "Forces path-style addressing.",
+                            "type": "boolean"
+                        },
+                        "Name": {
+                            "required": false,
+                            "documentation": "The thing name.",
+                            "type": "string"
+                        },
+                        "Kind": {
+                            "required": false,
+                            "documentation": "The operation kind.",
+                            "type": "string"
+                        }
+                    },
+                    "conditions": [
+                        {
+                            "fn": "isSet",
+                            "argv": [
+                                {
+                                    "ref": "Endpoint"
+                                }
+                            ]
+                        },
+                        {
+                            "fn": "booleanEquals",
+                            "argv": [
+                                {
+                                    "ref": "ForcePathStyle"
+                                },
+                                true
+                            ]
+                        },
+                        {
+                            "fn": "isSet",
+                            "argv": [
+                                {
+                                    "ref": "Kind"
+                                }
+                            ]
+                        },
+                        {
+                            "fn": "isSet",
+                            "argv": [
+                                {
+                                    "ref": "Stage"
+                                }
+                            ]
+                        },
+                        {
+                            "fn": "isSet",
+                            "argv": [
+                                {
+                                    "ref": "Region"
+                                }
+                            ]
+                        },
+                        {
+                            "fn": "aws.partition",
+                            "argv": [
+                                {
+                                    "ref": "Region"
+                                }
+                            ],
+                            "assign": "PartitionResult"
+                        },
+                        {
+                            "fn": "booleanEquals",
+                            "argv": [
+                                {
+                                    "ref": "UseFIPS"
+                                },
+                                true
+                            ]
+                        },
+                        {
+                            "fn": "isSet",
+                            "argv": [
+                                {
+                                    "ref": "Name"
+                                }
+                            ]
+                        },
+                        {
+                            "fn": "isValidHostLabel",
+                            "argv": [
+                                {
+                                    "ref": "Name"
+                                },
+                                false
+                            ]
+                        }
+                    ],
+                    "results": [
+                        {
+                            "conditions": [],
+                            "endpoint": {
+                                "url": {
+                                    "ref": "Endpoint"
+                                },
+                                "properties": {},
+                                "headers": {}
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [],
+                            "endpoint": {
+                                "url": "https://path.example.com",
+                                "properties": {},
+                                "headers": {}
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [],
+                            "endpoint": {
+                                "url": "https://{Name}.{Stage}.example.com",
+                                "properties": {},
+                                "headers": {
+                                    "x-kind": [
+                                        "{Kind}"
+                                    ]
+                                }
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [],
+                            "endpoint": {
+                                "url": "https://{Stage}.example.com",
+                                "properties": {
+                                    "kind": "{Kind}"
+                                },
+                                "headers": {}
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [],
+                            "endpoint": {
+                                "url": "https://fieldnotes-fips.{Region}.{PartitionResult#dnsSuffix}",
+                                "properties": {},
+                                "headers": {}
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [],
+                            "endpoint": {
+                                "url": "https://fieldnotes.{Region}.{PartitionResult#dnsSuffix}",
+                                "properties": {
+                                    "authSchemes": [
+                                        {
+                                            "name": "sigv4",
+                                            "signingName": "fieldnotes",
+                                            "signingRegion": "{Region}"
+                                        }
+                                    ]
+                                },
+                                "headers": {}
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [],
+                            "error": "No region or stage",
+                            "type": "error"
+                        }
+                    ],
+                    "root": 2,
+                    "nodeCount": 10,
+                    "nodes": "/////wAAAAH/////AAAAAAX14QEAAAADAAAAAQX14QIAAAAEAAAAAgAAAAUAAAAGAAAAAwAAAAkAAAAGAAAABAAAAAcF9eEHAAAABQAAAAgF9eEHAAAABgX14QUF9eEGAAAABwAAAAoF9eEEAAAACAX14QMF9eEE"
+                },
+                "smithy.rules#endpointRuleSet": {
+                    "version": "1.0",
+                    "parameters": {
+                        "Endpoint": {
+                            "type": "string",
+                            "builtIn": "SDK::Endpoint",
+                            "documentation": "A custom endpoint."
+                        },
+                        "Region": {
+                            "type": "string",
+                            "builtIn": "AWS::Region",
+                            "documentation": "The region."
+                        },
+                        "UseFIPS": {
+                            "type": "boolean",
+                            "builtIn": "AWS::UseFIPS",
+                            "required": true,
+                            "default": false,
+                            "documentation": "Whether to use a FIPS endpoint."
+                        },
+                        "Stage": {
+                            "type": "string",
+                            "documentation": "The deployment stage."
+                        },
+                        "ForcePathStyle": {
+                            "type": "boolean",
+                            "required": true,
+                            "default": false,
+                            "documentation": "Forces path-style addressing."
+                        },
+                        "Name": {
+                            "type": "string",
+                            "documentation": "The thing name."
+                        },
+                        "Kind": {
+                            "type": "string",
+                            "documentation": "The operation kind."
+                        }
+                    },
+                    "rules": [
+                        {
+                            "conditions": [
+                                {
+                                    "fn": "isSet",
+                                    "argv": [
+                                        {
+                                            "ref": "Endpoint"
+                                        }
+                                    ]
+                                }
+                            ],
+                            "endpoint": {
+                                "url": {
+                                    "ref": "Endpoint"
+                                }
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [
+                                {
+                                    "fn": "booleanEquals",
+                                    "argv": [
+                                        {
+                                            "ref": "ForcePathStyle"
+                                        },
+                                        true
+                                    ]
+                                }
+                            ],
+                            "endpoint": {
+                                "url": "https://path.example.com"
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [
+                                {
+                                    "fn": "isSet",
+                                    "argv": [
+                                        {
+                                            "ref": "Stage"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "fn": "isSet",
+                                    "argv": [
+                                        {
+                                            "ref": "Name"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "fn": "isValidHostLabel",
+                                    "argv": [
+                                        {
+                                            "ref": "Name"
+                                        },
+                                        false
+                                    ]
+                                },
+                                {
+                                    "fn": "isSet",
+                                    "argv": [
+                                        {
+                                            "ref": "Kind"
+                                        }
+                                    ]
+                                }
+                            ],
+                            "endpoint": {
+                                "url": "https://{Name}.{Stage}.example.com",
+                                "headers": {
+                                    "x-kind": [
+                                        "{Kind}"
+                                    ]
+                                }
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [
+                                {
+                                    "fn": "isSet",
+                                    "argv": [
+                                        {
+                                            "ref": "Stage"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "fn": "isSet",
+                                    "argv": [
+                                        {
+                                            "ref": "Kind"
+                                        }
+                                    ]
+                                }
+                            ],
+                            "endpoint": {
+                                "url": "https://{Stage}.example.com",
+                                "properties": {
+                                    "kind": "{Kind}"
+                                }
+                            },
+                            "type": "endpoint"
+                        },
+                        {
+                            "conditions": [
+                                {
+                                    "fn": "isSet",
+                                    "argv": [
+                                        {
+                                            "ref": "Region"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "fn": "aws.partition",
+                                    "argv": [
+                                        {
+                                            "ref": "Region"
+                                        }
+                                    ],
+                                    "assign": "PartitionResult"
+                                }
+                            ],
+                            "rules": [
+                                {
+                                    "conditions": [
+                                        {
+                                            "fn": "booleanEquals",
+                                            "argv": [
+                                                {
+                                                    "ref": "UseFIPS"
+                                                },
+                                                true
+                                            ]
+                                        }
+                                    ],
+                                    "endpoint": {
+                                        "url": "https://fieldnotes-fips.{Region}.{PartitionResult#dnsSuffix}"
+                                    },
+                                    "type": "endpoint"
+                                },
+                                {
+                                    "conditions": [],
+                                    "endpoint": {
+                                        "url": "https://fieldnotes.{Region}.{PartitionResult#dnsSuffix}",
+                                        "properties": {
+                                            "authSchemes": [
+                                                {
+                                                    "name": "sigv4",
+                                                    "signingName": "fieldnotes",
+                                                    "signingRegion": "{Region}"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "type": "endpoint"
+                                }
+                            ],
+                            "type": "tree"
+                        },
+                        {
+                            "conditions": [],
+                            "error": "No region or stage",
+                            "type": "error"
+                        }
+                    ]
+                },
+                "smithy.rules#endpointTests": {
+                    "version": "1.0",
+                    "testCases": [
+                        {
+                            "documentation": "Stage from config",
+                            "params": {
+                                "Stage": "beta",
+                                "Kind": "ping"
+                            },
+                            "expect": {
+                                "endpoint": {
+                                    "url": "https://beta.example.com",
+                                    "properties": {
+                                        "kind": "ping"
+                                    }
+                                }
+                            },
+                            "operationInputs": [
+                                {
+                                    "operationName": "Ping",
+                                    "clientParams": {
+                                        "Stage": "beta"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "documentation": "Name from input",
+                            "params": {
+                                "Stage": "beta",
+                                "Name": "thing",
+                                "Kind": "put"
+                            },
+                            "expect": {
+                                "endpoint": {
+                                    "url": "https://thing.beta.example.com",
+                                    "headers": {
+                                        "x-kind": [
+                                            "put"
+                                        ]
+                                    }
+                                }
+                            },
+                            "operationInputs": [
+                                {
+                                    "operationName": "PutThing",
+                                    "clientParams": {
+                                        "Stage": "beta"
+                                    },
+                                    "operationParams": {
+                                        "name": "thing",
+                                        "tag": {
+                                            "key": "k",
+                                            "value": "v"
+                                        },
+                                        "plugins": [
+                                            "p"
+                                        ]
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "documentation": "Invalid name falls back to the stage",
+                            "params": {
+                                "Stage": "beta",
+                                "Name": "not a label",
+                                "Kind": "put"
+                            },
+                            "expect": {
+                                "endpoint": {
+                                    "url": "https://beta.example.com",
+                                    "properties": {
+                                        "kind": "put"
+                                    }
+                                }
+                            },
+                            "operationInputs": [
+                                {
+                                    "operationName": "PutThing",
+                                    "clientParams": {
+                                        "Stage": "beta"
+                                    },
+                                    "operationParams": {
+                                        "name": "not a label"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "documentation": "Path style from config",
+                            "params": {
+                                "ForcePathStyle": true
+                            },
+                            "expect": {
+                                "endpoint": {
+                                    "url": "https://path.example.com"
+                                }
+                            },
+                            "operationInputs": [
+                                {
+                                    "operationName": "Ping",
+                                    "clientParams": {
+                                        "ForcePathStyle": true
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "documentation": "Custom endpoint",
+                            "params": {
+                                "Endpoint": "https://custom.example.com",
+                                "Stage": "beta"
+                            },
+                            "expect": {
+                                "endpoint": {
+                                    "url": "https://custom.example.com"
+                                }
+                            },
+                            "operationInputs": [
+                                {
+                                    "operationName": "Ping",
+                                    "builtInParams": {
+                                        "SDK::Endpoint": "https://custom.example.com"
+                                    },
+                                    "clientParams": {
+                                        "Stage": "beta"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "documentation": "Region from the built-in",
+                            "params": {
+                                "Region": "us-west-2"
+                            },
+                            "expect": {
+                                "endpoint": {
+                                    "url": "https://fieldnotes.us-west-2.amazonaws.com",
+                                    "properties": {
+                                        "authSchemes": [
+                                            {
+                                                "name": "sigv4",
+                                                "signingName": "fieldnotes",
+                                                "signingRegion": "us-west-2"
+                                            }
+                                        ]
+                                    }
+                                }
+                            },
+                            "operationInputs": [
+                                {
+                                    "operationName": "PutNote",
+                                    "builtInParams": {
+                                        "AWS::Region": "us-west-2"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "documentation": "Partition from the region",
+                            "params": {
+                                "Region": "cn-north-1"
+                            },
+                            "expect": {
+                                "endpoint": {
+                                    "url": "https://fieldnotes.cn-north-1.amazonaws.com.cn",
+                                    "properties": {
+                                        "authSchemes": [
+                                            {
+                                                "name": "sigv4",
+                                                "signingName": "fieldnotes",
+                                                "signingRegion": "cn-north-1"
+                                            }
+                                        ]
+                                    }
+                                }
+                            },
+                            "operationInputs": [
+                                {
+                                    "operationName": "Ping",
+                                    "builtInParams": {
+                                        "AWS::Region": "cn-north-1"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "documentation": "FIPS from the built-in",
+                            "params": {
+                                "Region": "us-east-1",
+                                "UseFIPS": true
+                            },
+                            "expect": {
+                                "endpoint": {
+                                    "url": "https://fieldnotes-fips.us-east-1.amazonaws.com"
+                                }
+                            },
+                            "operationInputs": [
+                                {
+                                    "operationName": "Ping",
+                                    "builtInParams": {
+                                        "AWS::Region": "us-east-1",
+                                        "AWS::UseFIPS": true
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "documentation": "No region or stage",
+                            "params": {},
+                            "expect": {
+                                "error": "No region or stage"
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        "example.features#GetNote": {
+            "type": "operation",
+            "input": {
+                "target": "example.features#GetNoteInput"
+            },
+            "output": {
+                "target": "example.features#GetNoteOutput"
+            },
+            "traits": {
+                "smithy.api#auth": [
+                    "smithy.api#httpBearerAuth"
+                ],
+                "smithy.api#documentation": "Reads a note, with a bearer token.",
+                "aws.protocols#httpChecksum": {
+                    "requestValidationModeMember": "checksumMode",
+                    "responseAlgorithms": [
+                        "CRC32"
+                    ]
+                }
+            }
+        },
+        "example.features#GetNoteInput": {
+            "type": "structure",
+            "members": {
+                "id": {
+                    "target": "smithy.api#String"
+                },
+                "checksumMode": {
+                    "target": "example.features#ChecksumMode"
+                }
+            },
+            "traits": {
+                "smithy.api#input": {}
+            }
+        },
+        "example.features#GetNoteOutput": {
+            "type": "structure",
+            "members": {
+                "text": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "smithy.api#output": {}
+            }
+        },
+        "example.features#GetThing": {
+            "type": "operation",
+            "input": {
+                "target": "example.features#GetThingInput"
+            },
+            "output": {
+                "target": "example.features#GetThingOutput"
+            },
+            "traits": {
+                "smithy.api#auth": [
+                    "smithy.api#httpApiKeyAuth"
+                ],
+                "smithy.api#documentation": "Uses API key auth."
+            }
+        },
+        "example.features#GetThingInput": {
+            "type": "structure",
+            "members": {
+                "name": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "smithy.api#input": {}
+            }
+        },
+        "example.features#GetThingOutput": {
+            "type": "structure",
+            "members": {
+                "value": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "smithy.api#output": {}
+            }
+        },
+        "example.features#ListNotes": {
+            "type": "operation",
+            "input": {
+                "target": "example.features#ListNotesInput"
+            },
+            "output": {
+                "target": "example.features#ListNotesOutput"
+            },
+            "traits": {
+                "smithy.api#auth": [],
+                "smithy.api#documentation": "Lists notes a page at a time. Needs no auth.",
+                "smithy.api#paginated": {
+                    "inputToken": "nextToken",
+                    "outputToken": "nextToken",
+                    "items": "items",
+                    "pageSize": "pageSize"
+                },
+                "smithy.rules#staticContextParams": {
+                    "Kind": {
+                        "value": "list"
+                    }
+                }
+            }
+        },
+        "example.features#ListNotesInput": {
+            "type": "structure",
+            "members": {
+                "nextToken": {
+                    "target": "smithy.api#String"
+                },
+                "pageSize": {
+                    "target": "smithy.api#Integer"
+                }
+            },
+            "traits": {
+                "smithy.api#input": {}
+            }
+        },
+        "example.features#ListNotesOutput": {
+            "type": "structure",
+            "members": {
+                "items": {
+                    "target": "example.features#NoteList"
+                },
+                "nextToken": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "smithy.api#output": {}
+            }
+        },
+        "example.features#NoteList": {
+            "type": "list",
+            "member": {
+                "target": "smithy.api#String"
+            }
+        },
+        "example.features#NoteNotFound": {
+            "type": "structure",
+            "members": {
+                "message": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "smithy.api#error": "client"
+            }
+        },
+        "example.features#NoteState": {
+            "type": "enum",
+            "members": {
+                "DRAFT": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "DRAFT"
+                    }
+                },
+                "SAVED": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "SAVED"
+                    }
+                },
+                "REJECTED": {
+                    "target": "smithy.api#Unit",
+                    "traits": {
+                        "smithy.api#enumValue": "REJECTED"
+                    }
+                }
+            }
+        },
+        "example.features#Ping": {
+            "type": "operation",
+            "input": {
+                "target": "smithy.api#Unit"
+            },
+            "output": {
+                "target": "smithy.api#Unit"
+            },
+            "traits": {
+                "smithy.api#auth": [],
+                "smithy.api#documentation": "Needs no auth.",
+                "smithy.rules#staticContextParams": {
+                    "Kind": {
+                        "value": "ping"
+                    }
+                }
+            }
+        },
+        "example.features#PluginNames": {
+            "type": "list",
+            "member": {
+                "target": "smithy.api#String"
+            }
+        },
+        "example.features#PutNote": {
+            "type": "operation",
+            "input": {
+                "target": "example.features#PutNoteInput"
+            },
+            "output": {
+                "target": "example.features#PutNoteOutput"
+            },
+            "traits": {
+                "smithy.api#documentation": "<p>Saves a note, signed with <b>SigV4</b>.</p> <ul> <li> <p>A new <code>NoteId</code> creates a note.</p> </li> <li> <p>An existing one replaces it.</p> </li> </ul> <note> <p>Notes are stored in <code>arn:aws:notes:<Region>:<AccountId></code>.</p> </note>",
+                "aws.protocols#httpChecksum": {
+                    "requestChecksumRequired": true,
+                    "requestAlgorithmMember": "checksumAlgorithm"
+                }
+            }
+        },
+        "example.features#PutNoteInput": {
+            "type": "structure",
+            "members": {
+                "text": {
+                    "target": "smithy.api#String"
+                },
+                "checksumAlgorithm": {
+                    "target": "example.features#ChecksumAlgorithm"
+                }
+            },
+            "traits": {
+                "smithy.api#input": {}
+            }
+        },
+        "example.features#PutNoteOutput": {
+            "type": "structure",
+            "members": {
+                "id": {
+                    "target": "smithy.api#String"
+                }
+            },
+            "traits": {
+                "smithy.api#output": {}
+            }
+        },
+        "example.features#PutThing": {
+            "type": "operation",
+            "input": {
+                "target": "example.features#PutThingInput"
+            },
+            "output": {
+                "target": "smithy.api#Unit"
+            },
+            "traits": {
+                "smithy.api#auth": [],
+                "smithy.api#documentation": "Needs no auth. Compresses its request body with gzip.",
+                "smithy.api#requestCompression": {
+                    "encodings": [
+                        "gzip"
+                    ]
+                },
+                "smithy.rules#staticContextParams": {
+                    "Kind": {
+                        "value": "put"
+                    }
+                }
+            }
+        },
+        "example.features#PutThingInput": {
+            "type": "structure",
+            "members": {
+                "name": {
+                    "target": "smithy.api#String",
+                    "traits": {
+                        "smithy.api#required": {},
+                        "smithy.rules#contextParam": {
+                            "name": "Name"
+                        }
+                    }
+                },
+                "tag": {
+                    "target": "example.features#ThingTag"
+                },
+                "plugins": {
+                    "target": "example.features#PluginNames"
+                }
+            },
+            "traits": {
+                "smithy.api#input": {}
+            }
+        },
+        "example.features#ThingTag": {
+            "type": "structure",
+            "members": {
+                "key": {
+                    "target": "smithy.api#String"
+                },
+                "value": {
+                    "target": "smithy.api#String"
+                }
+            }
+        }
+    }
+}

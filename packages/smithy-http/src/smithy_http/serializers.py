@@ -1,7 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 from base64 import b64encode
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime
 from decimal import Decimal
@@ -38,6 +38,7 @@ from smithy_http.interfaces import HTTPRequest, HTTPResponse
 
 from . import Field, Fields, tuples_to_fields
 from .bindings import Binding, RequestBindingMatcher
+from .compression import RequestCompression
 from .schema_extensions import (
     HTTP_BINDING_SCHEMA_EXTENSION,
     HTTPBindingSchemaMetadata,
@@ -83,6 +84,7 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
         omit_empty_payload: bool = True,
         operation_metadata: HTTPOperationSchemaMetadata | None = None,
         event_stream_body: "Callable[[], AsyncStreamingBlob] | None" = None,
+        request_compression: RequestCompression | None = None,
     ) -> None:
         """Initialize an HTTPRequestSerializer.
 
@@ -93,8 +95,10 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
         :param operation_metadata: Optional cached operation binding metadata.
         :param event_stream_body: Creates the body that event stream events are
             written to. Event stream inputs are unsupported without it.
+        :param request_compression: The operation's resolved compression policy.
         """
         self._event_stream_body = event_stream_body
+        self._request_compression = request_compression
         self._http_trait = http_trait
         self._payload_codec = payload_codec
         self._omit_empty_payload = omit_empty_payload
@@ -102,7 +106,7 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
         self.result: HTTPRequest | None = None
 
     @contextmanager
-    def begin_struct(self, schema: Schema) -> Iterator[ShapeSerializer]:
+    def begin_struct(self, schema: Schema) -> Generator[ShapeSerializer]:
         binding_serializer = HTTPBindingSerializer(
             payload_codec=self._payload_codec,
             schema=schema,
@@ -110,6 +114,7 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
             omit_empty_payload=self._omit_empty_payload,
             operation_metadata=self._operation_metadata,
             event_stream_body=self._event_stream_body,
+            request_compression=self._request_compression,
         )
         try:
             yield binding_serializer
@@ -137,6 +142,7 @@ class HTTPBindingSerializer(InterceptingSerializer):
         omit_empty_payload: bool = True,
         operation_metadata: HTTPOperationSchemaMetadata | None = None,
         event_stream_body: "Callable[[], AsyncStreamingBlob] | None" = None,
+        request_compression: RequestCompression | None = None,
     ) -> None:
         """Initialize an HTTPBindingSerializer.
 
@@ -147,7 +153,9 @@ class HTTPBindingSerializer(InterceptingSerializer):
         :param operation_metadata: Optional cached operation binding metadata.
         :param event_stream_body: Creates the body that event stream events are
             written to. Event stream inputs are unsupported without it.
+        :param request_compression: The operation's resolved compression policy.
         """
+        self._request_compression = request_compression
         self._operation_metadata = (
             operation_metadata or HTTPOperationSchemaMetadata.from_traits(http_trait)
         )
@@ -274,6 +282,24 @@ class HTTPBindingSerializer(InterceptingSerializer):
 
         assert payload is not None  # noqa: S101
 
+        # Compress before signing and checksums, which hash the final body.
+        if (
+            self._request_compression is not None
+            and self._binding_metadata.request.event_stream_member is None
+            and (
+                self._raw_payload_serializer is not None
+                or self._sync_payload is not None
+            )
+        ):
+            payload = self._request_compression.compress(
+                payload,
+                fields,
+                streaming=(
+                    self._binding_metadata.request.payload is not None
+                    and self._binding_metadata.request.payload.is_streaming
+                ),
+            )
+
         self._result = _HTTPRequest(
             method=self._operation_metadata.method,
             destination=URI(
@@ -365,7 +391,7 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
         self._omit_empty_payload = omit_empty_payload
 
     @contextmanager
-    def begin_struct(self, schema: Schema) -> Iterator[ShapeSerializer]:
+    def begin_struct(self, schema: Schema) -> Generator[ShapeSerializer]:
         payload: AsyncStreamingBlob
         binding_serializer: HTTPResponseBindingSerializer
 
@@ -566,7 +592,7 @@ class HTTPHeaderSerializer(SpecificShapeSerializer):
         self._member_metadata = metadata
 
     @contextmanager
-    def begin_list(self, schema: Schema, size: int) -> Iterator[ShapeSerializer]:
+    def begin_list(self, schema: Schema, size: int) -> Generator[ShapeSerializer]:
         metadata = self._member_metadata
         delegate = HTTPHeaderSerializer(
             key=self._key_for(schema),
@@ -585,7 +611,7 @@ class HTTPHeaderSerializer(SpecificShapeSerializer):
         yield delegate
 
     @contextmanager
-    def begin_map(self, schema: Schema, size: int) -> Iterator[MapSerializer]:
+    def begin_map(self, schema: Schema, size: int) -> Generator[MapSerializer]:
         metadata = self._member_metadata
         prefix = (
             (
@@ -753,7 +779,7 @@ class HTTPQuerySerializer(SpecificShapeSerializer):
         self._member_metadata = metadata
 
     @contextmanager
-    def begin_list(self, schema: Schema, size: int) -> Iterator[ShapeSerializer]:
+    def begin_list(self, schema: Schema, size: int) -> Generator[ShapeSerializer]:
         metadata = self._member_metadata
         yield HTTPQuerySerializer(
             key=self._key_for(schema),
@@ -764,7 +790,7 @@ class HTTPQuerySerializer(SpecificShapeSerializer):
         )
 
     @contextmanager
-    def begin_map(self, schema: Schema, size: int) -> Iterator[MapSerializer]:
+    def begin_map(self, schema: Schema, size: int) -> Generator[MapSerializer]:
         yield HTTPQueryMapSerializer(
             self.query_params,
             query_param_exclusions=self._query_param_exclusions,
@@ -959,7 +985,7 @@ class HTTPQueryMapValueSerializer(SpecificShapeSerializer):
         self._query_params.append((self._key, value))
 
     @contextmanager
-    def begin_list(self, schema: Schema, size: int) -> Iterator[ShapeSerializer]:
+    def begin_list(self, schema: Schema, size: int) -> Generator[ShapeSerializer]:
         yield self
 
 
