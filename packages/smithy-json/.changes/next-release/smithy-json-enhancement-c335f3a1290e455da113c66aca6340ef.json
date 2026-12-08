@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "JSONCodec and JSONDocument read member keys, jsonName lookups and timestamp formats once per schema instead of once per value, and JSONCodec builds output as one string. Serializing is about 2x faster, deserializing about 15% faster, and reading typed documents about 15% faster."
+}
