@@ -463,6 +463,7 @@
     "Interceptor": "rex-class",
     "REQUEST_COMPRESSION_ENCODING": "rex-PropertyKey",
     "RESOLVED_IDENTITY": "rex-PropertyKey",
+    "RETRY_ATTEMPT": "rex-PropertyKey",
     "RETRY_STRATEGY": "rex-PropertyKey",
     "RawStringUserAgentComponent": "rex-class",
     "RequestContext": "rex-class",
