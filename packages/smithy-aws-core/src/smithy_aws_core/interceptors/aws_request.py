@@ -2,6 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 import functools
 import os
+import uuid
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 from urllib.parse import quote
@@ -16,6 +17,7 @@ from smithy_core.retries import (
     AdaptiveRetryStrategy,
     StandardRetryStrategy,
 )
+from smithy_core.types import PropertyKey as _PropertyKey
 from smithy_http import Field
 from smithy_http.interceptors.user_agent import USER_AGENT
 from smithy_http.interfaces import HTTPRequest
@@ -38,12 +40,21 @@ _LAMBDA_FUNCTION_NAME_ENV = "AWS_LAMBDA_FUNCTION_NAME"
 _TRACE_ID_ENV = "_X_AMZN_TRACE_ID"
 _SAFE_CHARS = "-=;:+&[]{}\"',"
 
+_INVOCATION_ID_HEADER = "amz-sdk-invocation-id"
+_RETRY_INFO_HEADER = "amz-sdk-request"
+# The ID that every attempt of one call sends in amz-sdk-invocation-id.
+_INVOCATION_ID = _PropertyKey(key="amz_sdk_invocation_id", value_type=str)
+# Read by key so smithy-aws-core works with smithy-core releases that predate
+# smithy_core.retries.RETRY_ATTEMPT.
+_RETRY_ATTEMPT = _PropertyKey(key="retry_attempt", value_type=int)
+
 
 class AwsRequestInterceptor(Interceptor[Any, Any, Any, Any]):
     """Applies the features every AWS client adds to its requests.
 
-    Today these are the AWS fields of the User-Agent header and Lambda recursion
-    detection. Features that apply to all AWS clients belong here.
+    Today these are the AWS fields of the User-Agent header, the retry information
+    headers and Lambda recursion detection. Features that apply to all AWS clients
+    belong here.
     """
 
     def __init__(
@@ -99,6 +110,7 @@ class AwsRequestInterceptor(Interceptor[Any, Any, Any, Any]):
         self, context: RequestContext[Any, HTTPRequest]
     ) -> HTTPRequest:
         request = context.transport_request
+        self._set_retry_headers(request, context.properties)
 
         # Read on every attempt: Lambda rewrites the trace ID per invocation,
         # and a client may outlive one.
@@ -132,6 +144,33 @@ class AwsRequestInterceptor(Interceptor[Any, Any, Any, Any]):
                 Field(name="User-Agent", values=[f"{user_agent} m/{encoded}"])
             )
         return request
+
+    def _set_retry_headers(
+        self, request: HTTPRequest, properties: TypedProperties
+    ) -> None:
+        # A smithy-core release that predates RETRY_ATTEMPT doesn't number the
+        # attempts, and the headers aren't sent without the number.
+        if (attempt := properties.get(_RETRY_ATTEMPT)) is None:
+            return
+
+        # One random ID per call, so a service can tell which requests are
+        # attempts of the same call.
+        if (invocation_id := properties.get(_INVOCATION_ID)) is None:
+            invocation_id = properties[_INVOCATION_ID] = str(uuid.uuid4())
+        request.fields.set_field(
+            Field(name=_INVOCATION_ID_HEADER, values=[invocation_id])
+        )
+
+        value = f"attempt={attempt}"
+        # A custom strategy may not set max_attempts, so it's read with a default.
+        max_attempts = getattr(properties.get(RETRY_STRATEGY), "max_attempts", None)
+        if (
+            isinstance(max_attempts, int)
+            and not isinstance(max_attempts, bool)
+            and max_attempts >= 1
+        ):
+            value += f"; max={max_attempts}"
+        request.fields.set_field(Field(name=_RETRY_INFO_HEADER, values=[value]))
 
     def _register_retry_mode(self, properties: TypedProperties) -> None:
         # Adaptive is a subclass of standard, so it's checked first. Other

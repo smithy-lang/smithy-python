@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Added the `amz-sdk-invocation-id` and `amz-sdk-request` headers to requests of generated AWS clients. `amz-sdk-request` holds the attempt number and the maximum attempts."
+}

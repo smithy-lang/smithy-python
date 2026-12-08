@@ -46,7 +46,7 @@ from .interfaces import Endpoint, TypedProperties
 from .interfaces.auth import AuthOption, AuthSchemeResolver
 from .program import Program
 from .response import ResponseMetadata
-from .retries import AdaptiveRetryStrategy
+from .retries import RETRY_ATTEMPT, AdaptiveRetryStrategy
 from .schemas import APIOperation
 from .serializers import SerializeableShape
 from .shapes import ShapeID, ShapeType
@@ -271,6 +271,7 @@ class RequestPipelineBase[TRequest, TResponse]:
             not call.retryable()
             or (start := (yield from _rewind_position(body))) is None
         ):
+            request_context.properties[RETRY_ATTEMPT] = 1
             return (
                 yield from self._send_with_rate_limiting(
                     call, request_context, request_future
@@ -289,6 +290,7 @@ class RequestPipelineBase[TRequest, TResponse]:
             if retry_token.retry_delay:
                 yield partial(self._sleep, retry_token.retry_delay)
 
+            request_context.properties[RETRY_ATTEMPT] = retry_token.retry_count + 1
             try:
                 output_context = yield from self._send_with_rate_limiting(
                     call,
