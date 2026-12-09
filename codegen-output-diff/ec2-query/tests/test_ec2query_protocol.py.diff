@@ -1,4 +1,4 @@
-@@ -449,6 +449,32 @@
+@@ -450,6 +450,32 @@
          assert deep_equal(actual, expected)
  
  
@@ -31,7 +31,7 @@
  async def test_ec2_invalid_greeting_error_error_greeting_with_errors() -> None:
      """Parses simple XML errors"""
      client = AsyncEC2ProtocolClient(
-@@ -473,32 +499,6 @@
+@@ -474,32 +500,6 @@
          if type(err).__name__ != "InvalidGreeting":
              fail(
                  f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"

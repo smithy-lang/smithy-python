@@ -1,4 +1,4 @@
-@@ -304,33 +304,6 @@
+@@ -305,33 +305,6 @@
          )
  
  
@@ -32,7 +32,7 @@
  async def test_aws_json10_complex_error_error_greeting_with_errors() -> None:
      """Parses a complex error with no message member"""
      client = AsyncJSONRPC10Client(
-@@ -753,6 +726,33 @@
+@@ -754,6 +727,33 @@
          if type(err).__name__ != "FooError":
              fail(
                  f"Expected 'FooError' exception to be thrown, but received {type(err).__name__}: {err}"

@@ -23,7 +23,7 @@
     "tests/smoke/test_smoke.py": "04c506ee89f52531b2fbbd986008cec3c3ac310657958ea7eb33d658df8e4a65",
     "tests/test_endpoints.py": "9c296edd49ac389ab5df3d6042f5b035fe3c2c458fbd9b47f44fa26d2fcd33be",
     "tests/test_model_conformance.py": "21ec294326bf532684958c57271965f5935e50924f2329959d3a7cd06846c250",
-    "tests/test_rpcv2cbor_protocol.py": "3f7f2a45c6a621bae9aa8491b5f023ac27ba3fe655c7673cc9f72408c713752d"
+    "tests/test_rpcv2cbor_protocol.py": "21f6d58cf6a6636ff32ab411a66fb9f0634b8aecebc03747734480b9c3e36c6e"
   },
   "version": 1
 }

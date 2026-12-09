@@ -9,6 +9,7 @@ from typing import Any, Self
 from smithy_core.aio.client import AsyncClient
 from smithy_core.aio.types import AsyncBytesProvider, AsyncBytesReader
 from smithy_core.aio.utils import close_async, read_streaming_blob_async
+from smithy_core.interfaces import TypedProperties
 from smithy_http import HTTPResponse
 from smithy_http.interfaces import HTTPRequest, HTTPRequestConfiguration
 
@@ -142,6 +143,7 @@ class _AsyncRecordingTransport:
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> HTTPResponse:
         if self._inner is None:
             raise HTTPRecordError(
@@ -150,7 +152,9 @@ class _AsyncRecordingTransport:
         if isinstance(request.body, AsyncBytesProvider):
             raise HTTPRecordError("Event stream requests can't be recorded.")
         self._log.learn(_header_values(request))
-        response = await self._inner.send(request, request_config=request_config)
+        response = await self._inner.send(
+            request, request_config=request_config, context=context
+        )
         headers = [
             (field.name, value)
             for field in response.fields

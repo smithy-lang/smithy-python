@@ -21,7 +21,7 @@
     "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "tests/_typecheck.py": "95b0eb95235eab2f8d23371427e076c4321e269581ee4e2a4e03e9e9027c16c0",
     "tests/test_model_conformance.py": "7c03565f5cf8f91f86e38ba8637822543ed5d243ae0dbf251093781488f1d13d",
-    "tests/test_restxml_protocol.py": "cc0d915ac3161798fedbea0c7e74a0aa2688cd4ce9e98c035881abc5407b8bb9"
+    "tests/test_restxml_protocol.py": "a90ae1c2d44e91867a245f5c6f7546c1cbd93606049a15154ff1d8a2fbd0f690"
   },
   "version": 1
 }
