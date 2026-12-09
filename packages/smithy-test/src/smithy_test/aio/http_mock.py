@@ -12,6 +12,7 @@ from typing import Any, Self
 from smithy_core.aio.client import AsyncClient
 from smithy_core.aio.types import AsyncBytesProvider
 from smithy_core.aio.utils import read_streaming_blob_async
+from smithy_core.interfaces import TypedProperties
 from smithy_http import HTTPResponse
 from smithy_http.aio.identity.token import AsyncStaticTokenResolver
 from smithy_http.aio.interfaces import AsyncHTTPClient
@@ -119,6 +120,7 @@ class _AsyncMockTransport(AsyncMockHTTPClient):
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> HTTPResponse:
         captured = copy(request)
         body = request.body
@@ -149,7 +151,9 @@ class _AsyncMockTransport(AsyncMockHTTPClient):
             self._captured_requests.append(captured)
             raise
         self.add_response(status, headers, response_body)
-        response = await super().send(captured, request_config=request_config)
+        response = await super().send(
+            captured, request_config=request_config, context=context
+        )
         # send() captures a copy; keep this one, whose body the stream read fills in.
         self._captured_requests[-1] = captured
         return response

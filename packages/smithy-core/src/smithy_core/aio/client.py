@@ -264,14 +264,20 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
         if request_future is None:
             # If we don't have an input stream, there's no point in creating a
             # task, so we just immediately await the coroutine.
-            return await self.transport.send(request=request_context.transport_request)
+            return await self.transport.send(
+                request=request_context.transport_request,
+                context=request_context.properties,
+            )
         # If we have an input event stream (or duplex event stream) then we need to
         # let the client return ASAP so that it can start sending events. So here we
         # start the transport send in a background task then set the result of the
         # request future. It's important to sequence it just like that so that the
         # client gets a stream that's ready to send.
         transport_task = asyncio.create_task(
-            self.transport.send(request=request_context.transport_request)
+            self.transport.send(
+                request=request_context.transport_request,
+                context=request_context.properties,
+            )
         )
         request_future.set_result(request_context)
         return await transport_task

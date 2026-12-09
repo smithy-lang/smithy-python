@@ -39,6 +39,7 @@ from smithy_core.aio import interfaces as core_aio_interfaces
 from smithy_core.aio.types import AsyncBytesReader
 from smithy_core.aio.utils import read_streaming_blob_async
 from smithy_core.exceptions import MissingDependencyError
+from smithy_core.interfaces import TypedProperties
 
 from .. import Field, Fields, tuples_to_fields
 from .. import interfaces as http_interfaces
@@ -185,11 +186,13 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
         request: http_aio_interfaces.HTTPRequest,
         *,
         request_config: http_interfaces.HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> AsyncAWSCRTHTTPResponse:
         """Send HTTP request using awscrt client.
 
         :param request: The request including destination URI, fields, payload.
         :param request_config: Configuration specific to this request.
+        :param context: The properties of the call the request belongs to.
         """
         if self._closed:
             raise SmithyHTTPError(

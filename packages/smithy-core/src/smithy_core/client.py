@@ -118,7 +118,9 @@ class RequestPipeline[TRequest, TResponse](RequestPipelineBase[TRequest, TRespon
     def _transmit(
         self, request_context: RequestContext[Any, TRequest], request_future: None
     ) -> TResponse:
-        return self.transport.send(request_context.transport_request)
+        return self.transport.send(
+            request_context.transport_request, context=request_context.properties
+        )
 
 
 class Client[C](_ClientBase[C]):

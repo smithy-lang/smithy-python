@@ -404,8 +404,14 @@ class ClientTransport[I, O](Protocol):
 
     TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...]
 
-    def send(self, request: I) -> O:
-        """Send a request over the transport and receive the response."""
+    def send(self, request: I, *, context: TypedProperties) -> O:
+        """Send a request over the transport and receive the response.
+
+        :param request: The request to send.
+        :param context: The properties of the current call. The client's config is
+            under ``"config"``. A transport reads the properties it understands, such
+            as its own timeouts, and ignores the rest.
+        """
         ...
 
 

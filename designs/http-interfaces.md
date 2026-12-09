@@ -280,6 +280,11 @@ class HTTPRequestConfiguration:
     read_timeout: float | None = None
 
 
+HTTP_REQUEST_CONFIG = PropertyKey(
+    key="http_request_config", value_type=HTTPRequestConfiguration
+)
+
+
 class HTTPClient(Protocol):
     """A synchronous HTTP client interface."""
 
@@ -292,11 +297,15 @@ class HTTPClient(Protocol):
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> HTTPResponse:
         """Send HTTP request over the wire and return the response.
 
         :param request: The request including destination URI, fields, payload.
         :param request_config: Configuration specific to this request.
+        :param context: The properties of the call the request belongs to. If
+            ``request_config`` isn't passed, the configuration under
+            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
         """
         ...
 
@@ -311,8 +320,17 @@ class AsyncHTTPClient(AsyncClientTransport[HTTPRequest, HTTPResponse], Protocol)
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> HTTPResponse: ...
 ```
+
+A Smithy HTTP client puts its config's `http_request_config` in the call context
+under `HTTP_REQUEST_CONFIG`, with an interceptor its request plugin adds, and the
+HTTP client reads it from the `context` passed to `send`. Because the interceptor
+reads the call's own config, a plugin passed to one operation changes only that
+call, and an interceptor can set the property itself to do the same. A
+`request_config` passed to `send` directly takes precedence, for code that calls
+an HTTP client without a Smithy client.
 
 # FAQs
 

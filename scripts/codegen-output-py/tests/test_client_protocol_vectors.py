@@ -238,6 +238,7 @@ class _Transport:
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: Any = None,
     ) -> HTTPResponse:
         if self.response is None:
             raise _Sent(request)
@@ -250,6 +251,7 @@ class _AsyncTransport(_Transport):
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: Any = None,
     ) -> HTTPResponse:
         response = _Transport.send(self, request)
         body: Any = response.body
