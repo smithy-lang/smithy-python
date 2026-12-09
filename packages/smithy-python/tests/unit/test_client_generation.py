@@ -148,6 +148,7 @@ class _Transport:
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: Any = None,
     ) -> HTTPResponse:
         return self._respond(request, self.body)
 
@@ -158,6 +159,7 @@ class _AsyncTransport(_Transport):
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: Any = None,
     ) -> HTTPResponse:
         return self._respond(request, AsyncBytesReader(self.body))
 
@@ -607,6 +609,7 @@ class _PagedTransport(_Transport):
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: Any = None,
     ) -> HTTPResponse:
         if not self._bodies:
             raise AssertionError(f"unexpected request {len(self.requests) + 1}")
@@ -696,8 +699,9 @@ class _AsyncPagedTransport(_PagedTransport):
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: Any = None,
     ) -> HTTPResponse:
-        response = super().send(request, request_config=request_config)
+        response = super().send(request, request_config=request_config, context=context)
         response.body = AsyncBytesReader(response.body)  # pyright: ignore[reportArgumentType]
         return response
 

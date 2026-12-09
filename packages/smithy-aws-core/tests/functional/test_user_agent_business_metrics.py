@@ -38,7 +38,9 @@ class _RecordingTransport:
     def __init__(self) -> None:
         self.user_agents: list[str] = []
 
-    def send(self, request: Any, *, request_config: Any = None) -> HTTPResponse:
+    def send(
+        self, request: Any, *, request_config: Any = None, context: Any = None
+    ) -> HTTPResponse:
         self.user_agents.append(request.fields["User-Agent"].as_string())
         return HTTPResponse(
             status=200,
@@ -49,9 +51,9 @@ class _RecordingTransport:
 
 class _AsyncRecordingTransport(_RecordingTransport):
     async def send(  # pyright: ignore[reportIncompatibleMethodOverride]
-        self, request: Any, *, request_config: Any = None
+        self, request: Any, *, request_config: Any = None, context: Any = None
     ) -> HTTPResponse:
-        return super().send(request, request_config=request_config)
+        return super().send(request, request_config=request_config, context=context)
 
 
 @pytest.fixture(params=[True, False], ids=["sync", "async"])

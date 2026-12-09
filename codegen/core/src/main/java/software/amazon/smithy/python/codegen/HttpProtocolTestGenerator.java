@@ -794,7 +794,11 @@ public final class HttpProtocolTestGenerator implements Runnable {
                         self._client_config = client_config
 
                     async def send(
-                        self, request: $3T, *, request_config: $6T | None = None
+                        self,
+                        request: $3T,
+                        *,
+                        request_config: $6T | None = None,
+                        context: ${12T} | None = None,
                     ) -> $7T:
                         # Raise the exception with the request object to bypass actual request handling
                         raise $1T(request)
@@ -820,7 +824,11 @@ public final class HttpProtocolTestGenerator implements Runnable {
                         self.body = body
 
                     async def send(
-                        self, request: $3T, *, request_config: $6T | None = None
+                        self,
+                        request: $3T,
+                        *,
+                        request_config: $6T | None = None,
+                        context: ${12T} | None = None,
                     ) -> ${10T}:
                         # Pre-construct the response from the request and return it
                         return ${10T}(
@@ -839,7 +847,8 @@ public final class HttpProtocolTestGenerator implements Runnable {
                 RESPONSE_TEST_ASYNC_HTTP_CLIENT_SYMBOL,
                 RuntimeTypes.TUPLES_TO_FIELDS,
                 RuntimeTypes.HTTP_RESPONSE_IMPL,
-                RuntimeTypes.ASYNC_BYTES_READER);
+                RuntimeTypes.ASYNC_BYTES_READER,
+                RuntimeTypes.TYPED_PROPERTIES);
     }
 
     /**

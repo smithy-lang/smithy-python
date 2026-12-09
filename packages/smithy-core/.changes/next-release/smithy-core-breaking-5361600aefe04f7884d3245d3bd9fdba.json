@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Added a required `context` keyword argument to `ClientTransport.send` and `AsyncClientTransport.send`. Clients pass the properties of the call, so a transport can read the ones it understands, such as the HTTP request configuration. A custom transport whose `send` only takes `request` must accept `context`."
+}

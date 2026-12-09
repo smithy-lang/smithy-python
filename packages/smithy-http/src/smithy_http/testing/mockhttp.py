@@ -6,7 +6,7 @@ from copy import copy
 from io import BytesIO
 from typing import Any, Self
 
-from smithy_core.interfaces import AnyStreamingBlob
+from smithy_core.interfaces import AnyStreamingBlob, TypedProperties
 
 from smithy_http import HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import (
@@ -96,11 +96,13 @@ class MockHTTPClient(MockHTTPClientBase, HTTPClient):
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> HTTPResponse:
         """Send HTTP request and return configured response.
 
         :param request: The request including destination URI, fields, payload.
         :param request_config: Configuration specific to this request.
+        :param context: The properties of the call the request belongs to.
         :returns: Pre-configured HTTP response from the queue.
         :raises MockHTTPClientError: If no responses are queued.
         """

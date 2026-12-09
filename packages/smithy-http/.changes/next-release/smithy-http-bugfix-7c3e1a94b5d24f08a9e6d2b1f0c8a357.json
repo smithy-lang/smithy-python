@@ -1,4 +1,4 @@
 {
   "type": "bugfix",
-  "description": "Made `AIOHTTPClient` honor `HTTPRequestConfiguration.read_timeout`, which it accepted but ignored, so an async request to a silent server no longer waits for aiohttp's 300 second default."
+  "description": "Made `AIOHTTPClient` apply `HTTPRequestConfiguration.read_timeout`, which it accepted but ignored, so an async request to a silent server no longer waits for aiohttp's 300 second default. The CRT client still ignores it."
 }

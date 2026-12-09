@@ -36,7 +36,9 @@ class _Transport:
         self.attempts = 0
         self._responses = responses
 
-    def send(self, request: Any, *, request_config: Any = None) -> HTTPResponse:
+    def send(
+        self, request: Any, *, request_config: Any = None, context: Any = None
+    ) -> HTTPResponse:
         self.attempts += 1
         if not self._responses:
             return HTTPResponse(status=200, fields=tuples_to_fields([]), body=b"")
@@ -56,9 +58,9 @@ class _Transport:
 
 class _AsyncTransport(_Transport):
     async def send(  # pyright: ignore[reportIncompatibleMethodOverride]
-        self, request: Any, *, request_config: Any = None
+        self, request: Any, *, request_config: Any = None, context: Any = None
     ) -> HTTPResponse:
-        return super().send(request, request_config=request_config)
+        return super().send(request, request_config=request_config, context=context)
 
 
 @pytest.fixture(params=[True, False], ids=["sync", "async"])
