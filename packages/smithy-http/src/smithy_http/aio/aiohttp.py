@@ -135,6 +135,20 @@ class AIOHTTPClient(AsyncHTTPClient):
         elif not isinstance(body, AsyncBytesReader):
             body = AsyncBytesReader(body)
 
+        # A timeout passed to a request replaces the session's whole timeout, so
+        # start from the session's and override only the read timeout. With no
+        # per-request value, pass nothing and the session's timeout applies.
+        timeout: dict[str, Any] = {}
+        if request_config.read_timeout is not None:
+            session_timeout = self._session.timeout
+            timeout["timeout"] = aiohttp.ClientTimeout(
+                total=session_timeout.total,
+                connect=session_timeout.connect,
+                sock_connect=session_timeout.sock_connect,
+                sock_read=request_config.read_timeout,
+                ceil_threshold=session_timeout.ceil_threshold,
+            )
+
         resp = await self._session.request(
             method=request.method,
             url=self._serialize_uri(request.destination),
@@ -143,6 +157,7 @@ class AIOHTTPClient(AsyncHTTPClient):
             chunked=True if chunked else None,
             allow_redirects=False,
             skip_auto_headers={"Content-Type"},
+            **timeout,
         )
         try:
             return self._marshal_response(resp)

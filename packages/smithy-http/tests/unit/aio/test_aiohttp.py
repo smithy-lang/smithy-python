@@ -1,7 +1,9 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 #  pyright: reportPrivateUsage=false
+import asyncio
 import gzip
+import time
 from asyncio import CancelledError
 from collections.abc import AsyncIterator
 from hashlib import sha256
@@ -9,6 +11,7 @@ from io import BytesIO
 from typing import Any, Self, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import pytest
 from smithy_core import URI
 from smithy_core.aio.types import AsyncBytesReader
@@ -19,6 +22,7 @@ from smithy_http.aio.aiohttp import AIOHTTPClient, _AIOHTTPStreamingBody
 from smithy_http.aio.compression import _gzip_stream
 from smithy_http.compression import RequestCompression
 from smithy_http.exceptions import SmithyHTTPError
+from smithy_http.interfaces import HTTPRequestConfiguration
 
 from .._local_server import LocalHTTPServer, Reply
 
@@ -518,3 +522,80 @@ async def test_closing_a_read_body_keeps_its_connection() -> None:
             assert await read_streaming_blob_async(succeeded.body) == b"ok"
 
         assert server.ports[0] == server.ports[1]
+
+
+async def _silent_server() -> tuple[asyncio.Server, int]:
+    # Accepts connections and reads the request, but never sends a response.
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
+        try:
+            await reader.read()
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    return server, server.sockets[0].getsockname()[1]
+
+
+def _local_request(port: int) -> HTTPRequest:
+    return HTTPRequest(
+        destination=URI(scheme="http", host="127.0.0.1", port=port),
+        method="GET",
+        fields=Fields(),
+    )
+
+
+async def _seconds_to_fail(client: AIOHTTPClient, port: int, read_timeout: float):
+    start = time.monotonic()
+    with pytest.raises(TimeoutError):
+        await client.send(
+            _local_request(port),
+            request_config=HTTPRequestConfiguration(read_timeout=read_timeout),
+        )
+    return time.monotonic() - start
+
+
+async def test_request_read_timeout_is_passed_to_the_session() -> None:
+    client, session = _create_client()
+    session.timeout = aiohttp.ClientTimeout(total=300, sock_connect=30)
+
+    await client.send(
+        _create_request(), request_config=HTTPRequestConfiguration(read_timeout=2)
+    )
+
+    # The session's other timeouts are kept, since a request's timeout replaces them.
+    assert session.request.call_args.kwargs["timeout"] == aiohttp.ClientTimeout(
+        total=300, sock_connect=30, sock_read=2
+    )
+
+
+async def test_no_request_read_timeout_leaves_the_session_timeout() -> None:
+    client, session = _create_client()
+
+    await client.send(_create_request())
+    await client.send(
+        _create_request(), request_config=HTTPRequestConfiguration(read_timeout=None)
+    )
+
+    for call in session.request.call_args_list:
+        assert "timeout" not in call.kwargs
+
+
+async def test_request_read_timeout_fires_when_the_server_is_silent() -> None:
+    server, port = await _silent_server()
+    async with server, AIOHTTPClient() as client:
+        short = await _seconds_to_fail(client, port, 0.2)
+        longer = await _seconds_to_fail(client, port, 0.8)
+
+    # The firing time follows the configured value, not a default.
+    assert 0.2 <= short < 0.7
+    assert 0.8 <= longer < 1.5
+
+
+async def test_no_request_read_timeout_does_not_fire_early() -> None:
+    server, port = await _silent_server()
+    async with server, AIOHTTPClient() as client:
+        send = asyncio.ensure_future(client.send(_local_request(port)))
+        done, _ = await asyncio.wait({send}, timeout=1.0)
+        send.cancel()
+
+    assert not done
