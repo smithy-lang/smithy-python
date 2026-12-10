@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Escape line feed, next line, and line separator characters in serialized XML text."
+}

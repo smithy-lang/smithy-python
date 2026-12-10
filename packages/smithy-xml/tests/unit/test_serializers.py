@@ -86,11 +86,35 @@ def test_round_trip_with_attributes_written_after_children() -> None:
     assert SerdeShape.deserialize(XMLCodec().create_deserializer(actual)) == given
 
 
-def test_text_escaping_preserves_carriage_returns() -> None:
-    actual = _serialize(SerdeShape(string_member="a\r\nb"))
-    assert actual == b"<SerdeShape><stringMember>a&#xD;\nb</stringMember></SerdeShape>"
+@pytest.mark.parametrize(
+    "given, expected",
+    [
+        ("\n \n", "&#xA; &#xA;"),
+        ("a\r\n b\n c\r", "a&#xD;&#xA; b&#xA; c&#xD;"),
+        ("a\r\u0085 b\u0085", "a&#xD;&#x85; b&#x85;"),
+        (
+            "a\r\u2028 b\u0085 c\u2028",
+            "a&#xD;&#x2028; b&#x85; c&#x2028;",
+        ),
+    ],
+)
+def test_text_escaping_preserves_end_of_line_characters(
+    given: str, expected: str
+) -> None:
+    actual = _serialize(SerdeShape(string_member=given))
+    assert (
+        actual
+        == f"<SerdeShape><stringMember>{expected}</stringMember></SerdeShape>".encode()
+    )
     deserialized = SerdeShape.deserialize(XMLCodec().create_deserializer(actual))
-    assert deserialized.string_member == "a\r\nb"
+    assert deserialized.string_member == given
+
+
+def test_attribute_escaping_preserves_end_of_line_characters() -> None:
+    given = SerdeShape(xml_attribute_member="a\r\n\u0085\u2028")
+    actual = _serialize(given)
+    assert b'xmlAttributeMember="a&#xD;&#xA;&#x85;&#x2028;"' in actual
+    assert SerdeShape.deserialize(XMLCodec().create_deserializer(actual)) == given
 
 
 def test_default_namespace_applies_to_root_only() -> None:
