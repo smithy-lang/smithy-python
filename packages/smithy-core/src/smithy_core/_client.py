@@ -105,6 +105,9 @@ class ClientBase[C]:
             supported_auth_schemes=config.auth_schemes,
             endpoint_resolver=config.endpoint_resolver,
             retry_strategy=retry_strategy,
+            # Configs that don't offer the preference keep the resolver's order.
+            auth_scheme_preference=getattr(config, "auth_scheme_preference", None)
+            or (),
         )
         return pipeline, call
 

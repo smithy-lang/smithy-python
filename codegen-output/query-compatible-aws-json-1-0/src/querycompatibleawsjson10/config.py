@@ -17,6 +17,7 @@ from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
 from smithy_aws_core.config.filesystem import FileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
+    ignores_configured_endpoint_urls,
     resolve_use_dualstack_endpoint_program,
     resolve_use_fips_endpoint_program,
 )
@@ -148,6 +149,7 @@ class QueryCompatibleJSONRPC10Config(AwsConfig):
         "endpoint_uri": FieldSpec(
             default=None,
             resolver=EndpointUriResolver("query_compatible_json_rpc_10").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(

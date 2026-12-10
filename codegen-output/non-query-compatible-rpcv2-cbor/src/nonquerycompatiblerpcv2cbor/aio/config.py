@@ -20,6 +20,7 @@ from smithy_aws_core.aio.config.aws_config import (
 from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
+    ignores_configured_endpoint_urls,
     resolve_use_dualstack_endpoint_program,
     resolve_use_fips_endpoint_program,
 )
@@ -161,6 +162,7 @@ class AsyncNonQueryCompatibleRpcV2ProtocolConfig(AsyncAwsConfig):
         "endpoint_uri": FieldSpec(
             default=None,
             resolver=EndpointUriResolver("non_query_compatible_rpcv2_protocol").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(

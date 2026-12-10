@@ -20,6 +20,7 @@ from smithy_aws_core.aio.config.aws_config import (
 from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
+    ignores_configured_endpoint_urls,
     resolve_disable_host_prefix_injection_program,
     resolve_disable_request_compression_program,
     resolve_request_min_compression_size_bytes_program,
@@ -312,7 +313,9 @@ class AsyncQueryProtocolConfig(AsyncAwsConfig):
         ),
         **AsyncAwsConfig._FIELDS,
         "endpoint_uri": FieldSpec(
-            default=None, resolver=EndpointUriResolver("query_protocol").program
+            default=None,
+            resolver=EndpointUriResolver("query_protocol").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(
