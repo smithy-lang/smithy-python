@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added the `defaults_mode` config field, set in code, by `AWS_DEFAULTS_MODE` or by `defaults_mode` in a shared config profile, and the `connect_timeout` config field. The unset mode is `standard`, which sets a 3.1 second connect timeout on the default transport, in place of the transport's own default. `legacy` keeps the transport's own default. `auto` picks a mode from the environment the client runs in."
+}

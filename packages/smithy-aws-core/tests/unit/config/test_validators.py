@@ -64,9 +64,16 @@ class TestFieldSpec:
     def test_default_factory_only_is_valid(self):
         FieldSpec(default_factory=list)
 
+    def test_default_from_only_is_valid(self):
+        FieldSpec(default_from=lambda config: None)
+
     def test_both_default_and_factory_raises(self):
-        with pytest.raises(ValueError, match="cannot set both"):
+        with pytest.raises(ValueError, match="exactly one of"):
             FieldSpec(default=None, default_factory=list)
+
+    def test_both_default_and_default_from_raises(self):
+        with pytest.raises(ValueError, match="exactly one of"):
+            FieldSpec(default=None, default_from=lambda config: None)
 
     def test_neither_default_nor_factory_raises(self):
         with pytest.raises(ValueError, match="exactly one of"):

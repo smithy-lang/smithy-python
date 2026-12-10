@@ -24,6 +24,7 @@ from smithy_http.interfaces import HTTPRequest
 from smithy_http.interfaces import HTTPResponse as HTTPResponseInterface
 
 from . import tuples_to_fields
+from ._private.client_config import specialize
 from .exceptions import SmithyHTTPError
 from .interfaces import HTTPClient, HTTPClientConfiguration, HTTPRequestConfiguration
 
@@ -63,7 +64,7 @@ class Urllib3HTTPClient(HTTPClient):
     def __init__(
         self,
         *,
-        client_config: Urllib3HTTPClientConfig | None = None,
+        client_config: HTTPClientConfiguration | None = None,
         _pool: "urllib3.PoolManager | None" = None,
     ) -> None:
         """
@@ -71,7 +72,7 @@ class Urllib3HTTPClient(HTTPClient):
         client.
         """
         _assert_urllib3()
-        self._config = client_config or Urllib3HTTPClientConfig()
+        self._config = specialize(client_config, Urllib3HTTPClientConfig)
         self._closed = False
         # Advertise 'identity' to request uncompressed responses. Uploads are streamed in
         # 128 KiB blocks, as in botocore: urllib3's 16 KiB default was about 2.5x slower,

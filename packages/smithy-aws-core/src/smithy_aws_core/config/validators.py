@@ -8,6 +8,7 @@ from typing import cast, get_args
 
 from smithy_core.retries import RetryStrategyType
 
+from ._defaults_mode import MODES
 from .exceptions import ConfigValidationError, ProfileNotFoundError
 from .types import (
     ConfigSource,
@@ -18,6 +19,8 @@ from .types import (
 __all__ = [
     "validate_account_id_endpoint_mode",
     "validate_auth_scheme_preference",
+    "validate_connect_timeout",
+    "validate_defaults_mode",
     "validate_disable_request_compression",
     "validate_ignore_configured_endpoint_urls",
     "validate_max_attempts",
@@ -78,6 +81,25 @@ def validate_auth_scheme_preference(value: object) -> None:
         raise ConfigValidationError(
             f"Invalid value for 'auth_scheme_preference': {value!r}. "
             "Must be a list of auth scheme names."
+        )
+
+
+def validate_defaults_mode(value: object) -> None:
+    """Validate that the defaults mode is a supported mode."""
+    if value not in MODES:
+        raise ConfigValidationError(
+            f"Invalid value for 'defaults_mode': {value!r}. Must be one of {MODES}."
+        )
+
+
+def validate_connect_timeout(value: object) -> None:
+    """Validate that the connect timeout is None or a positive number of seconds."""
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+        raise ConfigValidationError(
+            f"Invalid value for 'connect_timeout': {value!r}. "
+            "Must be a positive number of seconds."
         )
 
 
