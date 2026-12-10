@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import parse_qsl
 
-from pytest import fail, mark, raises
+from pytest import fail, raises
 from smithy_cbor import loads as _cbor_loads
 from smithy_core.aio.types import AsyncBytesReader
 from smithy_core.retries import SimpleRetryStrategy
@@ -569,7 +569,6 @@ async def test_no_output_client_allows_empty_body_response_no_input_output() -> 
         assert deep_equal(actual, expected)
 
 
-@mark.xfail()
 async def test_rpc_v2_cbor_client_populates_default_values_in_input_request_operation_with_defaults() -> (
     None
 ):
@@ -651,7 +650,6 @@ async def test_rpc_v2_cbor_client_populates_default_values_in_input_request_oper
         )
 
 
-@mark.xfail()
 async def test_rpc_v2_cbor_client_skips_top_level_default_values_in_input_request_operation_with_defaults() -> (
     None
 ):
@@ -731,7 +729,6 @@ async def test_rpc_v2_cbor_client_skips_top_level_default_values_in_input_reques
         )
 
 
-@mark.xfail()
 async def test_rpc_v2_cbor_client_uses_explicitly_provided_member_values_over_defaults_request_operation_with_defaults() -> (
     None
 ):
@@ -925,7 +922,6 @@ async def test_rpc_v2_cbor_client_uses_explicitly_provided_values_in_top_level_r
         )
 
 
-@mark.xfail()
 async def test_rpc_v2_cbor_client_ignores_non_top_level_defaults_on_members_with_client_optional_request_operation_with_defaults() -> (
     None
 ):

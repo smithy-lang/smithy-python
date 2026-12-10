@@ -2019,7 +2019,6 @@ async def test_rpc_v2_json_response_no_output_client_allows_empty_body_response_
         assert deep_equal(actual, expected)
 
 
-@mark.xfail()
 async def test_rpc_v2_json_request_client_populates_default_values_in_input_request_operation_with_defaults() -> (
     None
 ):
@@ -2095,7 +2094,6 @@ async def test_rpc_v2_json_request_client_populates_default_values_in_input_requ
         )
 
 
-@mark.xfail()
 async def test_rpc_v2_json_request_client_skips_top_level_default_values_in_input_request_operation_with_defaults() -> (
     None
 ):
@@ -2171,7 +2169,6 @@ async def test_rpc_v2_json_request_client_skips_top_level_default_values_in_inpu
         )
 
 
-@mark.xfail()
 async def test_rpc_v2_json_request_client_uses_explicitly_provided_member_values_over_defaults_request_operation_with_defaults() -> (
     None
 ):
@@ -2355,7 +2352,6 @@ async def test_rpc_v2_json_request_client_uses_explicitly_provided_values_in_top
         )
 
 
-@mark.xfail()
 async def test_rpc_v2_json_request_client_ignores_non_top_level_defaults_on_members_with_client_optional_request_operation_with_defaults() -> (
     None
 ):

@@ -19,14 +19,6 @@ import software.amazon.smithy.utils.SmithyInternalApi;
 
 @SmithyInternalApi
 public final class AwsJson10ProtocolGenerator implements ProtocolGenerator {
-    private static final Set<String> TESTS_TO_SKIP = Set.of(
-
-            // TODO: fix default value behavior for JSON RPC.
-            "AwsJson10ClientPopulatesDefaultValuesInInput",
-            "AwsJson10ClientSkipsTopLevelDefaultValuesInInput",
-            "AwsJson10ClientUsesExplicitlyProvidedMemberValuesOverDefaults",
-            "AwsJson10ClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional");
-
     @Override
     public ShapeId getProtocol() {
         return AwsJson1_0Trait.ID;
@@ -64,7 +56,7 @@ public final class AwsJson10ProtocolGenerator implements ProtocolGenerator {
                             context,
                             getProtocol(),
                             writer,
-                            (shape, testCase) -> TESTS_TO_SKIP.contains(testCase.getId())).run();
+                            (shape, testCase) -> false).run();
                 });
     }
 }

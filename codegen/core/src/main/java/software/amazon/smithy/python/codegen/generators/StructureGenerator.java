@@ -24,9 +24,11 @@ import software.amazon.smithy.model.node.Node;
 import software.amazon.smithy.model.shapes.MemberShape;
 import software.amazon.smithy.model.shapes.Shape;
 import software.amazon.smithy.model.shapes.StructureShape;
+import software.amazon.smithy.model.traits.ClientOptionalTrait;
 import software.amazon.smithy.model.traits.DefaultTrait;
 import software.amazon.smithy.model.traits.DocumentationTrait;
 import software.amazon.smithy.model.traits.ErrorTrait;
+import software.amazon.smithy.model.traits.InputTrait;
 import software.amazon.smithy.model.traits.RetryableTrait;
 import software.amazon.smithy.model.traits.SensitiveTrait;
 import software.amazon.smithy.python.codegen.CodegenUtils;
@@ -249,30 +251,11 @@ public final class StructureGenerator implements Runnable {
                 writer.putContext("sensitive", false);
             }
 
-            var defaultValue = "None";
-            var defaultKey = "default";
-            if (member.hasTrait(DefaultTrait.class)) {
-
-                defaultValue = getDefaultValue(writer, member);
-                // A `@default: null` member is nullable and resolves to None, so
-                // it needs `| None` like a member with no default. Documents are
-                // excluded: a null document default is a non-None Document(None),
-                // built via default_factory below.
-                if (!target.isDocumentShape()
-                        && member.expectTrait(DefaultTrait.class).toNode().isNullNode()) {
-                    writer.putContext("nullable", true);
-                }
-                if (target.isDocumentShape() || defaultValue.startsWith("list[") || defaultValue.startsWith("dict[")) {
-                    writer.addStdlibImport("dataclasses", "field");
-                    defaultKey = "default_factory";
-                    requiresField = true;
-                }
-
-            } else {
-                writer.putContext("nullable", true);
-            }
-            writer.putContext("defaultKey", defaultKey);
-            writer.putContext("defaultValue", defaultValue);
+            // A @default is applied by serialization and deserialization, because an
+            // unset member and one set to its default are sent differently.
+            writer.putContext("nullable", true);
+            writer.putContext("defaultKey", "default");
+            writer.putContext("defaultValue", "None");
             writer.putContext("useField", requiresField);
 
             writer.putContext("quote", recursiveShapes.contains(target) ? "'" : "");
@@ -317,11 +300,6 @@ public final class StructureGenerator implements Runnable {
         // see: https://smithy.io/2.0/spec/type-refinement-traits.html#smithy-api-default-trait
         var defaultNode = member.expectTrait(DefaultTrait.class).toNode();
         var target = model.expectShape(member.getTarget());
-        // A null default marks the member nullable and resolves to None. Documents are
-        // excluded since their null default is a non-None Document(None) (see the branch below).
-        if (!target.isDocumentShape() && defaultNode.isNullNode()) {
-            return "None";
-        }
         if (target.isTimestampShape()) {
             ZonedDateTime value = CodegenUtils.parseTimestampNode(model, member, defaultNode);
             return CodegenUtils.getDatetimeConstructor(writer, value);
@@ -346,21 +324,19 @@ public final class StructureGenerator implements Runnable {
         if (target.isDocumentShape()) {
             var docSymbol = RuntimeTypes.DOCUMENT;
             var docName = writer.format("$T", docSymbol);
-            return String.format("lambda: %s(%s)", docName, switch (defaultNode.getType()) {
-                case NULL -> "None";
+            return String.format("%s(%s)", docName, switch (defaultNode.getType()) {
                 case BOOLEAN -> defaultNode.expectBooleanNode().getValue() ? "True" : "False";
-                case ARRAY -> "list()";
-                case OBJECT -> "dict()";
+                case ARRAY -> "[]";
+                case OBJECT -> "{}";
                 default -> Node.printJson(defaultNode);
             });
         }
 
-        // A null default is handled by the guard above, so it can't reach here.
         return switch (defaultNode.getType()) {
             case BOOLEAN -> defaultNode.expectBooleanNode().getValue() ? "True" : "False";
-            // These will be given to a default_factory in field. They're inherently empty, so no need to
-            // worry about any potential values.
-            case ARRAY, OBJECT -> symbolProvider.toSymbol(target).getName();
+            // List and map defaults are always empty.
+            case ARRAY -> "[]";
+            case OBJECT -> "{}";
             default -> Node.printJson(defaultNode);
         };
     }
@@ -387,7 +363,24 @@ public final class StructureGenerator implements Runnable {
                 writer.pushState();
                 var target = model.expectShape(member.getTarget());
                 writer.putContext("propertyName", symbolProvider.toMemberName(member));
-                if (isNullable(member)) {
+                var defaultValue = appliedDefault(member);
+                if (defaultValue != null && !isTopLevelInput()) {
+                    var gen = new MemberSerializerGenerator(context, writer, member, "serializer");
+                    var defaultGen = new MemberSerializerGenerator(
+                            context,
+                            writer,
+                            member,
+                            "serializer",
+                            defaultValue);
+                    writer.write("""
+                            if self.${propertyName:L} is not None:
+                                ${C|}
+                            else:
+                                ${C|}
+                            """,
+                            writer.consumer(w -> target.accept(gen)),
+                            writer.consumer(w -> target.accept(defaultGen)));
+                } else if (member.hasTrait(DefaultTrait.class) || isNullable(member)) {
                     var gen = new MemberSerializerGenerator(context, writer, member, "serializer");
                     writer.write("""
                             if self.${propertyName:L} is not None:
@@ -411,11 +404,24 @@ public final class StructureGenerator implements Runnable {
     }
 
     private boolean isNullable(MemberShape member) {
-        if (!NullableIndex.of(model).isMemberNullable(member)) {
-            return false;
+        return NullableIndex.of(model).isMemberNullable(member);
+    }
+
+    // Smithy omits unset top-level input members so the service applies its own
+    // defaults, which may have changed since this client was generated.
+    private boolean isTopLevelInput() {
+        return OperationIndex.of(model).isInputStructure(shape) || shape.hasTrait(InputTrait.class);
+    }
+
+    /**
+     * The Python value of a member's default, or null if it has none to apply.
+     */
+    private String appliedDefault(MemberShape member) {
+        var trait = member.getTrait(DefaultTrait.class);
+        if (trait.isEmpty() || trait.get().toNode().isNullNode() || member.hasTrait(ClientOptionalTrait.class)) {
+            return null;
         }
-        var target = model.expectShape(member.getTarget());
-        return !target.isDocumentShape() || member.getMemberTrait(model, DefaultTrait.class).isEmpty();
+        return getDefaultValue(writer, member);
     }
 
     private void generateDeserializeMethod() {
@@ -428,6 +434,8 @@ public final class StructureGenerator implements Runnable {
 
         var corrections = errorCorrections();
         writer.putContext("errorCorrection", !corrections.isEmpty());
+        var defaults = memberDefaults();
+        writer.putContext("defaults", !defaults.isEmpty());
         // A struct with no (non-streaming) members emits no case arms, so the member
         // index tuple would be an unused local.
         boolean hasMembers = shape.members()
@@ -456,6 +464,9 @@ public final class StructureGenerator implements Runnable {
                                 logger.debug("Unexpected member schema: %s", member_schema)
 
                     deserializer.read_struct(schema, consumer=_consumer)
+                    ${?defaults}
+                    ${7C|}
+                    ${/defaults}
                     ${?errorCorrection}
                     ${5C|}
                     ${/errorCorrection}
@@ -467,7 +478,8 @@ public final class StructureGenerator implements Runnable {
                 writer.consumer(w -> deserializeMembers(shape.members())),
                 schemaSymbol,
                 writer.consumer(w -> writeErrorCorrection(corrections)),
-                RuntimeTypes.HYDRATE);
+                RuntimeTypes.HYDRATE,
+                writer.consumer(w -> writeMemberDefaults(defaults)));
         writer.popState();
     }
 
@@ -490,6 +502,23 @@ public final class StructureGenerator implements Runnable {
             corrections.put(symbolProvider.toMemberName(member), defaultExpression);
         }
         return corrections;
+    }
+
+    private Map<String, String> memberDefaults() {
+        var defaults = new LinkedHashMap<String, String>();
+        for (MemberShape member : optionalMembers) {
+            var value = appliedDefault(member);
+            if (value != null) {
+                defaults.put(symbolProvider.toMemberName(member), value);
+            }
+        }
+        return defaults;
+    }
+
+    private void writeMemberDefaults(Map<String, String> defaults) {
+        defaults.forEach((memberName, value) -> writer.write("""
+                if $S not in kwargs:
+                    kwargs[$S] = $L""", memberName, memberName, value));
     }
 
     private void writeErrorCorrection(Map<String, Consumer<PythonWriter>> corrections) {

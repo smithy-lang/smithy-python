@@ -227,12 +227,16 @@ class ModelRegistry:
         self, instance: Any, serializer: ShapeSerializer, schema: Schema
     ) -> None:
         field_names = self._field_names(schema)
+        # Smithy omits unset top-level input members so the service applies its own
+        # defaults, which may have changed since this client was generated.
+        top_level = self._is_input(schema)
         for i, member in enumerate(schema.members_by_index):
             if self._is_event_stream_member(member):
                 continue
             value = getattr(instance, field_names[i])
             if value is None:
-                continue
+                if top_level or (value := self._member_default(member)) is None:
+                    continue
             writer, _ = member.get_extension(self._codec)
             writer(serializer, member, value)
 
@@ -252,7 +256,10 @@ class ModelRegistry:
             kwargs[field_names[idx]] = reader(de, member)
 
         deserializer.read_struct(schema, consumer=consume)
+        # Clients only read outputs, and an input keeps an unset member unset so it
+        # serializes back the way it came.
         if not self._is_input(schema):
+            self._fill_defaults(kwargs, field_names, by_index)
             self._error_correct(schema, kwargs, field_names, by_index)
         return kwargs
 
@@ -263,8 +270,7 @@ class ModelRegistry:
 
         Dictionaries are converted to the models they stand for, at any depth.
         Model instances are checked and passed through as they are, never copied
-        or changed. ``None`` is the same as omitting a member, which takes the
-        member's default if it has one. An idempotency token left unset stays
+        or changed. ``None`` is the same as omitting a member. An idempotency token left unset stays
         unset here; the request pipeline generates it.
 
         :param schema: The schema of the operation's input structure.
@@ -421,6 +427,33 @@ class ModelRegistry:
             return self.build(self._union_unknown_name(target))(tag="")
         return _CORRECTION_SCALARS[st]()
 
+    def _fill_defaults(
+        self,
+        kwargs: dict[str, Any],
+        field_names: tuple[str, ...],
+        by_index: tuple[Schema, ...],
+    ) -> None:
+        for i, member in enumerate(by_index):
+            fname = field_names[i]
+            if fname in kwargs or self._is_event_stream_member(member):
+                continue
+            if (value := self._member_default(member)) is not None:
+                kwargs[fname] = value
+
+    def _member_default(self, member: Schema) -> Any:
+        """The value of a member's @default, or None if it has none to apply."""
+        trait = member.get_trait(DefaultTrait)
+        # A null @default removes the default, for documents as well.
+        if (
+            trait is None
+            or trait.value is None
+            or member.get_trait(ClientOptionalTrait) is not None
+        ):
+            return None
+        if (factory := self._default_factory(member, trait)) is not None:
+            return factory()
+        return self._default_value(member, trait)
+
     def _build_struct(self, name: str, schema: Schema) -> type:
         error_trait = schema.get_trait(ErrorTrait)
         is_error = error_trait is not None
@@ -509,26 +542,14 @@ class ModelRegistry:
 
         A member is mandatory (no default) only when its container is NOT an input
         structure, it is @required, it is not @clientOptional, and it has no
-        @default. Input-structure and @clientOptional members are nullable
-        (``| None = None``), as a client must treat them under Smithy's nullability
-        rules. Sensitive members get repr=False; @default values are typed;
-        list/map/document defaults use default_factory.
+        @default. Other members default to None. A @default is applied by
+        serialization and deserialization, because an unset member and one set to
+        its default are sent differently. Sensitive members get repr=False.
         """
         sensitive = member.get_trait(SensitiveTrait) is not None
-        default_trait = member.get_trait(DefaultTrait)
-
-        if default_trait is None:
-            if not input_nullable and _non_nullable(member):
-                return _field(repr=False) if sensitive else _MANDATORY
-            return _field(default=None, repr=False) if sensitive else None
-
-        factory = self._default_factory(member, default_trait)
-        if factory is not None:
-            if sensitive:
-                return _field(default_factory=factory, repr=False)
-            return _field(default_factory=factory)
-        value = self._default_value(member, default_trait)
-        return _field(default=value, repr=False) if sensitive else value
+        if not input_nullable and _non_nullable(member):
+            return _field(repr=False) if sensitive else _MANDATORY
+        return _field(default=None, repr=False) if sensitive else None
 
     def _default_value(self, member: Schema, trait: DefaultTrait) -> Any:
         st = member.shape_type
@@ -698,6 +719,7 @@ class ModelRegistry:
             field_names = registry._field_names(schema)
             by_index = schema.members_by_index
             kwargs: dict[str, Any] = {}
+            registry._fill_defaults(kwargs, field_names, by_index)
             registry._error_correct(schema, kwargs, field_names, by_index)
             return cls(**kwargs)
 
