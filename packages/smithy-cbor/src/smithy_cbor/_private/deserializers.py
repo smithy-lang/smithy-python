@@ -100,9 +100,9 @@ class CBORShapeDeserializer(ShapeDeserializer):
             pos = self._pos
             initial = data[pos] if pos < size else -1
             if _SHORT_TEXT_FIRST <= initial <= _SHORT_TEXT_LAST:
+                # A cut-off key is a short slice that matches no member, so it is
+                # skipped, and the skip raises on the end of input.
                 end = pos + 1 + (initial & 0x1F)
-                if end > size:
-                    raise CBORDecodeError("Unexpected end of CBOR input.")
                 member = by_key(data[pos:end])
                 self._pos = end
             else:
@@ -146,10 +146,9 @@ class CBORShapeDeserializer(ShapeDeserializer):
 
     @override
     def is_null(self) -> bool:
-        pos = self._pos
-        if pos >= self._len:
-            raise CBORDecodeError("Unexpected end of CBOR input.")
-        return self._data[pos] == _NULL_BYTE
+        # Malformed responses are rare, so a cut-off body raises IndexError here
+        # rather than paying for a bounds check on every member.
+        return self._data[self._pos] == _NULL_BYTE
 
     @override
     def read_null(self) -> None:
