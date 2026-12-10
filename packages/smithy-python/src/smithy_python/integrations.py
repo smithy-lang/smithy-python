@@ -6,15 +6,21 @@ A :class:`ClientIntegration` applies to the services it matches. It can rename t
 clients and configs, replace the config classes, add client plugins and modules, and
 change how a client creates its default config. Integrations keep provider code,
 such as AWS config resolution, out of the core generator.
+
+Packages outside smithy-python add integrations by registering them as entry points
+in the ``smithy_python.integrations`` group. The CLI loads them after the built-in
+AWS integrations.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from importlib.metadata import entry_points
+from typing import TYPE_CHECKING, Final
 
 from ._endpoints import RulesExtension
+from .exceptions import CodegenError
 from .symbols import TypeReference
 
 if TYPE_CHECKING:
@@ -26,13 +32,18 @@ if TYPE_CHECKING:
     from .writer import PythonWriter
 
 __all__ = [
+    "INTEGRATIONS_ENTRY_POINT_GROUP",
     "ClientIntegration",
     "ClientMode",
     "ClientNames",
     "ConfigPlan",
     "Part",
     "RulesExtension",
+    "load_integrations",
 ]
+
+INTEGRATIONS_ENTRY_POINT_GROUP: Final = "smithy_python.integrations"
+"""The entry point group that installed packages register client integrations in."""
 
 type Part = str | TypeReference
 """A piece of a generated line."""
@@ -225,5 +236,49 @@ class ClientIntegration:
         plan: ClientPlan,
         modes: tuple[ClientMode, ClientMode],
     ) -> None:
-        """Register any extra modules, such as the modules of client plugins."""
+        """Register any extra modules or files, such as the modules of client
+        plugins."""
         del context, plan, modes
+
+    def readme(self, plan: ClientPlan, readme: str) -> str:
+        """The Markdown body of the package's ``README.md``.
+
+        Integrations apply in order, each given the body so far. The generated-file
+        notice is added above the result.
+
+        :param readme: The body the core generator or an earlier integration wrote.
+        """
+        del plan
+        return readme
+
+
+def load_integrations(
+    group: str = INTEGRATIONS_ENTRY_POINT_GROUP,
+) -> tuple[ClientIntegration, ...]:
+    """Load the client integrations that installed packages register.
+
+    A package registers an integration as an entry point in the group, naming a
+    :class:`ClientIntegration` subclass, which is created with no arguments, or an
+    instance. Integrations are returned in entry point name order, so generation
+    doesn't depend on install order.
+
+    :param group: The entry point group to load.
+    :raises CodegenError: If an entry point fails to load or names something else.
+    """
+    loaded: list[ClientIntegration] = []
+    for entry_point in sorted(entry_points(group=group), key=lambda e: e.name):
+        try:
+            target: object = entry_point.load()
+            integration = target() if isinstance(target, type) else target
+        except Exception as error:
+            raise CodegenError(
+                f"Could not load integration {entry_point.name!r} "
+                f"({entry_point.value}): {error}"
+            ) from error
+        if not isinstance(integration, ClientIntegration):
+            raise CodegenError(
+                f"Integration {entry_point.name!r} ({entry_point.value}) is not a "
+                "ClientIntegration"
+            )
+        loaded.append(integration)
+    return tuple(loaded)

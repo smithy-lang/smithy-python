@@ -191,11 +191,15 @@ def write_client(
         f"src/{directory}/aio/__init__.py", f"{import_name}.aio"
     )
     _write_exports(aio_init, {aio.client: ".client", aio.config: ".config"})
+    title = f"{context.settings.package} Client Package"
+    description = (
+        context.settings.package_description or f"Python client for {service.title}"
+    )
+    readme = _package.default_readme(title, description)
+    for integration in integrations:
+        readme = integration.readme(plan, readme)
     init = _package.write_package(
-        context,
-        title=f"{context.settings.package} Client Package",
-        description=context.settings.package_description
-        or f"Python client for {service.title}",
+        context, title=title, description=description, readme=readme
     )
     _write_exports(
         init,

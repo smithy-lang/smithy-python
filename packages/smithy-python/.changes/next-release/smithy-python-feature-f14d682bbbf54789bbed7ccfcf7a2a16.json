@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Client generation loads ClientIntegration entry points from the smithy_python.integrations group, so packages outside smithy-python can customize generated clients. Integrations can also rewrite the generated README with the new readme hook."
+}
