@@ -133,14 +133,12 @@ structural subtyping in Python.
 ```python
 @runtime_checkable
 class BytesReader(Protocol):
-    def read(self, size: int = -1, /) -> bytes:
-        ...
+    def read(self, size: int = -1, /) -> bytes: ...
 
 
 @runtime_checkable
 class AwaitableBytesReader(Protocol):
-    def read(self, size: int = -1) -> Awaitable[bytes]:
-        ...
+    def read(self, size: int = -1) -> Awaitable[bytes]: ...
 
 
 type StreamingBlob = (
@@ -167,10 +165,11 @@ class JsonString(str):
         return self._json
 
     @staticmethod
-    def from_json(json: Any) -> 'JsonString':
+    def from_json(json: Any) -> "JsonString":
         json_string = JsonString(json.dumps(json))
         json_string._json = json
         return json_string
+
 
 class JsonBlob(bytes):
     _json = b""
@@ -181,7 +180,7 @@ class JsonBlob(bytes):
         return self._json
 
     @staticmethod
-    def from_json(json: Any) -> 'JsonString':
+    def from_json(json: Any) -> "JsonString":
         json_string = JsonBlob(json.dumps(json).encode(encoding="utf-8"))
         json_string._json = json
         return json_string
@@ -242,11 +241,7 @@ Using dataclasses removes the need to generate things like `__repr__`,
 Rather than generating dataclasses, plain dicts could be used:
 
 ```python
-{
-    "RequiredParam": "foo",
-    "OptionalParam": "bar",
-    "StructParam": {}
-}
+{"RequiredParam": "foo", "OptionalParam": "bar", "StructParam": {}}
 ```
 
 Since no classes need to be generated, the amount of generated code would be
@@ -266,11 +261,11 @@ objects. Consider the following:
 
 ```python
 example_class = ExampleStruct(required_param="foo")
-print(example_class.optional_param) # None
+print(example_class.optional_param)  # None
 
 example_dict = {"RequiredParam": "foo"}
-print(example_dict["OptionalParam"]) # KeyError: 'OptionalParam'
-print(example_dict.get("OptionalParam")) # None
+print(example_dict["OptionalParam"])  # KeyError: 'OptionalParam'
+print(example_dict.get("OptionalParam"))  # None
 ```
 
 This is a small example of a minor annoyance, but one that you must always be
@@ -300,6 +295,7 @@ remove a given property from the generated `__repr__` method.
 class StructWithSensitiveMembers:
     not_sensitive: str
     sensitive: str = field(repr=False)
+
 
 print(StructWithSensitiveMembers(not_sensitive="foo", sensitive="bar"))
 # StructWithSensitiveMembers(not_sensitive='foo')

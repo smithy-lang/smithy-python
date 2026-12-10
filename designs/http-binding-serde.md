@@ -53,8 +53,7 @@ class SchemaExtension[T]:
 
 
 class Schema:
-    def get_extension[T](self, extension: SchemaExtension[T]) -> T:
-        ...
+    def get_extension[T](self, extension: SchemaExtension[T]) -> T: ...
 ```
 
 An extension descriptor combines a cache key with the function that derives

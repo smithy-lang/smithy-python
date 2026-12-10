@@ -32,6 +32,7 @@ from decimal import Decimal
 class Leaf:
     pass
 
+
 class Node:
     children: list[Leaf | None]
     amount: Decimal

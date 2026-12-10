@@ -31,9 +31,9 @@ type DocumentValue = (
     | float
     | Decimal
     | bool
-    | None
     | bytes
     | datetime.datetime
+    | None
 )
 """Protocol-agnostic open content."""
 
@@ -46,9 +46,9 @@ type _InnerDocumentValue = (
     | float
     | Decimal
     | bool
-    | None
     | bytes
     | datetime.datetime
+    | None
 )
 """The inner value for a Document.
 
