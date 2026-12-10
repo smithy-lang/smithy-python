@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `connect_timeout` to `HTTPClientConfiguration`. `Urllib3HTTPClient`, `AIOHTTPClient` and `AWSCRTHTTPClient` accept a base `HTTPClientConfiguration` and apply the settings they support."
+}

@@ -255,6 +255,7 @@
     "exceptions": "rex-module",
     "file_parser": "rex-module",
     "filesystem": "rex-module",
+    "http_client_config": "rex-function",
     "load_config": "rex-function",
     "merged_config": "rex-module",
     "resolvers": "rex-module",
@@ -276,6 +277,8 @@
     "ignores_configured_endpoint_urls": "rex-function",
     "run_program": "rex-function",
     "validate_auth_scheme_preference": "rex-function",
+    "validate_connect_timeout": "rex-function",
+    "validate_defaults_mode": "rex-function",
     "validate_ignore_configured_endpoint_urls": "rex-function",
     "validate_max_attempts": "rex-function",
     "validate_profile": "rex-function",
@@ -1028,6 +1031,7 @@
     "SmithyHTTPError": "rex-exception",
     "StreamingBlob": "rex-type_alias",
     "URI": "rex-protocol",
+    "specialize": "rex-function",
     "tuples_to_fields": "rex-function"
   },
   "smithy_http.aio.auth.apikey": {
@@ -1064,6 +1068,7 @@
     "http_aio_interfaces": "rex-module",
     "http_interfaces": "rex-module",
     "read_streaming_blob_async": "rex-function[async]",
+    "specialize": "rex-function",
     "tuples_to_fields": "rex-function"
   },
   "smithy_http.aio.identity.apikey": {
@@ -1409,6 +1414,7 @@
     "MissingDependencyError": "rex-exception",
     "SmithyHTTPError": "rex-exception",
     "is_bytes_reader": "rex-function",
+    "specialize": "rex-function",
     "tuples_to_fields": "rex-function"
   },
   "smithy_http.utils": {

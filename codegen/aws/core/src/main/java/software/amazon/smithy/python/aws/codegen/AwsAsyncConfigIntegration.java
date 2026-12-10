@@ -47,6 +47,7 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
     // generated explicitly below.
     private static final Set<String> PREDEFINED_CONFIG_FIELDS = Set.of(
             "region",
+            "defaults_mode",
             "retry_mode",
             "max_attempts",
             "ignore_configured_endpoint_urls",
@@ -59,6 +60,7 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             "sdk_ua_app_id",
             "user_agent_extra",
             "interceptors",
+            "connect_timeout",
             "http_request_config",
             "transport",
             "retry_strategy",
@@ -190,6 +192,11 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             var fileSystemSymbol = Symbol.builder()
                     .name("AsyncFileSystem")
                     .namespace("smithy_aws_core.aio.config.filesystem", ".")
+                    .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
+                    .build();
+            var httpClientConfigSymbol = Symbol.builder()
+                    .name("http_client_config")
+                    .namespace("smithy_aws_core.config.aws_config", ".")
                     .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
                     .build();
             var fieldSpecSymbol = Symbol.builder()
@@ -420,7 +427,10 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             if (!sync) {
                 writer.addDependency(SmithyPythonDependency.SMITHY_HTTP.withOptionalDependencies("aiohttp"));
             }
-            writer.write("default_factory=lambda: $T(),", RuntimeTypes.AIOHTTP_CLIENT);
+            // The default transport applies the config's transport fields it supports.
+            writer.write("default_from=lambda config: $T(client_config=$T(config)),",
+                    RuntimeTypes.AIOHTTP_CLIENT,
+                    httpClientConfigSymbol);
             writer.dedent();
             writer.write("),");
 

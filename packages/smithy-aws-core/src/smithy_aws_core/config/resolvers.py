@@ -20,6 +20,7 @@ __all__ = [
     "resolve_auth_scheme_preference",
     "resolve_bool",
     "resolve_bool_program",
+    "resolve_defaults_mode",
     "resolve_disable_host_prefix_injection",
     "resolve_disable_host_prefix_injection_program",
     "resolve_disable_request_compression",
@@ -64,6 +65,11 @@ def resolve_ignore_configured_endpoint_urls(
 ) -> Resolved[bool | None]:
     """Resolve whether to ignore endpoint URLs set in the environment and config files."""
     return run_program(_ignore_configured_endpoint_urls(ctx))
+
+
+def resolve_defaults_mode(ctx: SharedConfigContext) -> Resolved[str | None]:
+    """Resolve the defaults mode, lowercased, from the environment or config file."""
+    return run_program(_defaults_mode(ctx))
 
 
 def resolve_retry_mode(ctx: SharedConfigContext) -> Resolved[str | None]:
@@ -531,6 +537,17 @@ def _retry_mode(ctx: Any) -> Program[Resolved[str | None]]:
         )
         return Resolved(value="standard", source=result.source)
     return result
+
+
+def _defaults_mode(ctx: Any) -> Program[Resolved[str | None]]:
+    result = yield from _resolve_str(
+        ctx,
+        env_vars=("AWS_DEFAULTS_MODE",),
+        profile_keys=("defaults_mode",),
+    )
+    if result.value is UNSET:
+        return result
+    return Resolved(value=result.value.lower(), source=result.source)
 
 
 def _max_attempts(ctx: Any) -> Program[Resolved[int | None]]:
