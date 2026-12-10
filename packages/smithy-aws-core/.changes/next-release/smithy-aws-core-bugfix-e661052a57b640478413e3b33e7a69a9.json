@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Treat the retry mode from the environment and shared config as case-insensitive"
+}

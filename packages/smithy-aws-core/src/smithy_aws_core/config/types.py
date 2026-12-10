@@ -69,6 +69,9 @@ class FieldSpec:
     returns ``Resolved``; async configs also take one that returns an awaitable.
     """
 
+    skip_resolver: Callable[[Any], bool] | None = None
+    """Whether to skip the resolver, given the fields that resolve before this one."""
+
     validator: Callable[[Any], None] | None = None
     """Function that validates the resolved value. Raises on invalid input."""
 

@@ -29,14 +29,19 @@ from .context import SharedConfigContext
 from .exceptions import ConfigError, ConfigValidationError
 from .filesystem import FileSystem
 from .resolvers import (
+    _auth_scheme_preference,  # pyright: ignore[reportPrivateUsage]
     _endpoint_uri,  # pyright: ignore[reportPrivateUsage]
+    _ignore_configured_endpoint_urls,  # pyright: ignore[reportPrivateUsage]
     _max_attempts,  # pyright: ignore[reportPrivateUsage]
     _region,  # pyright: ignore[reportPrivateUsage]
     _retry_mode,  # pyright: ignore[reportPrivateUsage]
     _sdk_ua_app_id,  # pyright: ignore[reportPrivateUsage]
+    ignores_configured_endpoint_urls,
 )
 from .types import UNSET, ConfigSource, FieldSpec, Resolved
 from .validators import (
+    validate_auth_scheme_preference,
+    validate_ignore_configured_endpoint_urls,
     validate_max_attempts,
     validate_profile,
     validate_region,
@@ -82,9 +87,21 @@ _BASE_FIELDS: dict[str, FieldSpec] = {
         resolver=_max_attempts,
         validator=validate_max_attempts,
     ),
+    # Before endpoint_uri, whose resolver it skips.
+    "ignore_configured_endpoint_urls": FieldSpec(
+        default=False,
+        resolver=_ignore_configured_endpoint_urls,
+        validator=validate_ignore_configured_endpoint_urls,
+    ),
     "endpoint_uri": FieldSpec(
         default=None,
         resolver=_endpoint_uri,
+        skip_resolver=ignores_configured_endpoint_urls,
+    ),
+    "auth_scheme_preference": FieldSpec(
+        default=None,
+        resolver=_auth_scheme_preference,
+        validator=validate_auth_scheme_preference,
     ),
     "aws_access_key_id": FieldSpec(
         default=None,
@@ -295,7 +312,9 @@ class _AwsConfigBase:
                 setattr(self, field_name, value)
                 self._sources[field_name] = ConfigSource.OVERRIDE
             # check in resolver
-            elif spec.resolver is not None:
+            elif spec.resolver is not None and not (
+                spec.skip_resolver is not None and spec.skip_resolver(self)
+            ):
                 result: Resolved[Any] = yield from _run_resolver(
                     spec.resolver, self._ctx
                 )
@@ -373,7 +392,9 @@ class _AwsConfigOverridesBase[TTransport, TCredentialsResolver](TypedDict, total
     region: str | None
     retry_mode: RetryStrategyType | None
     max_attempts: int | None
+    ignore_configured_endpoint_urls: bool
     endpoint_uri: "str | URI | None"
+    auth_scheme_preference: list[str] | None
     aws_access_key_id: str | None
     aws_secret_access_key: str | None
     aws_session_token: str | None
@@ -415,8 +436,20 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
     """The maximum number of attempts to make per request, including the initial
     attempt. Must be an integer of at least 1."""
 
+    ignore_configured_endpoint_urls: bool = False
+    """Whether to ignore endpoint URLs set in the environment and config files.
+
+    An ``endpoint_uri`` set in code still applies.
+    """
+
     endpoint_uri: "str | URI | None" = None
     """A static URI to route requests to."""
+
+    auth_scheme_preference: list[str] | None = None
+    """Auth scheme names, such as ``sigv4`` or ``sigv4a``, to try first, in order.
+
+    Schemes the operation doesn't support are ignored.
+    """
 
     aws_access_key_id: str | None = field(default=None, repr=False)
     """The identifier for a secret access key.

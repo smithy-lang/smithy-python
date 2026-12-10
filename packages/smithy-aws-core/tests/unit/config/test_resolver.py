@@ -948,6 +948,34 @@ class TestResolveRetryMode:
             assert result.source == ConfigSource.ENV
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("raw", ["ADAPTIVE", "Adaptive"])
+    async def test_value_is_case_insensitive_from_env(self, raw: str):
+        with patch.dict(os.environ, {"AWS_RETRY_MODE": raw}, clear=True):
+            result = await resolve_retry_mode(AsyncSharedConfigContext())
+        assert result.value == "adaptive"
+
+    @pytest.mark.asyncio
+    async def test_value_is_case_insensitive_from_profile(self):
+        fs = FakeFileSystem(
+            {"/fake/config": "[profile default]\nretry_mode = Standard\n"}
+        )
+        with patch.dict(os.environ, {}, clear=True):
+            ctx = AsyncSharedConfigContext(
+                fs=fs,
+                config_file_path="/fake/config",
+                credentials_file_path="/fake/credentials",
+            )
+            result = await resolve_retry_mode(ctx)
+        assert result.value == "standard"
+
+    @pytest.mark.asyncio
+    async def test_legacy_is_case_insensitive(self):
+        with patch.dict(os.environ, {"AWS_RETRY_MODE": "LEGACY"}, clear=True):
+            with pytest.warns(UserWarning):
+                result = await resolve_retry_mode(AsyncSharedConfigContext())
+        assert result.value == "standard"
+
+    @pytest.mark.asyncio
     async def test_resolves_adaptive_from_env(self):
         with patch.dict(os.environ, {"AWS_RETRY_MODE": "adaptive"}, clear=True):
             ctx = AsyncSharedConfigContext()
