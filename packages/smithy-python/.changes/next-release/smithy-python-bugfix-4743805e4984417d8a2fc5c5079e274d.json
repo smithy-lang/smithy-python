@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Generated clients now pin their Ruff lint rules to `E4`, `E7`, `E9` and `F`. Ruff 0.16 expanded its default rule set, which made code generation fail when a newer Ruff was installed."
+}

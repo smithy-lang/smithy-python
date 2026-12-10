@@ -23,6 +23,8 @@ enableExperimentalFeatures = true
 target-version = "py312"
 
 [tool.ruff.lint]
+# Pin the rule set so a new Ruff release cannot change what generated code must pass.
+select = ["E4", "E7", "E9", "F"]
 ignore = ["F841"]
 
 [tool.ruff.format]
