@@ -204,6 +204,18 @@ class CodegenIntegration:
         del service, builtin, value
         return None
 
+    def smoke_test_config(
+        self, service: _model.ServiceShape, case: Mapping[str, _model.Node]
+    ) -> tuple[Mapping[str, _model.Node], tuple[str, ...]] | None:
+        """The config fields a smoke test case's vendor params set.
+
+        Returns the fields and the reasons the case can't run, or None if the
+        integration doesn't read the case's vendor params shape. The first
+        integration that returns a config wins.
+        """
+        del service, case
+        return None
+
     def write_client_methods(
         self,
         writer: PythonWriter,

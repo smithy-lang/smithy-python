@@ -34,6 +34,18 @@
     "service": "example.features#FieldNotes",
     "version": "0.0.1"
   },
+  "my-handwritten-model-client": {
+    "description": "Python client for the my-handwritten-model projection",
+    "model": "models/my-handwritten-model.json",
+    "omitOperations": [
+      "smithy.python.tests.handwritten#TradeEventStream",
+      "smithy.python.tests.handwritten#PublishEvents",
+      "smithy.python.tests.handwritten#SubscribeToEvents"
+    ],
+    "package": "my_handwritten_model_client",
+    "service": "smithy.python.tests.handwritten#MyHandwrittenModel",
+    "version": "0.0.1"
+  },
   "query-compatible-aws-json-1-0-client": {
     "description": "Python client for the query-compatible-aws-json-1-0 projection",
     "model": "models/query-compatible-aws-json-1-0.json",
