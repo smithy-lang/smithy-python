@@ -1016,6 +1016,7 @@
   "smithy_http.aio.aiohttp": {
     "AsyncBytesReader": "rex-class[async]",
     "AsyncHTTPClient": "rex-protocol[async]",
+    "ClientTimeoutError": "rex-exception",
     "HTTPClientConfiguration": "rex-class",
     "HTTPRequest": "rex-protocol",
     "HTTPRequestConfiguration": "rex-class",
@@ -1024,7 +1025,9 @@
     "MissingDependencyError": "rex-exception",
     "SmithyHTTPError": "rex-exception",
     "StreamingBlob": "rex-type_alias",
+    "TypedProperties": "rex-protocol",
     "URI": "rex-protocol",
+    "resolve_request_config": "rex-function",
     "tuples_to_fields": "rex-function"
   },
   "smithy_http.aio.auth.apikey": {
@@ -1056,6 +1059,7 @@
     "Fields": "rex-class",
     "MissingDependencyError": "rex-exception",
     "SmithyHTTPError": "rex-exception",
+    "TypedProperties": "rex-protocol",
     "core_aio_interfaces": "rex-module",
     "core_interfaces": "rex-module",
     "http_aio_interfaces": "rex-module",
@@ -1081,7 +1085,8 @@
     "HTTPErrorIdentifier": "rex-class",
     "HTTPRequest": "rex-protocol",
     "HTTPRequestConfiguration": "rex-class",
-    "HTTPResponse": "rex-protocol"
+    "HTTPResponse": "rex-protocol",
+    "TypedProperties": "rex-protocol"
   },
   "smithy_http.aio.protocols": {
     "APIOperation": "rex-class",
@@ -1125,6 +1130,7 @@
     "HTTPRequestConfiguration": "rex-class",
     "HTTPResponse": "rex-class",
     "MockHTTPClientBase": "rex-class",
+    "TypedProperties": "rex-protocol",
     "list_async": "rex-function"
   },
   "smithy_http.auth": {
@@ -1242,7 +1248,14 @@
     "TokenIdentityProperties": "rex-class"
   },
   "smithy_http.interceptors": {
+    "request_config": "rex-module",
     "user_agent": "rex-module"
+  },
+  "smithy_http.interceptors.request_config": {
+    "HTTPRequest": "rex-protocol",
+    "HTTP_REQUEST_CONFIG": "rex-PropertyKey",
+    "InputContext": "rex-class",
+    "Interceptor": "rex-class"
   },
   "smithy_http.interceptors.user_agent": {
     "Field": "rex-class",
@@ -1257,13 +1270,16 @@
   },
   "smithy_http.interfaces": {
     "APIOperation": "rex-class",
+    "PropertyKey": "rex-class",
     "Request": "rex-protocol",
     "Response": "rex-protocol",
     "ShapeID": "rex-class",
+    "TypedProperties": "rex-protocol",
     "read_streaming_blob": "rex-function"
   },
   "smithy_http.plugins": {
     "Interceptor": "rex-class",
+    "RequestConfigInterceptor": "rex-class",
     "UserAgentInterceptor": "rex-class"
   },
   "smithy_http.protocols": {
@@ -1388,6 +1404,7 @@
     "HTTPRequest": "rex-protocol",
     "HTTPRequestConfiguration": "rex-class",
     "HTTPResponse": "rex-class",
+    "TypedProperties": "rex-protocol",
     "tuples_to_fields": "rex-function"
   },
   "smithy_http.testing.utils": {
@@ -1405,7 +1422,9 @@
     "HTTPResponseInterface": "rex-protocol",
     "MissingDependencyError": "rex-exception",
     "SmithyHTTPError": "rex-exception",
+    "TypedProperties": "rex-protocol",
     "is_bytes_reader": "rex-function",
+    "resolve_request_config": "rex-function",
     "tuples_to_fields": "rex-function"
   },
   "smithy_http.utils": {
@@ -1547,6 +1566,7 @@
     "HTTPRequestConfiguration": "rex-class",
     "HTTPResponse": "rex-class",
     "NoResponse": "rex-exception",
+    "TypedProperties": "rex-protocol",
     "mock_install": "rex-function",
     "read_streaming_blob_async": "rex-function[async]",
     "take_over": "rex-function",
@@ -1564,6 +1584,7 @@
     "RecordMode": "rex-type_alias",
     "ResponseLog": "rex-class",
     "TextScrubber": "rex-type_alias",
+    "TypedProperties": "rex-protocol",
     "close_async": "rex-function[async]",
     "default_recording_path": "rex-function",
     "load_installer": "rex-function",
@@ -1585,6 +1606,7 @@
     "NoResponse": "rex-exception",
     "SmithyError": "rex-exception",
     "StaticTokenResolver": "rex-class",
+    "TypedProperties": "rex-protocol",
     "mismatches": "rex-function",
     "mock_install": "rex-function",
     "read_streaming_blob": "rex-function",
@@ -1601,6 +1623,7 @@
     "RecordMode": "rex-type_alias",
     "ResponseLog": "rex-class",
     "TextScrubber": "rex-type_alias",
+    "TypedProperties": "rex-protocol",
     "default_recording_path": "rex-function",
     "load_installer": "rex-function",
     "mock": "rex-function",

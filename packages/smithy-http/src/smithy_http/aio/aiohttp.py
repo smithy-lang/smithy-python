@@ -22,14 +22,15 @@ except ImportError:
 
 from smithy_core.aio.interfaces import StreamingBlob
 from smithy_core.aio.types import AsyncBytesReader
-from smithy_core.exceptions import MissingDependencyError
-from smithy_core.interfaces import URI
+from smithy_core.exceptions import ClientTimeoutError, MissingDependencyError
+from smithy_core.interfaces import TypedProperties, URI
 
 from smithy_http import HTTPResponse
 from smithy_http.interfaces import HTTPRequest
 from smithy_http.interfaces import HTTPResponse as HTTPResponseInterface
 
 from .. import tuples_to_fields
+from .._private.request_config import resolve_request_config
 from ..exceptions import SmithyHTTPError
 from ..interfaces import (
     HTTPClientConfiguration,
@@ -98,18 +99,22 @@ class AIOHTTPClient(AsyncHTTPClient):
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> HTTPResponseInterface:
         """Send HTTP request using aiohttp client.
 
         :param request: The request including destination URI, fields, payload.
         :param request_config: Configuration specific to this request.
+        :param context: The properties of the call the request belongs to. If
+            ``request_config`` isn't passed, the configuration under
+            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
         """
         if self._closed:
             raise SmithyHTTPError(
                 "Cannot send a request after the HTTP client has been closed."
             )
 
-        request_config = request_config or HTTPRequestConfiguration()
+        request_config = resolve_request_config(request_config, context)
 
         # aiohttp chunks a body itself when asked with chunked=True, and rejects a
         # Transfer-Encoding: chunked header, so the header becomes that flag.
@@ -135,6 +140,20 @@ class AIOHTTPClient(AsyncHTTPClient):
         elif not isinstance(body, AsyncBytesReader):
             body = AsyncBytesReader(body)
 
+        # A timeout passed to a request replaces the session's whole timeout, so
+        # start from the session's and override only the read timeout. With no
+        # per-request value, pass nothing and the session's timeout applies.
+        timeout: dict[str, Any] = {}
+        if request_config.read_timeout is not None:
+            session_timeout = self._session.timeout
+            timeout["timeout"] = aiohttp.ClientTimeout(
+                total=session_timeout.total,
+                connect=session_timeout.connect,
+                sock_connect=session_timeout.sock_connect,
+                sock_read=request_config.read_timeout,
+                ceil_threshold=session_timeout.ceil_threshold,
+            )
+
         resp = await self._session.request(
             method=request.method,
             url=self._serialize_uri(request.destination),
@@ -143,6 +162,7 @@ class AIOHTTPClient(AsyncHTTPClient):
             chunked=True if chunked else None,
             allow_redirects=False,
             skip_auto_headers={"Content-Type"},
+            **timeout,
         )
         try:
             return self._marshal_response(resp)
@@ -228,13 +248,40 @@ class _AIOHTTPStreamingBody(AsyncIterable[bytes]):
 
     def __aiter__(self) -> AsyncIterator[bytes]:
         # The reader iterates by line, so use iter_any to get raw chunks.
-        return self._response.content.iter_any()
+        return _TimeoutMappingIterator(self._response.content.iter_any())
 
     async def read(self, size: int = -1) -> bytes:
         if self._reader is None:
-            self._reader = AsyncBytesReader(self._response.content.iter_any())
+            self._reader = AsyncBytesReader(self.__aiter__())
         return await self._reader.read(size)
 
     async def close(self) -> None:
         # Pools the connection if the body was read to completion, closes it if not.
         self._response.release()
+
+
+def _client_timeout_error(error: Exception) -> ClientTimeoutError:
+    # Name the cause, as the client does for timeouts while sending.
+    return ClientTimeoutError(
+        message=f"A timeout error occurred ({type(error).__name__}: {error})."
+    )
+
+
+class _TimeoutMappingIterator(AsyncIterator[bytes]):
+    """Raises the timeouts of a response body as :py:class:`ClientTimeoutError`.
+
+    The client's timeouts while sending are raised that way, so a timeout while
+    reading the body is a retryable timeout error too, as with the urllib3 client.
+    """
+
+    def __init__(self, chunks: AsyncIterator[bytes]) -> None:
+        self._chunks = chunks
+
+    def __aiter__(self) -> Self:
+        return self
+
+    async def __anext__(self) -> bytes:
+        try:
+            return await self._chunks.__anext__()
+        except AIOHTTPClient.TIMEOUT_EXCEPTIONS as e:
+            raise _client_timeout_error(e) from e

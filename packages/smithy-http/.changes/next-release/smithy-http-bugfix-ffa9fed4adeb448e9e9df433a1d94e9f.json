@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Made the urllib3 and aiohttp clients apply the `http_request_config` of a Smithy HTTP client's config, so a `read_timeout` set on a client's config takes effect. The client puts it in the call context under the new `HTTP_REQUEST_CONFIG` property, which the HTTP clients read and an interceptor can set to change one call. A `request_config` passed to `send` takes precedence. The CRT client still ignores it."
+}

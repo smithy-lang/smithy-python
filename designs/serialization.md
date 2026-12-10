@@ -765,9 +765,15 @@ the same request and response types to handle sending the request.
 class ClientTransport[I, O](Protocol):
     TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...]
 
-    def send(self, request: I) -> O:
+    def send(self, request: I, *, context: TypedProperties) -> O:
         ...
 ```
+
+A client passes the properties of the current call as `context`. The core
+interface says nothing about what they hold. Each transport reads the ones it
+understands, such as an HTTP client reading the request configuration that a
+Smithy HTTP client puts under `smithy_http.interfaces.HTTP_REQUEST_CONFIG`, and
+ignores the rest.
 
 The async variant, `AsyncClientTransport` in `smithy_core.aio.interfaces`,
 declares `async def send`.
@@ -797,7 +803,7 @@ class ExampleClient:
             endpoint=BASE_ENDPOINT,
             context=context,
         )
-        transport_response = self.transport.send(transport_request)
+        transport_response = self.transport.send(transport_request, context=context)
         return run_program(
             self.protocol.deserialize_response_program(
                 operation=EXAMPLE_OPERATION,

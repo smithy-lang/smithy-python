@@ -816,6 +816,9 @@
     "StaticTokenResolver": "class"
   },
   "smithy_http.interceptors": {},
+  "smithy_http.interceptors.request_config": {
+    "RequestConfigInterceptor": "class"
+  },
   "smithy_http.interceptors.user_agent": {
     "USER_AGENT": "PropertyKey",
     "UserAgentInterceptor": "class"
@@ -830,6 +833,7 @@
     "HTTPRequest": "protocol",
     "HTTPRequestConfiguration": "class",
     "HTTPResponse": "protocol",
+    "HTTP_REQUEST_CONFIG": "PropertyKey",
     "QueryParamsList": "type_alias"
   },
   "smithy_http.plugins": {

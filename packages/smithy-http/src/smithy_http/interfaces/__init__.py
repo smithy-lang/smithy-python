@@ -4,12 +4,14 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
-from smithy_core.interfaces import Request, Response
+from smithy_core.interfaces import Request, Response, TypedProperties
 from smithy_core.schemas import APIOperation
 from smithy_core.shapes import ShapeID
+from smithy_core.types import PropertyKey
 from smithy_core.utils import read_streaming_blob
 
 __all__ = [
+    "HTTP_REQUEST_CONFIG",
     "Field",
     "FieldPosition",
     "Fields",
@@ -205,6 +207,22 @@ class HTTPRequestConfiguration:
     read_timeout: float | None = None
 
 
+HTTP_REQUEST_CONFIG = PropertyKey(
+    key="http_request_config", value_type=HTTPRequestConfiguration
+)
+"""Property key for the request-level HTTP configuration of a call.
+
+Smithy HTTP clients set it from their config's ``http_request_config``, and the
+HTTP clients read it from the context passed to ``send``. An interceptor can set it
+to change the configuration of one call.
+
+Only clients built on :py:class:`~smithy_http.client.HttpClient` or
+:py:class:`~smithy_http.aio.client.AsyncHttpClient` set it. A client that subclasses
+smithy-core's ``Client`` directly must set it itself for ``http_request_config`` to
+apply.
+"""
+
+
 class HTTPClient(Protocol):
     """A synchronous HTTP client interface.
 
@@ -228,10 +246,15 @@ class HTTPClient(Protocol):
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> HTTPResponse:
         """Send HTTP request over the wire and return the response.
 
         :param request: The request including destination URI, fields, payload.
         :param request_config: Configuration specific to this request.
+        :param context: The properties of the call the request belongs to, if it was
+            sent by a client. Configuration passed as ``request_config`` takes
+            precedence over the one found here under
+            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG`.
         """
         ...

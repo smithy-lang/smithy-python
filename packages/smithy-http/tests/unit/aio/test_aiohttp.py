@@ -1,7 +1,9 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 #  pyright: reportPrivateUsage=false
+import asyncio
 import gzip
+import time
 from asyncio import CancelledError
 from collections.abc import AsyncIterator
 from hashlib import sha256
@@ -9,16 +11,20 @@ from io import BytesIO
 from typing import Any, Self, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import pytest
 from smithy_core import URI
 from smithy_core.aio.types import AsyncBytesReader
 from smithy_core.aio.utils import read_streaming_blob_async
+from smithy_core.exceptions import ClientTimeoutError
 from smithy_core.interfaces import is_bytes_reader
+from smithy_core.types import TypedProperties
 from smithy_http import Field, Fields, HTTPRequest
 from smithy_http.aio.aiohttp import AIOHTTPClient, _AIOHTTPStreamingBody
 from smithy_http.aio.compression import _gzip_stream
 from smithy_http.compression import RequestCompression
 from smithy_http.exceptions import SmithyHTTPError
+from smithy_http.interfaces import HTTP_REQUEST_CONFIG, HTTPRequestConfiguration
 
 from .._local_server import LocalHTTPServer, Reply
 
@@ -518,3 +524,161 @@ async def test_closing_a_read_body_keeps_its_connection() -> None:
             assert await read_streaming_blob_async(succeeded.body) == b"ok"
 
         assert server.ports[0] == server.ports[1]
+
+
+async def _silent_server() -> tuple[asyncio.Server, int]:
+    # Accepts connections and reads the request, but never sends a response.
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
+        try:
+            await reader.read()
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    return server, server.sockets[0].getsockname()[1]
+
+
+def _local_request(port: int) -> HTTPRequest:
+    return HTTPRequest(
+        destination=URI(scheme="http", host="127.0.0.1", port=port),
+        method="GET",
+        fields=Fields(),
+    )
+
+
+async def _seconds_to_fail(client: AIOHTTPClient, port: int, read_timeout: float):
+    start = time.monotonic()
+    with pytest.raises(TimeoutError):
+        await client.send(
+            _local_request(port),
+            request_config=HTTPRequestConfiguration(read_timeout=read_timeout),
+        )
+    return time.monotonic() - start
+
+
+async def test_request_read_timeout_is_passed_to_the_session() -> None:
+    client, session = _create_client()
+    session.timeout = aiohttp.ClientTimeout(total=300, sock_connect=30)
+
+    await client.send(
+        _create_request(), request_config=HTTPRequestConfiguration(read_timeout=2)
+    )
+
+    # The session's other timeouts are kept, since a request's timeout replaces them.
+    assert session.request.call_args.kwargs["timeout"] == aiohttp.ClientTimeout(
+        total=300, sock_connect=30, sock_read=2
+    )
+
+
+async def test_no_request_read_timeout_leaves_the_session_timeout() -> None:
+    client, session = _create_client()
+
+    await client.send(_create_request())
+    await client.send(
+        _create_request(), request_config=HTTPRequestConfiguration(read_timeout=None)
+    )
+
+    for call in session.request.call_args_list:
+        assert "timeout" not in call.kwargs
+
+
+async def test_request_read_timeout_fires_when_the_server_is_silent() -> None:
+    server, port = await _silent_server()
+    async with server, AIOHTTPClient() as client:
+        short = await _seconds_to_fail(client, port, 0.2)
+        longer = await _seconds_to_fail(client, port, 0.8)
+
+    # The firing time follows the configured value, not a default.
+    assert 0.2 <= short < 0.7
+    assert 0.8 <= longer < 1.5
+
+
+async def test_no_request_read_timeout_does_not_fire_early() -> None:
+    server, port = await _silent_server()
+    async with server, AIOHTTPClient() as client:
+        send = asyncio.ensure_future(client.send(_local_request(port)))
+        done, _ = await asyncio.wait({send}, timeout=1.0)
+        send.cancel()
+
+    assert not done
+
+
+async def test_request_config_in_the_call_context_is_applied() -> None:
+    client, session = _create_client()
+    session.timeout = aiohttp.ClientTimeout(total=300, sock_connect=30)
+    context = TypedProperties()
+    context[HTTP_REQUEST_CONFIG] = HTTPRequestConfiguration(read_timeout=2)
+
+    await client.send(_create_request(), context=context)
+
+    assert session.request.call_args.kwargs["timeout"] == aiohttp.ClientTimeout(
+        total=300, sock_connect=30, sock_read=2
+    )
+
+
+async def test_request_config_takes_precedence_over_the_call_context() -> None:
+    client, session = _create_client()
+    session.timeout = aiohttp.ClientTimeout(total=300, sock_connect=30)
+    context = TypedProperties()
+    context[HTTP_REQUEST_CONFIG] = HTTPRequestConfiguration(read_timeout=2)
+
+    await client.send(
+        _create_request(),
+        request_config=HTTPRequestConfiguration(read_timeout=1),
+        context=context,
+    )
+
+    assert session.request.call_args.kwargs["timeout"].sock_read == 1
+
+
+async def test_call_context_read_timeout_fires_when_the_server_is_silent() -> None:
+    server, port = await _silent_server()
+    context = TypedProperties()
+    context[HTTP_REQUEST_CONFIG] = HTTPRequestConfiguration(read_timeout=0.3)
+    start = time.monotonic()
+    async with server, AIOHTTPClient() as client:
+        with pytest.raises(TimeoutError):
+            await client.send(_local_request(port), context=context)
+
+    assert 0.3 <= time.monotonic() - start < 1.0
+
+
+async def _send_with_stalled_body(client: AIOHTTPClient, port: int) -> Any:
+    response = await client.send(
+        _local_request(port), request_config=HTTPRequestConfiguration(read_timeout=0.3)
+    )
+    assert response.status == 200
+    return response.body
+
+
+async def test_body_read_timeout_is_a_client_timeout_error() -> None:
+    with LocalHTTPServer() as server:
+        server.replies = [Reply(body=b"x" * 100, stall_after=10)]
+        async with AIOHTTPClient() as client:
+            body = await _send_with_stalled_body(client, server.port)
+
+            with pytest.raises(ClientTimeoutError) as error:
+                await body.read()
+
+    assert isinstance(error.value.__cause__, TimeoutError)
+    assert error.value.is_timeout_error
+    assert error.value.is_retry_safe
+
+
+async def test_body_iteration_timeout_is_a_client_timeout_error() -> None:
+    with LocalHTTPServer() as server:
+        server.replies = [Reply(body=b"x" * 100, stall_after=10)]
+        async with AIOHTTPClient() as client:
+            body = await _send_with_stalled_body(client, server.port)
+
+            with pytest.raises(ClientTimeoutError):
+                _ = [chunk async for chunk in body]
+
+
+async def test_body_without_a_stall_is_read_in_full() -> None:
+    with LocalHTTPServer() as server:
+        server.replies = [Reply(body=b"x" * 100)]
+        async with AIOHTTPClient() as client:
+            body = await _send_with_stalled_body(client, server.port)
+
+            assert await body.read() == b"x" * 100

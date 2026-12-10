@@ -8,6 +8,7 @@ from pytest import fail, mark, raises
 from smithy_aws_core.aio.identity.static import AsyncStaticCredentialsResolver
 from smithy_core.aio.types import AsyncBytesReader
 from smithy_core.documents import Document
+from smithy_core.interfaces import TypedProperties
 from smithy_core.retries import SimpleRetryStrategy
 from smithy_http import HTTPResponse as _smithy_http_HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import (
@@ -3545,6 +3546,7 @@ class RequestTestHTTPClient:
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> _smithy_http_interfaces_HTTPResponse:
         # Raise the exception with the request object to bypass actual request handling
         raise TestHttpServiceError(request)
@@ -3574,6 +3576,7 @@ class ResponseTestHTTPClient:
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> _smithy_http_HTTPResponse:
         # Pre-construct the response from the request and return it
         return _smithy_http_HTTPResponse(

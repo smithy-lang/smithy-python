@@ -7,6 +7,7 @@ import pytest
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.interceptors.aws_request import AwsRequestInterceptor
+from smithy_http.interceptors.request_config import RequestConfigInterceptor
 from smithy_http.interceptors.user_agent import UserAgentInterceptor
 from smithy_http.plugins import smithy_request_plugin
 
@@ -45,6 +46,7 @@ def test_aws_request_plugin_runs_before_the_clients_own(base: type[Any]) -> None
     assert [type(i) for i in config.interceptors] == [
         AwsRequestInterceptor,
         UserAgentInterceptor,
+        RequestConfigInterceptor,
     ]
 
 
@@ -74,6 +76,7 @@ def test_subclass_of_a_client_gets_one_aws_request_plugin(base: type[Any]) -> No
     assert [type(i) for i in config.interceptors] == [
         AwsRequestInterceptor,
         UserAgentInterceptor,
+        RequestConfigInterceptor,
     ]
     assert config.interceptors[0]._sdk_version == "9.9.9"
 
@@ -92,6 +95,7 @@ def test_client_without_plugins_still_gets_the_aws_request_plugin(
     assert [type(i) for i in config.interceptors] == [
         AwsRequestInterceptor,
         UserAgentInterceptor,
+        RequestConfigInterceptor,
     ]
 
 

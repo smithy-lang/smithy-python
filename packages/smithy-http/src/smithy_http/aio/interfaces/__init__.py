@@ -3,6 +3,7 @@
 from typing import Protocol
 
 from smithy_core.aio.interfaces import AsyncClientTransport
+from smithy_core.interfaces import TypedProperties
 
 from ...interfaces import (
     HTTPClientConfiguration,
@@ -42,10 +43,15 @@ class AsyncHTTPClient(AsyncClientTransport[HTTPRequest, HTTPResponse], Protocol)
         request: HTTPRequest,
         *,
         request_config: HTTPRequestConfiguration | None = None,
+        context: TypedProperties | None = None,
     ) -> HTTPResponse:
         """Send HTTP request over the wire and return the response.
 
         :param request: The request including destination URI, fields, payload.
         :param request_config: Configuration specific to this request.
+        :param context: The properties of the call the request belongs to, if it was
+            sent by a client. Configuration passed as ``request_config`` takes
+            precedence over the one found here under
+            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG`.
         """
         ...

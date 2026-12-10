@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Made the mock and recording HTTP clients accept the `context` argument of `send` and pass it on."
+}
