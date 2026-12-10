@@ -28,6 +28,7 @@ from smithy_python.clients import ClientGenerator, ClientPlan
 from smithy_python.exceptions import CodegenError
 from smithy_python.generation import ClientSettings
 from smithy_python.model import ShapeId, load_model
+from smithy_test.aio import mock_async
 
 _CBOR = "smithy.protocols#rpcv2Cbor"
 
@@ -1301,6 +1302,81 @@ def test_services_without_endpoint_tests_get_no_test_module(tmp_path: Path) -> N
     _generate(tmp_path, "greeter_no_endpoint_tests", shapes)
     assert not (tmp_path / "tests").exists()
     assert "[dependency-groups]" not in (tmp_path / "pyproject.toml").read_text()
+
+
+def _add_smoke_tests(shapes: dict[str, Any]) -> None:
+    shapes["example#Greet"]["traits"]["smithy.test#smokeTests"] = [
+        {
+            "id": "GreetInvalid",
+            "params": {"name": "ana", "friends": [{"name": "bo"}]},
+            "expect": {"failure": {"errorId": "example#InvalidGreeting"}},
+        },
+        {"id": "GreetFailure", "params": {"name": "x"}, "expect": {"failure": {}}},
+    ]
+    shapes["example#Ping"]["traits"] = {
+        "smithy.test#smokeTests": [
+            {"id": "PingSuccess", "expect": {"success": {}}},
+            {
+                "id": "PingVendor",
+                "vendorParams": {"color": "blue"},
+                "vendorParamsShape": "example#VendorParams",
+                "expect": {"success": {}},
+            },
+        ]
+    }
+
+
+def test_smoke_tests_run_against_the_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shapes = _shapes()
+    _add_smoke_tests(shapes)
+    _generate(tmp_path, "greeter_smoke", shapes)
+    tests_source = (tmp_path / "tests/smoke/test_smoke.py").read_text()
+    assert (
+        '@mark.skip(reason="No integration reads the vendor params '
+        'example#VendorParams")'
+    ) in tests_source
+    assert 'await client.greet(name="ana", friends=[{"name": "bo"}])' in tests_source
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "tests/smoke")
+    )
+    package = importlib.import_module("greeter_smoke")
+    tests = importlib.import_module("test_smoke")
+    error = _cbor_map({"__type": "example#InvalidGreeting"})
+    responses = {
+        "test_greet_invalid": (400, error),
+        "test_greet_failure": (500, _cbor_map({})),
+        "test_ping_success": (200, _cbor_map({})),
+    }
+
+    async def run(name: str, status: int, body: bytes) -> list[HTTPRequest]:
+        config = package.AsyncConfig(
+            endpoint_uri="https://example.com",
+            retry_strategy=SimpleRetryStrategy(max_attempts=1),
+        )
+        async with package.AsyncGreeter(config=config) as client:
+            controller = await mock_async(client)
+            controller.expect_request().respond_with(status, dict(_HEADERS), body)
+
+            async def smoke_client(**fields: Any) -> Any:
+                assert fields == {}
+                return client
+
+            await getattr(tests, name)(smoke_client)
+        return controller.requests
+
+    for name, (status, body) in responses.items():
+        (request,) = asyncio.run(run(name, status, body))
+        assert request.destination.host == "example.com"
+
+
+def test_services_without_smoke_tests_get_no_smoke_module(tmp_path: Path) -> None:
+    _generate(tmp_path, "greeter_no_smoke")
+    assert not (tmp_path / "tests/smoke").exists()
 
 
 def _add_api_key(shapes: dict[str, Any], **trait: Any) -> None:

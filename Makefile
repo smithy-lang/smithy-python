@@ -334,11 +334,13 @@ test-py: ## Runs tests for the python packages.
 	uv run pytest packages
 
 
+# Generated smoke tests need the smoke_client fixture of a test harness. The codegen
+# integration tests run them.
 test-protocols: ## Runs the generated protocol-test clients in ./codegen-output; run generate-protocol-tests first after codegen changes.
 	uv pip install -e packages/smithy-test
 	@set -e; for projection_dir in codegen-output/*/; do \
 		uv pip install --no-deps "$$projection_dir"; \
-		uv run pytest "$$projection_dir" --no-cov; \
+		uv run pytest "$$projection_dir" --no-cov --ignore="$${projection_dir}tests/smoke"; \
 	done
 
 

@@ -15,4 +15,5 @@ dependencies {
     implementation(libs.smithy.protocol.test.traits)
     implementation(libs.smithy.rules.engine)
     implementation(libs.smithy.aws.endpoints)
+    implementation(libs.smithy.smoke.test.traits)
 }

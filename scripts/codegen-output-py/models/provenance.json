@@ -24,8 +24,9 @@
     "fixture_sha256": "f0bc79bc2916afface193a50b5f61f6083ab204c62f02b90e0161681e711a7c5"
   },
   "my-handwritten-model": {
-    "assembled_sha256": "29b0b9d49f96fd438bd596bd3920e4753498bbbdae98d15af9a259680e109080",
-    "fixture_sha256": "5c8b803fd4bfa93d4562ea087b690ecba933febba715d7d2915c225d029e0c6b"
+    "assembled_sha256": "cb2ed4712c7e729b2d52fe43e18ed29b3c5c6e5348a6c1c6d23a5264ad3ad3a3",
+    "fixture_sha256": "03f437b539cc76c31caf742365ea90626edb4c24ab6f9b808bf2c0c562dd38fd",
+    "vectors_sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
   },
   "non-query-compatible-rpcv2-cbor": {
     "assembled_sha256": "e1b1ad2207f4fb8349d5396a0b99b96df828bd836b864d238a23ba4f0113ace8",

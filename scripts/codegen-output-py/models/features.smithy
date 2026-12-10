@@ -11,6 +11,7 @@ use smithy.rules#contextParam
 use smithy.rules#endpointRuleSet
 use smithy.rules#endpointTests
 use smithy.rules#staticContextParams
+use smithy.test#smokeTests
 use smithy.waiters#waitable
 
 @documentation("<p>An AWS service that uses every client feature the generator supports.</p> <p>Its endpoint rules read config, input, and operation values. Its operations use <a href=\"https://smithy.io/2.0/aws/aws-auth.html\">SigV4</a>, bearer token auth, API key auth, optional auth, and no auth.</p>")
@@ -250,6 +251,22 @@ service FieldNotes {
         ]
     }
 )
+@smokeTests([
+    {
+        id: "DescribeNoteNotFound"
+        params: { id: "missing" }
+        vendorParams: { region: "us-west-2" }
+        vendorParamsShape: aws.test#AwsVendorParams
+        expect: { failure: { errorId: NoteNotFound } }
+    }
+    {
+        id: "DescribeNoteFailure"
+        params: { id: "bad" }
+        vendorParams: { region: "us-west-2" }
+        vendorParamsShape: aws.test#AwsVendorParams
+        expect: { failure: {} }
+    }
+])
 operation DescribeNote {
     input := {
         @required
@@ -327,6 +344,15 @@ list NoteList {
 /// Needs no auth.
 @auth([])
 @staticContextParams(Kind: { value: "ping" })
+@smokeTests([
+    { id: "PingSuccess", expect: { success: {} } }
+    {
+        id: "PingFips"
+        vendorParams: { region: "us-west-2", useFips: true }
+        vendorParamsShape: aws.test#AwsVendorParams
+        expect: { success: {} }
+    }
+])
 operation Ping {}
 
 @documentation("<p>Saves a note, signed with <b>SigV4</b>.</p> <ul> <li> <p>A new <code>NoteId</code> creates a note.</p> </li> <li> <p>An existing one replaces it.</p> </li> </ul> <note> <p>Notes are stored in <code>arn:aws:notes:<Region>:<AccountId></code>.</p> </note>")
@@ -345,6 +371,15 @@ operation PutNote {
 @auth([])
 @requestCompression(encodings: ["gzip"])
 @staticContextParams(Kind: { value: "put" })
+@smokeTests([
+    {
+        id: "PutThingSuccess"
+        params: { name: "thing", tag: { key: "k", value: "v" }, plugins: ["p"] }
+        vendorParams: { region: "eu-west-1" }
+        vendorParamsShape: aws.test#AwsVendorParams
+        expect: { success: {} }
+    }
+])
 operation PutThing {
     input := {
         @required

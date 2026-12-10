@@ -62,6 +62,27 @@ class AwsConfigIntegration(CodegenIntegration):
         _write_config(writer, config)
         return True
 
+    def smoke_test_config(
+        self, service: _model.ServiceShape, case: Mapping[str, _model.Node]
+    ) -> tuple[Mapping[str, _model.Node], tuple[str, ...]] | None:
+        del service
+        if case.get("vendorParamsShape") not in _VENDOR_PARAMS_SHAPES:
+            return None
+        vendor_params = case.get("vendorParams")
+        params: Mapping[str, _model.Node] = (
+            vendor_params if isinstance(vendor_params, Mapping) else {}
+        )
+        fields: dict[str, _model.Node] = {"region": params.get("region", "us-west-2")}
+        skips: list[str] = []
+        for name, value in params.items():
+            if name == "region":
+                continue
+            if name == "uri":
+                fields["endpoint_uri"] = value
+            elif _VENDOR_PARAM_DEFAULTS.get(name) != value:
+                skips.append(f"No config field sets the vendor param {name}")
+        return fields, tuple(skips)
+
     def endpoint_test_config(
         self, service: _model.ServiceShape
     ) -> Mapping[str, tuple[Part, ...]]:
@@ -489,3 +510,20 @@ _HOST_PREFIX_RESOLVER: Final = _aws(
 _SHAPE_ID: Final = _core("ShapeID", "shapes")
 _AUTH_SCHEME_RESOLVER: Final = _core("AuthSchemeResolver", "interfaces.auth")
 _DEFAULT_AUTH_RESOLVER: Final = _core("DefaultAuthResolver", "auth")
+
+
+_VENDOR_PARAMS_SHAPES: Final = frozenset(
+    {"aws.test#AwsVendorParams", "aws.test#S3VendorParams"}
+)
+# The vendor params shapes' defaults. A case that sets another value can't run until
+# the client has a config field for it.
+_VENDOR_PARAM_DEFAULTS: Final[Mapping[str, _model.Node]] = {
+    "useFips": False,
+    "useDualstack": False,
+    "useAccountIdRouting": True,
+    "useAccelerate": False,
+    "useGlobalEndpoint": False,
+    "forcePathStyle": False,
+    "useArnRegion": True,
+    "useMultiRegionAccessPoints": True,
+}

@@ -14,6 +14,7 @@ import software.amazon.smithy.python.codegen.GenerationContext;
 import software.amazon.smithy.python.codegen.PythonSettings;
 import software.amazon.smithy.python.codegen.generators.ProtocolGenerator;
 import software.amazon.smithy.python.codegen.writer.PythonWriter;
+import software.amazon.smithy.smoketests.traits.SmokeTestCase;
 import software.amazon.smithy.utils.SmithyUnstableApi;
 
 /**
@@ -56,6 +57,20 @@ public interface PythonIntegration extends SmithyIntegration<PythonSettings, Pyt
 
     default Model preprocessModel(Model model, PythonSettings settings) {
         return model;
+    }
+
+    /**
+     * Gets the client config a smoke test case's vendor params set.
+     *
+     * <p>The first integration that returns a config wins.
+     *
+     * @param context The generation context.
+     * @param testCase The smoke test case.
+     * @return Returns the config, or empty if this integration doesn't read the case's
+     *     vendor params shape.
+     */
+    default Optional<SmokeTestConfig> getSmokeTestConfig(GenerationContext context, SmokeTestCase testCase) {
+        return Optional.empty();
     }
 
     /**

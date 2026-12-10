@@ -18,6 +18,7 @@
     "../../codegen-output-py/ec2-query/src",
     "../../codegen-output-py/features-client/src",
     "../../codegen-output-py/my-handwritten-json-model/src",
+    "../../codegen-output-py/my-handwritten-model-client/src",
     "../../codegen-output-py/my-handwritten-model/src",
     "../../codegen-output-py/non-query-compatible-rpcv2-cbor/src",
     "../../codegen-output-py/partitioned-types/src",

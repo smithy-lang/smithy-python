@@ -1,0 +1,20 @@
+{
+  "files": {
+    "README.md": "3728c672c8aa4be88e71faf5ec21484a377bc3ca0a650227f2df79067c3f4c9f",
+    "pyproject.toml": "9200b8a72e1a0f6f82dfbaeaa7a7afee269e6e59de9a284381fca5a8a49e6367",
+    "src/my_handwritten_model_client/__init__.py": "66b4861edfcc5b55356be74644b3e6e088560b40ae28b2c626f27450843900fc",
+    "src/my_handwritten_model_client/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "src/my_handwritten_model_client/_private/endpoints.py": "7d515fe771678e82ddbe07798d6b7e48c25c6c9bec19cec9318deb0bc5064ead",
+    "src/my_handwritten_model_client/_private/schemas.py": "f845190f6915f9ccacb3a4b21d7c0a95e1a9995f29eec4d88f58c91b7a05388e",
+    "src/my_handwritten_model_client/aio/__init__.py": "389325098fbf1d9e585c379ea243df6b6f238a58e8b1be813a10aa7a85d90014",
+    "src/my_handwritten_model_client/aio/client.py": "13c937cab59cc1372aaad8fb2a73b7996d86f5e9faa1476100a21d535951467b",
+    "src/my_handwritten_model_client/aio/config.py": "b5c4843174d58b365d5e0d414f05de37ccabd3c2ac01466c4e7b902511cd1c67",
+    "src/my_handwritten_model_client/client.py": "8a4332cdf56dd48bfb3ab3b4d6c192334d96aa0045b55d06fa5d3e7af97c9ed7",
+    "src/my_handwritten_model_client/config.py": "70d20c7bc82dbce73332d9b2f4313de2fef40362234d4943d66d1d46c34bbf90",
+    "src/my_handwritten_model_client/models.py": "6492aadf784f15854b76141ab0ba787d416518b9c316a462df6a9ec5afc16337",
+    "src/my_handwritten_model_client/models.pyi": "7d44308802cbe1fbb3b7d6f9ddefd594d57445898f45b1e5f75ab98c1fef9726",
+    "src/my_handwritten_model_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/smoke/test_smoke.py": "38d617fbcd54b47f78ee0b677f8056d011100cf957ecd3ff697282f0c686dc61"
+  },
+  "version": 1
+}
