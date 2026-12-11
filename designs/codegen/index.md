@@ -47,6 +47,26 @@ loaded into the Smithy CLI or implemented in Java.
 Generated packages MUST NOT depend on `smithy-python` at runtime. They MAY
 depend on the handwritten runtime packages in this repository.
 
+## Integrations
+
+An integration changes the Python code generated from a model. The generator
+cannot know in advance what a model holds, so an integration makes no assumption
+about it. A model may contain no services, one service, or several, and its
+shapes may describe something other than a service, such as data stored on
+disk.
+
+A `CodegenIntegration` overrides only the hooks it needs, and each hook defaults
+to no change. The core generator imports no integration. Provider-specific
+behavior, such as AWS config resolution, lives in integrations instead.
+
+A package outside `smithy-python` adds an integration by registering it as an
+entry point in the `smithy_python.integrations` group. The CLI loads every
+installed entry point in name order, after the built-in AWS integrations.
+
+The hooks that exist today change generated clients and are described in
+[Client Generation](client.md#integrations). Hooks for other artifacts, such as
+`types` or a future `server` artifact, belong on the same class.
+
 ## Migration
 
 The Java generator remains authoritative while the Python generator is under

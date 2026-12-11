@@ -327,9 +327,10 @@ Generation fails for an operation whose effective schemes include neither
 
 ## Integrations
 
-A `ClientIntegration` changes the clients of the services it matches. The
-generator takes integrations in order and applies those that match. Each hook
-defaults to no change:
+[Integrations](index.md#integrations) describes what an integration is. For
+clients, a `CodegenIntegration` changes the clients of the services it matches.
+The generator takes integrations in order and applies those that match. Each
+hook defaults to no change:
 
 | Hook | Changes |
 | --- | --- |
@@ -344,12 +345,15 @@ defaults to no change:
 | `endpoint_test_builtin` | The config field that sets a built-in in an endpoint test |
 | `client_base` | The base class of each client; the first answer wins |
 | `client_plugins` | Plugins every client applies, before the core ones |
-| `write_files` | Extra modules |
+| `operation_plugins` | Plugins one operation's calls apply, after the client's |
+| `write_files` | Extra modules and files |
+| `readme` | The body of the package README |
 
 A hook gets a `ClientMode` for the sync or async variant and, for configs, a
 `ConfigPlan` with the endpoint plan, the `BDD` constant, and the supported auth
 schemes. The core generator imports no integration. The CLI passes
-`smithy_python.aws.AWS_INTEGRATIONS`.
+`smithy_python.aws.AWS_INTEGRATIONS`, followed by the integrations that installed
+packages register.
 
 The generated HTTP clients extend `HttpClient` and `AsyncHttpClient` from
 `smithy-http`. Those base classes install `smithy_request_plugin`, which adds

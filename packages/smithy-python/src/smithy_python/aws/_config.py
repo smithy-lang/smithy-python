@@ -12,7 +12,7 @@ from .. import exceptions as _exceptions
 from .. import model as _model
 from .. import models as _models
 from .._client_emitter import HOST_PREFIX_FIELD
-from ..integrations import ClientIntegration, ClientMode, ClientNames, ConfigPlan
+from ..integrations import ClientMode, ClientNames, CodegenIntegration, ConfigPlan
 from ..symbols import TypeReference
 from ._checksums import checksum_fields
 from ._dependencies import SMITHY_AWS_CORE
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 __all__ = ["AwsConfigIntegration"]
 
 
-class AwsConfigIntegration(ClientIntegration):
+class AwsConfigIntegration(CodegenIntegration):
     """Clients and configs of services with the ``aws.api#service`` trait.
 
     The configs subclass ``AwsConfig`` and ``AsyncAwsConfig``, so they resolve

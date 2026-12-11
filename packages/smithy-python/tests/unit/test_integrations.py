@@ -14,7 +14,7 @@ from smithy_python.cli import main
 from smithy_python.clients import ClientGenerator, ClientPlan, OperationPlan
 from smithy_python.exceptions import CodegenError
 from smithy_python.generation import ClientSettings, GenerationContext
-from smithy_python.integrations import ClientIntegration, ClientMode, load_integrations
+from smithy_python.integrations import ClientMode, CodegenIntegration, load_integrations
 from smithy_python.model import ServiceShape, load_model
 from smithy_python.symbols import TypeReference
 
@@ -34,7 +34,7 @@ _MODEL: dict[str, Any] = {
 }
 
 
-class _ReadmeIntegration(ClientIntegration):
+class _ReadmeIntegration(CodegenIntegration):
     """Replaces the README and adds a LICENSE file."""
 
     def matches(self, service: ServiceShape) -> bool:
@@ -54,7 +54,7 @@ class _ReadmeIntegration(ClientIntegration):
         context.files.text_file("LICENSE", "license text\n")
 
 
-class _SuffixIntegration(ClientIntegration):
+class _SuffixIntegration(CodegenIntegration):
     def matches(self, service: ServiceShape) -> bool:
         return True
 
@@ -62,7 +62,7 @@ class _SuffixIntegration(ClientIntegration):
         return f"{readme}\nsuffix\n"
 
 
-class _PingPluginIntegration(ClientIntegration):
+class _PingPluginIntegration(CodegenIntegration):
     """Adds a plugin module and applies its plugin to Ping only."""
 
     def matches(self, service: ServiceShape) -> bool:
@@ -99,7 +99,7 @@ class _PingPluginIntegration(ClientIntegration):
                 writer.line("config.retry_strategy = None")
 
 
-class _Unmatched(ClientIntegration):
+class _Unmatched(CodegenIntegration):
     def readme(self, plan: ClientPlan, readme: str) -> str:
         raise AssertionError("an integration that doesn't match must not run")
 
@@ -123,7 +123,7 @@ def _install(
     monkeypatch.setattr(_integrations, "entry_points", entry_points)
 
 
-def _generate(output: Path, *integrations: ClientIntegration) -> None:
+def _generate(output: Path, *integrations: CodegenIntegration) -> None:
     plan = ClientPlan.from_model(
         load_model(_MODEL), ClientSettings("example_client", "1.0.0", None)
     )
@@ -162,7 +162,11 @@ def test_loads_nothing_without_entry_points(monkeypatch: pytest.MonkeyPatch) -> 
     ("value", "objects", "message"),
     [
         ("_test_integrations:missing", {}, "Could not load integration 'bad'"),
-        ("_test_integrations:thing", {"thing": object()}, "is not a ClientIntegration"),
+        (
+            "_test_integrations:thing",
+            {"thing": object()},
+            "is not a CodegenIntegration",
+        ),
     ],
 )
 def test_rejects_bad_entry_points(
