@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Generated AWS configs now skip the `endpoint_uri` resolver when `ignore_configured_endpoint_urls` is set."
+}
