@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Generated sync clients now include operations with an output event stream. Operations that send events are still generated on async clients only."
+}

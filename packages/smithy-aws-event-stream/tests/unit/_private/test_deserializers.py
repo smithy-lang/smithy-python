@@ -4,6 +4,7 @@ from io import BytesIO
 from typing import Any
 
 import pytest
+from smithy_aws_event_stream import AWSEventReceiver
 from smithy_aws_event_stream._private.deserializers import EventDeserializer
 from smithy_aws_event_stream.aio import AsyncAWSEventReceiver
 from smithy_aws_event_stream.events import Event, EventMessage
@@ -44,6 +45,67 @@ async def test_event_receiver(expected: DeserializeableShape, given: EventMessag
         result = e
 
     assert result == expected
+
+
+@pytest.mark.parametrize("expected,given", EVENT_STREAM_SERDE_CASES)
+def test_sync_event_receiver(expected: DeserializeableShape, given: EventMessage):
+    deserializer = EventStreamDeserializer()
+    receiver = AWSEventReceiver[Any](
+        payload_codec=JSONCodec(),
+        source=BytesIO(given.encode()),
+        deserializer=deserializer.deserialize,
+    )
+    result: Any = None
+    try:
+        result = receiver.receive()
+    except ErrorEvent as e:
+        if isinstance(expected, EventStreamErrorEvent):
+            expected = expected.value
+        else:
+            raise
+        result = e
+    assert result == expected
+
+
+def test_sync_receiver_iterates_until_the_stream_ends() -> None:
+    (first, given), (second, given_next) = EVENT_STREAM_SERDE_CASES[:2]
+    source = BytesIO(given.encode() + given_next.encode())
+    receiver = AWSEventReceiver[Any](
+        payload_codec=JSONCodec(),
+        source=source,
+        deserializer=EventStreamDeserializer().deserialize,
+    )
+    assert list(receiver) == [first, second]
+    # Iterating to the end closes the receiver and its source.
+    assert receiver.closed
+    assert source.closed
+
+
+def test_sync_receiver_closes_source() -> None:
+    source = BytesIO(b"")
+    receiver = AWSEventReceiver[Any](
+        payload_codec=JSONCodec(),
+        source=source,
+        deserializer=EventStreamDeserializer().deserialize,
+    )
+    with receiver:
+        assert not source.closed
+    assert receiver.closed
+    assert source.closed
+    assert receiver.receive() is None
+
+
+def test_read_closed_sync_receiver_source() -> None:
+    source = BytesIO(b"")
+    receiver = AWSEventReceiver[Any](
+        payload_codec=JSONCodec(),
+        source=source,
+        deserializer=EventStreamDeserializer().deserialize,
+    )
+    source.close()
+    with pytest.raises(IOError):
+        receiver.receive()
+    assert receiver.closed
 
 
 @pytest.mark.parametrize("expected,given", EVENT_STREAM_SERDE_CASES)

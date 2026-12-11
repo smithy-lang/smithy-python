@@ -18,6 +18,7 @@ import importlib
 import inspect
 import json
 import sys
+import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, is_dataclass
 from dataclasses import fields as dataclass_fields
@@ -37,8 +38,8 @@ from smithy_core.aio.types import AsyncBytesReader
 from smithy_core.documents import Document
 from smithy_core.retries import SimpleRetryStrategy
 from smithy_core.schemas import Schema
-from smithy_core.shapes import ShapeType
-from smithy_core.traits import EnumValueTrait, HTTPHeaderTrait
+from smithy_core.shapes import ShapeID, ShapeType
+from smithy_core.traits import EnumValueTrait, HTTPHeaderTrait, StreamingTrait
 from smithy_http import HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import HTTPRequest, HTTPRequestConfiguration
 from smithy_http.utils import split_header
@@ -318,6 +319,9 @@ def _scalar(schema: Schema, value: Any) -> Any:
         case ShapeType.BLOB:
             return value.encode() if isinstance(value, str) else value
         case ShapeType.TIMESTAMP:
+            if isinstance(value, str):
+                # Event stream vectors write timestamps as RFC 3339 strings.
+                return datetime.fromisoformat(value)
             # Split exactly, so fractional seconds don't round through a float.
             seconds = Decimal(value)
             whole = int(seconds)
@@ -585,3 +589,197 @@ def test_every_client_vector_is_collected() -> None:
     # 178, and the restXml service with a namespace has 2. awsQuery has 77, and
     # ec2Query has 59.
     assert len(list(_vectors())) == (72 + 73 + 244 + 67 + 118 + 3 + 178 + 2 + 77 + 59)
+
+
+_EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream"
+
+# The response headers of an event stream vector that leaves out its HTTP response.
+_SMITHY_PROTOCOL_HEADERS = {
+    "smithy.protocols#rpcv2Cbor": {"smithy-protocol": "rpc-v2-cbor"},
+    "smithy.protocols#rpcv2Json": {"smithy-protocol": "rpc-v2-json"},
+}
+
+# Event stream vectors that both clients fail, by case ID. Clients don't validate
+# required members, so a missing required initial response member isn't an error.
+_EXPECTED_EVENT_STREAM_FAILURES = frozenset({"MissingRequiredInitialResponseOutput"})
+
+
+@dataclass(frozen=True)
+class _EventStreamVector:
+    projection: str
+    shape_id: str
+    case: dict[str, Any]
+
+
+def _event_stream_vectors() -> Iterator[Any]:
+    """Client ``eventStreamTests`` of operations that only receive events.
+
+    Sync clients only receive events, so these are the cases both clients run.
+    """
+    for projection, settings in sorted(_PROJECTIONS.items()):
+        model = _projection_model(settings)
+        shapes: dict[str, Any] = model["shapes"]
+        service = shapes[settings["service"]]
+        for reference in service.get("operations", ()):
+            shape_id = reference["target"]
+            operation = shapes[shape_id]
+            if _event_stream_member(shapes, operation.get("input")) is not None:
+                continue
+            if _event_stream_member(shapes, operation.get("output")) is None:
+                continue
+            cases = operation.get("traits", {}).get("smithy.test#eventStreamTests", ())
+            for case in cases:
+                # A shared operation may carry cases for other protocols.
+                if case.get("appliesTo", "client") != "client" or case[
+                    "protocol"
+                ] not in service.get("traits", {}):
+                    continue
+                assert all(e["type"] == "response" for e in case.get("events", ()))
+                failing = case["id"] in _EXPECTED_EVENT_STREAM_FAILURES
+                yield pytest.param(
+                    _EventStreamVector(projection, shape_id, case),
+                    id=f"{projection}-{case['id']}",
+                    marks=[pytest.mark.xfail(strict=True)] if failing else [],
+                )
+
+
+def _event_stream_member(
+    shapes: dict[str, Any], reference: dict[str, str] | None
+) -> str | None:
+    """The name of a structure's event stream member, if it has one."""
+    if reference is None or reference["target"] not in shapes:
+        return None
+    for name, member in shapes[reference["target"]].get("members", {}).items():
+        target = shapes.get(member["target"], {})
+        if target.get("type") == "union" and "smithy.api#streaming" in target.get(
+            "traits", {}
+        ):
+            return name
+    return None
+
+
+def _receive(
+    client: _Client,
+    operation: str,
+    request: dict[str, Any],
+    response: HTTPResponse,
+    *,
+    aio: bool,
+) -> tuple[Any, list[Any]]:
+    """Call an output event stream operation and receive every event it sends."""
+    names = client.names
+    config_type = getattr(client.package, names.async_config if aio else names.config)
+    service = getattr(client.package, names.async_client if aio else names.client)
+    fields: dict[str, Any] = {
+        "endpoint_uri": "https://example.com",
+        "transport": (_AsyncTransport if aio else _Transport)(response),
+        "retry_strategy": SimpleRetryStrategy(max_attempts=1),
+    }
+    new_config = config_type
+    if client.aws:
+        new_config = config_type.resolve
+        fields["region"] = "us-east-1"
+        fields["aws_credentials_identity_resolver"] = (
+            AsyncStaticCredentialsResolver if aio else StaticCredentialsResolver
+        )(_CREDENTIALS)
+    method = client.methods[operation]
+    if not aio:
+        with getattr(service(new_config(**fields)), method)(request) as stream:
+            return stream.output, list(stream.output_stream)
+
+    async def run() -> tuple[Any, list[Any]]:
+        config = new_config(**fields)
+        if client.aws:
+            config = await config
+        async with await getattr(service(config), method)(request) as stream:
+            return stream.output, [event async for event in stream.output_stream]
+
+    return asyncio.run(run())
+
+
+@pytest.mark.parametrize("aio", [False, True], ids=["sync-client", "async-client"])
+@pytest.mark.parametrize("vector", list(_event_stream_vectors()))
+def test_event_stream_vector(vector: _EventStreamVector, aio: bool) -> None:
+    client = _client(vector.projection)
+    case = vector.case
+    schema = _operation_schema(client, vector.shape_id)
+    initial = case.get("initialResponse", {})
+    events = case.get("events", ())
+    body = (
+        _vector_body(initial)
+        if "body" in initial
+        else b"".join(_event_bytes(event) for event in events)
+    )
+    headers = initial.get(
+        "headers",
+        {
+            "Content-Type": _EVENT_STREAM_CONTENT_TYPE,
+            **_SMITHY_PROTOCOL_HEADERS.get(case["protocol"], {}),
+        },
+    )
+    response = HTTPResponse(
+        status=initial.get("code", 200),
+        fields=tuples_to_fields(list(headers.items())),
+        body=body,
+    )
+    request = _placeholder(client.registry, schema.input_schema)
+
+    failure = case.get("expectation", {}).get("failure")
+    if failure is not None:
+        with pytest.raises(Exception) as raised:
+            _receive(client, vector.shape_id, request, response, aio=aio)
+        if (error_id := failure.get("errorId")) is not None:
+            assert raised.value.__class__.__name__ == ShapeID(error_id).name, (
+                raised.value
+            )
+        return
+
+    output, received = _receive(client, vector.shape_id, request, response, aio=aio)
+    expected_output = _output(
+        client.registry, schema.output_schema, case.get("initialResponseParams", {})
+    )
+    assert deep_equal(output, expected_output), (output, expected_output)
+    stream_member = next(
+        member
+        for member in schema.output_schema.members.values()
+        if _target(member).shape_type is ShapeType.UNION
+        and _target(member).get_trait(StreamingTrait) is not None
+    )
+    # An event without params, such as an RPC initial-response, isn't a stream event.
+    expected_events = [
+        _output(client.registry, _target(stream_member), event["params"])
+        for event in events
+        if "params" in event
+    ]
+    assert deep_equal(received, expected_events), (received, expected_events)
+
+
+def _event_bytes(event: dict[str, Any]) -> bytes:
+    """An event vector's frame, encoded from its headers and body if it has no bytes."""
+    if "bytes" in event:
+        return base64.b64decode(event["bytes"])
+    from smithy_aws_event_stream.events import Byte, EventMessage, Long, Short
+
+    headers: dict[str, Any] = {}
+    for name, typed in event.get("headers", {}).items():
+        ((kind, value),) = typed.items()
+        headers[name] = {
+            "byte": Byte,
+            "short": Short,
+            "long": Long,
+            "blob": base64.b64decode,
+            "timestamp": lambda v: (
+                datetime.fromisoformat(v)
+                if isinstance(v, str)
+                else datetime.fromtimestamp(v, UTC)
+            ),
+            "uuid": uuid.UUID,
+        }.get(kind, lambda v: v)(value)
+    return EventMessage(headers=headers, payload=_vector_body(event)).encode()
+
+
+def test_every_event_stream_vector_is_collected() -> None:
+    # restJson1 has 23 client cases on OutputStream and 2 on
+    # OutputStreamWithInitialResponse. Cases on operations that send events need
+    # an async client with a duplex transport, so they aren't run here.
+    assert len(list(_event_stream_vectors())) == 23 + 2

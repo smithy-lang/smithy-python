@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "RPC output event streams no longer raise `MissingInitialResponse` when the event stream is the only required output member and the service sends no `initial-response`."
+}
