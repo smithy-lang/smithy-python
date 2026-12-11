@@ -10,6 +10,7 @@ from smithy_aws_core.aio.config.aws_config import (
 from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
+    ignores_configured_endpoint_urls,
     resolve_disable_request_compression_program,
     resolve_request_checksum_calculation_program,
     resolve_request_min_compression_size_bytes_program,
@@ -153,7 +154,9 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
     _FIELDS: ClassVar[dict[str, FieldSpec]] = {
         **AsyncAwsConfig._FIELDS,
         "endpoint_uri": FieldSpec(
-            default=None, resolver=EndpointUriResolver("field_notes").program
+            default=None,
+            resolver=EndpointUriResolver("field_notes").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(

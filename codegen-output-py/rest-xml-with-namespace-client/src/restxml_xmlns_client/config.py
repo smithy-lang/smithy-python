@@ -5,7 +5,10 @@ from typing import Any, ClassVar, Self, Unpack
 from smithy_aws_core.auth.sigv4 import SigV4AuthScheme
 from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
 from smithy_aws_core.config.filesystem import FileSystem
-from smithy_aws_core.config.resolvers import EndpointUriResolver
+from smithy_aws_core.config.resolvers import (
+    EndpointUriResolver,
+    ignores_configured_endpoint_urls,
+)
 from smithy_aws_core.config.types import FieldSpec
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_aws_core.protocols import RestXmlClientProtocol
@@ -71,6 +74,7 @@ class RestXmlProtocolNamespaceConfig(AwsConfig):
         "endpoint_uri": FieldSpec(
             default=None,
             resolver=EndpointUriResolver("rest_xml_protocol_namespace").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(
