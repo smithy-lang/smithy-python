@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from . import _auth, _endpoints
     from . import model as _model
     from ._endpoints import ClientContextField
-    from .clients import ClientPlan
+    from .clients import ClientPlan, OperationPlan
     from .generation import ClientSettings, GenerationContext
     from .writer import PythonWriter
 
@@ -228,6 +228,17 @@ class ClientIntegration:
     ) -> tuple[TypeReference, ...]:
         """Plugins every client of the mode applies, before the core ones."""
         del plan, mode, package
+        return ()
+
+    def operation_plugins(
+        self, plan: ClientPlan, mode: ClientMode, operation: OperationPlan
+    ) -> tuple[TypeReference, ...]:
+        """Plugins the mode's client applies to every call of the operation.
+
+        They apply after the client's plugins and before the caller's. Waiters
+        call the operation method, so their calls apply them too.
+        """
+        del plan, mode, operation
         return ()
 
     def write_files(

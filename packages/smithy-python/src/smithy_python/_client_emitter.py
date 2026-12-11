@@ -654,6 +654,18 @@ def _items(references: tuple[TypeReference, ...]) -> tuple[str | TypeReference, 
     return tuple(parts)
 
 
+def _list_items(
+    references: tuple[TypeReference, ...],
+) -> tuple[str | TypeReference, ...]:
+    # The items of a list literal, which needs no trailing comma.
+    parts: list[str | TypeReference] = []
+    for reference in references:
+        if parts:
+            parts.append(", ")
+        parts.append(reference)
+    return tuple(parts)
+
+
 def _join(references: tuple[TypeReference, ...]) -> tuple[str | TypeReference, ...]:
     parts: list[str | TypeReference] = []
     for reference in references:
@@ -702,8 +714,21 @@ def _write_client(
             if streams != (None, None) and not mode.is_async:
                 # As in the Java generator, only async clients stream events.
                 continue
+            operation_plugins = tuple(
+                reference
+                for integration in integrations
+                for reference in integration.operation_plugins(plan, mode, operation)
+            )
             _write_operation(
-                writer, plan, mode, operation, export.name, models, plugin, streams
+                writer,
+                plan,
+                mode,
+                operation,
+                export.name,
+                models,
+                plugin,
+                streams,
+                operation_plugins,
             )
             if paginator is not None:
                 _write_paginator(
@@ -739,6 +764,7 @@ def _write_operation(
     models: TypeReference,
     plugin: TypeReference,
     streams: tuple[str | None, str | None] = (None, None),
+    default_plugins: tuple[TypeReference, ...] = (),
 ) -> None:
     name = operation.method_name
     input_name = operation.input_name
@@ -824,7 +850,7 @@ def _write_operation(
                 "self._select_input(", models, ".", constant, ", args, kwargs),"
             )
             writer.line(models, ".", constant, ",")
-            writer.line("[],")
+            writer.line("[", *_list_items(default_plugins), "],")
             writer.line("plugins,")
         writer.line(")")
         if streams == (None, None):

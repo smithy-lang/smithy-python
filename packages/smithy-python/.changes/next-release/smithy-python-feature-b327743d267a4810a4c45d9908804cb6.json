@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Client integrations can add plugins to the calls of one operation with the new operation_plugins hook."
+}

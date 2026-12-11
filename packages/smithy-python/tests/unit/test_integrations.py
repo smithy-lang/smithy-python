@@ -11,11 +11,12 @@ from typing import Any
 import pytest
 from smithy_python import integrations as _integrations
 from smithy_python.cli import main
-from smithy_python.clients import ClientGenerator, ClientPlan
+from smithy_python.clients import ClientGenerator, ClientPlan, OperationPlan
 from smithy_python.exceptions import CodegenError
 from smithy_python.generation import ClientSettings, GenerationContext
 from smithy_python.integrations import ClientIntegration, ClientMode, load_integrations
 from smithy_python.model import ServiceShape, load_model
+from smithy_python.symbols import TypeReference
 
 _MODEL: dict[str, Any] = {
     "smithy": "2.0",
@@ -59,6 +60,43 @@ class _SuffixIntegration(ClientIntegration):
 
     def readme(self, plan: ClientPlan, readme: str) -> str:
         return f"{readme}\nsuffix\n"
+
+
+class _PingPluginIntegration(ClientIntegration):
+    """Adds a plugin module and applies its plugin to Ping only."""
+
+    def matches(self, service: ServiceShape) -> bool:
+        return True
+
+    def operation_plugins(
+        self, plan: ClientPlan, mode: ClientMode, operation: OperationPlan
+    ) -> tuple[TypeReference, ...]:
+        if operation.operation.id.name != "Ping":
+            return ()
+        module = f"{plan.settings.import_name}.{mode.directory.replace('/', '.')}ping"
+        return (
+            TypeReference("ping_plugin", module),
+            TypeReference("ping_plugin", module),
+        )
+
+    def write_files(
+        self,
+        context: GenerationContext[ClientSettings],
+        plan: ClientPlan,
+        modes: tuple[ClientMode, ClientMode],
+    ) -> None:
+        package = context.settings.import_name
+        for mode in modes:
+            module = f"{package}.{mode.directory.replace('/', '.')}ping"
+            writer = context.files.python_module(
+                f"src/{module.replace('.', '/')}.py", module
+            )
+            writer.line("from typing import Any")
+            writer.line()
+            writer.line()
+            writer.line("def ping_plugin(config: Any) -> None:")
+            with writer.indent():
+                writer.line("config.retry_strategy = None")
 
 
 class _Unmatched(ClientIntegration):
@@ -160,6 +198,32 @@ def test_readme_integrations_apply_in_order(tmp_path: Path) -> None:
         "\nsuffix\n"
     )
     assert (tmp_path / "LICENSE").read_text() == "license text\n"
+
+
+def test_operation_plugins_apply_to_their_operations(tmp_path: Path) -> None:
+    shapes = _MODEL["shapes"] | {"example#Pong": {"type": "operation"}}
+    shapes["example#Service"] = {
+        **shapes["example#Service"],
+        "operations": [{"target": "example#Ping"}, {"target": "example#Pong"}],
+    }
+    plan = ClientPlan.from_model(
+        load_model({"smithy": "2.0", "shapes": shapes}),
+        ClientSettings("example_client", "1.0.0", None),
+    )
+    generator = ClientGenerator(plan, integrations=(_PingPluginIntegration(),))
+    context = generator.context()
+    generator.generate(context)
+    context.files.commit(tmp_path)
+
+    for client, imported in (
+        ("client.py", "from example_client.ping import ping_plugin"),
+        ("aio/client.py", "from example_client.aio.ping import ping_plugin"),
+    ):
+        source = (tmp_path / "src/example_client" / client).read_text()
+        assert imported in source
+        ping, pong = source.split("def pong(", 1)
+        assert "models.PING,\n            [ping_plugin, ping_plugin],\n" in ping
+        assert "models.PONG,\n            [],\n" in pong
 
 
 def test_cli_applies_installed_integrations(
