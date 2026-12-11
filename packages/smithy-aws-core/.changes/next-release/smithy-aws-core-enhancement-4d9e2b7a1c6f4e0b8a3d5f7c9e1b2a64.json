@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Added the `CREDENTIALS_HTTP` and `CREDENTIALS_IMDS` feature IDs for tracking container endpoint and EC2 instance metadata credentials in the User-Agent header."
+}
