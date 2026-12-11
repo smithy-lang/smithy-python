@@ -553,6 +553,12 @@ def _ignore_configured_endpoint_urls(ctx: Any) -> Program[Resolved[bool | None]]
     )
 
 
+def _auth_scheme_names(names: list[str]) -> list[str]:
+    # Spaces and tabs between names are ignored, including inside a name.
+    stripped = (name.replace(" ", "").replace("\t", "") for name in names)
+    return [name for name in stripped if name]
+
+
 def _auth_scheme_preference(ctx: Any) -> Program[Resolved[list[str] | None]]:
     result = yield from _resolve_str(
         ctx,
@@ -561,9 +567,8 @@ def _auth_scheme_preference(ctx: Any) -> Program[Resolved[list[str] | None]]:
     )
     if result.value is UNSET:
         return result  # type: ignore[return-value]
-    # Spaces and tabs between names are ignored, including inside a name.
-    names = result.value.replace(" ", "").replace("\t", "").split(",")
-    return Resolved(value=[name for name in names if name], source=result.source)
+    names = _auth_scheme_names(result.value.split(","))
+    return Resolved(value=names, source=result.source)
 
 
 def _endpoint_uri(ctx: Any) -> Program[Resolved[str | None]]:

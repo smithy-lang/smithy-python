@@ -144,6 +144,24 @@ def test_auth_scheme_preference_reorders_supported_schemes(
     assert ("authorization" in request.fields) is not custom
 
 
+def test_auth_scheme_preference_set_in_code_ignores_spaces_and_tabs() -> None:
+    config = JSONRPC10Config.resolve(
+        **_FIELDS,
+        auth_scheme_resolver=_Resolver(),
+        auth_scheme_preference=["sigv3", " cus\ttom "],
+    )
+    config.auth_schemes = {**(config.auth_schemes or {}), _CUSTOM: _CustomScheme()}
+    client = JSONRPC10Client(config=config)
+    with mock(client) as controller:
+        controller.expect_request().respond_with(headers=_JSON, body="{}")
+
+        client.empty_input_and_empty_output()
+
+    assert config.auth_scheme_preference == ["sigv3", "custom"]
+    (request,) = controller.requests
+    assert "x-custom-auth" in request.fields
+
+
 def _hostname(config: JSONRPC10Config) -> str:
     client = JSONRPC10Client(config=config)
     with mock(client) as controller:
