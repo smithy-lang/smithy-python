@@ -83,6 +83,7 @@ def generate_test_cases() -> list[str]:
             continue
 
         cases.append(os.path.relpath(dirpath, TESTSUITE_DIR).replace(os.sep, "/"))
+    assert cases, f"No SigV4 test cases found under {TESTSUITE_DIR}"
     return sorted(cases)
 
 

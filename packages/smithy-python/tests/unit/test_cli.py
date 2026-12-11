@@ -111,7 +111,6 @@ def test_client_generation_writes_complete_package(
     assert project["tool"]["pytest"]["ini_options"] == {
         "python_classes": ["!Test"],
         "asyncio_mode": "auto",
-        "asyncio_default_fixture_loop_scope": "function",
     }
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(output / "src")
