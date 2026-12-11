@@ -83,8 +83,6 @@ def generate_test_cases() -> list[str]:
             continue
 
         cases.append(os.path.relpath(dirpath, TESTSUITE_DIR).replace(os.sep, "/"))
-    # A list, not a generator: pytest deprecated one-shot iterables in parametrize.
-    # Sorted so the test order doesn't depend on the filesystem.
     return sorted(cases)
 
 
