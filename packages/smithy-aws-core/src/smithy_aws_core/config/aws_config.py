@@ -39,6 +39,7 @@ from .resolvers import (
     _ignore_configured_endpoint_urls,  # pyright: ignore[reportPrivateUsage]
     _max_attempts,  # pyright: ignore[reportPrivateUsage]
     _region,  # pyright: ignore[reportPrivateUsage]
+    _resolve_str,  # pyright: ignore[reportPrivateUsage]
     _retry_mode,  # pyright: ignore[reportPrivateUsage]
     _sdk_ua_app_id,  # pyright: ignore[reportPrivateUsage]
     ignores_configured_endpoint_urls,
@@ -704,7 +705,31 @@ def _detect_defaults_mode(region: str | None, ctx: Any) -> Program[str]:
     if current is None and (
         os.environ.get("AWS_EC2_METADATA_DISABLED", "").lower() != "true"
     ):
-        current = yield ctx.imds_region
+        endpoint = yield from _imds_endpoint(ctx)
+        if endpoint is not None:
+            current = yield lambda: ctx.imds_region(endpoint)
     if current is None:
         return "standard"
     return "in-region" if current == region else "cross-region"
+
+
+_IMDS_ENDPOINTS = {"ipv4": "http://169.254.169.254", "ipv6": "http://[fd00:ec2::254]"}
+
+
+def _imds_endpoint(ctx: Any) -> Program[str | None]:
+    """The IMDS endpoint to look the region up at, or None if the mode is invalid."""
+    endpoint = yield from _resolve_str(
+        ctx,
+        env_vars=("AWS_EC2_METADATA_SERVICE_ENDPOINT",),
+        profile_keys=("ec2_metadata_service_endpoint",),
+    )
+    if endpoint.value is not UNSET:
+        return endpoint.value.rstrip("/")
+    mode = yield from _resolve_str(
+        ctx,
+        env_vars=("AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE",),
+        profile_keys=("ec2_metadata_service_endpoint_mode",),
+    )
+    if mode.value is UNSET:
+        return _IMDS_ENDPOINTS["ipv4"]
+    return _IMDS_ENDPOINTS.get(mode.value.casefold())

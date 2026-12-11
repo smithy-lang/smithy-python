@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 import os
 from collections.abc import Iterator
+from http.client import BadStatusLine
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from smithy_aws_core.aio.config.aws_config import AsyncAwsConfig
@@ -199,13 +200,92 @@ class _Opener:
 def test_imds_region_uses_an_imdsv2_token() -> None:
     opener = _Opener(b"token", b"us-west-2")
     with patch("urllib.request.build_opener", return_value=opener):
-        assert SharedConfigContext().imds_region() == "us-west-2"
+        assert SharedConfigContext().imds_region("http://imds") == "us-west-2"
 
     token, region = opener.requests
     assert token.get_method() == "PUT"
+    assert token.full_url == "http://imds/latest/api/token"
     assert region.get_header("X-aws-ec2-metadata-token") == "token"
 
 
 def test_imds_region_is_none_when_imds_is_unreachable() -> None:
     with patch("urllib.request.build_opener", return_value=_Opener()):
-        assert SharedConfigContext().imds_region() is None
+        assert SharedConfigContext().imds_region("http://imds") is None
+
+
+def test_imds_region_is_none_when_imds_sends_a_malformed_response() -> None:
+    opener = Mock(open=Mock(side_effect=BadStatusLine("garbage")))
+    with patch("urllib.request.build_opener", return_value=opener):
+        assert SharedConfigContext().imds_region("http://imds") is None
+
+
+@pytest.mark.parametrize(
+    ("variables", "config_file", "endpoint"),
+    [
+        ({}, "", "http://169.254.169.254"),
+        (
+            {"AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE": "IPv6"},
+            "",
+            "http://[fd00:ec2::254]",
+        ),
+        (
+            {"AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE": "ipv4"},
+            "",
+            "http://169.254.169.254",
+        ),
+        (
+            {},
+            "[default]\nec2_metadata_service_endpoint_mode = IPv6\n",
+            "http://[fd00:ec2::254]",
+        ),
+        (
+            {
+                "AWS_EC2_METADATA_SERVICE_ENDPOINT": "http://imds.example/",
+                "AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE": "IPv6",
+            },
+            "",
+            "http://imds.example",
+        ),
+        (
+            {},
+            "[default]\nec2_metadata_service_endpoint = http://imds.example\n",
+            "http://imds.example",
+        ),
+    ],
+)
+def test_auto_reads_the_imds_endpoint_settings(
+    variables: dict[str, str], config_file: str, endpoint: str
+) -> None:
+    with (
+        patch.dict(
+            os.environ,
+            {"AWS_EC2_METADATA_DISABLED": "false", "AWS_CONFIG_FILE": "/config"}
+            | variables,
+        ),
+        patch.object(
+            SharedConfigContext, "imds_region", return_value=None
+        ) as imds_region,
+    ):
+        AwsConfig.resolve(
+            region="us-west-2",
+            fs=_FileSystem({"/config": config_file}),
+            defaults_mode="auto",
+        )
+
+    imds_region.assert_called_once_with(endpoint)
+
+
+def test_auto_skips_imds_for_an_invalid_endpoint_mode() -> None:
+    with (
+        patch.dict(
+            os.environ,
+            {
+                "AWS_EC2_METADATA_DISABLED": "false",
+                "AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE": "IPv5",
+            },
+        ),
+        patch.object(SharedConfigContext, "imds_region") as imds_region,
+    ):
+        assert _resolve(defaults_mode="auto").connect_timeout == 3.1
+
+    imds_region.assert_not_called()

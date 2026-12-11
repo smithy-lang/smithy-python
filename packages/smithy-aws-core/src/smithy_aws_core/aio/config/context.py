@@ -88,7 +88,7 @@ class AsyncSharedConfigContext(_SharedConfigContextBase):
         """
         return await run_program_async(self._parsed_profiles())
 
-    async def imds_region(self) -> str | None:
+    async def imds_region(self, endpoint: str) -> str | None:
         """Get the region of the EC2 instance the process runs on, if any."""
         # The lookup is short and runs once per client, so a thread is enough.
-        return await asyncio.to_thread(_read_imds_region)
+        return await asyncio.to_thread(_read_imds_region, endpoint)
