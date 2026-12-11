@@ -12,14 +12,14 @@ from typing import Final
 from .. import exceptions as _exceptions
 from .. import model as _model
 from .._endpoints import ClientContextField
-from ..integrations import ClientIntegration
+from ..integrations import PythonIntegration
 from ..symbols import TypeReference
 from ._dependencies import SMITHY_AWS_CORE
 
 __all__ = ["S3ConfigIntegration"]
 
 
-class S3ConfigIntegration(ClientIntegration):
+class S3ConfigIntegration(PythonIntegration):
     """Names and resolves the S3 and S3 Control client context fields.
 
     ``UseArnRegion``, ``DisableMultiRegionAccessPoints`` and

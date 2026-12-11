@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Final
 
 from .. import model as _model
 from ..dependencies import SMITHY_CORE
-from ..integrations import ClientIntegration, ClientMode
+from ..integrations import ClientMode, PythonIntegration
 from ..symbols import TypeReference
 from ._dependencies import SMITHY_AWS_CORE
 
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 __all__ = ["DynamoDbRetryIntegration"]
 
 
-class DynamoDbRetryIntegration(ClientIntegration):
+class DynamoDbRetryIntegration(PythonIntegration):
     """DynamoDB's retry defaults, for the DynamoDB and DynamoDB Streams SDK IDs."""
 
     def matches(self, service: _model.ServiceShape) -> bool:

@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Renamed ClientIntegration to PythonIntegration, since integrations change the Python code a service generates, not only its clients. Integrations that subclass ClientIntegration must subclass PythonIntegration instead."
+}

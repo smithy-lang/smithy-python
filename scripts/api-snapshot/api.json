@@ -956,11 +956,11 @@
     "TypesSettings": "class"
   },
   "smithy_python.integrations": {
-    "ClientIntegration": "class",
     "ClientMode": "class",
     "ClientNames": "class",
     "ConfigPlan": "class",
     "INTEGRATIONS_ENTRY_POINT_GROUP": "str",
+    "PythonIntegration": "class",
     "load_integrations": "function"
   },
   "smithy_python.model": {},

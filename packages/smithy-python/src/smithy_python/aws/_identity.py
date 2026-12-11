@@ -14,7 +14,7 @@ from .. import models as _models
 from .._auth import HTTP_BEARER_AUTH as _CORE_BEARER_AUTH
 from .._auth import TOKEN_IDENTITY_RESOLVER, AuthContribution
 from ..dependencies import SMITHY_HTTP
-from ..integrations import ClientIntegration, ClientMode
+from ..integrations import ClientMode, PythonIntegration
 from ..symbols import TypeReference
 from ._dependencies import SMITHY_AWS_CORE
 
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 __all__ = ["AWS_HTTP_BEARER_AUTH", "SIGV4", "AwsIdentityIntegration"]
 
 
-class AwsIdentityIntegration(ClientIntegration):
+class AwsIdentityIntegration(PythonIntegration):
     """Identity resolution for AWS services with ``aws.auth#sigv4`` or
     ``smithy.api#httpBearerAuth``.
 

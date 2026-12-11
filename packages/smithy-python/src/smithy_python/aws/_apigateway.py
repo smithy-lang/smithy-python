@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Final
 
 from .. import model as _model
 from ..dependencies import SMITHY_CORE, SMITHY_HTTP
-from ..integrations import ClientIntegration, ClientMode
+from ..integrations import ClientMode, PythonIntegration
 from ..symbols import TypeReference
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 __all__ = ["ApiGatewayIntegration"]
 
 
-class ApiGatewayIntegration(ClientIntegration):
+class ApiGatewayIntegration(PythonIntegration):
     """The Accept header, for the API Gateway service."""
 
     def matches(self, service: _model.ServiceShape) -> bool:

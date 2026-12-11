@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Final
 from .. import model as _model
 from .. import models as _models
 from .._endpoints import RulesExtension
-from ..integrations import ClientIntegration
+from ..integrations import PythonIntegration
 from ..symbols import TypeReference
 from ._dependencies import SMITHY_AWS_CORE
 
@@ -42,7 +42,7 @@ class BuiltinField:
     validator: TypeReference | None = None
 
 
-class AwsEndpointsIntegration(ClientIntegration):
+class AwsEndpointsIntegration(PythonIntegration):
     """The AWS rules extension, for AWS services and rules that use AWS parts.
 
     The default endpoint resolver gets ``AWS_RULES_EXTENSION``, which adds the

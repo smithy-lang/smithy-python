@@ -327,7 +327,7 @@ Generation fails for an operation whose effective schemes include neither
 
 ## Integrations
 
-A `ClientIntegration` changes the clients of the services it matches. The
+A `PythonIntegration` changes the clients of the services it matches. The
 generator takes integrations in order and applies those that match. Each hook
 defaults to no change:
 

@@ -1,10 +1,10 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Extension points that let a provider change the clients a service generates.
+"""Extension points that let a provider change the code a service generates.
 
-A :class:`ClientIntegration` applies to the services it matches. It can rename the
-clients and configs, replace the config classes, add client plugins and modules, and
-change how a client creates its default config. Integrations keep provider code,
+A :class:`PythonIntegration` applies to the services it matches. For clients, it
+can rename the clients and configs, replace the config classes, add client plugins
+and modules, and change how a client creates its default config. Integrations keep provider code,
 such as AWS config resolution, out of the core generator.
 
 Packages outside smithy-python add integrations by registering them as entry points
@@ -33,11 +33,11 @@ if TYPE_CHECKING:
 
 __all__ = [
     "INTEGRATIONS_ENTRY_POINT_GROUP",
-    "ClientIntegration",
     "ClientMode",
     "ClientNames",
     "ConfigPlan",
     "Part",
+    "PythonIntegration",
     "RulesExtension",
     "load_integrations",
 ]
@@ -103,11 +103,11 @@ class ConfigPlan:
     ``disable_request_compression`` and ``request_min_compression_size_bytes``."""
 
 
-class ClientIntegration:
-    """Changes the clients generated for the services it matches.
+class PythonIntegration:
+    """Changes the Python code generated for the services it matches.
 
-    Every method has a default that changes nothing, so an integration overrides
-    only what it needs.
+    The hooks today change generated clients. Every method has a default that
+    changes nothing, so an integration overrides only what it needs.
     """
 
     def matches(self, service: _model.ServiceShape) -> bool:
@@ -265,18 +265,18 @@ class ClientIntegration:
 
 def load_integrations(
     group: str = INTEGRATIONS_ENTRY_POINT_GROUP,
-) -> tuple[ClientIntegration, ...]:
+) -> tuple[PythonIntegration, ...]:
     """Load the client integrations that installed packages register.
 
     A package registers an integration as an entry point in the group, naming a
-    :class:`ClientIntegration` subclass, which is created with no arguments, or an
+    :class:`PythonIntegration` subclass, which is created with no arguments, or an
     instance. Integrations are returned in entry point name order, so generation
     doesn't depend on install order.
 
     :param group: The entry point group to load.
     :raises CodegenError: If an entry point fails to load or names something else.
     """
-    loaded: list[ClientIntegration] = []
+    loaded: list[PythonIntegration] = []
     for entry_point in sorted(entry_points(group=group), key=lambda e: e.name):
         try:
             target: object = entry_point.load()
@@ -286,10 +286,10 @@ def load_integrations(
                 f"Could not load integration {entry_point.name!r} "
                 f"({entry_point.value}): {error}"
             ) from error
-        if not isinstance(integration, ClientIntegration):
+        if not isinstance(integration, PythonIntegration):
             raise CodegenError(
                 f"Integration {entry_point.name!r} ({entry_point.value}) is not a "
-                "ClientIntegration"
+                "PythonIntegration"
             )
         loaded.append(integration)
     return tuple(loaded)
