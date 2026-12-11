@@ -135,6 +135,7 @@ class ModelRegistry:
         self._field_names_ext = SchemaExtension(self._compute_field_names)
         self._input_plan = SchemaExtension(self._resolve_input_plan)
         self._input_converter = SchemaExtension(self._resolve_input_converter)
+        self._default_maker = SchemaExtension(self._resolve_default_maker)
 
     def build(self, name: str) -> type:
         cached = self._classes.get(name)
@@ -442,6 +443,10 @@ class ModelRegistry:
 
     def _member_default(self, member: Schema) -> Any:
         """The value of a member's @default, or None if it has none to apply."""
+        make = member.get_extension(self._default_maker)
+        return None if make is None else make()
+
+    def _resolve_default_maker(self, member: Schema) -> Callable[[], Any] | None:
         trait = member.get_trait(DefaultTrait)
         # A null @default removes the default, for documents as well.
         if (
@@ -451,8 +456,9 @@ class ModelRegistry:
         ):
             return None
         if (factory := self._default_factory(member, trait)) is not None:
-            return factory()
-        return self._default_value(member, trait)
+            return factory
+        value = self._default_value(member, trait)
+        return lambda: value
 
     def _build_struct(self, name: str, schema: Schema) -> type:
         error_trait = schema.get_trait(ErrorTrait)

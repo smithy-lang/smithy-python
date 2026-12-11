@@ -1,4 +1,4 @@
 {
   "type": "breaking",
-  "description": "Generated model members with a modeled default are now typed `T | None` and default to `None`. The default is applied when a nested structure is serialized and when a response is deserialized, and unset top-level input members are omitted from requests. Code that reads a defaulted member from a model it built must handle `None`."
+  "description": "Generated model members with a modeled default are now typed `T | None` and default to `None`. The default, read from the member's traits once per member, is applied when a nested structure is serialized and when a response is deserialized, and unset top-level input members are omitted from requests. Code that reads a defaulted member from a model it built must handle `None`."
 }
