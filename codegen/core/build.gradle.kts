@@ -12,6 +12,7 @@ extra["moduleName"] = "software.amazon.smithy.python.codegen"
 dependencies {
     api(libs.smithy.codegen)
     implementation(libs.smithy.waiters)
+    api(libs.smithy.smoke.test.traits)
     implementation(libs.smithy.protocol.test.traits)
     implementation(libs.smithy.protocol.traits)
     // We have this because we're using RestJson1 as a 'generic' protocol.

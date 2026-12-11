@@ -46,6 +46,36 @@
                 "smithy.api#auth": [],
                 "smithy.api#documentation": "Describes a note and its state. Needs no auth.",
                 "smithy.api#readonly": {},
+                "smithy.test#smokeTests": [
+                    {
+                        "id": "DescribeNoteNotFound",
+                        "params": {
+                            "id": "missing"
+                        },
+                        "vendorParams": {
+                            "region": "us-west-2"
+                        },
+                        "vendorParamsShape": "aws.test#AwsVendorParams",
+                        "expect": {
+                            "failure": {
+                                "errorId": "example.features#NoteNotFound"
+                            }
+                        }
+                    },
+                    {
+                        "id": "DescribeNoteFailure",
+                        "params": {
+                            "id": "bad"
+                        },
+                        "vendorParams": {
+                            "region": "us-west-2"
+                        },
+                        "vendorParamsShape": "aws.test#AwsVendorParams",
+                        "expect": {
+                            "failure": {}
+                        }
+                    }
+                ],
                 "smithy.waiters#waitable": {
                     "NoteSaved": {
                         "documentation": "Waits until the note is saved.",
@@ -1019,7 +1049,26 @@
                     "Kind": {
                         "value": "ping"
                     }
-                }
+                },
+                "smithy.test#smokeTests": [
+                    {
+                        "id": "PingSuccess",
+                        "expect": {
+                            "success": {}
+                        }
+                    },
+                    {
+                        "id": "PingFips",
+                        "vendorParams": {
+                            "region": "us-west-2",
+                            "useFips": true
+                        },
+                        "vendorParamsShape": "aws.test#AwsVendorParams",
+                        "expect": {
+                            "success": {}
+                        }
+                    }
+                ]
             }
         },
         "example.features#PluginNames": {
@@ -1089,7 +1138,29 @@
                     "Kind": {
                         "value": "put"
                     }
-                }
+                },
+                "smithy.test#smokeTests": [
+                    {
+                        "id": "PutThingSuccess",
+                        "params": {
+                            "name": "thing",
+                            "tag": {
+                                "key": "k",
+                                "value": "v"
+                            },
+                            "plugins": [
+                                "p"
+                            ]
+                        },
+                        "vendorParams": {
+                            "region": "eu-west-1"
+                        },
+                        "vendorParamsShape": "aws.test#AwsVendorParams",
+                        "expect": {
+                            "success": {}
+                        }
+                    }
+                ]
             }
         },
         "example.features#PutThingInput": {

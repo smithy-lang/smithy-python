@@ -3,6 +3,7 @@ $version: "2.0"
 namespace smithy.python.tests.handwritten
 
 use smithy.protocols#rpcv2Cbor
+use smithy.test#smokeTests
 use smithy.waiters#waitable
 
 @rpcv2Cbor(
@@ -57,6 +58,22 @@ service MyHandwrittenModel {
         ]
     }
 )
+@smokeTests([
+    {
+        id: "GetItemNotFound"
+        params: { id: "missing" }
+        expect: {
+            failure: { errorId: ItemNotFound }
+        }
+    }
+    {
+        id: "GetItemFailure"
+        params: { id: "bad" }
+        expect: {
+            failure: {}
+        }
+    }
+])
 operation GetItem {
     input := {
         @required
@@ -87,6 +104,15 @@ structure ItemNotFound {
 
 /// Lists items a page at a time.
 @paginated(inputToken: "nextToken", outputToken: "nextToken", items: "items", pageSize: "pageSize")
+@smokeTests([
+    {
+        id: "ListItemsSuccess"
+        params: { pageSize: 1 }
+        expect: {
+            success: {}
+        }
+    }
+])
 operation ListItems {
     input := {
         nextToken: String

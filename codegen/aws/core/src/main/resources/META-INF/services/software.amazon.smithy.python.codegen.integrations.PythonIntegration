@@ -16,3 +16,4 @@ software.amazon.smithy.python.aws.codegen.customizations.dynamodb.AwsDynamoDbRet
 software.amazon.smithy.python.aws.codegen.customizations.s3.S3EndpointConfigIntegration
 software.amazon.smithy.python.aws.codegen.AwsAsyncConfigIntegration
 software.amazon.smithy.python.aws.codegen.AwsRequestCompressionIntegration
+software.amazon.smithy.python.aws.codegen.AwsSmokeTestIntegration

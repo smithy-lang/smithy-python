@@ -9,7 +9,16 @@ from dataclasses import replace
 from textwrap import fill
 from typing import TYPE_CHECKING, Final
 
-from . import _auth, _docs, _endpoint_tests, _endpoints, _package, _pagination, _waiters
+from . import (
+    _auth,
+    _docs,
+    _endpoint_tests,
+    _endpoints,
+    _package,
+    _pagination,
+    _smoke_tests,
+    _waiters,
+)
 from . import dependencies as _dependencies
 from . import exceptions as _exceptions
 from . import model as _model
@@ -183,6 +192,19 @@ def write_client(
                 for integration in integrations
                 if (entry := integration.endpoint_test_builtin(service, builtin, value))
                 is not None
+            ),
+            None,
+        ),
+    )
+    _smoke_tests.write_smoke_tests(
+        context,
+        plan,
+        TypeReference(aio.client, f"{import_name}.aio.client"),
+        lambda case: next(
+            (
+                config
+                for integration in integrations
+                if (config := integration.smoke_test_config(service, case)) is not None
             ),
             None,
         ),
