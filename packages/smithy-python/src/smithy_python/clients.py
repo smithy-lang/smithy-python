@@ -34,7 +34,7 @@ class ClientGenerator:
         protocols: Mapping[
             _model.ShapeId, _protocols.ProtocolContribution
         ] = _protocols.DEFAULT_PROTOCOLS,
-        integrations: Sequence[_integrations.PythonIntegration] = (),
+        integrations: Sequence[_integrations.CodegenIntegration] = (),
     ) -> None:
         """Create a generator for a planned client.
 

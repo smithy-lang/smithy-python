@@ -15,7 +15,7 @@ from . import exceptions as _exceptions
 from . import model as _model
 from . import models as _models
 from . import protocols as _protocols
-from .integrations import ClientMode, ClientNames, ConfigPlan, PythonIntegration
+from .integrations import ClientMode, ClientNames, CodegenIntegration, ConfigPlan
 from .symbols import TypeReference
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 
 def check_supported(
-    plan: ClientPlan, integrations: Sequence[PythonIntegration] = ()
+    plan: ClientPlan, integrations: Sequence[CodegenIntegration] = ()
 ) -> None:
     """Reject models that need features generated clients do not support yet.
 
@@ -50,7 +50,7 @@ def check_supported(
 
 
 def plan_endpoints(
-    plan: ClientPlan, integrations: Sequence[PythonIntegration] = ()
+    plan: ClientPlan, integrations: Sequence[CodegenIntegration] = ()
 ) -> _endpoints.EndpointPlan:
     """Lower the service's endpoint rules for its client.
 
@@ -95,7 +95,7 @@ def write_client(
     endpoints: _endpoints.EndpointPlan,
     paginators: tuple[_pagination.PaginatorPlan | None, ...],
     waiters: tuple[tuple[_waiters.WaiterPlan, ...], ...],
-    integrations: Sequence[PythonIntegration] = (),
+    integrations: Sequence[CodegenIntegration] = (),
 ) -> None:
     """Register client, config, endpoints, and package modules for both modes.
 
@@ -260,7 +260,7 @@ def _generic(reference: TypeReference, *arguments: TypeReference) -> TypeReferen
 
 
 def _auth_schemes(
-    service: _model.ServiceShape, integrations: Sequence[PythonIntegration]
+    service: _model.ServiceShape, integrations: Sequence[CodegenIntegration]
 ) -> tuple[_auth.AuthContribution, ...]:
     contributions = dict(_auth.DEFAULT_AUTH_SCHEMES)
     for integration in integrations:
@@ -271,7 +271,7 @@ def _auth_schemes(
 def _new_config(
     mode: ClientMode,
     config: TypeReference,
-    integrations: Sequence[PythonIntegration],
+    integrations: Sequence[CodegenIntegration],
 ) -> tuple[str | TypeReference, ...]:
     parts: tuple[str | TypeReference, ...] = (config,)
     for integration in integrations:
@@ -281,7 +281,7 @@ def _new_config(
 
 
 def _with_client_base(
-    mode: ClientMode, integrations: Sequence[PythonIntegration]
+    mode: ClientMode, integrations: Sequence[CodegenIntegration]
 ) -> ClientMode:
     for integration in integrations:
         if (base := integration.client_base(mode)) is not None:
@@ -404,7 +404,7 @@ def _write_exports(writer: PythonWriter, exports: dict[str, str]) -> None:
 def _write_config(
     writer: PythonWriter,
     config: ConfigPlan,
-    integrations: Sequence[PythonIntegration],
+    integrations: Sequence[CodegenIntegration],
 ) -> None:
     plan, service, mode = config.plan, config.service, config.mode
     schemas = f"{plan.settings.import_name}._private.schemas"
@@ -683,7 +683,7 @@ def _write_client(
     service: _model.ServiceShape,
     paginators: tuple[_pagination.PaginatorPlan | None, ...],
     waiters: tuple[tuple[_waiters.WaiterPlan, ...], ...],
-    integrations: Sequence[PythonIntegration],
+    integrations: Sequence[CodegenIntegration],
 ) -> None:
     config = TypeReference(mode.config, config_module)
     plugin = TypeReference("Plugin", config_module)

@@ -1,4 +1,4 @@
 {
   "type": "breaking",
-  "description": "Renamed ClientIntegration to PythonIntegration, since integrations change the Python code a service generates, not only its clients. Integrations that subclass ClientIntegration must subclass PythonIntegration instead."
+  "description": "Renamed ClientIntegration to CodegenIntegration, since an integration changes the Python code generated from a model, not only clients. Integrations that subclass ClientIntegration must subclass CodegenIntegration instead."
 }

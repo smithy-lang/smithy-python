@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Final
 from .. import model as _model
 from .. import models as _models
 from ..dependencies import Dependency
-from ..integrations import ClientMode, PythonIntegration
+from ..integrations import ClientMode, CodegenIntegration
 from ..symbols import TypeReference
 from ._dependencies import SMITHY_AWS_CORE
 
@@ -75,7 +75,7 @@ _RESPONSE: Final = ChecksumField(
 )
 
 
-class AwsChecksumsIntegration(PythonIntegration):
+class AwsChecksumsIntegration(CodegenIntegration):
     """Flexible checksums, for AWS services with ``httpChecksum`` operations."""
 
     def matches(self, service: _model.ServiceShape) -> bool:
