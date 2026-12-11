@@ -959,7 +959,9 @@
     "ClientIntegration": "class",
     "ClientMode": "class",
     "ClientNames": "class",
-    "ConfigPlan": "class"
+    "ConfigPlan": "class",
+    "INTEGRATIONS_ENTRY_POINT_GROUP": "str",
+    "load_integrations": "function"
   },
   "smithy_python.model": {},
   "smithy_python.models": {

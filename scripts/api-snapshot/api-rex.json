@@ -1455,6 +1455,7 @@
     "DependencyGroup": "rex-type_alias"
   },
   "smithy_python.integrations": {
+    "CodegenError": "rex-exception",
     "Part": "rex-type_alias",
     "RulesExtension": "rex-class",
     "TypeReference": "rex-class"

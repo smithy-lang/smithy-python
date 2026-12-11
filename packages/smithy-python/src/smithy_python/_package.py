@@ -55,12 +55,16 @@ def write_package(
     *,
     title: str,
     description: str,
+    readme: str | None = None,
 ) -> _writer.PythonWriter:
     """Register package metadata, ``py.typed``, and package init modules.
 
     Call this after every other file is registered, so the ``pyproject.toml``
     lists every dependency they recorded. Returns the package ``__init__``
     writer, which already declares ``__version__``.
+
+    :param readme: The Markdown body of ``README.md``. Defaults to
+        :func:`default_readme` of the title and description.
     """
     settings = context.settings
     import_name = settings.import_name
@@ -71,10 +75,9 @@ def write_package(
         "pyproject.toml",
         _render_pyproject(settings, context.dependencies, description),
     )
-    context.files.text_file(
-        "README.md",
-        f"{_GENERATED_MARKDOWN_COMMENT}\n\n## {title}\n\n{description}\n",
-    )
+    if readme is None:
+        readme = default_readme(title, description)
+    context.files.text_file("README.md", f"{_GENERATED_MARKDOWN_COMMENT}\n\n{readme}")
 
     init = context.files.python_module(f"src/{directory}/__init__.py", import_name)
     init.line("__version__: str = ", repr(settings.package_version))
@@ -83,6 +86,11 @@ def write_package(
     )
     context.files.text_file(f"src/{directory}/py.typed", "")
     return init
+
+
+def default_readme(title: str, description: str) -> str:
+    """Build the Markdown body of a generated package's ``README.md``."""
+    return f"## {title}\n\n{description}\n"
 
 
 def _render_pyproject(

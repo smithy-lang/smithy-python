@@ -19,6 +19,7 @@ from . import dependencies as _dependencies
 from . import exceptions as _exceptions
 from . import files as _files
 from . import generation as _generation
+from . import integrations as _integrations
 from . import model as _model
 from . import models as _models
 from . import selection as _selection
@@ -291,7 +292,9 @@ def _generate_client(
     except ValueError as error:
         raise InvalidInvocationError(str(error)) from error
     generator = _clients.ClientGenerator(
-        plan, protocols=_aws.AWS_PROTOCOLS, integrations=_aws.AWS_INTEGRATIONS
+        plan,
+        protocols=_aws.AWS_PROTOCOLS,
+        integrations=(*_aws.AWS_INTEGRATIONS, *_integrations.load_integrations()),
     )
     context = generator.context()
     generator.generate(context)
