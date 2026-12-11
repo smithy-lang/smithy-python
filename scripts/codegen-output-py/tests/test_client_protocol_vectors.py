@@ -55,31 +55,9 @@ _PROJECTIONS: dict[str, Any] = json.loads(
     (_INPUTS / "client-projections.json").read_text()
 )
 
-# Vectors the Java-generated clients also fail, by case ID. A defaulted member is a
-# plain field carrying its default, so the client cannot tell an unset member from
-# one set to its default, and it always serializes top-level defaults. Clients don't
-# support the httpChecksumRequired trait yet.
-_EXPECTED_FAILURES = frozenset(
-    {
-        "AwsJson10ClientPopulatesDefaultValuesInInput",
-        "AwsJson10ClientSkipsTopLevelDefaultValuesInInput",
-        "AwsJson10ClientUsesExplicitlyProvidedMemberValuesOverDefaults",
-        "AwsJson10ClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional",
-        "RestJsonClientPopulatesDefaultValuesInInput",
-        "RestJsonClientSkipsTopLevelDefaultValuesInInput",
-        "RestJsonClientUsesExplicitlyProvidedMemberValuesOverDefaults",
-        "RestJsonClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional",
-        "RestJsonHttpChecksumRequired",
-        "RpcV2CborClientPopulatesDefaultValuesInInput",
-        "RpcV2CborClientSkipsTopLevelDefaultValuesInInput",
-        "RpcV2CborClientUsesExplicitlyProvidedMemberValuesOverDefaults",
-        "RpcV2CborClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional",
-        "RpcV2JsonRequestClientPopulatesDefaultValuesInInput",
-        "RpcV2JsonRequestClientSkipsTopLevelDefaultValuesInInput",
-        "RpcV2JsonRequestClientUsesExplicitlyProvidedMemberValuesOverDefaults",
-        "RpcV2JsonRequestClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional",
-    }
-)
+# Vectors the Java-generated clients also fail, by case ID. Clients don't support
+# the httpChecksumRequired trait yet.
+_EXPECTED_FAILURES = frozenset({"RestJsonHttpChecksumRequired"})
 
 # Response vectors that share a case ID with a passing request vector. The client
 # reads an empty blob payload as b"", not as unset. The Java tests expect b"".
@@ -413,6 +391,10 @@ def _output(registry: Any, schema: Schema, value: Any) -> Any:
                 for name, member in schema.members.items()
                 if name in value
             }
+            # Vectors omit members whose defaults the client fills in.
+            registry._fill_defaults(
+                kwargs, registry._field_names(schema), schema.members_by_index
+            )
             return registry.build(registry._target_name(schema))(**kwargs)
         case ShapeType.UNION:
             ((name, item),) = value.items()

@@ -174,7 +174,7 @@ def test_required_member_with_a_default_may_be_omitted() -> None:
     built = _build(DEFAULTS_INPUT, registry, name="n")
 
     assert built.name == "n"
-    assert built.page_size == 25
+    assert built.page_size is None
 
 
 def test_required_client_optional_member_may_be_omitted() -> None:
@@ -222,12 +222,12 @@ def test_given_idempotency_token_is_kept(token: str) -> None:
     assert built.client_token == token
 
 
-def test_none_for_a_defaulted_member_applies_the_default() -> None:
+def test_none_for_a_defaulted_member_leaves_it_unset() -> None:
     registry = _registry(DEFAULTS_INPUT=DEFAULTS_INPUT)
 
     built = _build(DEFAULTS_INPUT, registry, name="n", page_size=None)
 
-    assert built.page_size == 25
+    assert built.page_size is None
 
 
 def _list(name: str, target: object, traits: object = 0) -> StaticSchema:
@@ -792,8 +792,6 @@ def test_malformed_model_internals_are_rejected(
 
 
 def test_none_for_a_defaulted_member_stays_unset_in_a_model() -> None:
-    # A dictionary's None is an omitted member, which takes the modeled default. A
-    # model the caller built already made that choice, and is used as it is.
     registry = _registry(PAGED=PAGED, PAGED_INPUT=PAGED_INPUT)
     model = registry.build("Paged")(page_size=None)
 
@@ -804,7 +802,7 @@ def test_none_for_a_defaulted_member_stays_unset_in_a_model() -> None:
 
     assert from_model.paged is model
     assert model.page_size is None
-    assert from_dict.paged.page_size == 25
+    assert from_dict.paged.page_size is None
 
 
 def test_value_that_contains_itself_is_rejected() -> None:

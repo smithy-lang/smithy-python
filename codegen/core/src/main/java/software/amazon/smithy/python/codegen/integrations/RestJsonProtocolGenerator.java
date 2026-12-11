@@ -40,10 +40,6 @@ public class RestJsonProtocolGenerator implements ProtocolGenerator {
 
             // These tests do need to be fixed, but they're being disabled right now
             // since the way protocols work is changing.
-            "RestJsonClientPopulatesDefaultValuesInInput",
-            "RestJsonClientSkipsTopLevelDefaultValuesInInput",
-            "RestJsonClientUsesExplicitlyProvidedMemberValuesOverDefaults",
-            "RestJsonClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional",
             "HttpPrefixEmptyHeaders");
 
     @Override

@@ -29,19 +29,6 @@ import software.amazon.smithy.utils.SmithyUnstableApi;
 @SmithyUnstableApi
 public final class Rpcv2JsonProtocolGenerator implements ProtocolGenerator {
 
-    // A defaulted member is generated as a plain non-nullable field carrying its default
-    // (e.g. `member: int = 0`), so a value left UNSET is indistinguishable from one set
-    // to the default by the time serialization runs, and the client always serializes
-    // top-level defaults. Every vector that expects those omitted from the body fails,
-    // and a clientOptional member cannot be left absent. Tracking explicitness is a
-    // shared model-generation change across every protocol; rpcv2Cbor and RestJson park
-    // the same set.
-    private static final Set<String> TESTS_TO_SKIP = Set.of(
-            "RpcV2JsonRequestClientPopulatesDefaultValuesInInput",
-            "RpcV2JsonRequestClientSkipsTopLevelDefaultValuesInInput",
-            "RpcV2JsonRequestClientUsesExplicitlyProvidedMemberValuesOverDefaults",
-            "RpcV2JsonRequestClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional");
-
     // Support for the unstable, optional discriminated trait isn't implemented yet, so
     // unions marked with it still use the standard union encoding. Smithy tags every
     // test case for the trait so that implementations without it can skip them.
@@ -86,8 +73,7 @@ public final class Rpcv2JsonProtocolGenerator implements ProtocolGenerator {
                             context,
                             getProtocol(),
                             writer,
-                            (shape, testCase) -> TESTS_TO_SKIP.contains(testCase.getId())
-                                    || testCase.getTags().stream().anyMatch(TAGS_TO_SKIP::contains))
+                            (shape, testCase) -> testCase.getTags().stream().anyMatch(TAGS_TO_SKIP::contains))
                             .run();
                 });
     }

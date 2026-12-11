@@ -29,18 +29,6 @@ import software.amazon.smithy.utils.SmithyUnstableApi;
 @SmithyUnstableApi
 public final class Rpcv2CborProtocolGenerator implements ProtocolGenerator {
 
-    // A defaulted member is generated as a plain non-nullable field carrying its default
-    // (e.g. `member: int = 0`), so a value left UNSET is indistinguishable from one set
-    // to the default by the time serialization runs, and the client always serializes
-    // top-level defaults. Every vector that expects those omitted from the body fails,
-    // and a clientOptional member cannot be left absent. Tracking explicitness is a
-    // shared model-generation change across every protocol; RestJson parks the same set.
-    private static final Set<String> TESTS_TO_SKIP = Set.of(
-            "RpcV2CborClientPopulatesDefaultValuesInInput",
-            "RpcV2CborClientSkipsTopLevelDefaultValuesInInput",
-            "RpcV2CborClientUsesExplicitlyProvidedMemberValuesOverDefaults",
-            "RpcV2CborClientIgnoresNonTopLevelDefaultsOnMembersWithClientOptional");
-
     @Override
     public ShapeId getProtocol() {
         return Rpcv2CborTrait.ID;
@@ -80,7 +68,7 @@ public final class Rpcv2CborProtocolGenerator implements ProtocolGenerator {
                             context,
                             getProtocol(),
                             writer,
-                            (shape, testCase) -> TESTS_TO_SKIP.contains(testCase.getId())).run();
+                            (shape, testCase) -> false).run();
                 });
     }
 }
