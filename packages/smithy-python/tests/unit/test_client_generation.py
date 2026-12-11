@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from smithy_cbor import loads
 from smithy_core.aio.types import AsyncBytesReader
-from smithy_core.exceptions import EndpointResolutionError
+from smithy_core.exceptions import ClientTimeoutError, EndpointResolutionError
 from smithy_core.interceptors import InputContext
 from smithy_core.interceptors import Interceptor as SmithyInterceptor
 from smithy_core.retries import SimpleRetryStrategy
@@ -1372,6 +1372,26 @@ def test_smoke_tests_run_against_the_client(
     for name, (status, body) in responses.items():
         (request,) = asyncio.run(run(name, status, body))
         assert request.destination.host == "example.com"
+
+    class _TimeOut(SmithyInterceptor[Any, Any, Any, Any]):
+        def read_before_transmit(self, context: Any) -> None:
+            raise ClientTimeoutError(message="no response")
+
+    async def run_without_response() -> None:
+        config = package.AsyncConfig(
+            endpoint_uri="https://example.com",
+            retry_strategy=SimpleRetryStrategy(max_attempts=1),
+            interceptors=[_TimeOut()],
+        )
+        async with package.AsyncGreeter(config=config) as client:
+
+            async def smoke_client(**fields: Any) -> Any:
+                return client
+
+            await tests.test_greet_failure(smoke_client)
+
+    with pytest.raises(AssertionError):
+        asyncio.run(run_without_response())
 
 
 def test_services_without_smoke_tests_get_no_smoke_module(tmp_path: Path) -> None:

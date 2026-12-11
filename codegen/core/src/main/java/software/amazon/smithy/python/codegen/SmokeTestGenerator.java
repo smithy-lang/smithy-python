@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import software.amazon.smithy.codegen.core.Symbol;
 import software.amazon.smithy.model.knowledge.TopDownIndex;
 import software.amazon.smithy.model.node.Node;
 import software.amazon.smithy.model.node.ObjectNode;
@@ -82,7 +83,10 @@ public final class SmokeTestGenerator implements Runnable {
         writer.pushState();
         writer.putContext("skip", config.skips().isEmpty() ? null : String.join("; ", config.skips()));
         writer.putContext("hasParams", !params.isEmpty());
-        writer.putContext("failure", testCase.getExpectation().isFailure());
+        var modeledError = modeledError(testCase);
+        writer.putContext("modeledFailure", modeledError.isPresent());
+        writer.putContext("callFailure", testCase.getExpectation().isFailure() && modeledError.isEmpty());
+        writer.putContext("success", !testCase.getExpectation().isFailure());
         if (!config.skips().isEmpty()) {
             writer.addImport(SmithyPythonDependency.PYTEST.packageName(), "mark");
         }
@@ -97,17 +101,25 @@ public final class SmokeTestGenerator implements Runnable {
                 ${/skip}
                 async def test_$L(smoke_client: SmokeClient) -> None:
                     client = await smoke_client(${C|})
-                    ${?failure}
+                    ${?modeledFailure}
                     with raises($T):
                         ${C|}
-                    ${/failure}
-                    ${^failure}
+                    ${/modeledFailure}
+                    ${?callFailure}
+                    # A client-side error, such as missing credentials, doesn't count.
+                    with raises($T) as error:
+                        ${C|}
+                    assert error.value.response_metadata.http_status_code is not None
+                    ${/callFailure}
+                    ${?success}
                     ${C|}
-                    ${/failure}
+                    ${/success}
                 """,
                 CaseUtils.toSnakeCase(testCase.getId()),
                 writer.consumer(w -> writeConfig(w, config.fields())),
-                expectedError(testCase),
+                modeledError.orElse(RuntimeTypes.CALL_ERROR),
+                writer.consumer(w -> writeCall(w, operation, inputShape, params)),
+                RuntimeTypes.CALL_ERROR,
                 writer.consumer(w -> writeCall(w, operation, inputShape, params)),
                 writer.consumer(w -> writeCall(w, operation, inputShape, params)));
         writer.popState();
@@ -135,12 +147,11 @@ public final class SmokeTestGenerator implements Runnable {
                 writer.consumer(w -> new ValueNodeVisitor(context, w, inputShape).writeKeywordArguments(params)));
     }
 
-    private Object expectedError(SmokeTestCase testCase) {
+    private Optional<Symbol> modeledError(SmokeTestCase testCase) {
         return testCase.getExpectation()
                 .getFailure()
                 .flatMap(failure -> failure.getErrorId())
-                .map(id -> (Object) context.symbolProvider().toSymbol(context.model().expectShape(id)))
-                .orElse(RuntimeTypes.SMITHY_ERROR);
+                .map(id -> context.symbolProvider().toSymbol(context.model().expectShape(id)));
     }
 
     private SmokeTestConfig config(SmokeTestCase testCase) {

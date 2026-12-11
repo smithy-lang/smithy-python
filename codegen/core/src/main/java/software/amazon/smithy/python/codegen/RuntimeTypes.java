@@ -63,8 +63,8 @@ public final class RuntimeTypes {
     // smithy_core.exceptions
     public static final Symbol MODELED_ERROR =
             createSymbol("exceptions", "ModeledError", SmithyPythonDependency.SMITHY_CORE);
-    public static final Symbol SMITHY_ERROR =
-            createSymbol("exceptions", "SmithyError", SmithyPythonDependency.SMITHY_CORE);
+    public static final Symbol CALL_ERROR =
+            createSymbol("exceptions", "CallError", SmithyPythonDependency.SMITHY_CORE);
     public static final Symbol SERIALIZATION_ERROR =
             createSymbol("exceptions", "SerializationError", SmithyPythonDependency.SMITHY_CORE);
     public static final Symbol EXPECTATION_NOT_MET_ERROR =

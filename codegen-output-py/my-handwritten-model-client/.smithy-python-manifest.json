@@ -14,7 +14,7 @@
     "src/my_handwritten_model_client/models.py": "6492aadf784f15854b76141ab0ba787d416518b9c316a462df6a9ec5afc16337",
     "src/my_handwritten_model_client/models.pyi": "7d44308802cbe1fbb3b7d6f9ddefd594d57445898f45b1e5f75ab98c1fef9726",
     "src/my_handwritten_model_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests/smoke/test_smoke.py": "38d617fbcd54b47f78ee0b677f8056d011100cf957ecd3ff697282f0c686dc61"
+    "tests/smoke/test_smoke.py": "20425ddcf60e9a17e1dcb30d15b6496e43ba81dccd87563fadac74a6d99dafa9"
   },
   "version": 1
 }

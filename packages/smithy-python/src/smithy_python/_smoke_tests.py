@@ -77,8 +77,8 @@ _PYTEST_MARK: Final = TypeReference(
 _PYTEST_RAISES: Final = TypeReference(
     "raises", "pytest", dependencies=(_dependencies.PYTEST,)
 )
-_SMITHY_ERROR: Final = TypeReference(
-    "SmithyError", "smithy_core.exceptions", dependencies=(_dependencies.SMITHY_CORE,)
+_CALL_ERROR: Final = TypeReference(
+    "CallError", "smithy_core.exceptions", dependencies=(_dependencies.SMITHY_CORE,)
 )
 _AWAITABLE: Final = TypeReference("Awaitable", "collections.abc")
 _CALLABLE: Final = TypeReference("Callable", "collections.abc")
@@ -120,10 +120,20 @@ def _write_test(
     call = f"await client.{operation.method_name}({', '.join(arguments)})"
     with writer.indent():
         writer.line(f"client = await smoke_client({config})")
-        if "failure" in expect:
-            writer.line("with ", _PYTEST_RAISES, "(", _error(plan, expect), "):")
+        if "failure" in expect and (error := _modeled_error(plan, expect)) is not None:
+            writer.line("with ", _PYTEST_RAISES, "(", error, "):")
             with writer.indent():
                 writer.line(call)
+        elif "failure" in expect:
+            writer.line(
+                "# A client-side error, such as missing credentials, doesn't count."
+            )
+            writer.line("with ", _PYTEST_RAISES, "(", _CALL_ERROR, ") as error:")
+            with writer.indent():
+                writer.line(call)
+            writer.line(
+                "assert error.value.response_metadata.http_status_code is not None"
+            )
         else:
             writer.line(call)
 
@@ -140,11 +150,13 @@ def _config(
     return {}, ()
 
 
-def _error(plan: ClientPlan, expect: Mapping[str, _model.Node]) -> TypeReference:
+def _modeled_error(
+    plan: ClientPlan, expect: Mapping[str, _model.Node]
+) -> TypeReference | None:
     failure = _object(expect["failure"], "failure")
     error_id = failure.get("errorId")
     if error_id is None:
-        return _SMITHY_ERROR
+        return None
     if not isinstance(error_id, str):
         raise _exceptions.CodegenError("Invalid smokeTests trait: errorId")
     return plan.symbols.type_reference(_model.ShapeId.from_string(error_id))

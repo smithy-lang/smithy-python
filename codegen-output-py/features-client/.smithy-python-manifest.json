@@ -16,7 +16,7 @@
     "src/features_client/models.py": "17dd691ffe9049cc1751916244006ff2135d9ac89be57ef7d80951d95e630eaa",
     "src/features_client/models.pyi": "fa65739c238fa143750d65d3d839687a57a6850eccb1ad1b98cbe9d58d2635a7",
     "src/features_client/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests/smoke/test_smoke.py": "95d5e93892de3eec23fb23a60fa0f71d4ec71b85730bd5f70373074f1c9fdaa4",
+    "tests/smoke/test_smoke.py": "db01d1fed0c737b88eda2e35445f8d2f9332734d4e5e70e1589b75bef926ccb0",
     "tests/test_endpoints.py": "395f805a2889159097487f70f8ee3d6bfb83403ec370dc97e56e5e9304ba93a9"
   },
   "version": 1

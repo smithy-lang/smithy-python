@@ -120,7 +120,8 @@ public class SmokeTestCodegenTest {
                 && tests.contains("@mark.skip(reason=")
                 && tests.contains("No integration reads the vendor params example.smoke#VendorParams")
                 && tests.contains("    with raises(NotFound):\n")
-                && tests.contains("    with raises(SmithyError):\n")
+                && tests.contains("    with raises(CallError) as error:\n")
+                && tests.contains("    assert error.value.response_metadata.http_status_code is not None\n")
                 && tests.contains("id=\"missing\""), tests);
 
         Files.writeString(tempDir.resolve("tests/smoke/conftest.py"), CONFTEST);

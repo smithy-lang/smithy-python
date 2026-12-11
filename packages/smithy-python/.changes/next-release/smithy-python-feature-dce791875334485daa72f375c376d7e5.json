@@ -1,4 +1,4 @@
 {
   "type": "feature",
-  "description": "Generated clients include `tests/smoke/test_smoke.py`, built from the `smithy.test#smokeTests` traits of their operations. Each test takes a `smoke_client` fixture that the test harness provides. AWS clients read the region and endpoint from the AWS vendor params."
+  "description": "Generated clients include `tests/smoke/test_smoke.py`, built from the `smithy.test#smokeTests` traits of their operations. Each test takes a `smoke_client` fixture that the test harness provides. AWS clients read the region and endpoint from the AWS vendor params. A failure case without an `errorId` passes only when the service returns an error."
 }
