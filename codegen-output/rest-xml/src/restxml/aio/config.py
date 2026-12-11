@@ -19,6 +19,7 @@ from smithy_aws_core.aio.config.aws_config import (
 )
 from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.aio.protocols import AsyncRestXmlClientProtocol
+from smithy_aws_core.config.aws_config import http_client_config
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
     ignores_configured_endpoint_urls,
@@ -499,7 +500,11 @@ class AsyncRestXmlProtocolConfig(AsyncAwsConfig):
             }
         ),
         "auth_scheme_resolver": FieldSpec(default_factory=HTTPAuthSchemeResolver),
-        "transport": FieldSpec(default_factory=lambda: AIOHTTPClient()),
+        "transport": FieldSpec(
+            default_from=lambda config: AIOHTTPClient(
+                client_config=http_client_config(config)
+            )
+        ),
     }
 
     def set_auth_scheme(self, scheme: AsyncAuthScheme[Any, Any, Any, Any]) -> None:

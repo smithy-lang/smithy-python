@@ -30,6 +30,7 @@ from smithy_http.interfaces import HTTPRequest
 from smithy_http.interfaces import HTTPResponse as HTTPResponseInterface
 
 from .. import tuples_to_fields
+from .._private.client_config import specialize
 from ..exceptions import SmithyHTTPError
 from ..interfaces import (
     HTTPClientConfiguration,
@@ -61,7 +62,7 @@ class AIOHTTPClient(AsyncHTTPClient):
     def __init__(
         self,
         *,
-        client_config: AIOHTTPClientConfig | None = None,
+        client_config: HTTPClientConfiguration | None = None,
         _session: "aiohttp.ClientSession | None" = None,
     ) -> None:
         """
@@ -69,14 +70,26 @@ class AIOHTTPClient(AsyncHTTPClient):
         client.
         """
         _assert_aiohttp()
-        self._config = client_config or AIOHTTPClientConfig()
+        self._config = specialize(client_config, AIOHTTPClientConfig)
         self._closed = False
         # Disable transparent response decompression and advertise
         # 'identity' to request uncompressed responses.
         # TODO: add a functional test once the test client framework exists
+        session_options: dict[str, Any] = {}
+        if self._config.connect_timeout is not None:
+            # Keeps aiohttp's other default timeouts, such as its total timeout.
+            default = aiohttp.client.DEFAULT_TIMEOUT
+            session_options["timeout"] = aiohttp.ClientTimeout(
+                total=default.total,
+                connect=default.connect,
+                sock_read=default.sock_read,
+                sock_connect=self._config.connect_timeout,
+                ceil_threshold=default.ceil_threshold,
+            )
         self._session = _session or aiohttp.ClientSession(
             auto_decompress=False,
             headers={"Accept-Encoding": "identity"},
+            **session_options,
         )
 
     async def __aenter__(self) -> Self:

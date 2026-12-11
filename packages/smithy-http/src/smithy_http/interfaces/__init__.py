@@ -188,10 +188,16 @@ QueryParamsList = list[tuple[str, str]]
 class HTTPClientConfiguration:
     """Client-level HTTP configuration.
 
+    A client given this base configuration, rather than its own subclass, applies
+    the settings it supports and ignores the rest.
+
     :param force_http_2: Whether to require HTTP/2.
+    :param connect_timeout: How long, in seconds, to wait for a connection. None
+        keeps the client's own default.
     """
 
     force_http_2: bool = False
+    connect_timeout: float | None = None
 
 
 @dataclass(kw_only=True)

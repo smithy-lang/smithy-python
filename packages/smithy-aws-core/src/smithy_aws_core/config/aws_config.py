@@ -1,5 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+import os
+import sys
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field, fields
@@ -13,7 +15,7 @@ if TYPE_CHECKING:
     from smithy_core.interfaces import ClientTransport, URI
     from smithy_core.interfaces.identity import IdentityResolver
     from smithy_core.interfaces.retries import RetryStrategy
-    from smithy_http.interfaces import HTTPRequestConfiguration
+    from smithy_http.interfaces import HTTPClientConfiguration, HTTPRequestConfiguration
 
     from smithy_aws_core.identity.components import (
         AWSCredentialsIdentity,
@@ -25,16 +27,19 @@ if TYPE_CHECKING:
         AWSCredentialsIdentity, AWSIdentityProperties
     ]
 
+from ._defaults_mode import DEFAULTS
 from .context import SharedConfigContext
 from .exceptions import ConfigError, ConfigValidationError
 from .filesystem import FileSystem
 from .resolvers import (
     _auth_scheme_names,  # pyright: ignore[reportPrivateUsage]
     _auth_scheme_preference,  # pyright: ignore[reportPrivateUsage]
+    _defaults_mode,  # pyright: ignore[reportPrivateUsage]
     _endpoint_uri,  # pyright: ignore[reportPrivateUsage]
     _ignore_configured_endpoint_urls,  # pyright: ignore[reportPrivateUsage]
     _max_attempts,  # pyright: ignore[reportPrivateUsage]
     _region,  # pyright: ignore[reportPrivateUsage]
+    _resolve_str,  # pyright: ignore[reportPrivateUsage]
     _retry_mode,  # pyright: ignore[reportPrivateUsage]
     _sdk_ua_app_id,  # pyright: ignore[reportPrivateUsage]
     ignores_configured_endpoint_urls,
@@ -42,6 +47,8 @@ from .resolvers import (
 from .types import UNSET, ConfigSource, FieldSpec, Resolved
 from .validators import (
     validate_auth_scheme_preference,
+    validate_connect_timeout,
+    validate_defaults_mode,
     validate_ignore_configured_endpoint_urls,
     validate_max_attempts,
     validate_profile,
@@ -53,6 +60,7 @@ from .validators import (
 __all__ = [
     "AwsConfig",
     "AwsConfigOverrides",
+    "http_client_config",
 ]
 
 _CREDENTIAL_FIELDS = ("aws_access_key_id", "aws_secret_access_key", "aws_session_token")
@@ -78,8 +86,17 @@ _BASE_FIELDS: dict[str, FieldSpec] = {
         resolver=_region,
         validator=validate_region,
     ),
+    # Before the fields whose defaults it sets, and after region, which auto reads.
+    "defaults_mode": FieldSpec(
+        default="standard",
+        resolver=_defaults_mode,
+        validator=validate_defaults_mode,
+        converter=lambda value: value.lower() if isinstance(value, str) else value,
+    ),
     "retry_mode": FieldSpec(
-        default=RetryStrategyOptions.retry_mode,
+        default_from=lambda config: _mode_default(
+            config, "retry_mode", RetryStrategyOptions.retry_mode
+        ),
         resolver=_retry_mode,
         validator=validate_retry_mode,
     ),
@@ -128,6 +145,10 @@ _BASE_FIELDS: dict[str, FieldSpec] = {
     "interceptors": FieldSpec(
         default_factory=list,
     ),
+    "connect_timeout": FieldSpec(
+        default_from=lambda config: _mode_default(config, "connect_timeout", None),
+        validator=validate_connect_timeout,
+    ),
     "http_request_config": FieldSpec(
         default=None,
     ),
@@ -158,6 +179,9 @@ class _AwsConfigBase:
 
     _ctx: Any
     _sources: dict[str, ConfigSource]
+    _mode_defaults: Mapping[str, Any] | None
+    region: Any
+    defaults_mode: Any
     aws_credentials_identity_resolver: Any
     transport: Any
     retry_strategy: Any
@@ -288,6 +312,7 @@ class _AwsConfigBase:
         instance = object.__new__(cls)
         object.__setattr__(instance, "_sources", {})
         object.__setattr__(instance, "_ctx", None)
+        object.__setattr__(instance, "_mode_defaults", None)
         for field_name in cls._FIELDS:
             object.__setattr__(instance, field_name, UNSET)
         return instance
@@ -325,24 +350,37 @@ class _AwsConfigBase:
                     self._sources[field_name] = result.source
                 else:
                     # If resolver returned UNSET, fall back to default
-                    self._apply_default(field_name, spec)
+                    yield from self._apply_default(field_name, spec)
 
             else:
                 # No resolver, use default directly
-                self._apply_default(field_name, spec)
+                yield from self._apply_default(field_name, spec)
 
             # Run validator for all sources
             if spec.validator is not None:
                 spec.validator(getattr(self, field_name))
 
-    def _apply_default(self, field_name: str, spec: FieldSpec) -> None:
+    def _apply_default(self, field_name: str, spec: FieldSpec) -> Program[None]:
         """Apply the default value for a field."""
-        if spec.default_factory is not None:
+        if spec.default_from is not None:
+            value = spec.default_from(self)
+            if isgenerator(value):
+                value = yield from cast(Program[Any], value)
+        elif spec.default_factory is not None:
             value = spec.default_factory()
         else:
             value = spec.default
         setattr(self, field_name, value)
         self._sources[field_name] = ConfigSource.DEFAULT
+
+    def _defaults_mode_values(self) -> Program[Mapping[str, Any]]:
+        """The defaults of the config's defaults mode, detecting ``auto`` once."""
+        if self._mode_defaults is None:
+            mode = self.defaults_mode
+            if mode == "auto":
+                mode = yield from _detect_defaults_mode(self.region, self._ctx)
+            self._mode_defaults = DEFAULTS.get(mode, {})
+        return self._mode_defaults
 
     def _resolve_credentials(self, overrides: dict[str, Any]) -> None:
         """Validate in-code credentials and auto-wire StaticCredentialsResolver.
@@ -392,6 +430,7 @@ class _AwsConfigOverridesBase[TTransport, TCredentialsResolver](TypedDict, total
     """Common keyword overrides accepted by AWS config resolution."""
 
     region: str | None
+    defaults_mode: str | None
     retry_mode: RetryStrategyType | None
     max_attempts: int | None
     ignore_configured_endpoint_urls: bool
@@ -404,6 +443,7 @@ class _AwsConfigOverridesBase[TTransport, TCredentialsResolver](TypedDict, total
     sdk_ua_app_id: str | None
     user_agent_extra: str | None
     interceptors: list[Any]
+    connect_timeout: float | None
     http_request_config: "HTTPRequestConfiguration | None"
     transport: TTransport | None
     retry_strategy: "RetryStrategy | RetryStrategyOptions | None"
@@ -425,6 +465,16 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
 
     region: str | None = None
     """The AWS region to connect to.
+    """
+
+    defaults_mode: str = "standard"
+    """The set of defaults to apply to fields that aren't set.
+
+    One of ``standard``, ``in-region``, ``cross-region``, ``mobile``, ``auto`` or
+    ``legacy``. ``auto`` picks one of the others from the environment the client
+    runs in, which can query the EC2 instance metadata service. ``legacy`` keeps
+    each field's own default. The defaults of a mode can change between SDK
+    versions.
     """
 
     retry_mode: RetryStrategyType | None = None
@@ -491,6 +541,12 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
     interceptors: list[Any] = field(default_factory=list)  # type: ignore
     """The list of interceptors, which are hooks that are called during the
     execution of a request."""
+
+    connect_timeout: float | None = None
+    """How long, in seconds, the default transport waits for a connection.
+
+    Defaults to the value of ``defaults_mode``, or to the transport's own default.
+    """
 
     http_request_config: "HTTPRequestConfiguration | None" = None
     """Configuration for individual HTTP requests."""
@@ -599,6 +655,16 @@ class AwsConfig(
         return StaticCredentialsResolver(identity=identity)
 
 
+def http_client_config(config: Any) -> "HTTPClientConfiguration":
+    """Build the client configuration of an HTTP transport from a config's fields.
+
+    :param config: A resolved AWS config.
+    """
+    from smithy_http.interfaces import HTTPClientConfiguration
+
+    return HTTPClientConfiguration(connect_timeout=config.connect_timeout)
+
+
 def _run_resolver(resolver: Any, ctx: Any) -> Program[Resolved[Any]]:
     result = resolver(ctx)
     if isgenerator(result):
@@ -619,3 +685,51 @@ def _normalize_auth_scheme_preference(value: object) -> object:
     if not all(isinstance(item, str) for item in items):
         return items
     return _auth_scheme_names(cast(list[str], items))
+
+
+def _mode_default(config: _AwsConfigBase, name: str, legacy: Any) -> Program[Any]:
+    values = yield from config._defaults_mode_values()  # pyright: ignore[reportPrivateUsage]
+    return values.get(name, legacy)
+
+
+_MOBILE_PLATFORMS = ("ios", "android")
+
+
+def _detect_defaults_mode(region: str | None, ctx: Any) -> Program[str]:
+    """Pick the defaults mode that ``auto`` stands for."""
+    if sys.platform in _MOBILE_PLATFORMS:
+        return "mobile"
+    current: str | None = None
+    if os.environ.get("AWS_EXECUTION_ENV"):
+        current = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+    if current is None and (
+        os.environ.get("AWS_EC2_METADATA_DISABLED", "").lower() != "true"
+    ):
+        endpoint = yield from _imds_endpoint(ctx)
+        if endpoint is not None:
+            current = yield lambda: ctx.imds_region(endpoint)
+    if current is None:
+        return "standard"
+    return "in-region" if current == region else "cross-region"
+
+
+_IMDS_ENDPOINTS = {"ipv4": "http://169.254.169.254", "ipv6": "http://[fd00:ec2::254]"}
+
+
+def _imds_endpoint(ctx: Any) -> Program[str | None]:
+    """The IMDS endpoint to look the region up at, or None if the mode is invalid."""
+    endpoint = yield from _resolve_str(
+        ctx,
+        env_vars=("AWS_EC2_METADATA_SERVICE_ENDPOINT",),
+        profile_keys=("ec2_metadata_service_endpoint",),
+    )
+    if endpoint.value is not UNSET:
+        return endpoint.value.rstrip("/")
+    mode = yield from _resolve_str(
+        ctx,
+        env_vars=("AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE",),
+        profile_keys=("ec2_metadata_service_endpoint_mode",),
+    )
+    if mode.value is UNSET:
+        return _IMDS_ENDPOINTS["ipv4"]
+    return _IMDS_ENDPOINTS.get(mode.value.casefold())

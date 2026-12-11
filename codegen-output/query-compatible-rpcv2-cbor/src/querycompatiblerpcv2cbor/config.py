@@ -13,7 +13,11 @@ from typing import (
 )
 
 from smithy_aws_core.auth.sigv4 import SigV4AuthScheme
-from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
+from smithy_aws_core.config.aws_config import (
+    AwsConfig,
+    AwsConfigOverrides,
+    http_client_config,
+)
 from smithy_aws_core.config.filesystem import FileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
@@ -168,7 +172,11 @@ class QueryCompatibleRpcV2ProtocolConfig(AwsConfig):
             }
         ),
         "auth_scheme_resolver": FieldSpec(default_factory=HTTPAuthSchemeResolver),
-        "transport": FieldSpec(default_factory=lambda: Urllib3HTTPClient()),
+        "transport": FieldSpec(
+            default_from=lambda config: Urllib3HTTPClient(
+                client_config=http_client_config(config)
+            )
+        ),
     }
 
     def set_auth_scheme(self, scheme: AuthScheme[Any, Any, Any, Any]) -> None:
