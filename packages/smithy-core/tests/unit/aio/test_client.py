@@ -41,6 +41,7 @@ from smithy_core.response import (
     ErrorResponseMetadata,
 )
 from smithy_core.retries import (
+    RETRY_ATTEMPT,
     RETRY_STRATEGY,
     AdaptiveRetryStrategy,
     ExponentialRetryBackoffStrategy,
@@ -468,6 +469,48 @@ async def test_identity_resolves_before_the_endpoint_and_signing_after_hooks() -
         "read_after_signing",
     ]
     assert call.context[RESOLVED_IDENTITY] is identity
+
+
+class _RecordAttempts(Interceptor[Any, Any, Any, Any]):
+    def __init__(self) -> None:
+        self.attempts: list[int | None] = []
+
+    def read_before_attempt(self, context: RequestContext[Any, Any]) -> None:
+        self.attempts.append(context.properties.get(RETRY_ATTEMPT))
+
+
+async def test_each_attempt_sees_its_attempt_number() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    interceptor = _RecordAttempts()
+
+    async def raise_retryable_error(**kwargs: Any) -> StubOutput:
+        raise CallError("Rate exceeded", is_retry_safe=True)
+
+    strategy = SimpleRetryStrategy(
+        backoff_strategy=ExponentialRetryBackoffStrategy(backoff_scale_value=0),
+        max_attempts=3,
+    )
+    call = replace(
+        retryable_client_call(strategy), interceptor=InterceptorChain([interceptor])
+    )
+
+    with (
+        patch.object(harness.protocol, "deserialize_response", raise_retryable_error),
+        pytest.raises(CallError),
+    ):
+        await harness.pipeline(call)
+
+    assert interceptor.attempts == [1, 2, 3]
+
+
+async def test_a_call_that_is_not_retried_is_attempt_1() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    interceptor = _RecordAttempts()
+    call = replace(client_call(), interceptor=InterceptorChain([interceptor]))
+
+    await harness.pipeline(call)
+
+    assert interceptor.attempts == [1]
 
 
 async def test_modified_input_reaches_completion_when_serialization_fails() -> None:
