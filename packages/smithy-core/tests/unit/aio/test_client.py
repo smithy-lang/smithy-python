@@ -408,24 +408,36 @@ async def test_auth_scheme_selection(
         assert scheme.signer.return_value.sign.called is (name == signer), name
 
 
+async def test_endpoint_is_resolved_again_with_the_fallback_identity() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    first, second = _scheme("first"), _scheme("second")
+    identities = {"first": Mock(), "second": Mock()}
+    for name, scheme in (("first", first), ("second", second)):
+        scheme.identity_resolver.return_value.get_identity = AsyncMock(
+            return_value=identities[name]
+        )
+    endpoint = StubEndpoint()
+    endpoint.auth_schemes = (EndpointAuthScheme(scheme_id=second.scheme_id),)
+    seen: list[Any] = []
+
+    def resolve_endpoint(params: Any) -> StubEndpoint:
+        seen.append(params.context[RESOLVED_IDENTITY])
+        return endpoint
+
+    call = replace(
+        _multi_auth_call([first, second], endpoint),
+        endpoint_resolver=Mock(resolve_endpoint=Mock(side_effect=resolve_endpoint)),
+    )
+    await harness.pipeline(call)
+
+    assert seen == [identities["first"], identities["second"]]
+    assert second.signer.return_value.sign.called
+
+
 def test_repeated_preference_names_select_an_option_once() -> None:
     first, second = _option(_scheme("first")), _option(_scheme("second"))
 
     assert _prefer([first, second], ["second", "second"]) == [second, first]
-
-
-async def test_unsupported_auth_scheme_preference_is_warned(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    harness = pipeline_harness(NonDuplexTransport())
-
-    with caplog.at_level(logging.WARNING):
-        await harness.pipeline(
-            _multi_auth_call([_scheme("first")], StubEndpoint(), ("sigv4A", "first"))
-        )
-
-    assert "Ignoring the preferred auth scheme 'sigv4A'" in caplog.text
-    assert "'first'" not in caplog.text
 
 
 class _ReplaceInput(Interceptor[Any, Any, Any, Any]):

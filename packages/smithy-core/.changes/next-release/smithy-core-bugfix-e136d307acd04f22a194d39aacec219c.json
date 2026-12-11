@@ -1,4 +1,4 @@
 {
   "type": "bugfix",
-  "description": "A request is signed with the next auth scheme its endpoint allows when the endpoint does not list the preferred one, instead of failing. A repeated name in the auth scheme preference is used once, and preferred names the operation does not support are logged as a warning."
+  "description": "A request is signed with the next auth scheme its endpoint allows when the endpoint does not list the preferred one, instead of failing, and the endpoint is resolved again with that scheme's identity. A repeated name in the auth scheme preference is used once, and a warning is logged once per client for each preferred name the client does not support."
 }

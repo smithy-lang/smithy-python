@@ -418,19 +418,7 @@ class RequestPipelineBase[TRequest, TResponse]:
                     call, request_context, *candidates[0]
                 )
 
-            endpoint_params = EndpointResolverParams(
-                operation=call.operation,
-                input=request_context.request,
-                context=request_context.properties,
-            )
-            self._logger.debug(
-                "Calling endpoint resolver with params: %s", endpoint_params
-            )
-            endpoint: Endpoint = yield lambda: call.endpoint_resolver.resolve_endpoint(
-                endpoint_params
-            )
-            self._logger.debug("Endpoint resolver result: %s", endpoint)
-            request_context.properties[RESOLVED_ENDPOINT] = endpoint
+            endpoint = yield from self._resolve_endpoint(call, request_context)
             if signing is not None and not _allows(endpoint, signing[1].scheme_id):
                 # The endpoint's auth schemes take precedence, so the request is
                 # signed with the next candidate the endpoint allows, if any.
@@ -441,6 +429,8 @@ class RequestPipelineBase[TRequest, TResponse]:
                     signing = yield from self._resolve_identity(
                         call, request_context, *fallback
                     )
+                    # Endpoint rules can read the identity, which has changed.
+                    endpoint = yield from self._resolve_endpoint(call, request_context)
 
             service_endpoint = endpoint
             if (host_prefix := request_context.properties.get(HOST_PREFIX)) is not None:
@@ -583,14 +573,6 @@ class RequestPipelineBase[TRequest, TResponse]:
     ) -> list[tuple[AuthOption, Any]]:
         """The supported auth options in the order they're tried."""
         options = call.auth_scheme_resolver.resolve_auth_scheme(auth_parameters=params)
-        names = {option.scheme_id.name for option in options}
-        for name in call.auth_scheme_preference:
-            if name not in names:
-                self._logger.warning(
-                    "Ignoring the preferred auth scheme %r, which the operation "
-                    "doesn't support.",
-                    name,
-                )
         return [
             (option, scheme)
             for option in _prefer(options, call.auth_scheme_preference)
@@ -615,6 +597,22 @@ class RequestPipelineBase[TRequest, TResponse]:
         )
         request_context.properties[RESOLVED_IDENTITY] = identity
         return option, scheme, identity
+
+    def _resolve_endpoint(
+        self, call: CallLike[Any, Any], request_context: RequestContext[Any, Any]
+    ) -> Program[Endpoint]:
+        endpoint_params = EndpointResolverParams(
+            operation=call.operation,
+            input=request_context.request,
+            context=request_context.properties,
+        )
+        self._logger.debug("Calling endpoint resolver with params: %s", endpoint_params)
+        endpoint: Endpoint = yield lambda: call.endpoint_resolver.resolve_endpoint(
+            endpoint_params
+        )
+        self._logger.debug("Endpoint resolver result: %s", endpoint)
+        request_context.properties[RESOLVED_ENDPOINT] = endpoint
+        return endpoint
 
     def _endpoint_auth_scheme(
         self, call: CallLike[Any, Any], endpoint: Endpoint, scheme_id: ShapeID

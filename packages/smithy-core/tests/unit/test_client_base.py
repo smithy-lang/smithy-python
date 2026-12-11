@@ -1,5 +1,6 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -11,6 +12,7 @@ from smithy_core.client import Client
 from smithy_core.exceptions import ExpectationNotMetError, ResourceLifecycleError
 from smithy_core.interceptors import Interceptor
 from smithy_core.retries import RetryStrategyOptions
+from smithy_core.shapes import ShapeID
 
 
 @dataclass
@@ -20,6 +22,7 @@ class _Config:
     endpoint_resolver: Any = field(default_factory=Mock)
     auth_scheme_resolver: Any = field(default_factory=Mock)
     auth_schemes: dict[Any, Any] = field(default_factory=dict[Any, Any])
+    auth_scheme_preference: list[str] = field(default_factory=list[str])
     interceptors: list[Any] = field(default_factory=list[Any])
     retry_strategy: Any = None
     applied: list[str] = field(default_factory=list[str])
@@ -102,6 +105,24 @@ def test_operation_plugins_are_scoped_to_the_call() -> None:
 
     assert call.context["config"].applied[-2:] == ["default", "operation"]
     assert next_call.context["config"].applied == ["client", "post_setup"]
+
+
+def test_auth_scheme_preference_the_client_does_not_support_is_warned_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    config = _Config(
+        auth_schemes={ShapeID("aws.auth#sigv4"): Mock()},
+        auth_scheme_preference=["sigv4a", "sigv4", "sigv4a"],
+    )
+    client = _SyncClient(config)
+
+    with caplog.at_level(logging.WARNING):
+        for _ in range(2):
+            client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert [record.getMessage() for record in caplog.records] == [
+        "Ignoring the preferred auth scheme 'sigv4a', which the client doesn't support."
+    ]
 
 
 @pytest.mark.parametrize("plugins", [[], [_plugin("default")]])
