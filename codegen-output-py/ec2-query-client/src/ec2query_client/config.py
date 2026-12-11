@@ -43,7 +43,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _EC2ProtocolConfigOverrides(AwsConfigOverrides, total=False):
+class EC2ProtocolConfigOverrides(AwsConfigOverrides, total=False):
     "Explicit field values EC2ProtocolConfig.resolve accepts."
 
     endpoint_resolver: EndpointResolver | None
@@ -137,7 +137,7 @@ class EC2ProtocolConfig(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_EC2ProtocolConfigOverrides],
+        **overrides: Unpack[EC2ProtocolConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return cls._resolve(

@@ -48,7 +48,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncEC2ProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False):
+class AsyncEC2ProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False):
     "Explicit field values AsyncEC2ProtocolConfig.resolve accepts."
 
     endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
@@ -142,7 +142,7 @@ class AsyncEC2ProtocolConfig(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncEC2ProtocolConfigOverrides],
+        **overrides: Unpack[AsyncEC2ProtocolConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return await cls._resolve(

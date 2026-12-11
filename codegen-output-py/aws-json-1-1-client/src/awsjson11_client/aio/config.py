@@ -47,7 +47,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncJsonProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False):
+class AsyncJsonProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False):
     "Explicit field values AsyncJsonProtocolConfig.resolve accepts."
 
     endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
@@ -141,7 +141,7 @@ class AsyncJsonProtocolConfig(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncJsonProtocolConfigOverrides],
+        **overrides: Unpack[AsyncJsonProtocolConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return await cls._resolve(

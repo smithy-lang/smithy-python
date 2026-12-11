@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, overload as _overload
+from typing import Any, Unpack as _Unpack, overload as _overload
 
 from smithy_http.client import HttpClient
 
 from . import models as _models
-from .config import Config, Plugin
+from .config import Config, ConfigOverrides, Plugin
 
 from typing import TYPE_CHECKING
 
@@ -36,6 +36,14 @@ logger = logging.getLogger(__name__)
 
 class RpcV2Protocol(HttpClient[Config]):
     """Client for RpcV2Protocol"""
+
+    def __init__(
+        self,
+        config: Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     def empty_input_output(
@@ -629,5 +637,5 @@ class RpcV2Protocol(HttpClient[Config]):
             plugins,
         )
 
-    def _new_config(self) -> Config:
-        return Config()
+    def _new_config(self, inputs: dict[str, Any]) -> Config:
+        return Config(**inputs)

@@ -42,7 +42,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _JsonProtocolConfigOverrides(AwsConfigOverrides, total=False):
+class JsonProtocolConfigOverrides(AwsConfigOverrides, total=False):
     "Explicit field values JsonProtocolConfig.resolve accepts."
 
     endpoint_resolver: EndpointResolver | None
@@ -136,7 +136,7 @@ class JsonProtocolConfig(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_JsonProtocolConfigOverrides],
+        **overrides: Unpack[JsonProtocolConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return cls._resolve(

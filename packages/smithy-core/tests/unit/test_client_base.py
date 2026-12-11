@@ -36,8 +36,8 @@ class _SyncClient(Client[_Config]):
     _client_plugins = (_plugin("client"),)
     fail_post_setup = False
 
-    def _new_config(self) -> _Config:
-        return _Config()
+    def _new_config(self, inputs: dict[str, Any]) -> _Config:
+        return _Config(**inputs)
 
     def _post_setup(self, config: _Config) -> None:
         if self.fail_post_setup:
@@ -49,8 +49,8 @@ class _AsyncClient(AsyncClient[_Config]):
     _client_plugins = (_plugin("client"),)
     fail_post_setup = False
 
-    async def _new_config(self) -> _Config:
-        return _Config()
+    async def _new_config(self, inputs: dict[str, Any]) -> _Config:
+        return _Config(**inputs)
 
     async def _post_setup(self, config: _Config) -> None:
         if self.fail_post_setup:
@@ -70,6 +70,29 @@ def test_setup_applies_plugins_in_order_without_mutating_caller_config() -> None
 
     assert call.context["config"].applied == ["client", "user", "post_setup"]
     assert caller_config.applied == []
+
+
+def test_setup_resolves_keyword_inputs() -> None:
+    client = _SyncClient(applied=["input"])
+
+    _, call = client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert call.context["config"].applied == ["input", "client", "post_setup"]
+
+
+async def test_async_setup_resolves_keyword_inputs() -> None:
+    client = _AsyncClient(applied=["input"])
+
+    _, call = await client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert call.context["config"].applied == ["input", "client", "post_setup"]
+
+
+def test_config_and_keyword_inputs_are_exclusive() -> None:
+    with pytest.raises(TypeError):
+        _SyncClient(_Config(), applied=["input"])
+    with pytest.raises(TypeError):
+        _AsyncClient(_Config(), applied=["input"])
 
 
 def test_setup_runs_once() -> None:

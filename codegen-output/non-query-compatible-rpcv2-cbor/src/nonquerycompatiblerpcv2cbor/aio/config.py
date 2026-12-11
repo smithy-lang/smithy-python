@@ -75,7 +75,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncNonQueryCompatibleRpcV2ProtocolConfigOverrides(
+class AsyncNonQueryCompatibleRpcV2ProtocolConfigOverrides(
     AsyncAwsConfigOverrides, total=False
 ):
     endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
@@ -201,7 +201,7 @@ class AsyncNonQueryCompatibleRpcV2ProtocolConfig(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncNonQueryCompatibleRpcV2ProtocolConfigOverrides],
+        **overrides: Unpack[AsyncNonQueryCompatibleRpcV2ProtocolConfigOverrides],
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit

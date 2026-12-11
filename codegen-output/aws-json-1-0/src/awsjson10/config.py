@@ -145,7 +145,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _JSONRPC10ConfigOverrides(AwsConfigOverrides, total=False):
+class JSONRPC10ConfigOverrides(AwsConfigOverrides, total=False):
     endpoint_resolver: EndpointResolver | None
     protocol: (
         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
@@ -298,7 +298,7 @@ class JSONRPC10Config(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_JSONRPC10ConfigOverrides],
+        **overrides: Unpack[JSONRPC10ConfigOverrides],
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit

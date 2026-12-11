@@ -47,7 +47,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncRestXmlProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False):
+class AsyncRestXmlProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False):
     "Explicit field values AsyncRestXmlProtocolConfig.resolve accepts."
 
     endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
@@ -141,7 +141,7 @@ class AsyncRestXmlProtocolConfig(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncRestXmlProtocolConfigOverrides],
+        **overrides: Unpack[AsyncRestXmlProtocolConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return await cls._resolve(

@@ -299,8 +299,9 @@ class AsyncClient[C](_ClientBase[C]):
         self,
         config: C | None = None,
         plugins: list[Callable[[C], None]] | None = None,
+        **inputs: Any,
     ) -> None:
-        super().__init__(config, plugins)
+        super().__init__(config, plugins, **inputs)
         self._derive_lock = asyncio.Lock()
 
     async def __aenter__(self) -> Self:

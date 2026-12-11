@@ -35,7 +35,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _QueryCompatibleJSONRPC10ConfigOverrides(AwsConfigOverrides, total=False):
+class QueryCompatibleJSONRPC10ConfigOverrides(AwsConfigOverrides, total=False):
     "Explicit field values QueryCompatibleJSONRPC10Config.resolve accepts."
 
     endpoint_resolver: EndpointResolver | None
@@ -107,7 +107,7 @@ class QueryCompatibleJSONRPC10Config(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_QueryCompatibleJSONRPC10ConfigOverrides],
+        **overrides: Unpack[QueryCompatibleJSONRPC10ConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return cls._resolve(

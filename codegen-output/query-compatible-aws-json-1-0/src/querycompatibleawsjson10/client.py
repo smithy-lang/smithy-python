@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -13,7 +13,11 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from . import __version__, models as _models
-from .config import Plugin, QueryCompatibleJSONRPC10Config
+from .config import (
+    Plugin,
+    QueryCompatibleJSONRPC10Config,
+    QueryCompatibleJSONRPC10ConfigOverrides,
+)
 
 from typing import TYPE_CHECKING
 
@@ -26,6 +30,14 @@ logger = logging.getLogger(__name__)
 
 class QueryCompatibleJSONRPC10Client(AwsClient[QueryCompatibleJSONRPC10Config]):
     """Client for QueryCompatibleJsonRpc10"""
+
+    def __init__(
+        self,
+        config: QueryCompatibleJSONRPC10Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[QueryCompatibleJSONRPC10ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     def query_compatible_operation(
@@ -69,8 +81,8 @@ class QueryCompatibleJSONRPC10Client(AwsClient[QueryCompatibleJSONRPC10Config]):
             plugins,
         )
 
-    def _new_config(self) -> QueryCompatibleJSONRPC10Config:
-        return QueryCompatibleJSONRPC10Config.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> QueryCompatibleJSONRPC10Config:
+        return QueryCompatibleJSONRPC10Config.resolve(**inputs)
 
     def _post_setup(self, config: QueryCompatibleJSONRPC10Config) -> None:
         if config.aws_credentials_identity_resolver is None:

@@ -39,7 +39,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncRestXmlProtocolNamespaceConfigOverrides(
+class AsyncRestXmlProtocolNamespaceConfigOverrides(
     AsyncAwsConfigOverrides, total=False
 ):
     "Explicit field values AsyncRestXmlProtocolNamespaceConfig.resolve accepts."
@@ -113,7 +113,7 @@ class AsyncRestXmlProtocolNamespaceConfig(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncRestXmlProtocolNamespaceConfigOverrides],
+        **overrides: Unpack[AsyncRestXmlProtocolNamespaceConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return await cls._resolve(

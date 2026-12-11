@@ -42,7 +42,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _RestJsonProtocolConfigOverrides(AwsConfigOverrides, total=False):
+class RestJsonProtocolConfigOverrides(AwsConfigOverrides, total=False):
     "Explicit field values RestJsonProtocolConfig.resolve accepts."
 
     endpoint_resolver: EndpointResolver | None
@@ -136,7 +136,7 @@ class RestJsonProtocolConfig(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_RestJsonProtocolConfigOverrides],
+        **overrides: Unpack[RestJsonProtocolConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return cls._resolve(
