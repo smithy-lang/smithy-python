@@ -38,7 +38,7 @@ dependencies = [
 
 [project.optional-dependencies]
 awscrt = [
-    "awscrt~=0.32.0",
+    "awscrt>=0.32,<0.39",
 ]
 cbor = [
     "smithy-cbor~=0.6.0",
