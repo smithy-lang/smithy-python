@@ -138,8 +138,9 @@ class Client[C](_ClientBase[C]):
         self,
         config: C | None = None,
         plugins: list[Callable[[C], None]] | None = None,
+        **inputs: Any,
     ) -> None:
-        super().__init__(config, plugins)
+        super().__init__(config, plugins, **inputs)
         self._derive_lock = threading.Lock()
 
     def __enter__(self) -> Self:

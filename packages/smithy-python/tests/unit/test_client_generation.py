@@ -1416,7 +1416,7 @@ def test_aws_services_get_named_resolving_clients(tmp_path: Path) -> None:
     assert (
         "class AsyncHelloWorldClient(AsyncAwsClient[AsyncHelloWorldConfig]):" in client
     )
-    assert "return await AsyncHelloWorldConfig.resolve()" in client
+    assert "return await AsyncHelloWorldConfig.resolve(**inputs)" in client
     assert "smithy_request_plugin" not in client
     assert '_sdk_id = "Hello_World"' in client
     assert not (source / "aws_request.py").exists()
@@ -1939,7 +1939,7 @@ def test_sigv4_services_sign_with_the_signing_name(tmp_path: Path) -> None:
     assert "config_file, profile_name = await self._profile_overrides(config)" in client
     assert "await AsyncIdentityChain.create(" in client
     assert "token_identity_resolver" not in client
-    assert "return await AsyncGreeterConfig.resolve()" in client
+    assert "return await AsyncGreeterConfig.resolve(**inputs)" in client
     assert "_SHARED_FIELDS" not in config
     models = (source / "models.py").read_text()
     assert '("aws.auth#sigv4",)' in models

@@ -194,7 +194,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _QueryProtocolConfigOverrides(AwsConfigOverrides, total=False):
+class QueryProtocolConfigOverrides(AwsConfigOverrides, total=False):
     endpoint_resolver: EndpointResolver | None
     protocol: (
         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
@@ -347,7 +347,7 @@ class QueryProtocolConfig(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_QueryProtocolConfigOverrides],
+        **overrides: Unpack[QueryProtocolConfigOverrides],
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -29,7 +29,11 @@ from ..models import (
     OutputStreamWithInitialResponseOutput,
     _EventStreamDeserializer,
 )
-from .config import AsyncRestJsonProtocolConfig, Plugin
+from .config import (
+    AsyncRestJsonProtocolConfig,
+    AsyncRestJsonProtocolConfigOverrides,
+    Plugin,
+)
 
 from typing import TYPE_CHECKING
 
@@ -149,6 +153,14 @@ logger = logging.getLogger(__name__)
 
 class AsyncRestJsonProtocolClient(AsyncAwsClient[AsyncRestJsonProtocolConfig]):
     """Client for RestJson"""
+
+    def __init__(
+        self,
+        config: AsyncRestJsonProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[AsyncRestJsonProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     async def all_query_string_types(
@@ -4982,8 +4994,8 @@ class AsyncRestJsonProtocolClient(AsyncAwsClient[AsyncRestJsonProtocolConfig]):
             plugins,
         )
 
-    async def _new_config(self) -> AsyncRestJsonProtocolConfig:
-        return await AsyncRestJsonProtocolConfig.resolve()
+    async def _new_config(self, inputs: dict[str, Any]) -> AsyncRestJsonProtocolConfig:
+        return await AsyncRestJsonProtocolConfig.resolve(**inputs)
 
     async def _post_setup(self, config: AsyncRestJsonProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

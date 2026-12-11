@@ -150,7 +150,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncJSONRPC10ConfigOverrides(AsyncAwsConfigOverrides, total=False):
+class AsyncJSONRPC10ConfigOverrides(AsyncAwsConfigOverrides, total=False):
     endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
     protocol: (
         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
@@ -303,7 +303,7 @@ class AsyncJSONRPC10Config(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncJSONRPC10ConfigOverrides],
+        **overrides: Unpack[AsyncJSONRPC10ConfigOverrides],
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit

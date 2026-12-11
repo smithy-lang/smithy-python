@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -10,11 +10,19 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from awsjson10_client import __version__, models
-from awsjson10_client.config import JSONRPC10Config, Plugin
+from awsjson10_client.config import JSONRPC10Config, JSONRPC10ConfigOverrides, Plugin
 
 
 class JSONRPC10Client(AwsClient[JSONRPC10Config]):
     "Client for JsonRpc10."
+
+    def __init__(
+        self,
+        config: JSONRPC10Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[JSONRPC10ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def content_type_parameters(
@@ -655,8 +663,8 @@ class JSONRPC10Client(AwsClient[JSONRPC10Config]):
             plugins,
         )
 
-    def _new_config(self) -> JSONRPC10Config:
-        return JSONRPC10Config.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> JSONRPC10Config:
+        return JSONRPC10Config.resolve(**inputs)
 
     _sdk_id = "JSON_RPC_10"
     _sdk_version = __version__

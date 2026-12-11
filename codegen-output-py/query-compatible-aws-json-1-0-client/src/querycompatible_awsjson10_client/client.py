@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -13,11 +13,20 @@ from querycompatible_awsjson10_client import __version__, models
 from querycompatible_awsjson10_client.config import (
     Plugin,
     QueryCompatibleJSONRPC10Config,
+    QueryCompatibleJSONRPC10ConfigOverrides,
 )
 
 
 class QueryCompatibleJSONRPC10Client(AwsClient[QueryCompatibleJSONRPC10Config]):
     "Client for QueryCompatibleJsonRpc10."
+
+    def __init__(
+        self,
+        config: QueryCompatibleJSONRPC10Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[QueryCompatibleJSONRPC10ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def query_compatible_operation(
@@ -58,8 +67,8 @@ class QueryCompatibleJSONRPC10Client(AwsClient[QueryCompatibleJSONRPC10Config]):
             plugins,
         )
 
-    def _new_config(self) -> QueryCompatibleJSONRPC10Config:
-        return QueryCompatibleJSONRPC10Config.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> QueryCompatibleJSONRPC10Config:
+        return QueryCompatibleJSONRPC10Config.resolve(**inputs)
 
     _sdk_id = "Query_Compatible_JSON_RPC_10"
     _sdk_version = __version__

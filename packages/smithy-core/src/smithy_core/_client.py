@@ -54,22 +54,31 @@ class ClientBase[C]:
         self,
         config: C | None = None,
         plugins: list[Callable[[C], None]] | None = None,
+        **inputs: Any,
     ) -> None:
         """
         :param config: Optional configuration for the client. Here you can set things
             like the endpoint for HTTP services or auth credentials.
         :param plugins: A list of callables applied once to the client's base
             configuration. Their changes are inherited by every operation invocation.
+        :param inputs: Config fields to resolve at the first call, in place of
+            ``config``.
+        :raises TypeError: If both ``config`` and ``inputs`` are given.
         """
+        if config is not None and inputs:
+            raise TypeError(
+                "Pass either a config or config fields as keyword arguments, not both"
+            )
         self._config: Any = config
+        self._config_inputs: dict[str, Any] = inputs
         self._plugins = plugins
         self._setup_done = False
         self._closed = False
         self._transport: Any = None
         self._retry_strategy_resolver = RetryStrategyResolver()
 
-    def _new_config(self) -> Any:
-        """Effect: create the config used when none is passed to the constructor."""
+    def _new_config(self, inputs: dict[str, Any]) -> Any:
+        """Effect: resolve the config used when none is passed to the constructor."""
         raise NotImplementedError
 
     def _post_setup(self, config: C) -> Any:
@@ -192,7 +201,7 @@ class ClientBase[C]:
         self._raise_if_closed()
         if not self._setup_done:
             if self._config is None:
-                config = yield self._new_config
+                config = yield lambda: self._new_config(self._config_inputs)
             else:
                 # Copy so plugins don't mutate the caller's config.
                 config = _copy_config(self._config)

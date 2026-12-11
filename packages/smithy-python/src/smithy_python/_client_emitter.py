@@ -233,6 +233,7 @@ _ANY4: Final = (_ANY, _ANY, _ANY, _ANY)
 _CAST: Final = _typing("cast")
 _OVERLOAD: Final = _typing("overload")
 _UNPACK: Final = _typing("Unpack")
+_TYPED_DICT: Final = _typing("TypedDict")
 _INPUT_STREAM: Final = _core("AsyncInputEventStream", "aio.eventstream")
 _OUTPUT_STREAM: Final = _core("AsyncOutputEventStream", "aio.eventstream")
 _DUPLEX_STREAM: Final = _core("AsyncDuplexEventStream", "aio.eventstream")
@@ -516,6 +517,52 @@ def _write_core_config(writer: PythonWriter, config: ConfigPlan) -> None:
             if config.request_compression
         ),
     )
+    params: tuple[tuple[str, tuple[str | TypeReference, ...]], ...] = (
+        *(
+            (
+                field.name,
+                field.async_annotation if mode.is_async else field.annotation,
+            )
+            for field in auth_fields
+        ),
+        ("auth_scheme_resolver", (_AUTH_SCHEME_RESOLVER, " | None")),
+        ("auth_schemes", (*auth_schemes, " | None")),
+        ("endpoint_resolver", (*endpoint_resolver, " | None")),
+        ("endpoint_uri", ("str | ", _URI, " | None")),
+        ("interceptors", ("list[", interceptor, "] | None")),
+        (
+            "protocol",
+            (
+                client_protocol,
+                " | ",
+                _generic(_PROTOCOL_CONSTRUCTOR, client_protocol),
+                " | None",
+            ),
+        ),
+        ("retry_strategy", (*retry, " | None")),
+        ("transport", (mode.transport_type, " | None")),
+        *(
+            (field.attribute, (field.type, " | None"))
+            for field in endpoints.client_context_fields
+        ),
+        *(((HOST_PREFIX_FIELD[0], ("bool | None",)),) if config.host_prefix else ()),
+        *(
+            (name, (kind, " | None"))
+            for name, kind, _, _ in REQUEST_COMPRESSION_FIELDS
+            if config.request_compression
+        ),
+    )
+    overrides = f"{mode.config}Overrides"
+    writer.line("class ", overrides, "(", _TYPED_DICT, ", total=False):")
+    with writer.indent():
+        writer.line(_models._quote(f"Field values accepted by {mode.config}."))  # pyright: ignore[reportPrivateUsage]
+        writer.line()
+        for name, annotation in params:
+            # The client's own parameters shadow a field of the same name.
+            if name not in ("config", "plugins"):
+                writer.line(name, ": ", *annotation)
+    writer.line()
+    writer.line()
     writer.line("@", _DATACLASS, "(init=False)")
     writer.line("class ", mode.config, ":")
     with writer.indent():
@@ -529,34 +576,8 @@ def _write_core_config(writer: PythonWriter, config: ConfigPlan) -> None:
         with writer.indent():
             writer.line("self,")
             writer.line("*,")
-            for field in auth_fields:
-                annotation = (
-                    field.async_annotation if mode.is_async else field.annotation
-                )
-                writer.line(field.name, ": ", *annotation, " = None,")
-            writer.line(
-                "auth_scheme_resolver: ", _AUTH_SCHEME_RESOLVER, " | None = None,"
-            )
-            writer.line("auth_schemes: ", *auth_schemes, " | None = None,")
-            writer.line("endpoint_resolver: ", *endpoint_resolver, " | None = None,")
-            writer.line("endpoint_uri: str | ", _URI, " | None = None,")
-            writer.line("interceptors: list[", interceptor, "] | None = None,")
-            writer.line(
-                "protocol: ",
-                client_protocol,
-                " | ",
-                _generic(_PROTOCOL_CONSTRUCTOR, client_protocol),
-                " | None = None,",
-            )
-            writer.line("retry_strategy: ", *retry, " | None = None,")
-            writer.line("transport: ", mode.transport_type, " | None = None,")
-            for field in endpoints.client_context_fields:
-                writer.line(field.attribute, ": ", field.type, " | None = None,")
-            if config.host_prefix:
-                writer.line(HOST_PREFIX_FIELD[0], ": bool | None = None,")
-            if config.request_compression:
-                for name, kind, _, _ in REQUEST_COMPRESSION_FIELDS:
-                    writer.line(name, ": ", kind, " | None = None,")
+            for name, annotation in params:
+                writer.line(name, ": ", *annotation, " = None,")
         writer.line(") -> None:")
         with writer.indent():
             for field in auth_fields:
@@ -707,6 +728,17 @@ def _write_client(
         ]
         if plugins:
             writer.line("_client_plugins = (", *_items(tuple(plugins)), ")")
+            writer.line()
+        overrides = TypeReference(f"{mode.config}Overrides", config_module)
+        writer.line("def __init__(")
+        with writer.indent():
+            writer.line("self,")
+            writer.line("config: ", config, " | None = None,")
+            writer.line("plugins: list[", plugin, "] | None = None,")
+            writer.line("**inputs: ", _UNPACK, "[", overrides, "],")
+        writer.line(") -> None:")
+        with writer.indent():
+            writer.line("super().__init__(config, plugins, **inputs)")
         for operation, export, paginator, operation_waiters in zip(
             plan.operations, plan.models.operations, paginators, waiters, strict=True
         ):
@@ -748,9 +780,11 @@ def _write_client(
         writer.line()
         create = _new_config(mode, config, integrations)
         define = "async def " if create[0] == "await " else "def "
-        writer.line(define, "_new_config(self) -> ", config, ":")
+        writer.line(
+            define, "_new_config(self, inputs: dict[str, ", _ANY, "]) -> ", config, ":"
+        )
         with writer.indent():
-            writer.line("return ", *create, "()")
+            writer.line("return ", *create, "(**inputs)")
         for integration in integrations:
             integration.write_client_methods(writer, plan, mode, config)
 

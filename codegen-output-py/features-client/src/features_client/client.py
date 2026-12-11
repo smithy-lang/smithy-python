@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -15,7 +15,7 @@ from smithy_http.interfaces import HTTPClient
 
 from features_client import __version__, models
 from features_client.checksums import flexible_checksums_plugin
-from features_client.config import FieldNotesConfig, Plugin
+from features_client.config import FieldNotesConfig, FieldNotesConfigOverrides, Plugin
 
 
 class FieldNotesClient(AwsClient[FieldNotesConfig]):
@@ -28,6 +28,14 @@ class FieldNotesClient(AwsClient[FieldNotesConfig]):
     """
 
     _client_plugins = (flexible_checksums_plugin,)
+
+    def __init__(
+        self,
+        config: FieldNotesConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[FieldNotesConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def describe_note(
@@ -551,8 +559,8 @@ class FieldNotesClient(AwsClient[FieldNotesConfig]):
             plugins,
         )
 
-    def _new_config(self) -> FieldNotesConfig:
-        return FieldNotesConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> FieldNotesConfig:
+        return FieldNotesConfig.resolve(**inputs)
 
     _sdk_id = "Field_Notes"
     _sdk_version = __version__

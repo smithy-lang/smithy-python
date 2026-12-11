@@ -40,7 +40,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncQueryCompatibleJSONRPC10ConfigOverrides(
+class AsyncQueryCompatibleJSONRPC10ConfigOverrides(
     AsyncAwsConfigOverrides, total=False
 ):
     "Explicit field values AsyncQueryCompatibleJSONRPC10Config.resolve accepts."
@@ -114,7 +114,7 @@ class AsyncQueryCompatibleJSONRPC10Config(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncQueryCompatibleJSONRPC10ConfigOverrides],
+        **overrides: Unpack[AsyncQueryCompatibleJSONRPC10ConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return await cls._resolve(

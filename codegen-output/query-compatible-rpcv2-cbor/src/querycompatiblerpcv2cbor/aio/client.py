@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -13,7 +13,11 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.aio.interfaces import AsyncHTTPClient
 
 from .. import __version__, models as _models
-from .config import AsyncQueryCompatibleRpcV2ProtocolConfig, Plugin
+from .config import (
+    AsyncQueryCompatibleRpcV2ProtocolConfig,
+    AsyncQueryCompatibleRpcV2ProtocolConfigOverrides,
+    Plugin,
+)
 
 from typing import TYPE_CHECKING
 
@@ -28,6 +32,14 @@ class AsyncQueryCompatibleRpcV2ProtocolClient(
     AsyncAwsClient[AsyncQueryCompatibleRpcV2ProtocolConfig]
 ):
     """Client for QueryCompatibleRpcV2Protocol"""
+
+    def __init__(
+        self,
+        config: AsyncQueryCompatibleRpcV2ProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[AsyncQueryCompatibleRpcV2ProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     async def query_compatible_operation(
@@ -71,8 +83,10 @@ class AsyncQueryCompatibleRpcV2ProtocolClient(
             plugins,
         )
 
-    async def _new_config(self) -> AsyncQueryCompatibleRpcV2ProtocolConfig:
-        return await AsyncQueryCompatibleRpcV2ProtocolConfig.resolve()
+    async def _new_config(
+        self, inputs: dict[str, Any]
+    ) -> AsyncQueryCompatibleRpcV2ProtocolConfig:
+        return await AsyncQueryCompatibleRpcV2ProtocolConfig.resolve(**inputs)
 
     async def _post_setup(
         self, config: AsyncQueryCompatibleRpcV2ProtocolConfig

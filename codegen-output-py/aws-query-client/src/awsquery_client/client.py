@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -10,11 +10,23 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from awsquery_client import __version__, models
-from awsquery_client.config import Plugin, QueryProtocolConfig
+from awsquery_client.config import (
+    Plugin,
+    QueryProtocolConfig,
+    QueryProtocolConfigOverrides,
+)
 
 
 class QueryProtocolClient(AwsClient[QueryProtocolConfig]):
     "A query service that sends query requests and XML responses."
+
+    def __init__(
+        self,
+        config: QueryProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[QueryProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def datetime_offsets(
@@ -1317,8 +1329,8 @@ class QueryProtocolClient(AwsClient[QueryProtocolConfig]):
             plugins,
         )
 
-    def _new_config(self) -> QueryProtocolConfig:
-        return QueryProtocolConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> QueryProtocolConfig:
+        return QueryProtocolConfig.resolve(**inputs)
 
     _sdk_id = "Query_Protocol"
     _sdk_version = __version__

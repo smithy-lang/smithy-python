@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -10,11 +10,23 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from awsjson11_client import __version__, models
-from awsjson11_client.config import JsonProtocolConfig, Plugin
+from awsjson11_client.config import (
+    JsonProtocolConfig,
+    JsonProtocolConfigOverrides,
+    Plugin,
+)
 
 
 class JsonProtocolClient(AwsClient[JsonProtocolConfig]):
     "Client for JsonProtocol."
+
+    def __init__(
+        self,
+        config: JsonProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[JsonProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def content_type_parameters(
@@ -721,8 +733,8 @@ class JsonProtocolClient(AwsClient[JsonProtocolConfig]):
             plugins,
         )
 
-    def _new_config(self) -> JsonProtocolConfig:
-        return JsonProtocolConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> JsonProtocolConfig:
+        return JsonProtocolConfig.resolve(**inputs)
 
     _sdk_id = "Json_Protocol"
     _sdk_version = __version__

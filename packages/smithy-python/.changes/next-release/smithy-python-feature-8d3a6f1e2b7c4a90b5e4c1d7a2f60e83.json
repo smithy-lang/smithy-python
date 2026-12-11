@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Generated clients accept config fields as keyword arguments, and each config has a public Overrides TypedDict that types them."
+}

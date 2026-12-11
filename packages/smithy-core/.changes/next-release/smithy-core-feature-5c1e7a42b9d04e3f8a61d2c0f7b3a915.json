@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Clients accept config fields as keyword arguments, which are resolved when the client first needs its config."
+}

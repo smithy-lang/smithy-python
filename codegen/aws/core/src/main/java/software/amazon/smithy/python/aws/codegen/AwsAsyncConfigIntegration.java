@@ -235,7 +235,7 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                     .namespace("smithy_core.interfaces.auth", ".")
                     .addDependency(SmithyPythonDependency.SMITHY_CORE)
                     .build();
-            var overridesTypeName = "_" + configName + "Overrides";
+            var overridesTypeName = configName + "Overrides";
 
             writer.addStdlibImport("typing", "ClassVar");
             writer.addStdlibImport("typing", "Any");
@@ -264,7 +264,10 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                 writer.write("auth_scheme_resolver: $T | None", authSchemeResolverInterfaceSymbol);
             }
             for (ConfigProperty property : pluginProperties.values()) {
-                if (!PREDEFINED_CONFIG_FIELDS.contains(property.name())) {
+                // The client's own parameters shadow a field of the same name.
+                if (!PREDEFINED_CONFIG_FIELDS.contains(property.name())
+                        && !property.name().equals("config")
+                        && !property.name().equals("plugins")) {
                     // Match the nullable dataclass field and FieldSpec below.
                     writer.write("$L: $T | None", property.name(), property.type());
                 }

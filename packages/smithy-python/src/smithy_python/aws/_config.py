@@ -280,12 +280,15 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
             if compression
         ),
     ]
-    overrides = f"_{mode.config}Overrides"
+    overrides = f"{mode.config}Overrides"
     writer.line("class ", overrides, "(", overrides_base, ", total=False):")
     with writer.indent():
         writer.line(_quote(f"Explicit field values {mode.config}.resolve accepts."))
         writer.line()
         for name, annotation, _docs, _spec in fields:
+            # The client's own parameters shadow a field of the same name.
+            if name in ("config", "plugins"):
+                continue
             if name == "protocol":
                 writer.line(name, ": ", *protocol_input, " | None")
             else:

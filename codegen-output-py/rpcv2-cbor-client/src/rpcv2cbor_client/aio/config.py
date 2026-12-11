@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, TypedDict, cast
 
 from smithy_core.aio.interfaces import AsyncClientTransport, AsyncEndpointResolver
 from smithy_core.aio.interfaces.auth import AsyncAuthScheme
@@ -30,6 +30,21 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
     version="2020-07-14",
     service_schema=RPC_V2_PROTOCOL,
 )
+
+
+class AsyncConfigOverrides(TypedDict, total=False):
+    "Field values accepted by AsyncConfig."
+
+    auth_scheme_resolver: AuthSchemeResolver | None
+    auth_schemes: dict[ShapeID, AsyncAuthScheme[Any, Any, Any, Any]] | None
+    endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
+    endpoint_uri: str | URI | None
+    interceptors: list[Interceptor[Any, Any, Any, Any]] | None
+    protocol: (
+        ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
+    )
+    retry_strategy: RetryStrategy | RetryStrategyOptions | None
+    transport: AsyncClientTransport[Any, Any] | None
 
 
 @dataclass(init=False)

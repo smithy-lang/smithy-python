@@ -61,7 +61,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _FieldNotesConfigOverrides(AwsConfigOverrides, total=False):
+class FieldNotesConfigOverrides(AwsConfigOverrides, total=False):
     "Explicit field values FieldNotesConfig.resolve accepts."
 
     endpoint_resolver: EndpointResolver | None
@@ -225,7 +225,7 @@ class FieldNotesConfig(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_FieldNotesConfigOverrides],
+        **overrides: Unpack[FieldNotesConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return cls._resolve(

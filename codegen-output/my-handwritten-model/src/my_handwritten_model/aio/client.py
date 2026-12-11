@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, overload as _overload
+from typing import Any, Unpack as _Unpack, overload as _overload
 
 from smithy_core.aio.eventstream import (
     AsyncDuplexEventStream,
@@ -25,7 +25,7 @@ from ..models import (
     _SubscribeEventStreamDeserializer,
     _TradeEventsDeserializer,
 )
-from .config import AsyncConfig, Plugin
+from .config import AsyncConfig, AsyncConfigOverrides, Plugin
 
 from typing import TYPE_CHECKING
 
@@ -38,6 +38,14 @@ logger = logging.getLogger(__name__)
 
 class AsyncMyHandwrittenModel(AsyncHttpClient[AsyncConfig]):
     """Client for MyHandwrittenModel"""
+
+    def __init__(
+        self,
+        config: AsyncConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[AsyncConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     async def get_item(
@@ -458,5 +466,5 @@ class AsyncMyHandwrittenModel(AsyncHttpClient[AsyncConfig]):
             call, TradeEvents, TradeEvents, _TradeEventsDeserializer().deserialize
         )
 
-    async def _new_config(self) -> AsyncConfig:
-        return AsyncConfig()
+    async def _new_config(self, inputs: dict[str, Any]) -> AsyncConfig:
+        return AsyncConfig(**inputs)

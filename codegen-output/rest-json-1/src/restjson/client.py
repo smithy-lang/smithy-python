@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -13,7 +13,7 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from . import __version__, models as _models
-from .config import Plugin, RestJsonProtocolConfig
+from .config import Plugin, RestJsonProtocolConfig, RestJsonProtocolConfigOverrides
 
 from typing import TYPE_CHECKING
 
@@ -133,6 +133,14 @@ logger = logging.getLogger(__name__)
 
 class RestJsonProtocolClient(AwsClient[RestJsonProtocolConfig]):
     """Client for RestJson"""
+
+    def __init__(
+        self,
+        config: RestJsonProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[RestJsonProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     def all_query_string_types(
@@ -4644,8 +4652,8 @@ class RestJsonProtocolClient(AwsClient[RestJsonProtocolConfig]):
             plugins,
         )
 
-    def _new_config(self) -> RestJsonProtocolConfig:
-        return RestJsonProtocolConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> RestJsonProtocolConfig:
+        return RestJsonProtocolConfig.resolve(**inputs)
 
     def _post_setup(self, config: RestJsonProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

@@ -199,7 +199,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncQueryProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False):
+class AsyncQueryProtocolConfigOverrides(AsyncAwsConfigOverrides, total=False):
     endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
     protocol: (
         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
@@ -352,7 +352,7 @@ class AsyncQueryProtocolConfig(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncQueryProtocolConfigOverrides],
+        **overrides: Unpack[AsyncQueryProtocolConfigOverrides],
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit

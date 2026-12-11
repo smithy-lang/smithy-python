@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -10,7 +10,11 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from restxml_xmlns_client import __version__, models
-from restxml_xmlns_client.config import Plugin, RestXmlProtocolNamespaceConfig
+from restxml_xmlns_client.config import (
+    Plugin,
+    RestXmlProtocolNamespaceConfig,
+    RestXmlProtocolNamespaceConfigOverrides,
+)
 
 
 class RestXmlProtocolNamespaceClient(AwsClient[RestXmlProtocolNamespaceConfig]):
@@ -23,6 +27,14 @@ class RestXmlProtocolNamespaceClient(AwsClient[RestXmlProtocolNamespaceConfig]):
 
     See https://github.com/smithy-lang/smithy/issues/616
     """
+
+    def __init__(
+        self,
+        config: RestXmlProtocolNamespaceConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[RestXmlProtocolNamespaceConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def simple_scalar_properties(
@@ -63,8 +75,8 @@ class RestXmlProtocolNamespaceClient(AwsClient[RestXmlProtocolNamespaceConfig]):
             plugins,
         )
 
-    def _new_config(self) -> RestXmlProtocolNamespaceConfig:
-        return RestXmlProtocolNamespaceConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> RestXmlProtocolNamespaceConfig:
+        return RestXmlProtocolNamespaceConfig.resolve(**inputs)
 
     _sdk_id = "Rest_Xml_Protocol_Namespace"
     _sdk_version = __version__

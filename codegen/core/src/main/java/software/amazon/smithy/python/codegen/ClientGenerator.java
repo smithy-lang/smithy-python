@@ -192,6 +192,8 @@ final class ClientGenerator implements Runnable {
                                 """, writer.consumer(w -> writeDefaultPlugins(w, servicePlugins)));
                     }
 
+                    writeInit(writer, configSym);
+
                     var topDownIndex = TopDownIndex.of(model);
                     var eventStreamIndex = EventStreamIndex.of(model);
                     var paginatedIndex = PaginatedIndex.of(model);
@@ -228,18 +230,37 @@ final class ClientGenerator implements Runnable {
                         }
                     }
 
+                    writer.addStdlibImport("typing", "Any");
                     writer.write(code.apply("""
-                            async def _new_config(self) -> $T:
+                            async def _new_config(self, inputs: dict[str, Any]) -> $T:
                                 return $L
                             """),
                             configSym,
                             isAwsConfig
-                                    ? writer.format(code.apply("await $T.resolve()"), configSym)
-                                    : writer.format("$T()", configSym));
+                                    ? writer.format(code.apply("await $T.resolve(**inputs)"), configSym)
+                                    : writer.format("$T(**inputs)", configSym));
                     writer.pushState(new ClientSetupSection(sync, configSym));
                     writer.popState();
                 });
 
+    }
+
+    private void writeInit(PythonWriter writer, Symbol configSym) {
+        var overridesSym = configSym.toBuilder().name(configSym.getName() + "Overrides").build();
+        writer.addStdlibImport("typing", "Unpack", "_Unpack");
+        writer.write("""
+                def __init__(
+                    self,
+                    config: $1T | None = None,
+                    plugins: list[$2T] | None = None,
+                    **inputs: _Unpack[$3T],
+                ) -> None:
+                    super().__init__(config, plugins, **inputs)
+
+                """,
+                configSym,
+                CodegenUtils.getPluginSymbol(context.settings()),
+                overridesSym);
     }
 
     private void writeDefaultPlugins(PythonWriter writer, Collection<SymbolReference> plugins) {

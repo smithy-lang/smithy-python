@@ -70,7 +70,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _NonQueryCompatibleRpcV2ProtocolConfigOverrides(AwsConfigOverrides, total=False):
+class NonQueryCompatibleRpcV2ProtocolConfigOverrides(AwsConfigOverrides, total=False):
     endpoint_resolver: EndpointResolver | None
     protocol: (
         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
@@ -194,7 +194,7 @@ class NonQueryCompatibleRpcV2ProtocolConfig(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_NonQueryCompatibleRpcV2ProtocolConfigOverrides],
+        **overrides: Unpack[NonQueryCompatibleRpcV2ProtocolConfigOverrides],
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit

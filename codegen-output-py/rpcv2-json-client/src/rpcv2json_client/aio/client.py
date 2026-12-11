@@ -1,15 +1,23 @@
 from __future__ import annotations
 
-from typing import Unpack, overload
+from typing import Any, Unpack, overload
 
 from smithy_http.aio.client import AsyncHttpClient
 
 from rpcv2json_client import models
-from rpcv2json_client.aio.config import AsyncConfig, Plugin
+from rpcv2json_client.aio.config import AsyncConfig, AsyncConfigOverrides, Plugin
 
 
 class AsyncRpcV2JsonProtocol(AsyncHttpClient[AsyncConfig]):
     "Client for RpcV2JsonProtocol."
+
+    def __init__(
+        self,
+        config: AsyncConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[AsyncConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     async def big_decimal_operation(
@@ -602,5 +610,5 @@ class AsyncRpcV2JsonProtocol(AsyncHttpClient[AsyncConfig]):
             plugins,
         )
 
-    def _new_config(self) -> AsyncConfig:
-        return AsyncConfig()
+    def _new_config(self, inputs: dict[str, Any]) -> AsyncConfig:
+        return AsyncConfig(**inputs)

@@ -70,7 +70,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncRestXmlProtocolNamespaceConfigOverrides(
+class AsyncRestXmlProtocolNamespaceConfigOverrides(
     AsyncAwsConfigOverrides, total=False
 ):
     endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
@@ -196,7 +196,7 @@ class AsyncRestXmlProtocolNamespaceConfig(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncRestXmlProtocolNamespaceConfigOverrides],
+        **overrides: Unpack[AsyncRestXmlProtocolNamespaceConfigOverrides],
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit

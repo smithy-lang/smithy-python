@@ -66,7 +66,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncFieldNotesConfigOverrides(AsyncAwsConfigOverrides, total=False):
+class AsyncFieldNotesConfigOverrides(AsyncAwsConfigOverrides, total=False):
     "Explicit field values AsyncFieldNotesConfig.resolve accepts."
 
     endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
@@ -230,7 +230,7 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
         fs: AsyncFileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncFieldNotesConfigOverrides],
+        **overrides: Unpack[AsyncFieldNotesConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
         return await cls._resolve(

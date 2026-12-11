@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -15,7 +15,11 @@ from smithy_http.identity import TokenIdentity
 
 from features_client import __version__, models
 from features_client.aio.checksums import flexible_checksums_plugin
-from features_client.aio.config import AsyncFieldNotesConfig, Plugin
+from features_client.aio.config import (
+    AsyncFieldNotesConfig,
+    AsyncFieldNotesConfigOverrides,
+    Plugin,
+)
 
 
 class AsyncFieldNotesClient(AsyncAwsClient[AsyncFieldNotesConfig]):
@@ -28,6 +32,14 @@ class AsyncFieldNotesClient(AsyncAwsClient[AsyncFieldNotesConfig]):
     """
 
     _client_plugins = (flexible_checksums_plugin,)
+
+    def __init__(
+        self,
+        config: AsyncFieldNotesConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[AsyncFieldNotesConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     async def describe_note(
@@ -551,8 +563,8 @@ class AsyncFieldNotesClient(AsyncAwsClient[AsyncFieldNotesConfig]):
             plugins,
         )
 
-    async def _new_config(self) -> AsyncFieldNotesConfig:
-        return await AsyncFieldNotesConfig.resolve()
+    async def _new_config(self, inputs: dict[str, Any]) -> AsyncFieldNotesConfig:
+        return await AsyncFieldNotesConfig.resolve(**inputs)
 
     _sdk_id = "Field_Notes"
     _sdk_version = __version__

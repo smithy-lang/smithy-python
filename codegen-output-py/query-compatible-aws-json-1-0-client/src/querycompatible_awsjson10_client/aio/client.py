@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -12,6 +12,7 @@ from smithy_http.aio.interfaces import AsyncHTTPClient
 from querycompatible_awsjson10_client import __version__, models
 from querycompatible_awsjson10_client.aio.config import (
     AsyncQueryCompatibleJSONRPC10Config,
+    AsyncQueryCompatibleJSONRPC10ConfigOverrides,
     Plugin,
 )
 
@@ -20,6 +21,14 @@ class AsyncQueryCompatibleJSONRPC10Client(
     AsyncAwsClient[AsyncQueryCompatibleJSONRPC10Config]
 ):
     "Client for QueryCompatibleJsonRpc10."
+
+    def __init__(
+        self,
+        config: AsyncQueryCompatibleJSONRPC10Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[AsyncQueryCompatibleJSONRPC10ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     async def query_compatible_operation(
@@ -60,8 +69,10 @@ class AsyncQueryCompatibleJSONRPC10Client(
             plugins,
         )
 
-    async def _new_config(self) -> AsyncQueryCompatibleJSONRPC10Config:
-        return await AsyncQueryCompatibleJSONRPC10Config.resolve()
+    async def _new_config(
+        self, inputs: dict[str, Any]
+    ) -> AsyncQueryCompatibleJSONRPC10Config:
+        return await AsyncQueryCompatibleJSONRPC10Config.resolve(**inputs)
 
     _sdk_id = "Query_Compatible_JSON_RPC_10"
     _sdk_version = __version__
