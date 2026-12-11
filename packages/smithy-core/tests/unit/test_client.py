@@ -2,6 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 from collections.abc import Sequence
 from dataclasses import replace
+from io import BytesIO
 from typing import Any, cast
 from unittest.mock import Mock, patch
 
@@ -11,6 +12,7 @@ from smithy_core.eventstream import OutputEventStream
 from smithy_core.exceptions import (
     CallError,
     ClientTimeoutError,
+    MissingDependencyError,
     SmithyError,
     UnsupportedStreamError,
 )
@@ -279,3 +281,37 @@ def test_sync_output_stream_requires_an_event_stream_protocol() -> None:
         pipeline.output_stream(retryable_client_call(), StubEvent, Mock())
     # It fails before anything is sent.
     assert transport.sent == 0
+
+
+class _BodyResponse:
+    def __init__(self) -> None:
+        self.body = BytesIO(b"")
+
+    def consume_body(self) -> bytes:
+        return b""
+
+
+class _BodyTransport(_SyncTransport):
+    def __init__(self) -> None:
+        self.response = _BodyResponse()
+
+    def send(self, request: Any) -> Any:
+        return self.response
+
+
+class _FailingReceiverProtocol(_SyncProtocol):
+    def create_event_receiver(self, **kwargs: Any) -> StubEventReceiver:
+        raise MissingDependencyError("no event streams")
+
+
+def test_sync_output_stream_releases_response_when_receiver_fails() -> None:
+    transport = _BodyTransport()
+    pipeline: RequestPipeline[Any, Any] = RequestPipeline(
+        protocol=cast(Any, _FailingReceiverProtocol()),
+        transport=cast(Any, transport),
+    )
+
+    with pytest.raises(MissingDependencyError):
+        pipeline.output_stream(retryable_client_call(), StubEvent, Mock())
+    # The caller never gets the stream, so its response is closed.
+    assert transport.response.body.closed

@@ -136,14 +136,20 @@ class RequestPipeline[TRequest, TResponse](RequestPipelineBase[TRequest, TRespon
         """
         protocol = self._event_stream_protocol()
         output, output_context = run_program(self._execute(call, None))
-        output_stream = protocol.create_event_receiver(
-            operation=call.operation,
-            request=output_context.transport_request,
-            response=output_context.transport_response,
-            event_type=event_type,
-            event_deserializer=event_deserializer,
-            context=output_context.properties,
-        )
+        try:
+            output_stream = protocol.create_event_receiver(
+                operation=call.operation,
+                request=output_context.transport_request,
+                response=output_context.transport_response,
+                event_type=event_type,
+                event_deserializer=event_deserializer,
+                context=output_context.properties,
+            )
+        except Exception:
+            # The caller never gets the stream, so release its response now rather
+            # than holding the connection until it's garbage collected.
+            run_program(self._release_response(output_context.transport_response))
+            raise
         return OutputEventStream(output_stream=output_stream, output=output)
 
     def _event_stream_protocol(self) -> EventStreamClientProtocol[TRequest, TResponse]:

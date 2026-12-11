@@ -125,14 +125,22 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
         """
         protocol = self._event_stream_protocol()
         output, output_context = await self._execute_request(call, None)
-        output_stream = protocol.create_event_receiver(
-            operation=call.operation,
-            request=output_context.transport_request,
-            response=output_context.transport_response,
-            event_type=event_type,
-            event_deserializer=event_deserializer,
-            context=output_context.properties,
-        )
+        try:
+            output_stream = protocol.create_event_receiver(
+                operation=call.operation,
+                request=output_context.transport_request,
+                response=output_context.transport_response,
+                event_type=event_type,
+                event_deserializer=event_deserializer,
+                context=output_context.properties,
+            )
+        except Exception:
+            # The caller never gets the stream, so release its response now rather
+            # than holding the connection until it's garbage collected.
+            await run_program_async(
+                self._release_response(output_context.transport_response)
+            )
+            raise
         return AsyncOutputEventStream(output_stream=output_stream, output=output)
 
     async def duplex_stream[
@@ -231,14 +239,22 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
         event_deserializer: Callable[[ShapeDeserializer], OE],
     ) -> tuple[O, AsyncEventReceiver[OE]]:
         output, output_context = await execute_task
-        output_stream = protocol.create_event_receiver(
-            operation=call.operation,
-            request=output_context.transport_request,
-            response=output_context.transport_response,
-            event_type=output_event_type,
-            event_deserializer=event_deserializer,
-            context=output_context.properties,
-        )
+        try:
+            output_stream = protocol.create_event_receiver(
+                operation=call.operation,
+                request=output_context.transport_request,
+                response=output_context.transport_response,
+                event_type=output_event_type,
+                event_deserializer=event_deserializer,
+                context=output_context.properties,
+            )
+        except Exception:
+            # The caller never gets the stream, so release its response now rather
+            # than holding the connection until it's garbage collected.
+            await run_program_async(
+                self._release_response(output_context.transport_response)
+            )
+            raise
         return output, output_stream
 
     async def _execute_request[I: SerializeableShape, O: DeserializeableShape](

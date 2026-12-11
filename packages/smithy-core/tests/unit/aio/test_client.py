@@ -26,6 +26,7 @@ from smithy_core.exceptions import (
     CallError,
     ClientTimeoutError,
     EndpointResolutionError,
+    MissingDependencyError,
     ResourceLifecycleError,
     SmithyError,
     UnsupportedAuthSchemeError,
@@ -173,6 +174,69 @@ async def test_event_streams_require_an_event_stream_protocol(
     # It fails before anything is sent.
     assert protocol.serialize_request_calls == 0
     assert transport.send_calls == 0
+
+
+class _ClosableBody:
+    def __init__(self) -> None:
+        self.closed = False
+
+    async def read(self, size: int = -1) -> bytes:
+        return b""
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class _BodyResponse:
+    def __init__(self) -> None:
+        self.body = _ClosableBody()
+
+    def consume_body(self) -> bytes:
+        return b""
+
+
+class _BodyTransport(DuplexTransport):
+    def __init__(self) -> None:
+        super().__init__()
+        self.response = _BodyResponse()
+
+    async def send(self, request: Any) -> Any:
+        self.send_calls += 1
+        return self.response
+
+
+class _FailingReceiverProtocol(StubProtocol):
+    def create_event_receiver(self, **kwargs: Any) -> StubEventReceiver:
+        raise MissingDependencyError("no event streams")
+
+
+async def test_output_stream_releases_response_when_receiver_fails() -> None:
+    transport = _BodyTransport()
+    pipeline: _Pipeline = AsyncRequestPipeline(
+        protocol=cast(Any, _FailingReceiverProtocol()), transport=transport
+    )
+
+    with pytest.raises(MissingDependencyError):
+        await pipeline.output_stream(
+            retryable_client_call(), StubEvent, StubEvent.deserialize
+        )
+    # The caller never gets the stream, so its response is closed.
+    assert transport.response.body.closed
+
+
+async def test_duplex_stream_releases_response_when_receiver_fails() -> None:
+    transport = _BodyTransport()
+    pipeline: _Pipeline = AsyncRequestPipeline(
+        protocol=cast(Any, _FailingReceiverProtocol()), transport=transport
+    )
+
+    stream = await pipeline.duplex_stream(
+        client_call(), StubEvent, StubEvent, StubEvent.deserialize
+    )
+    with pytest.raises(MissingDependencyError):
+        await stream.await_output()
+    # The caller never gets the stream, so its response is closed.
+    assert transport.response.body.closed
 
 
 async def test_response_metadata_attached_to_output() -> None:
