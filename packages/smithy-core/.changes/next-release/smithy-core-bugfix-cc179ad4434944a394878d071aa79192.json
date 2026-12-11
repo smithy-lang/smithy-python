@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Output and duplex event stream operations now close the response when the protocol fails to create the event receiver, rather than leaving its connection open."
+}

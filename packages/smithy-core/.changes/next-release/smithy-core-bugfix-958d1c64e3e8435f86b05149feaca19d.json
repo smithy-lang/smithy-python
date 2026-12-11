@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Async event stream operations now raise `UnsupportedStreamError` before sending the request when the configured protocol doesn't support event streams."
+}

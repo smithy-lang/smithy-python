@@ -31,6 +31,7 @@ __all__ = [
     "ClientTransport",
     "Endpoint",
     "EndpointResolver",
+    "EventStreamClientProtocol",
     "PropertyKey",
     "ProtocolConstructor",
     "ProtocolSettings",
@@ -47,7 +48,7 @@ if TYPE_CHECKING:
     from typing_extensions import TypeForm
 
     from .._schema_compact import StaticSchema
-    from ..deserializers import DeserializeableShape
+    from ..deserializers import DeserializeableShape, ShapeDeserializer
     from ..documents import TypeRegistry
     from ..endpoints import EndpointAuthScheme, EndpointResolverParams
     from ..program import Program
@@ -55,6 +56,7 @@ if TYPE_CHECKING:
     from ..schemas import APIOperation, Schema
     from ..serializers import SerializeableShape
     from ..shapes import ShapeID
+    from .eventstream import EventReceiver
 
 
 class URI(Protocol):
@@ -487,5 +489,39 @@ class ClientProtocol[I, O](Protocol):
         :param context: Per-call storage shared with this protocol's other methods.
             Protocols whose request IDs arrive in the body must leave them here while
             deserializing, since only deserialization sees the parsed body.
+        """
+        ...
+
+
+@runtime_checkable
+class EventStreamClientProtocol[I, O](ClientProtocol[I, O], Protocol):
+    """A client protocol that also supports output event streams for sync clients.
+
+    Sync clients only receive event streams. Operations that send events need an
+    async client.
+    """
+
+    def create_event_receiver[
+        OperationInput: "SerializeableShape",
+        OperationOutput: "DeserializeableShape",
+        Event: "DeserializeableShape",
+    ](
+        self,
+        *,
+        operation: "APIOperation[OperationInput, OperationOutput]",
+        request: I,
+        response: O,
+        event_type: "TypeForm[Event]",
+        event_deserializer: Callable[["ShapeDeserializer"], Event],
+        context: TypedProperties,
+    ) -> "EventReceiver[Event]":
+        """Creates an event receiver for a protocol event stream.
+
+        :param operation: The event stream operation.
+        :param request: The transport request that was sent for this stream.
+        :param response: The transport response that was received for this stream.
+        :param event_type: The type of event to receive.
+        :param event_deserializer: The deserializer to be used to deserialize events.
+        :param context: A context bag for the request.
         """
         ...

@@ -5,18 +5,20 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 from ._client import OPERATION
 from ._client import ClientBase as _ClientBase
 from ._pipeline import RequestPipelineBase, is_retryable
-from .deserializers import DeserializeableShape
-from .exceptions import ResourceLifecycleError
+from .deserializers import DeserializeableShape, ShapeDeserializer
+from .eventstream import OutputEventStream
+from .exceptions import ResourceLifecycleError, UnsupportedStreamError
 from .interceptors import Interceptor, RequestContext
 from .interfaces import (
     ClientProtocol,
     ClientTransport,
     EndpointResolver,
+    EventStreamClientProtocol,
     TypedProperties,
 )
 from .interfaces.auth import AuthScheme, AuthSchemeResolver
@@ -27,6 +29,9 @@ from .serializers import SerializeableShape
 from .shapes import ShapeID
 from .types import PropertyKey
 from .utils import read_streaming_blob
+
+if TYPE_CHECKING:
+    from typing_extensions import TypeForm
 
 __all__ = ["AUTH_SCHEME", "OPERATION", "Client", "ClientCall", "RequestPipeline"]
 
@@ -111,6 +116,49 @@ class RequestPipeline[TRequest, TResponse](RequestPipelineBase[TRequest, TRespon
         """
         output, _ = run_program(self._execute(call, None))
         return output
+
+    def output_stream[
+        I: SerializeableShape,
+        O: DeserializeableShape,
+        E: DeserializeableShape,
+    ](
+        self,
+        call: ClientCall[I, O],
+        event_type: "TypeForm[E]",
+        event_deserializer: Callable[[ShapeDeserializer], E],
+        /,
+    ) -> OutputEventStream[E, O]:
+        """Invoke an output stream operation synchronously.
+
+        :param call: The operation to invoke and associated context.
+        :param event_type: The event type to receive in the output stream.
+        :param event_deserializer: The method used to deserialize events.
+        """
+        protocol = self._event_stream_protocol()
+        output, output_context = run_program(self._execute(call, None))
+        try:
+            output_stream = protocol.create_event_receiver(
+                operation=call.operation,
+                request=output_context.transport_request,
+                response=output_context.transport_response,
+                event_type=event_type,
+                event_deserializer=event_deserializer,
+                context=output_context.properties,
+            )
+        except Exception:
+            # The caller never gets the stream, so release its response now rather
+            # than holding the connection until it's garbage collected.
+            run_program(self._release_response(output_context.transport_response))
+            raise
+        return OutputEventStream(output_stream=output_stream, output=output)
+
+    def _event_stream_protocol(self) -> EventStreamClientProtocol[TRequest, TResponse]:
+        if not isinstance(self.protocol, EventStreamClientProtocol):
+            raise UnsupportedStreamError(
+                f"The configured protocol ({type(self.protocol).__name__}) does not "
+                "support event streams."
+            )
+        return self.protocol  # type: ignore[reportUnknownVariableType]
 
     def _read_body(self, body: Any) -> bytes:
         return read_streaming_blob(body)

@@ -196,6 +196,34 @@ public class PythonCodegenTest {
                     _models.STREAM_ATMOSPHERIC_CONDITIONS,
                 """);
 
+        // Sync clients only receive event streams: they generate output-only event
+        // stream operations, and leave out operations that send events.
+        assertFalse(syncClient.contains("def stream_atmospheric_conditions("));
+        assertGenerated(client, """
+                async def watch_collection_directives(
+                    self,
+                    /,
+                    *args: object,
+                    plugins: list[Plugin] | None = None,
+                    **kwargs: object,
+                ) -> AsyncOutputEventStream[""");
+        assertGenerated(syncClient, """
+                def watch_collection_directives(
+                    self,
+                    /,
+                    *args: object,
+                    plugins: list[Plugin] | None = None,
+                    **kwargs: object,
+                ) -> OutputEventStream[""");
+        assertGenerated(syncClient, """
+                pipeline, call = self._prepare_call(
+                    self._select_input(_models.WATCH_COLLECTION_DIRECTIVES, args, kwargs),
+                    _models.WATCH_COLLECTION_DIRECTIVES,
+                """);
+        assertTrue(syncClient.contains("return pipeline.output_stream("));
+        assertTrue(syncClient.contains("from smithy_core.eventstream import OutputEventStream"));
+        assertFalse(syncClient.contains("smithy_core.aio"));
+
         var aioInit = Files.readString(tempDir.resolve("src/weather/aio/__init__.py"));
         assertTrue(aioInit.contains("__all__ = [\"AsyncWeather\", \"AsyncConfig\"]"));
         var init = Files.readString(tempDir.resolve("src/weather/__init__.py"));

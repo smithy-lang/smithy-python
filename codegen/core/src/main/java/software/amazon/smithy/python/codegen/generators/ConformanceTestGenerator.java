@@ -178,9 +178,9 @@ public final class ConformanceTestGenerator implements Runnable {
                 asyncCalls.add(String.format("await client.%s(**_request(%s))", method, asyncForm));
                 asyncCalls.add(String.format("await client.%s(_request(%s))", method, asyncForm));
             }
-            // Sync clients don't support event streams.
-            if (eventStreamIndex.getInputInfo(operation).isEmpty()
-                    && eventStreamIndex.getOutputInfo(operation).isEmpty()) {
+            // Sync clients only receive event streams, so they leave out operations
+            // that send them.
+            if (eventStreamIndex.getInputInfo(operation).isEmpty()) {
                 syncCalls.addAll(calls);
             }
         }

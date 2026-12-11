@@ -447,24 +447,96 @@ def test_configs_get_request_compression_fields_when_an_operation_compresses(
     assert config.request_min_compression_size_bytes == 0
 
 
-def test_event_stream_operations_are_async_only(tmp_path: Path) -> None:
+def _event_stream_shapes(side: str) -> dict[str, Any]:
     shapes = _shapes()
-    shapes["example#GreetOutput"]["members"]["events"] = {"target": "example#Events"}
-    shapes["example#Tick"] = {"type": "structure", "members": {}}
+    shapes[f"example#Greet{side}"]["members"]["events"] = {"target": "example#Events"}
+    shapes["example#Tick"] = {
+        "type": "structure",
+        "members": {"label": {"target": "smithy.api#String"}},
+    }
     shapes["example#Events"] = {
         "type": "union",
         "members": {"tick": {"target": "example#Tick"}},
         "traits": {"smithy.api#streaming": {}},
     }
-    _generate(tmp_path, "greeter_events", shapes)
+    return shapes
+
+
+def test_output_event_stream_operations_are_generated_on_both_clients(
+    tmp_path: Path,
+) -> None:
+    _generate(tmp_path, "greeter_events", _event_stream_shapes("Output"))
     source = tmp_path / "src/greeter_events"
     aio = (source / "aio/client.py").read_text()
     assert "AsyncOutputEventStream[models.Events, models.GreetOutput]" in aio
-    assert "pipeline.output_stream(" in aio
+    assert "return await pipeline.output_stream(" in aio
     assert "models._EventsDeserializer().deserialize" in aio
+    sync = (source / "client.py").read_text()
+    assert "OutputEventStream[models.Events, models.GreetOutput]" in sync
+    assert "from smithy_core.eventstream import OutputEventStream" in sync
+    assert "pipeline, call = self._prepare_call(" in sync
+    assert "return pipeline.output_stream(" in sync
+    assert "models._EventsDeserializer().deserialize" in sync
+    assert "await" not in sync
+    assert "smithy_core.aio" not in sync
+
+
+def test_input_event_stream_operations_are_async_only(tmp_path: Path) -> None:
+    _generate(tmp_path, "greeter_input_events", _event_stream_shapes("Input"))
+    source = tmp_path / "src/greeter_input_events"
+    aio = (source / "aio/client.py").read_text()
+    assert "AsyncInputEventStream[models.Events, models.GreetOutput]" in aio
     sync = (source / "client.py").read_text()
     assert "def greet(" not in sync
     assert "def ping(" in sync
+
+
+def _event_frame(event_type: str, payload: dict[str, str]) -> bytes:
+    from smithy_aws_event_stream.events import EventMessage
+
+    return EventMessage(
+        headers={
+            ":message-type": "event",
+            ":event-type": event_type,
+            ":content-type": "application/cbor",
+        },
+        payload=_cbor_map(payload),
+    ).encode()
+
+
+def test_sync_client_receives_output_events(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _generate(tmp_path, "greeter_sync_events", _event_stream_shapes("Output"))
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    package = importlib.import_module("greeter_sync_events")
+    models: Any = importlib.import_module("greeter_sync_events.models")
+    body = b"".join(
+        (
+            _event_frame("initial-response", {"greeting": "Hello, Ana"}),
+            _event_frame("tick", {"label": "one"}),
+            _event_frame("tick", {"label": "two"}),
+        )
+    )
+    transport = _Transport(
+        body=body,
+        headers=[
+            ("Content-Type", "application/vnd.amazon.eventstream"),
+            ("smithy-protocol", "rpc-v2-cbor"),
+        ],
+    )
+    client = package.Greeter(_config(package, transport, aio=False))
+    with client.greet(name="Ana") as stream:
+        assert stream.output.greeting == "Hello, Ana"
+        events = list(stream.output_stream)
+    assert events == [
+        models.EventsTick(models.Tick(label="one")),
+        models.EventsTick(models.Tick(label="two")),
+    ]
+    (request,) = transport.requests
+    assert request.fields["Accept"].as_string() == "application/vnd.amazon.eventstream"
 
 
 def test_rpcv2_json_service_sends_json_and_requires_the_json_extra(

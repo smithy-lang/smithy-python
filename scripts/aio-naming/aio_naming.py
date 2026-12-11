@@ -24,8 +24,8 @@ Outside it:
 
 Public members a sync twin shares with its aio counterpart must take the same
 argument names, so code switching calling styles keeps its keyword arguments.
-Members on only one side are allowed, since some capabilities (event streams,
-duplex streaming) are async-only by design. Only twins under ``packages/`` are
+Members on only one side are allowed, since some capabilities (input and duplex
+event streams) are async-only by design. Only twins under ``packages/`` are
 compared, since that requires importing them.
 
 A symbol is private when its name, an enclosing class, or a module path segment

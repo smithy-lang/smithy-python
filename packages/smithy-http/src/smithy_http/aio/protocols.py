@@ -25,7 +25,6 @@ from smithy_core.exceptions import (
 from smithy_core.interfaces import (
     TypedProperties,
 )
-from smithy_core.program import Program
 from smithy_core.schemas import APIOperation
 from smithy_core.serializers import SerializeableShape
 from smithy_core.types import PropertyKey
@@ -33,6 +32,8 @@ from smithy_core.types import PropertyKey
 from smithy_http.interfaces import HTTPRequest, HTTPResponse
 
 from ..protocols import (
+    _EVENT_STREAM_SOURCE,  # pyright: ignore[reportPrivateUsage]
+    _PREFETCHED_EVENT,  # pyright: ignore[reportPrivateUsage]
     HttpClientProtocol,
     RpcClientProtocol,
     RpcV2CborClientProtocol,
@@ -48,9 +49,6 @@ __all__ = [
 ]
 
 try:
-    from smithy_aws_event_stream._private.deserializers import (
-        EventDeserializer as _EventDeserializer,
-    )
     from smithy_aws_event_stream._private.serializers import (
         EventSerializer as _EventSerializer,
     )
@@ -69,9 +67,6 @@ except ImportError:
     _HAS_EVENT_STREAM = False  # type: ignore
 
 if TYPE_CHECKING:
-    from smithy_aws_event_stream._private.deserializers import (
-        EventDeserializer as _EventDeserializer,
-    )
     from smithy_aws_event_stream._private.serializers import (
         EventSerializer as _EventSerializer,
     )
@@ -86,27 +81,6 @@ if TYPE_CHECKING:
     from smithy_core.aio.types import AsyncBytesProvider
     from typing_extensions import TypeForm
 
-
-_EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream"
-
-_EVENT_STREAM_SOURCE = PropertyKey(
-    key="smithy_http_event_stream_source", value_type=AsyncByteStream
-)
-"""Carries the response-body reader already positioned past the initial-response event.
-
-RPC output streams read their initial response off the first event frame in
-``deserialize_response_program``; the receiver then continues from this same reader so the
-frames stay in order.
-"""
-
-_PREFETCHED_EVENT = PropertyKey(
-    key="smithy_http_event_stream_prefetched", value_type=object
-)
-"""Carries a first stream event already decoded off the body in ``deserialize_response_program``.
-
-When the output has no ``initial-response`` the first frame is a real event, not the
-output; it is stashed here so the receiver replays it before reading the next frame.
-"""
 
 _INITIAL_REQUEST_EVENT = PropertyKey(
     key="smithy_http_event_stream_initial_request", value_type=object
@@ -202,6 +176,13 @@ class AsyncHttpEventStreamMixin(
         _assert_event_stream()
         return AsyncBytesProvider()
 
+    def _event_source(self, body: Any) -> AsyncBytesReader:
+        return AsyncBytesReader(body)
+
+    def _decode_event(self, source: Any) -> Any:
+        _assert_event_stream()
+        return decode_event_async(source)
+
     def _compress_async_stream(self) -> Any:
         return _gzip_stream
 
@@ -230,7 +211,10 @@ class AsyncRpcEventStreamMixin(AsyncHttpEventStreamMixin, RpcClientProtocol):
         _assert_event_stream()
         # Continue from the reader that already consumed the initial-response frame in
         # deserialization, so subsequent events stay in order.
-        source = context.get(_EVENT_STREAM_SOURCE) or AsyncBytesReader(response.body)
+        source = cast(
+            AsyncByteStream,
+            context.get(_EVENT_STREAM_SOURCE) or self._event_source(response.body),
+        )
         prefetched = context.get(_PREFETCHED_EVENT)
         if prefetched is not None:
             # No initial-response: replay the first frame ahead of the live stream.
@@ -262,36 +246,6 @@ class AsyncRpcEventStreamMixin(AsyncHttpEventStreamMixin, RpcClientProtocol):
             )
         context[_INITIAL_REQUEST_EVENT] = initial
         return AsyncBytesProvider()
-
-    def _deserialize_event_stream_response[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-    ](
-        self,
-        *,
-        operation: APIOperation[OperationInput, OperationOutput],
-        response: HTTPResponse,
-        context: TypedProperties,
-    ) -> Program[OperationOutput]:
-        # initial-response is optional: the spec omits it when every non-stream output
-        # member is optional. Peek the first frame's :event-type -- consume it as the
-        # output only when it IS the initial-response; otherwise synthesize the default
-        # output and stash the frame so the receiver replays it as the stream's first
-        # event rather than dropping it.
-        _assert_event_stream()
-        source = AsyncBytesReader(response.body)
-        event = yield lambda: decode_event_async(source)
-        context[_EVENT_STREAM_SOURCE] = source
-        if event is not None and event.message.headers.get(":event-type") == (
-            "initial-response"
-        ):
-            deserializer = _EventDeserializer(
-                event=event, payload_codec=self.payload_codec, is_client_mode=True
-            )
-            return operation.output.deserialize(deserializer)
-        if event is not None:
-            context[_PREFETCHED_EVENT] = event
-        return self._default_output(operation)
 
 
 class AsyncRpcV2CborClientProtocol(AsyncRpcEventStreamMixin, RpcV2CborClientProtocol):
