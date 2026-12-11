@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -15,11 +15,23 @@ from smithy_core.aio.eventstream import (
 from smithy_http.aio.interfaces import AsyncHTTPClient
 
 from restjson_client import __version__, models
-from restjson_client.aio.config import AsyncRestJsonProtocolConfig, Plugin
+from restjson_client.aio.config import (
+    AsyncRestJsonProtocolConfig,
+    AsyncRestJsonProtocolConfigOverrides,
+    Plugin,
+)
 
 
 class AsyncRestJsonProtocolClient(AsyncAwsClient[AsyncRestJsonProtocolConfig]):
     "Client for RestJson."
+
+    def __init__(
+        self,
+        config: AsyncRestJsonProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[AsyncRestJsonProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     async def all_query_string_types(
@@ -4567,8 +4579,8 @@ class AsyncRestJsonProtocolClient(AsyncAwsClient[AsyncRestJsonProtocolConfig]):
             plugins,
         )
 
-    async def _new_config(self) -> AsyncRestJsonProtocolConfig:
-        return await AsyncRestJsonProtocolConfig.resolve()
+    async def _new_config(self, inputs: dict[str, Any]) -> AsyncRestJsonProtocolConfig:
+        return await AsyncRestJsonProtocolConfig.resolve(**inputs)
 
     _sdk_id = "Rest_Json_Protocol"
     _sdk_version = __version__

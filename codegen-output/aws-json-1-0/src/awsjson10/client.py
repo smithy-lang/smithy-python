@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -13,7 +13,7 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from . import __version__, models as _models
-from .config import JSONRPC10Config, Plugin
+from .config import JSONRPC10Config, JSONRPC10ConfigOverrides, Plugin
 
 from typing import TYPE_CHECKING
 
@@ -43,6 +43,14 @@ logger = logging.getLogger(__name__)
 
 class JSONRPC10Client(AwsClient[JSONRPC10Config]):
     """Client for JsonRpc10"""
+
+    def __init__(
+        self,
+        config: JSONRPC10Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[JSONRPC10ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     def content_type_parameters(
@@ -729,8 +737,8 @@ class JSONRPC10Client(AwsClient[JSONRPC10Config]):
             plugins,
         )
 
-    def _new_config(self) -> JSONRPC10Config:
-        return JSONRPC10Config.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> JSONRPC10Config:
+        return JSONRPC10Config.resolve(**inputs)
 
     def _post_setup(self, config: JSONRPC10Config) -> None:
         if config.aws_credentials_identity_resolver is None:

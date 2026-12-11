@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, overload as _overload
+from typing import Any, Unpack as _Unpack, overload as _overload
 
 from smithy_core.eventstream import OutputEventStream
 from smithy_core.pagination import ItemPaginator
@@ -11,7 +11,7 @@ from smithy_core.waiters import wait
 from smithy_http.client import HttpClient
 
 from . import models as _models
-from .config import Config, Plugin
+from .config import Config, ConfigOverrides, Plugin
 from .models import (
     SubscribeEventStream,
     SubscribeToEventsOutput,
@@ -29,6 +29,14 @@ logger = logging.getLogger(__name__)
 
 class MyHandwrittenModel(HttpClient[Config]):
     """Client for MyHandwrittenModel"""
+
+    def __init__(
+        self,
+        config: Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     def get_item(
@@ -360,5 +368,5 @@ class MyHandwrittenModel(HttpClient[Config]):
             call, SubscribeEventStream, _SubscribeEventStreamDeserializer().deserialize
         )
 
-    def _new_config(self) -> Config:
-        return Config()
+    def _new_config(self, inputs: dict[str, Any]) -> Config:
+        return Config(**inputs)

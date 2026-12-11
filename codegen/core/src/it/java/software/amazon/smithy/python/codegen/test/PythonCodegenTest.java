@@ -52,7 +52,7 @@ public class PythonCodegenTest {
         var client = Files.readString(tempDir.resolve("src/weather/aio/client.py"));
         assertTrue(client.contains("class AsyncWeather(AsyncHttpClient[AsyncConfig]):"));
         assertFalse(client.contains("smithy_request_plugin"));
-        assertTrue(client.contains("return AsyncConfig()"));
+        assertTrue(client.contains("return AsyncConfig(**inputs)"));
         assertFalse(client.contains("_post_setup"));
         assertTrue(client.contains("await self._invoke("));
         assertTrue(client.contains("from .. import models as _models"));

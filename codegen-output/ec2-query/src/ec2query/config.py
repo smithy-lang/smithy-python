@@ -167,7 +167,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _EC2ProtocolConfigOverrides(AwsConfigOverrides, total=False):
+class EC2ProtocolConfigOverrides(AwsConfigOverrides, total=False):
     endpoint_resolver: EndpointResolver | None
     protocol: (
         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
@@ -324,7 +324,7 @@ class EC2ProtocolConfig(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_EC2ProtocolConfigOverrides],
+        **overrides: Unpack[EC2ProtocolConfigOverrides],
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit

@@ -574,6 +574,17 @@ public final class ConfigGenerator implements Runnable {
         writer.pushState(new ConfigSection(finalProperties));
         writer.addLocallyDefinedSymbol(configSymbol);
         writer.addStdlibImport("dataclasses", "dataclass");
+        writer.addStdlibImport("typing", "TypedDict");
+        writer.write("""
+                class ${L}Overrides(TypedDict, total=False):
+                    \"""Field values accepted by the ${L} constructor.\"""
+
+                    ${C|}
+
+                """,
+                configSymbol.getName(),
+                configSymbol.getName(),
+                writer.consumer(w -> writeOverrideFields(w, finalProperties)));
         writer.write("""
                 @dataclass(init=False)
                 class $L:
@@ -604,6 +615,15 @@ public final class ConfigGenerator implements Runnable {
             writer.write(formatString, property.name(), property.type());
             writer.writeDocs(property.documentation(), context);
             writer.write("");
+        }
+    }
+
+    private void writeOverrideFields(PythonWriter writer, Collection<ConfigProperty> properties) {
+        for (ConfigProperty property : properties) {
+            // The client's own parameters shadow a field of the same name.
+            if (!property.name().equals("config") && !property.name().equals("plugins")) {
+                writer.write("$L: $T | None", property.name(), property.inputType());
+            }
         }
     }
 

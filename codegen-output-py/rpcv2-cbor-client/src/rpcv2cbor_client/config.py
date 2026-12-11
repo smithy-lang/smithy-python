@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, TypedDict, cast
 
 from smithy_core.auth import DefaultAuthResolver
 from smithy_core.endpoints import BddEndpointResolver
@@ -29,6 +29,21 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
     version="2020-07-14",
     service_schema=RPC_V2_PROTOCOL,
 )
+
+
+class ConfigOverrides(TypedDict, total=False):
+    "Field values accepted by Config."
+
+    auth_scheme_resolver: AuthSchemeResolver | None
+    auth_schemes: dict[ShapeID, AuthScheme[Any, Any, Any, Any]] | None
+    endpoint_resolver: EndpointResolver | None
+    endpoint_uri: str | URI | None
+    interceptors: list[Interceptor[Any, Any, Any, Any]] | None
+    protocol: (
+        ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
+    )
+    retry_strategy: RetryStrategy | RetryStrategyOptions | None
+    transport: ClientTransport[Any, Any] | None
 
 
 @dataclass(init=False)

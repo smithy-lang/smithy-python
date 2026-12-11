@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -10,11 +10,23 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from restxml_client import __version__, models
-from restxml_client.config import Plugin, RestXmlProtocolConfig
+from restxml_client.config import (
+    Plugin,
+    RestXmlProtocolConfig,
+    RestXmlProtocolConfigOverrides,
+)
 
 
 class RestXmlProtocolClient(AwsClient[RestXmlProtocolConfig]):
     "A REST XML service that sends XML requests and responses."
+
+    def __init__(
+        self,
+        config: RestXmlProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[RestXmlProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def all_query_string_types(
@@ -2598,8 +2610,8 @@ class RestXmlProtocolClient(AwsClient[RestXmlProtocolConfig]):
             plugins,
         )
 
-    def _new_config(self) -> RestXmlProtocolConfig:
-        return RestXmlProtocolConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> RestXmlProtocolConfig:
+        return RestXmlProtocolConfig.resolve(**inputs)
 
     _sdk_id = "Rest_Xml_Protocol"
     _sdk_version = __version__
