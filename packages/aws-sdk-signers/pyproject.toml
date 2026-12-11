@@ -46,10 +46,6 @@ exclude = [
 ]
 
 
-[tool.pytest.ini_options]
-asyncio_mode = "auto"
-addopts = "-W error"
-
 [tool.ruff]
 src = ["src"]
 
