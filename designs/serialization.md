@@ -37,8 +37,10 @@ class ExampleProtocol(Protocol):
     def greet(self, name: str) -> str:
         return f"Hello {name}!"
 
+
 class ExplicitImplementation(ExampleProtocol):
     pass
+
 
 class ImplicitImplementation:
     def greet(self, name: str) -> str:
@@ -89,7 +91,7 @@ class Schema:
     def get_trait[T: "Trait"](self, t: type[T]) -> T | None: ...
     @overload
     def get_trait(self, t: ShapeID) -> "Trait | DynamicTrait | None": ...
-    def get_trait(self, t: "type[Trait] | ShapeID") -> "Trait | DynamicTrait | None":\
+    def get_trait(self, t: "type[Trait] | ShapeID") -> "Trait | DynamicTrait | None":
         return self.traits.get(t if isinstance(t, ShapeID) else t.id)
 
     @classmethod
@@ -100,8 +102,7 @@ class Schema:
         shape_type: ShapeType = ShapeType.STRUCTURE,
         traits: list["Trait | DynamicTrait"] | None = None,
         members: Mapping[str, "MemberSchema"] | None = None,
-    ) -> Self:
-        ...
+    ) -> Self: ...
 ```
 
 Below is an example Smithy `structure` shape, followed by the `Schema` it would
@@ -161,7 +162,6 @@ class DynamicTrait:
 
 @dataclass(init=False, frozen=True)
 class Trait:
-
     _REGISTRY: ClassVar[dict[ShapeID, type["Trait"]]] = {}
 
     id: ClassVar[ShapeID]
@@ -248,11 +248,9 @@ In Python these interfaces will be represented as shown below:
 ```python
 @runtime_checkable
 class ShapeSerializer(Protocol):
-
     def begin_struct(
         self, schema: "Schema"
-    ) -> AbstractContextManager["ShapeSerializer"]:
-        ...
+    ) -> AbstractContextManager["ShapeSerializer"]: ...
 
     def write_struct(self, schema: "Schema", struct: "SerializeableStruct") -> None:
         with self.begin_struct(schema=schema) as struct_serializer:
@@ -262,21 +260,17 @@ class ShapeSerializer(Protocol):
         self,
         schema: "Schema",
         size: int,
-    ) -> AbstractContextManager["ShapeSerializer"]:
-        ...
+    ) -> AbstractContextManager["ShapeSerializer"]: ...
 
     def begin_map(
         self,
         schema: "Schema",
         size: int,
-    ) -> AbstractContextManager["MapSerializer"]:
-        ...
+    ) -> AbstractContextManager["MapSerializer"]: ...
 
-    def write_null(self, schema: "Schema") -> None:
-        ...
+    def write_null(self, schema: "Schema") -> None: ...
 
-    def write_boolean(self, schema: "Schema", value: bool) -> None:
-        ...
+    def write_boolean(self, schema: "Schema", value: bool) -> None: ...
 
     def write_byte(self, schema: "Schema", value: int) -> None:
         self.write_integer(schema, value)
@@ -284,14 +278,12 @@ class ShapeSerializer(Protocol):
     def write_short(self, schema: "Schema", value: int) -> None:
         self.write_integer(schema, value)
 
-    def write_integer(self, schema: "Schema", value: int) -> None:
-        ...
+    def write_integer(self, schema: "Schema", value: int) -> None: ...
 
     def write_long(self, schema: "Schema", value: int) -> None:
         self.write_integer(schema, value)
 
-    def write_float(self, schema: "Schema", value: float) -> None:
-        ...
+    def write_float(self, schema: "Schema", value: float) -> None: ...
 
     def write_double(self, schema: "Schema", value: float) -> None:
         self.write_float(schema, value)
@@ -299,20 +291,15 @@ class ShapeSerializer(Protocol):
     def write_big_integer(self, schema: "Schema", value: int) -> None:
         self.write_integer(schema, value)
 
-    def write_big_decimal(self, schema: "Schema", value: Decimal) -> None:
-        ...
+    def write_big_decimal(self, schema: "Schema", value: Decimal) -> None: ...
 
-    def write_string(self, schema: "Schema", value: str) -> None:
-        ...
+    def write_string(self, schema: "Schema", value: str) -> None: ...
 
-    def write_blob(self, schema: "Schema", value: bytes) -> None:
-        ...
+    def write_blob(self, schema: "Schema", value: bytes) -> None: ...
 
-    def write_timestamp(self, schema: "Schema", value: datetime.datetime) -> None:
-        ...
+    def write_timestamp(self, schema: "Schema", value: datetime.datetime) -> None: ...
 
-    def write_document(self, schema: "Schema", value: "Document") -> None:
-        ...
+    def write_document(self, schema: "Schema", value: "Document") -> None: ...
 
     def write_data_stream(self, schema: "Schema", value: StreamingBlob) -> None:
         if isinstance(value, bytes | bytearray):
@@ -323,20 +310,17 @@ class ShapeSerializer(Protocol):
 
 @runtime_checkable
 class MapSerializer(Protocol):
-    def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]):
-        ...
+    def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]): ...
 
 
 @runtime_checkable
 class SerializeableShape(Protocol):
-    def serialize(self, serializer: ShapeSerializer) -> None:
-        ...
+    def serialize(self, serializer: ShapeSerializer) -> None: ...
 
 
 @runtime_checkable
 class SerializeableStruct(SerializeableShape, Protocol):
-    def serialize_members(self, serializer: ShapeSerializer) -> None:
-        ...
+    def serialize_members(self, serializer: ShapeSerializer) -> None: ...
 ```
 
 Below is an example Smithy `structure` shape, followed by the
@@ -441,8 +425,7 @@ implemented.
 
 ```python
 class HTTPHeaderSerializer(SpecificShapeSerializer):
-    def write_boolean(self, schema: "Schema", value: bool) -> None:
-        ...
+    def write_boolean(self, schema: "Schema", value: bool) -> None: ...
 
     [...]
 ```
@@ -467,39 +450,31 @@ In Python these interfaces will be represented as shown below:
 ```python
 @runtime_checkable
 class ShapeDeserializer(Protocol):
-
     def read_struct(
         self,
         schema: "Schema",
         consumer: Callable[["Schema", "ShapeDeserializer"], None],
-    ) -> None:
-        ...
+    ) -> None: ...
 
     def read_list(
         self,
         schema: "Schema",
         consumer: Callable[["ShapeDeserializer"], None],
-    ) -> None:
-        ...
+    ) -> None: ...
 
     def read_map(
         self,
         schema: "Schema",
         consumer: Callable[[str, "ShapeDeserializer"], None],
-    ) -> None:
-        ...
+    ) -> None: ...
 
-    def is_null(self) -> bool:
-        ...
+    def is_null(self) -> bool: ...
 
-    def read_null(self) -> None:
-        ...
+    def read_null(self) -> None: ...
 
-    def read_boolean(self, schema: "Schema") -> bool:
-        ...
+    def read_boolean(self, schema: "Schema") -> bool: ...
 
-    def read_blob(self, schema: "Schema") -> bytes:
-        ...
+    def read_blob(self, schema: "Schema") -> bytes: ...
 
     def read_byte(self, schema: "Schema") -> int:
         return self.read_integer(schema)
@@ -507,14 +482,12 @@ class ShapeDeserializer(Protocol):
     def read_short(self, schema: "Schema") -> int:
         return self.read_integer(schema)
 
-    def read_integer(self, schema: "Schema") -> int:
-        ...
+    def read_integer(self, schema: "Schema") -> int: ...
 
     def read_long(self, schema: "Schema") -> int:
         return self.read_integer(schema)
 
-    def read_float(self, schema: "Schema") -> float:
-        ...
+    def read_float(self, schema: "Schema") -> float: ...
 
     def read_double(self, schema: "Schema") -> float:
         return self.read_float(schema)
@@ -522,17 +495,13 @@ class ShapeDeserializer(Protocol):
     def read_big_integer(self, schema: "Schema") -> int:
         return self.read_integer(schema)
 
-    def read_big_decimal(self, schema: "Schema") -> Decimal:
-        ...
+    def read_big_decimal(self, schema: "Schema") -> Decimal: ...
 
-    def read_string(self, schema: "Schema") -> str:
-        ...
+    def read_string(self, schema: "Schema") -> str: ...
 
-    def read_document(self, schema: "Schema") -> "Document":
-        ...
+    def read_document(self, schema: "Schema") -> "Document": ...
 
-    def read_timestamp(self, schema: "Schema") -> datetime.datetime:
-        ...
+    def read_timestamp(self, schema: "Schema") -> datetime.datetime: ...
 
     def read_data_stream(self, schema: "Schema") -> StreamingBlob:
         raise UnsupportedStreamError()
@@ -541,8 +510,7 @@ class ShapeDeserializer(Protocol):
 @runtime_checkable
 class DeserializeableShape(Protocol):
     @classmethod
-    def deserialize(cls, deserializer: ShapeDeserializer) -> Self:
-        ...
+    def deserialize(cls, deserializer: ShapeDeserializer) -> Self: ...
 ```
 
 Below is an example Smithy `structure` shape, followed by the
@@ -649,21 +617,19 @@ These will be represented by the `Codec` interface:
 ```python
 @runtime_checkable
 class Codec(Protocol):
+    def create_serializer(self, sink: BytesWriter) -> ShapeSerializer: ...
 
-    def create_serializer(self, sink: BytesWriter) -> ShapeSerializer:
-        ...
+    def create_deserializer(self, source: bytes | BytesReader) -> ShapeDeserializer: ...
 
-    def create_deserializer(self, source: bytes | BytesReader) -> ShapeDeserializer:
-        ...
-
-    def serialize(self, shape: SerializeableShape) -> bytes:
-        ... # A default implementation will be provided
+    def serialize(
+        self, shape: SerializeableShape
+    ) -> bytes: ...  # A default implementation will be provided
 
     def deserialize[S: DeserializeableShape](
-        self, source: bytes | BytesReader,
+        self,
+        source: bytes | BytesReader,
         shape: type[S],
-    ) -> S:
-        ... # A default implementation will be provided
+    ) -> S: ...  # A default implementation will be provided
 ```
 
 This interface provides a layer on top of serializers and deserializers that lets
@@ -699,10 +665,8 @@ interfaces of `Codec` aren't sufficient by themselves.
 
 ```python
 class ClientProtocol[I, O](Protocol):
-
     @property
-    def id(self) -> ShapeID:
-        ...
+    def id(self) -> ShapeID: ...
 
     def serialize_request[
         OperationInput: SerializeableShape,
@@ -714,11 +678,9 @@ class ClientProtocol[I, O](Protocol):
         input: OperationInput,
         endpoint: URI,
         context: TypedProperties,
-    ) -> I:
-        ...
+    ) -> I: ...
 
-    def set_service_endpoint(self, *, request: I, endpoint: Endpoint) -> I:
-        ...
+    def set_service_endpoint(self, *, request: I, endpoint: Endpoint) -> I: ...
 
     def deserialize_response_program[
         OperationInput: SerializeableShape,
@@ -732,13 +694,11 @@ class ClientProtocol[I, O](Protocol):
         error_registry: TypeRegistry,
         context: TypedProperties,
         read_body: Callable[[AnyStreamingBlob], Any],
-    ) -> Program[OperationOutput]:
-        ...
+    ) -> Program[OperationOutput]: ...
 
     def extract_response_metadata(
         self, *, response: O, context: TypedProperties
-    ) -> ResponseMetadata:
-        ...
+    ) -> ResponseMetadata: ...
 ```
 
 The `ClientProtocol` incorporates much more context than a `Codec` does.
@@ -765,8 +725,7 @@ the same request and response types to handle sending the request.
 class ClientTransport[I, O](Protocol):
     TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...]
 
-    def send(self, request: I) -> O:
-        ...
+    def send(self, request: I) -> O: ...
 ```
 
 The async variant, `AsyncClientTransport` in `smithy_core.aio.interfaces`,
@@ -787,9 +746,7 @@ class ExampleClient:
         self.protocol = protocol
         self.transport = transport
 
-    def example_operation(
-        self, input: ExampleOperationInput
-    ) -> ExampleOperationOutput:
+    def example_operation(self, input: ExampleOperationInput) -> ExampleOperationOutput:
         context = TypedProperties()
         transport_request = self.protocol.serialize_request(
             operation=EXAMPLE_OPERATION,
