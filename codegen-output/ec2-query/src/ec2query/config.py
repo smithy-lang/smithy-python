@@ -17,6 +17,7 @@ from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
 from smithy_aws_core.config.filesystem import FileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
+    ignores_configured_endpoint_urls,
     resolve_disable_host_prefix_injection_program,
     resolve_disable_request_compression_program,
     resolve_request_min_compression_size_bytes_program,
@@ -276,7 +277,9 @@ class EC2ProtocolConfig(AwsConfig):
         ),
         **AwsConfig._FIELDS,
         "endpoint_uri": FieldSpec(
-            default=None, resolver=EndpointUriResolver("ec2_protocol").program
+            default=None,
+            resolver=EndpointUriResolver("ec2_protocol").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(

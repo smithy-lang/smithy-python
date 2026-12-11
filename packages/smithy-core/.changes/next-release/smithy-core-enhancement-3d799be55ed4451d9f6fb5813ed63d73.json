@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "`DocumentValue` now lists `None` last in its union. The types it accepts are unchanged."
+}

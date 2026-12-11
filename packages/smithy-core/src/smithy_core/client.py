@@ -3,7 +3,7 @@
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Self
 
@@ -70,6 +70,9 @@ class ClientCall[I: SerializeableShape, O: DeserializeableShape]:
 
     retry_scope: str | None = None
     """The retry scope for the operation."""
+
+    auth_scheme_preference: Sequence[str] = ()
+    """Auth scheme names, such as ``sigv4``, to try first, in order."""
 
     def retryable(self) -> bool:
         """Whether the operation can be retried.

@@ -123,8 +123,7 @@ of retry attempts.
 
 ```python
 class RetryBackoffStrategy(Protocol):
-    def compute_next_backoff_delay(self, retry_attempt: int) -> float:
-        ...
+    def compute_next_backoff_delay(self, retry_attempt: int) -> float: ...
 ```
 
 Backoff strategies can be as simple as waiting a number of seconds equal to the
@@ -162,8 +161,7 @@ while True:
     if isinstance(response, Exception):
         try:
             retry_token = retry_strategy.refresh_retry_token_for_retry(
-                token_to_renew=retry_token,
-                error=response
+                token_to_renew=retry_token, error=response
             )
             continue
         except RetryError:

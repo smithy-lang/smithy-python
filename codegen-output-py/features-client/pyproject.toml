@@ -60,6 +60,7 @@ enableExperimentalFeatures = true
 target-version = "py312"
 
 [tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
 ignore = ["F841"]
 
 [tool.ruff.format]

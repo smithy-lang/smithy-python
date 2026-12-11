@@ -190,6 +190,7 @@ public final class SetupGenerator {
             });
 
             // TODO: remove the pyright global suppressions after the serde redo is done
+            // The Ruff select pins the pre-0.16 default rules so a newer Ruff can't break codegen.
             writer.write("""
                     [build-system]
                     requires = ["hatchling"]
@@ -211,6 +212,7 @@ public final class SetupGenerator {
                     target-version = "py312"
 
                     [tool.ruff.lint]
+                    select = ["E4", "E7", "E9", "F"]
                     ignore = ["F841"]
 
                     [tool.ruff.format]

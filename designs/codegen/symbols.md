@@ -42,7 +42,7 @@ from smithy_python.model import MemberShape, load_model
 from smithy_python.selection import select_shapes
 from smithy_python.symbols import SymbolProvider, TypeReference
 
-model = load_model('''{
+model = load_model("""{
   "smithy": "2.0",
   "shapes": {
     "example#HTTPResponse": {
@@ -50,7 +50,7 @@ model = load_model('''{
       "members": {"statusCode": {"target": "smithy.api#Integer"}}
     }
   }
-}''')
+}""")
 symbols = SymbolProvider(model, select_shapes(model), package="example.client")
 member = model.expect_shape("example#HTTPResponse$statusCode", MemberShape)
 

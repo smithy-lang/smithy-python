@@ -482,7 +482,9 @@ def test_partitioned_stub_preserves_public_models(
         for path in sorted(package.rglob("*"))
         if path.suffix in {".py", ".pyi"}
     )
-    result = _run_tool("ruff", "check", "--isolated", *generated)
+    result = _run_tool(
+        "ruff", "check", "--isolated", "--select", "E4,E7,E9,F", *generated
+    )
     assert result.returncode == 0, result.stdout + result.stderr
 
 

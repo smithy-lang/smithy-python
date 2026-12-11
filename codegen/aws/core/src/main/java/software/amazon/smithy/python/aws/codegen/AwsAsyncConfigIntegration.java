@@ -49,7 +49,9 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             "region",
             "retry_mode",
             "max_attempts",
+            "ignore_configured_endpoint_urls",
             "endpoint_uri",
+            "auth_scheme_preference",
             "aws_access_key_id",
             "aws_secret_access_key",
             "aws_session_token",
@@ -368,6 +370,12 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             writer.indent();
             writer.write("default=None,");
             writer.write("resolver=$T($S).program,", endpointUriResolverSymbol, snakeCaseServiceId);
+            writer.write("skip_resolver=$T,",
+                    Symbol.builder()
+                            .name("ignores_configured_endpoint_urls")
+                            .namespace("smithy_aws_core.config.resolvers", ".")
+                            .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
+                            .build());
             writer.dedent();
             writer.write("),");
 

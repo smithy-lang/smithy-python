@@ -226,13 +226,16 @@ BDD = EndpointBdd(
     conditions=(
         ((2, "isSet", (0, "Endpoint")), None),  # 0: isSet(Endpoint)
         ((2, "isSet", (0, "Region")), None),  # 1: isSet(Region)
-        ((2, "aws.partition", (0, "Region")), "PartitionResult"),  # 2: PartitionResult = aws.partition(Region)
-        ...
+        (
+            (2, "aws.partition", (0, "Region")),
+            "PartitionResult",
+        ),  # 2: PartitionResult = aws.partition(Region)
+        ...,
     ),
     results=(
         None,  # 0: no match
         (5, "Invalid Configuration: FIPS and custom endpoint are not supported"),  # 1
-        ...
+        ...,
         (6, "https://jsonrpc10.{Region}.{PartitionResult#dnsSuffix}", None, ()),  # 11
         (5, "Invalid Configuration: Missing Region"),  # 12
     ),
@@ -437,6 +440,7 @@ happens once instead of on every call. For example, condition 7 of the JSON RPC
 ```python
 # The condition, as the generated module stores it:
 ((2, "stringEquals", (1, (0, "PartitionResult"), "name"), "aws-us-gov"), None)
+
 
 # The closure it compiles to, simplified. `values` holds the bound parameter values in
 # BDD order (Region, UseDualStack, UseFIPS, Endpoint), then one slot per name that a

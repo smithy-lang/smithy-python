@@ -82,6 +82,8 @@ class CallLike[I: SerializeableShape, O: DeserializeableShape](Protocol):
     def retry_strategy(self) -> Any: ...
     @property
     def retry_scope(self) -> str | None: ...
+    @property
+    def auth_scheme_preference(self) -> Sequence[str]: ...
     def retryable(self) -> bool: ...
 
 
@@ -580,8 +582,9 @@ class RequestPipelineBase[TRequest, TResponse]:
     def _resolve_auth[I: SerializeableShape, O: DeserializeableShape](
         self, call: CallLike[Any, Any], params: AuthParams[I, O]
     ) -> tuple[AuthOption, Any] | None:
-        auth_options: Sequence[AuthOption] = (
-            call.auth_scheme_resolver.resolve_auth_scheme(auth_parameters=params)
+        auth_options: Sequence[AuthOption] = _prefer(
+            call.auth_scheme_resolver.resolve_auth_scheme(auth_parameters=params),
+            call.auth_scheme_preference,
         )
 
         for option in auth_options:
@@ -777,3 +780,18 @@ def _prefix_host(endpoint: Endpoint, host_prefix: str) -> Endpoint:
         properties=endpoint.properties,
         auth_schemes=endpoint.auth_schemes,
     )
+
+
+def _prefer(
+    options: Sequence[AuthOption], preference: Sequence[str]
+) -> Sequence[AuthOption]:
+    """Move the options named in the preference to the front, in its order."""
+    if not preference:
+        return options
+    preferred = [
+        option
+        for name in preference
+        for option in options
+        if option.scheme_id.name == name
+    ]
+    return [*preferred, *(option for option in options if option not in preferred)]
