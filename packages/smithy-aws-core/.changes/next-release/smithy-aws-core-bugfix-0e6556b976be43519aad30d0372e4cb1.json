@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Spaces and tabs are removed from auth scheme names set in code, as they are from names set in the environment and config files."
+}

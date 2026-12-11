@@ -411,23 +411,12 @@ class RequestPipelineBase[TRequest, TResponse]:
                 operation=call.operation,
                 context=request_context.properties,
             )
-            auth = self._resolve_auth(call, auth_params)
+            candidates = self._auth_candidates(call, auth_params)
             signing = None
-            if auth is not None:
-                option, scheme = auth
-                request_context.properties[AUTH_SCHEME] = scheme
-                identity_resolver = scheme.identity_resolver(context=call.context)
-
-                identity_properties = scheme.identity_properties(
-                    context=request_context.properties
+            if candidates:
+                signing = yield from self._resolve_identity(
+                    call, request_context, *candidates[0]
                 )
-                identity_properties.update(option.identity_properties)
-
-                identity = yield lambda: identity_resolver.get_identity(
-                    properties=identity_properties
-                )
-                request_context.properties[RESOLVED_IDENTITY] = identity
-                signing = option, scheme, identity
 
             endpoint_params = EndpointResolverParams(
                 operation=call.operation,
@@ -442,6 +431,16 @@ class RequestPipelineBase[TRequest, TResponse]:
             )
             self._logger.debug("Endpoint resolver result: %s", endpoint)
             request_context.properties[RESOLVED_ENDPOINT] = endpoint
+            if signing is not None and not _allows(endpoint, signing[1].scheme_id):
+                # The endpoint's auth schemes take precedence, so the request is
+                # signed with the next candidate the endpoint allows, if any.
+                fallback = next(
+                    (c for c in candidates if _allows(endpoint, c[1].scheme_id)), None
+                )
+                if fallback is not None:
+                    signing = yield from self._resolve_identity(
+                        call, request_context, *fallback
+                    )
 
             service_endpoint = endpoint
             if (host_prefix := request_context.properties.get(HOST_PREFIX)) is not None:
@@ -579,21 +578,43 @@ class RequestPipelineBase[TRequest, TResponse]:
         except Exception as e:
             self._logger.debug("Unable to close response body: %s", e)
 
-    def _resolve_auth[I: SerializeableShape, O: DeserializeableShape](
+    def _auth_candidates[I: SerializeableShape, O: DeserializeableShape](
         self, call: CallLike[Any, Any], params: AuthParams[I, O]
-    ) -> tuple[AuthOption, Any] | None:
-        auth_options: Sequence[AuthOption] = _prefer(
-            call.auth_scheme_resolver.resolve_auth_scheme(auth_parameters=params),
-            call.auth_scheme_preference,
+    ) -> list[tuple[AuthOption, Any]]:
+        """The supported auth options in the order they're tried."""
+        options = call.auth_scheme_resolver.resolve_auth_scheme(auth_parameters=params)
+        names = {option.scheme_id.name for option in options}
+        for name in call.auth_scheme_preference:
+            if name not in names:
+                self._logger.warning(
+                    "Ignoring the preferred auth scheme %r, which the operation "
+                    "doesn't support.",
+                    name,
+                )
+        return [
+            (option, scheme)
+            for option in _prefer(options, call.auth_scheme_preference)
+            if (scheme := call.supported_auth_schemes.get(option.scheme_id)) is not None
+        ]
+
+    def _resolve_identity(
+        self,
+        call: CallLike[Any, Any],
+        request_context: RequestContext[Any, Any],
+        option: AuthOption,
+        scheme: Any,
+    ) -> Program[tuple[AuthOption, Any, Any]]:
+        request_context.properties[AUTH_SCHEME] = scheme
+        identity_resolver = scheme.identity_resolver(context=call.context)
+        identity_properties = scheme.identity_properties(
+            context=request_context.properties
         )
-
-        for option in auth_options:
-            if (
-                scheme := call.supported_auth_schemes.get(option.scheme_id)
-            ) is not None:
-                return option, scheme
-
-        return None
+        identity_properties.update(option.identity_properties)
+        identity = yield lambda: identity_resolver.get_identity(
+            properties=identity_properties
+        )
+        request_context.properties[RESOLVED_IDENTITY] = identity
+        return option, scheme, identity
 
     def _endpoint_auth_scheme(
         self, call: CallLike[Any, Any], endpoint: Endpoint, scheme_id: ShapeID
@@ -790,8 +811,15 @@ def _prefer(
         return options
     preferred = [
         option
-        for name in preference
+        for name in dict.fromkeys(preference)
         for option in options
         if option.scheme_id.name == name
     ]
     return [*preferred, *(option for option in options if option not in preferred)]
+
+
+def _allows(endpoint: Endpoint, scheme_id: ShapeID) -> bool:
+    """Whether an endpoint allows signing with a scheme."""
+    return not endpoint.auth_schemes or any(
+        auth_scheme.scheme_id == scheme_id for auth_scheme in endpoint.auth_schemes
+    )

@@ -29,6 +29,7 @@ from .context import SharedConfigContext
 from .exceptions import ConfigError, ConfigValidationError
 from .filesystem import FileSystem
 from .resolvers import (
+    _auth_scheme_names,  # pyright: ignore[reportPrivateUsage]
     _auth_scheme_preference,  # pyright: ignore[reportPrivateUsage]
     _endpoint_uri,  # pyright: ignore[reportPrivateUsage]
     _ignore_configured_endpoint_urls,  # pyright: ignore[reportPrivateUsage]
@@ -102,6 +103,7 @@ _BASE_FIELDS: dict[str, FieldSpec] = {
         default=None,
         resolver=_auth_scheme_preference,
         validator=validate_auth_scheme_preference,
+        converter=lambda value: _normalize_auth_scheme_preference(value),
     ),
     "aws_access_key_id": FieldSpec(
         default=None,
@@ -603,3 +605,17 @@ def _run_resolver(resolver: Any, ctx: Any) -> Program[Resolved[Any]]:
         return (yield from cast(Program[Resolved[Any]], result))
     # CAUTION: keeps plain sync and async resolver functions working.
     return (yield lambda: result)
+
+
+def _normalize_auth_scheme_preference(value: object) -> object:
+    """Normalize an auth scheme preference set in code.
+
+    A value that isn't a list of strings is returned as it is, for the validator
+    to reject.
+    """
+    if not isinstance(value, list):
+        return value
+    items = cast(list[object], value)
+    if not all(isinstance(item, str) for item in items):
+        return items
+    return _auth_scheme_names(cast(list[str], items))

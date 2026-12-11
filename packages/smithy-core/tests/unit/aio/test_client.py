@@ -11,6 +11,9 @@ from typing import Any, cast
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from smithy_core._pipeline import (
+    _prefer,  # pyright: ignore[reportPrivateUsage]
+)
 from smithy_core.aio.client import AsyncClient
 from smithy_core.aio.eventstream import AsyncDuplexEventStream, AsyncInputEventStream
 from smithy_core.aio.interfaces import AsyncClientTransport
@@ -335,6 +338,94 @@ async def test_signing_fails_when_the_endpoint_lists_other_auth_schemes() -> Non
     with pytest.raises(UnsupportedAuthSchemeError, match=r"com\.example#other"):
         await harness.pipeline(_signing_call(scheme, option, endpoint))
     scheme.signer.return_value.sign.assert_not_called()
+
+
+def _scheme(name: str) -> Mock:
+    scheme = Mock(scheme_id=ShapeID(f"com.example#{name}"))
+    scheme.identity_resolver.return_value.get_identity = AsyncMock()
+    scheme.signer.return_value.sign = AsyncMock()
+    scheme.signer_properties.return_value = {}
+    scheme.identity_properties.return_value = {}
+    return scheme
+
+
+def _option(scheme: Mock) -> AuthOption:
+    return AuthOption(
+        scheme_id=scheme.scheme_id,
+        identity_properties=TypedProperties(),
+        signer_properties=TypedProperties(),
+    )
+
+
+def _multi_auth_call(
+    schemes: list[Mock], endpoint: StubEndpoint, preference: tuple[str, ...] = ()
+) -> ClientCall[Any, Any]:
+    options = [_option(scheme) for scheme in schemes]
+    return replace(
+        client_call(),
+        auth_scheme_resolver=Mock(resolve_auth_scheme=Mock(return_value=options)),
+        supported_auth_schemes={scheme.scheme_id: scheme for scheme in schemes},
+        endpoint_resolver=Mock(resolve_endpoint=Mock(return_value=endpoint)),
+        auth_scheme_preference=preference,
+    )
+
+
+@pytest.mark.parametrize(
+    ("preference", "endpoint_schemes", "signer"),
+    [
+        ((), (), "first"),
+        (("second",), (), "second"),
+        (("second", "second"), (), "second"),
+        (("missing",), (), "first"),
+        (("second",), ("first",), "first"),
+        ((), ("second",), "second"),
+    ],
+    ids=[
+        "model-order",
+        "preferred",
+        "repeated-preference",
+        "unsupported-preference",
+        "endpoint-overrides-preference",
+        "endpoint-overrides-model-order",
+    ],
+)
+async def test_auth_scheme_selection(
+    preference: tuple[str, ...], endpoint_schemes: tuple[str, ...], signer: str
+) -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    schemes = {name: _scheme(name) for name in ("first", "second")}
+    endpoint = StubEndpoint()
+    endpoint.auth_schemes = tuple(
+        EndpointAuthScheme(scheme_id=schemes[name].scheme_id)
+        for name in endpoint_schemes
+    )
+
+    await harness.pipeline(
+        _multi_auth_call(list(schemes.values()), endpoint, preference)
+    )
+
+    for name, scheme in schemes.items():
+        assert scheme.signer.return_value.sign.called is (name == signer), name
+
+
+def test_repeated_preference_names_select_an_option_once() -> None:
+    first, second = _option(_scheme("first")), _option(_scheme("second"))
+
+    assert _prefer([first, second], ["second", "second"]) == [second, first]
+
+
+async def test_unsupported_auth_scheme_preference_is_warned(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+
+    with caplog.at_level(logging.WARNING):
+        await harness.pipeline(
+            _multi_auth_call([_scheme("first")], StubEndpoint(), ("sigv4A", "first"))
+        )
+
+    assert "Ignoring the preferred auth scheme 'sigv4A'" in caplog.text
+    assert "'first'" not in caplog.text
 
 
 class _ReplaceInput(Interceptor[Any, Any, Any, Any]):
