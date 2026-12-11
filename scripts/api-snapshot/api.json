@@ -327,7 +327,10 @@
     "parse_response_metadata": "function",
     "parse_retry_after": "function"
   },
-  "smithy_aws_event_stream": {},
+  "smithy_aws_event_stream": {
+    "AWSEventReceiver": "class",
+    "logger": "Logger"
+  },
   "smithy_aws_event_stream.aio": {
     "AsyncAWSEventPublisher": "class[async]",
     "AsyncAWSEventReceiver": "class[async]",
@@ -456,6 +459,9 @@
     "TypeRegistry": "class"
   },
   "smithy_core.endpoints": {},
+  "smithy_core.eventstream": {
+    "OutputEventStream": "class"
+  },
   "smithy_core.exceptions": {
     "AsyncBodyError": "exception",
     "CallError": "exception",
@@ -500,6 +506,7 @@
     "ClientTransport": "protocol",
     "Endpoint": "protocol",
     "EndpointResolver": "protocol",
+    "EventStreamClientProtocol": "protocol",
     "PropertyKey": "protocol",
     "ProtocolSettings": "class",
     "Request": "protocol",

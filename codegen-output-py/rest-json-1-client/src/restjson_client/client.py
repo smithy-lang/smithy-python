@@ -7,6 +7,7 @@ from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
+from smithy_core.eventstream import OutputEventStream
 from smithy_http.interfaces import HTTPClient
 
 from restjson_client import __version__, models
@@ -3254,6 +3255,101 @@ class RestJsonProtocolClient(AwsClient[RestJsonProtocolConfig]):
             models.OPERATION_WITH_NESTED_STRUCTURE,
             [],
             plugins,
+        )
+
+    @overload
+    def output_stream(
+        self,
+        request: models.OutputStreamInput | models.OutputStreamInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> OutputEventStream[models.EventStream, models.OutputStreamOutput]: ...
+
+    @overload
+    def output_stream(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: Unpack[models.OutputStreamInputDict],
+    ) -> OutputEventStream[models.EventStream, models.OutputStreamOutput]:
+        """
+        Invokes the OutputStream operation.
+
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An `OutputEventStream` that receives events.
+        """
+
+    def output_stream(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> OutputEventStream[models.EventStream, models.OutputStreamOutput]:
+        pipeline, call = self._prepare_call(
+            self._select_input(models.OUTPUT_STREAM, args, kwargs),
+            models.OUTPUT_STREAM,
+            [],
+            plugins,
+        )
+        return pipeline.output_stream(
+            call,
+            models.EventStream,
+            models._EventStreamDeserializer().deserialize,  # pyright: ignore[reportPrivateUsage]
+        )
+
+    @overload
+    def output_stream_with_initial_response(
+        self,
+        request: models.OutputStreamWithInitialResponseInput
+        | models.OutputStreamWithInitialResponseInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> OutputEventStream[
+        models.EventStream, models.OutputStreamWithInitialResponseOutput
+    ]: ...
+
+    @overload
+    def output_stream_with_initial_response(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: Unpack[models.OutputStreamWithInitialResponseInputDict],
+    ) -> OutputEventStream[
+        models.EventStream, models.OutputStreamWithInitialResponseOutput
+    ]:
+        """
+        Invokes the OutputStreamWithInitialResponse operation.
+
+        Args:
+            plugins:
+                Callables that change the configuration for this call only.
+
+        Returns:
+            An `OutputEventStream` that receives events.
+        """
+
+    def output_stream_with_initial_response(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> OutputEventStream[
+        models.EventStream, models.OutputStreamWithInitialResponseOutput
+    ]:
+        pipeline, call = self._prepare_call(
+            self._select_input(
+                models.OUTPUT_STREAM_WITH_INITIAL_RESPONSE, args, kwargs
+            ),
+            models.OUTPUT_STREAM_WITH_INITIAL_RESPONSE,
+            [],
+            plugins,
+        )
+        return pipeline.output_stream(
+            call,
+            models.EventStream,
+            models._EventStreamDeserializer().deserialize,  # pyright: ignore[reportPrivateUsage]
         )
 
     @overload

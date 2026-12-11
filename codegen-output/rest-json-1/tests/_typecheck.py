@@ -2064,6 +2064,20 @@ def check_sync_calls(client: RestJsonProtocolClient) -> None:
     client.operation_with_nested_structure(
         _request(OperationWithNestedStructureInputDict)
     )
+    client.output_stream()
+    client.output_stream(**_request(OutputStreamInputDict))
+    client.output_stream(_request(OutputStreamInput))
+    client.output_stream(_request(OutputStreamInputDict))
+    client.output_stream_with_initial_response()
+    client.output_stream_with_initial_response(
+        **_request(OutputStreamWithInitialResponseInputDict)
+    )
+    client.output_stream_with_initial_response(
+        _request(OutputStreamWithInitialResponseInput)
+    )
+    client.output_stream_with_initial_response(
+        _request(OutputStreamWithInitialResponseInputDict)
+    )
     client.post_player_action()
     client.post_player_action(**_request(PostPlayerActionInputDict))
     client.post_player_action(_request(PostPlayerActionInput))

@@ -7,7 +7,13 @@ from unittest.mock import Mock, patch
 
 import pytest
 from smithy_core.client import Client, ClientCall, RequestPipeline
-from smithy_core.exceptions import CallError, ClientTimeoutError, SmithyError
+from smithy_core.eventstream import OutputEventStream
+from smithy_core.exceptions import (
+    CallError,
+    ClientTimeoutError,
+    SmithyError,
+    UnsupportedStreamError,
+)
 from smithy_core.interceptors import Interceptor, InterceptorChain
 from smithy_core.program import Program
 from smithy_core.retries import (
@@ -19,6 +25,8 @@ from smithy_core.retries import (
 from .aio._pipeline_harness import (
     TOKEN_OPERATION,
     HostPrefixInput,
+    StubEvent,
+    StubEventReceiver,
     StubOutput,
     StubProtocol,
     StubResponse,
@@ -232,3 +240,42 @@ def test_sync_pipeline_prepends_host_prefix() -> None:
 
     [endpoint] = protocol.service_endpoints
     assert endpoint.uri.host == "bucket.example.com"
+
+
+def test_sync_output_stream_returns_output_and_receiver() -> None:
+    protocol = _SyncProtocol()
+    pipeline: RequestPipeline[Any, Any] = RequestPipeline(
+        protocol=cast(Any, protocol), transport=cast(Any, _SyncTransport())
+    )
+
+    stream = pipeline.output_stream(retryable_client_call(), StubEvent, Mock())
+
+    assert isinstance(stream, OutputEventStream)
+    assert isinstance(stream.output, StubOutput)
+    assert isinstance(stream.output_stream, StubEventReceiver)
+    assert protocol.create_event_receiver_calls == 1
+
+
+class _NoEventStreamProtocol(_SyncProtocol):
+    create_event_receiver = None  # pyright: ignore[reportAssignmentType]
+
+
+class _CountingTransport(_SyncTransport):
+    def __init__(self) -> None:
+        self.sent = 0
+
+    def send(self, request: Any) -> StubResponse:
+        self.sent += 1
+        return super().send(request)
+
+
+def test_sync_output_stream_requires_an_event_stream_protocol() -> None:
+    transport = _CountingTransport()
+    pipeline: RequestPipeline[Any, Any] = RequestPipeline(
+        protocol=cast(Any, _NoEventStreamProtocol()), transport=cast(Any, transport)
+    )
+
+    with pytest.raises(UnsupportedStreamError, match="does not support event streams"):
+        pipeline.output_stream(retryable_client_call(), StubEvent, Mock())
+    # It fails before anything is sent.
+    assert transport.sent == 0

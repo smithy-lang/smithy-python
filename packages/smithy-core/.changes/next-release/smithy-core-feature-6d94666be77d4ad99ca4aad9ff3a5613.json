@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added sync output event streams. `RequestPipeline.output_stream` returns an `OutputEventStream` for protocols that implement `EventStreamClientProtocol`."
+}

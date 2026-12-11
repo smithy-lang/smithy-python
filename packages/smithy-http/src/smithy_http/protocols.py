@@ -3,11 +3,12 @@
 import json
 import os
 from collections.abc import Callable, Mapping, Sequence
+from io import BytesIO
 from typing import TYPE_CHECKING, Any, cast
 
 from smithy_core import URI as _URI
 from smithy_core.codecs import Codec
-from smithy_core.deserializers import DeserializeableShape
+from smithy_core.deserializers import DeserializeableShape, ShapeDeserializer
 from smithy_core.documents import Document, TypeRegistry
 from smithy_core.exceptions import (
     CallError,
@@ -25,14 +26,17 @@ from smithy_core.exceptions import (
 )
 from smithy_core.interfaces import (
     AnyStreamingBlob,
+    BytesReader,
     ClientProtocol,
     Endpoint,
     ProtocolSettings,
     SeekableBytesReader,
     TypedProperties,
     URI,
+    is_bytes_reader,
 )
 from smithy_core.interfaces import StreamingBlob as SyncStreamingBlob
+from smithy_core.interfaces.eventstream import EventReceiver
 from smithy_core.prelude import DOCUMENT, UNIT
 from smithy_core.program import Program
 from smithy_core.response import ErrorResponseMetadata, ResponseMetadata
@@ -46,6 +50,7 @@ from smithy_core.traits import (
     RpcV2CborTrait,
     RpcV2JsonTrait,
 )
+from smithy_core.types import PropertyKey
 from smithy_core.types import TimestampFormat as _TimestampFormat
 
 from smithy_http import HTTPRequest as _HTTPRequest
@@ -61,7 +66,9 @@ from .schema_extensions import (
 from .serializers import HTTPBindingSerializer, HTTPRequestSerializer
 
 if TYPE_CHECKING:
+    from smithy_aws_event_stream.events import Event as _Event
     from smithy_core._schema_compact import StaticSchema
+    from typing_extensions import TypeForm
 
 __all__ = [
     "HttpBindingClientProtocol",
@@ -72,6 +79,26 @@ __all__ = [
 ]
 
 _EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream"
+
+_EVENT_STREAM_SOURCE = PropertyKey(
+    key="smithy_http_event_stream_source", value_type=object
+)
+"""Carries the response-body reader already positioned past the initial-response event.
+
+RPC output streams read their initial response off the first event frame in
+``deserialize_response_program``; the receiver then continues from this same reader so
+the frames stay in order. It's a sync reader for sync clients and an async one for
+async clients.
+"""
+
+_PREFETCHED_EVENT = PropertyKey(
+    key="smithy_http_event_stream_prefetched", value_type=object
+)
+"""Carries a first stream event already decoded off the body in ``deserialize_response_program``.
+
+When the output has no ``initial-response`` the first frame is a real event, not the
+output; it is stashed here so the receiver replays it before reading the next frame.
+"""
 
 # Read by ID so smithy-http needs no dependency on the AWS trait classes.
 _AWS_QUERY_COMPATIBLE = ShapeID("aws.protocols#awsQueryCompatible")
@@ -185,6 +212,37 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
         """
         return ResponseMetadata(http_status_code=response.status)
 
+    def create_event_receiver[
+        OperationInput: SerializeableShape,
+        OperationOutput: DeserializeableShape,
+        Event: DeserializeableShape,
+    ](
+        self,
+        *,
+        operation: "APIOperation[OperationInput, OperationOutput]",
+        request: HTTPRequest,
+        response: HTTPResponse,
+        event_type: "TypeForm[Event]",
+        event_deserializer: Callable[[ShapeDeserializer], Event],
+        context: TypedProperties,
+    ) -> Any:
+        """Creates a receiver for an output event stream of a sync client.
+
+        It returns an :py:class:`~smithy_core.interfaces.eventstream.EventReceiver`.
+        The return type is ``Any`` because the async protocols extending this one
+        return an async receiver from the same method instead.
+
+        :param operation: The event stream operation.
+        :param request: The transport request that was sent for this stream.
+        :param response: The transport response that was received for this stream.
+        :param event_type: The type of event to receive.
+        :param event_deserializer: The deserializer to be used to deserialize events.
+        :param context: A context bag for the request.
+        """
+        return self._new_event_receiver(
+            self._event_source(response.body), event_deserializer
+        )
+
     def _document_error_id(self, document: Document) -> ShapeID | None:
         """The error shape ID in the document's discriminator, if it has one.
 
@@ -219,6 +277,44 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
         elif _is_transient_error(status, code):
             error.is_retry_safe = True
         return error
+
+    def _new_event_receiver[Event: DeserializeableShape](
+        self, source: BytesReader, deserializer: Callable[[ShapeDeserializer], Event]
+    ) -> EventReceiver[Event]:
+        try:
+            from smithy_aws_event_stream import AWSEventReceiver
+        except ImportError as e:
+            raise _missing_event_stream() from e
+        return AWSEventReceiver(
+            payload_codec=self.payload_codec,
+            source=source,
+            deserializer=deserializer,
+        )
+
+    def _event_source(self, body: AnyStreamingBlob) -> Any:
+        """Wrap a response body as the reader event frames are decoded from."""
+        match body:
+            case bytes() | bytearray():
+                return BytesIO(body)
+            case _ if is_bytes_reader(body):
+                return body
+            case _:
+                raise UnsupportedStreamError(
+                    f"Expected a sync response body for an event stream, but was "
+                    f"{type(body).__name__}."
+                )
+
+    def _decode_event(self, source: Any) -> Any:
+        """Decode the next event frame off a source from ``_event_source``.
+
+        This is an effect of the event stream deserialization program, so the async
+        client returns an awaitable.
+        """
+        try:
+            from smithy_aws_event_stream.events import Event as _Event
+        except ImportError as e:
+            raise _missing_event_stream() from e
+        return _Event.decode(source)
 
 
 class HttpBindingClientProtocol(HttpClientProtocol):
@@ -321,7 +417,7 @@ class HttpBindingClientProtocol(HttpClientProtocol):
     def _event_stream_body(self) -> Any:
         """Create the request body that input event stream events are written to."""
         raise UnsupportedStreamError(
-            "Event streams are not supported by synchronous clients."
+            "Input event streams are not supported by synchronous clients."
         )
 
     def _has_streaming_output(self, operation: APIOperation[Any, Any]) -> bool:
@@ -498,6 +594,32 @@ class RpcClientProtocol(HttpClientProtocol):
             context=context,
         )
 
+    def create_event_receiver[
+        OperationInput: SerializeableShape,
+        OperationOutput: DeserializeableShape,
+        Event: DeserializeableShape,
+    ](
+        self,
+        *,
+        operation: "APIOperation[OperationInput, OperationOutput]",
+        request: HTTPRequest,
+        response: HTTPResponse,
+        event_type: "TypeForm[Event]",
+        event_deserializer: Callable[[ShapeDeserializer], Event],
+        context: TypedProperties,
+    ) -> Any:
+        # Continue from the reader that already consumed the initial-response frame in
+        # deserialization, so subsequent events stay in order.
+        source = cast(
+            BytesReader,
+            context.get(_EVENT_STREAM_SOURCE) or self._event_source(response.body),
+        )
+        prefetched = context.get(_PREFETCHED_EVENT)
+        if prefetched is not None:
+            # No initial-response: replay the first frame ahead of the live stream.
+            source = _PrependedEventStream(cast("_Event", prefetched), source)
+        return self._new_event_receiver(source, event_deserializer)
+
     def _deserialize_body[
         OperationInput: SerializeableShape,
         OperationOutput: DeserializeableShape,
@@ -522,10 +644,28 @@ class RpcClientProtocol(HttpClientProtocol):
         response: HTTPResponse,
         context: TypedProperties,
     ) -> Program[OperationOutput]:
-        raise UnsupportedStreamError(
-            "Event streams are not supported by synchronous clients."
-        )
-        yield  # pyright: ignore[reportUnreachable]
+        # initial-response is optional: the spec omits it when every non-stream output
+        # member is optional. Peek the first frame's :event-type -- consume it as the
+        # output only when it IS the initial-response; otherwise synthesize the default
+        # output and stash the frame so the receiver replays it as the stream's first
+        # event rather than dropping it.
+        source = self._event_source(response.body)
+        event: _Event | None = yield lambda: self._decode_event(source)
+        context[_EVENT_STREAM_SOURCE] = source
+        if event is not None and event.message.headers.get(":event-type") == (
+            "initial-response"
+        ):
+            from smithy_aws_event_stream._private.deserializers import (
+                EventDeserializer,
+            )
+
+            deserializer = EventDeserializer(
+                event=event, payload_codec=self.payload_codec, is_client_mode=True
+            )
+            return operation.output.deserialize(deserializer)
+        if event is not None:
+            context[_PREFETCHED_EVENT] = event
+        return self._default_output(operation)
 
     def _default_output[
         OperationInput: SerializeableShape,
@@ -551,7 +691,7 @@ class RpcClientProtocol(HttpClientProtocol):
     ) -> Any:
         """Build the body of an RPC event stream request."""
         raise UnsupportedStreamError(
-            "Event streams are not supported by synchronous clients."
+            "Input event streams are not supported by synchronous clients."
         )
 
     @staticmethod
@@ -655,11 +795,13 @@ class RpcClientProtocol(HttpClientProtocol):
 
         An empty document satisfies any member that is optional or has a default
         (clients fill defaults), so only a ``@required`` member without a ``@default``
-        or ``@clientOptional`` forces an initial-response.
+        or ``@clientOptional`` forces an initial-response. The event stream member
+        never does, since the stream itself carries it.
         """
         for member in output.members.values():
             if (
-                member.get_trait(RequiredTrait) is not None
+                not RpcClientProtocol._is_event_stream_member(member)
+                and member.get_trait(RequiredTrait) is not None
                 and member.get_trait(DefaultTrait) is None
                 and member.get_trait(_CLIENT_OPTIONAL) is None
             ):
@@ -1043,3 +1185,38 @@ def _is_unit(schema: Schema | None) -> bool:
         return True
     original = schema.traits.get(ORIGINAL_SHAPE_ID)
     return original is not None and original.document_value == str(UNIT.id)
+
+
+def _missing_event_stream() -> MissingDependencyError:
+    return MissingDependencyError(
+        "Attempted to use event streams, but smithy-aws-event-stream is not installed."
+    )
+
+
+class _PrependedEventStream:
+    """Serves one already-decoded event's bytes ahead of a live byte stream.
+
+    Lets the receiver read a first event that ``deserialize_response_program`` pre-fetched
+    (an output with no initial-response) as though it were still on the wire, then
+    continues from the real source.
+    """
+
+    def __init__(self, event: "_Event", source: BytesReader) -> None:
+        self._buffer = event.message.encode()
+        self._source = source
+
+    def read(self, size: int = -1) -> bytes:
+        if self._buffer:
+            if size < 0:
+                head, self._buffer = self._buffer, b""
+                return head + self._source.read(size)
+            head = self._buffer[:size]
+            self._buffer = self._buffer[size:]
+            return head
+        return self._source.read(size)
+
+    def close(self) -> None:
+        # Forward close to the wrapped source so the receiver can tear down the
+        # underlying response body; without this the connection leaks.
+        if (close := getattr(self._source, "close", None)) is not None:
+            close()
