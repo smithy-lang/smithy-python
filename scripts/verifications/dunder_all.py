@@ -19,6 +19,7 @@ import ast
 
 from _common import (
     Finding,
+    TypeAliasNode,
     main,
     module_index,
     owned_roots,
@@ -104,7 +105,7 @@ def _annotations(tree: ast.Module) -> list[ast.expr]:
                 ret
             ):
                 found.append(ret)
-            case ast.TypeAlias(value=value):
+            case TypeAliasNode(value=value):
                 found.append(value)
             case _:
                 pass

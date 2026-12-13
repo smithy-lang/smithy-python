@@ -25,8 +25,13 @@ import json
 import subprocess
 import sys
 import types
-import typing
 from pathlib import Path
+
+# Packages use typing_extensions' TypeAliasType before 3.12.
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -219,10 +224,10 @@ def _has_async_method(cls: type) -> bool:
 
 
 def _is_type_alias(obj: object) -> bool:
-    # typing.TypeAliasType (`type X = ...`), typing special forms (Literal/Union
+    # TypeAliasType (`type X = ...`), typing special forms (Literal/Union
     # subscriptions), and PEP 585 builtin generics (`list[int]`) are all exported
     # as type aliases, not runtime values.
-    if isinstance(obj, typing.TypeAliasType):
+    if isinstance(obj, TypeAliasType):
         return True
     if type(obj) is types.GenericAlias or type(obj) is types.UnionType:
         # PEP 585 builtin generics (`list[int]`) and PEP 604 unions (`A | B`).

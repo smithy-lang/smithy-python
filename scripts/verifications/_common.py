@@ -27,6 +27,12 @@ GENERATED_SRC_GLOBS = ("codegen-output/*/src", "codegen-output-py/*/src")
 PROBE = HERE / "_probe.py"
 AIO = "aio"
 
+# ast.TypeAlias (PEP 695 `type X = ...`) is new in 3.12. Older Pythons parse no
+# such node, so a placeholder class that never matches stands in for it.
+TypeAliasNode: type[ast.stmt] = getattr(
+    ast, "TypeAlias", type("TypeAlias", (ast.stmt,), {})
+)
+
 Severity: TypeAlias = Literal["error", "warning", "info"]
 Context: TypeAlias = Literal["runtime", "type_checking", "deferred"]
 
@@ -403,8 +409,8 @@ def build_wheels(dest: Path) -> list[Path]:
 
 
 def make_venv(path: Path, *install: str) -> str:
-    """Creates a Python 3.12 venv at ``path``, installs ``install`` into it, and returns its python."""
-    proc = run(["uv", "venv", "--quiet", "--python", "3.12", str(path)])
+    """Creates a Python 3.11 venv at ``path``, installs ``install`` into it, and returns its python."""
+    proc = run(["uv", "venv", "--quiet", "--python", "3.11", str(path)])
     if proc.returncode != 0:
         raise RuntimeError(f"uv venv failed:\n{proc.stderr[-3000:]}")
     python = str(path / "bin" / "python")
@@ -505,7 +511,7 @@ def _top_level_bindings(body: list[ast.stmt]) -> Iterator[str]:
                     yield from _target_names(target)
             case ast.AnnAssign():
                 yield from _target_names(node.target)
-            case ast.TypeAlias():
+            case TypeAliasNode():
                 if isinstance(node.name, ast.Name):
                     yield node.name.id
             case ast.If() | ast.Try():

@@ -19,7 +19,7 @@ import ast
 from pathlib import Path
 from typing import TypeAlias
 
-from _common import Finding, main, runtime_modules
+from _common import Finding, TypeAliasNode, main, runtime_modules
 
 _Def: TypeAlias = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
 
@@ -129,7 +129,7 @@ def _eager_names(stmt: ast.stmt, *, lazy: bool) -> set[str]:
         return names
     if isinstance(stmt, ast.AnnAssign) and lazy:
         return _loads(stmt.value) | _loads(stmt.target)
-    if isinstance(stmt, ast.TypeAlias):
+    if isinstance(stmt, TypeAliasNode):
         return set()
     return _loads(stmt)
 
