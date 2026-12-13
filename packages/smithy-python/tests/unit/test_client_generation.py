@@ -25,6 +25,7 @@ from smithy_http import HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import HTTPRequest, HTTPRequestConfiguration
 from smithy_python import aws as _aws
 from smithy_python.clients import ClientGenerator, ClientPlan
+from smithy_python.dependencies import PYTEST_ASYNCIO, SMITHY_HTTP, SMITHY_TEST
 from smithy_python.exceptions import CodegenError
 from smithy_python.generation import ClientSettings
 from smithy_python.model import ShapeId, load_model
@@ -467,15 +468,20 @@ def test_event_stream_operations_are_async_only(tmp_path: Path) -> None:
     assert "def ping(" in sync
 
 
+def _runtime_dependencies(output: Path) -> list[str]:
+    project = tomllib.loads((output / "pyproject.toml").read_text())
+    return project["project"]["dependencies"]
+
+
 def test_rpcv2_json_service_sends_json_and_requires_the_json_extra(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     shapes = _shapes()
     shapes["example#Greeter"]["traits"] = {"smithy.protocols#rpcv2Json": {}}
     _generate(tmp_path, "greeter_json", shapes)
-    project = (tmp_path / "pyproject.toml").read_text()
-    assert '"smithy-http[aiohttp,json,urllib3]~=' in project
-    assert "cbor" not in project
+    requirements = _runtime_dependencies(tmp_path)
+    assert f"smithy-http[aiohttp,json,urllib3]{SMITHY_HTTP.specifier}" in requirements
+    assert not any("cbor" in req for req in requirements)
 
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(tmp_path / "src")
@@ -1251,9 +1257,10 @@ def test_endpoint_tests_set_config_and_keyword_arguments(tmp_path: Path) -> None
     assert '{"name": "ana", "friends": [{"name": "bo"}]},' in tests
     # A built-in at its default needs no config field.
     assert "mark.skip" not in tests
-    project = (tmp_path / "pyproject.toml").read_text()
-    assert '"smithy-test~=0.5.0",' in project
-    assert '"pytest-asyncio>=1.3.0,<2.0.0",' in project
+    project = tomllib.loads((tmp_path / "pyproject.toml").read_text())
+    requirements = project["dependency-groups"]["test"]
+    assert f"smithy-test{SMITHY_TEST.specifier}" in requirements
+    assert f"pytest-asyncio{PYTEST_ASYNCIO.specifier}" in requirements
 
 
 def test_endpoint_tests_skip_inputs_the_client_cannot_express(tmp_path: Path) -> None:
@@ -1420,7 +1427,9 @@ def test_aws_services_get_named_resolving_clients(tmp_path: Path) -> None:
     assert "smithy_request_plugin" not in client
     assert '_sdk_id = "Hello_World"' in client
     assert not (source / "aws_request.py").exists()
-    assert '"smithy-aws-core~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
+    assert f"smithy-aws-core{_aws.SMITHY_AWS_CORE.specifier}" in _runtime_dependencies(
+        tmp_path
+    )
 
 
 def test_rest_json_services_use_the_aws_core_protocol(tmp_path: Path) -> None:
@@ -1451,7 +1460,10 @@ def test_rest_json_services_use_the_aws_core_protocol(tmp_path: Path) -> None:
         "AsyncRestJsonClientProtocol(_PROTOCOL_SETTINGS)"
         in (source / "aio/config.py").read_text()
     )
-    assert '"smithy-aws-core[json]~=0.16.0",' in (output / "pyproject.toml").read_text()
+    assert (
+        f"smithy-aws-core[json]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(output)
+    )
     # The service schema keeps the protocol trait, which the AST doesn't define.
     assert "aws.protocols#restJson1" in "".join(
         path.read_text() for path in (source / "_private").glob("schemas*.py")
@@ -1488,7 +1500,8 @@ def test_aws_json_services_use_the_aws_core_protocol(
         f"Async{protocol}(_PROTOCOL_SETTINGS)" in (source / "aio/config.py").read_text()
     )
     assert (
-        '"smithy-aws-core[json]~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
+        f"smithy-aws-core[json]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(tmp_path)
     )
     # The runtime reads query compatibility from the service schema.
     assert "aws.protocols#awsQueryCompatible" in "".join(
@@ -1519,7 +1532,8 @@ def test_query_services_use_the_aws_core_protocol(
     for path in ("config.py", "aio/config.py"):
         assert f" {protocol}(_PROTOCOL_SETTINGS)" in (source / path).read_text()
     assert (
-        '"smithy-aws-core[xml]~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
+        f"smithy-aws-core[xml]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(tmp_path)
     )
 
 
@@ -1550,7 +1564,8 @@ def test_rest_xml_services_use_the_aws_core_protocol(tmp_path: Path) -> None:
         in (source / "aio/config.py").read_text()
     )
     assert (
-        '"smithy-aws-core[xml]~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
+        f"smithy-aws-core[xml]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(tmp_path)
     )
 
 
@@ -1578,8 +1593,8 @@ def test_aws_clients_get_checksums_only_for_checksum_operations(
     assert "request_checksum_calculation" in config
     assert "response_checksum_validation" not in config
     assert (
-        '"smithy-aws-core[checksums]~='
-        in (tmp_path / "checked/pyproject.toml").read_text()
+        f"smithy-aws-core[checksums]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(tmp_path / "checked")
     )
 
 

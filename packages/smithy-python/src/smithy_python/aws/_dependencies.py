@@ -10,7 +10,7 @@ from ..dependencies import Dependency
 
 SMITHY_AWS_CORE: Final = Dependency(
     package="smithy-aws-core",
-    specifier="~=0.16.0",
+    specifier="~=0.17.0",
     group="runtime",
 )
 """Compatible smithy-aws-core runtime for generated AWS clients.

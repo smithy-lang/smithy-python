@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Updated the Smithy runtime and test dependency ranges for generated clients and types. This fixes an import error in generated AWS clients installed in a clean environment."
+}
