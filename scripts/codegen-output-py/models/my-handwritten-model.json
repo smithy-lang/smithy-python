@@ -15,14 +15,19 @@
         "namespace": "com.amazonaws.s3"
       },
       {
+        "id": "DeprecatedTrait",
+        "namespace": "*",
+        "reason": "Some of the AWS protocols make use of deprecated traits, and some are\nthemselves deprecated traits. As this package is intended to test those\nprotocols, the warnings should be suppressed."
+      },
+      {
         "id": "UnreferencedShape",
         "namespace": "aws.protocoltests.config",
         "reason": "These shapes are intended to be used to validate vendorParams in\nprotocol tests, so they naturally will not be connected to a service.\n"
       },
       {
-        "id": "DeprecatedTrait",
-        "namespace": "*",
-        "reason": "Some of the AWS protocols make use of deprecated traits, and some are\nthemselves deprecated traits. As this package is intended to test those\nprotocols, the warnings should be suppressed."
+        "id": "UnstableTrait.smithy.api#discriminated",
+        "namespace": "smithy.protocoltests.rpcv2Json",
+        "reason": "These protocol tests intentionally exercise the unstable discriminated trait."
       }
     ],
     "validators": [
@@ -180,6 +185,28 @@
       "traits": {
         "smithy.api#documentation": "Gets an item and its status.",
         "smithy.api#readonly": {},
+        "smithy.test#smokeTests": [
+          {
+            "id": "GetItemNotFound",
+            "params": {
+              "id": "missing"
+            },
+            "expect": {
+              "failure": {
+                "errorId": "smithy.python.tests.handwritten#ItemNotFound"
+              }
+            }
+          },
+          {
+            "id": "GetItemFailure",
+            "params": {
+              "id": "bad"
+            },
+            "expect": {
+              "failure": {}
+            }
+          }
+        ],
         "smithy.waiters#waitable": {
           "ItemReady": {
             "documentation": "Waits until the item is ready.",
@@ -328,7 +355,18 @@
           "outputToken": "nextToken",
           "items": "items",
           "pageSize": "pageSize"
-        }
+        },
+        "smithy.test#smokeTests": [
+          {
+            "id": "ListItemsSuccess",
+            "params": {
+              "pageSize": 1
+            },
+            "expect": {
+              "success": {}
+            }
+          }
+        ]
       }
     },
     "smithy.python.tests.handwritten#ListItemsInput": {
@@ -624,6 +662,127 @@
       },
       "traits": {
         "smithy.api#streaming": {}
+      }
+    },
+    "smithy.test#Expectation": {
+      "type": "union",
+      "members": {
+        "success": {
+          "target": "smithy.api#Unit",
+          "traits": {
+            "smithy.api#documentation": "Indicates that the call is expected to not throw an error. No other\nassertions are made about the response."
+          }
+        },
+        "failure": {
+          "target": "smithy.test#FailureExpectation",
+          "traits": {
+            "smithy.api#documentation": "Indicates that the call is expected to throw an error."
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#documentation": "The different kinds of expectations that can be made for a test case.",
+        "smithy.api#private": {}
+      }
+    },
+    "smithy.test#FailureExpectation": {
+      "type": "structure",
+      "members": {
+        "errorId": {
+          "target": "smithy.api#String",
+          "traits": {
+            "smithy.api#documentation": "Indicates that the call is expected to throw a specific type of error\nmatching the targeted shape. If not specified, the error can be of\nany type.",
+            "smithy.api#idRef": {
+              "failWhenMissing": true,
+              "selector": "[trait|error]"
+            }
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#private": {}
+      }
+    },
+    "smithy.test#SmokeTestCase": {
+      "type": "structure",
+      "members": {
+        "id": {
+          "target": "smithy.api#String",
+          "traits": {
+            "smithy.api#documentation": "The identifier of the test case. This identifier may be used by\nsmoke test implementations to generate test case names. The provided\n`id` MUST match Smithy's `IDENTIFIER` ABNF. No two test cases can\nshare the same ID, including test cases defined for other operations\nbound to the same service.",
+            "smithy.api#pattern": "^[A-Za-z_][A-Za-z0-9_]+$",
+            "smithy.api#required": {}
+          }
+        },
+        "params": {
+          "target": "smithy.api#Document",
+          "traits": {
+            "smithy.api#documentation": "Defines the input parameters used to generate the request. These\nparameters MUST be compatible with the input of the operation.\n\nParameter values that contain binary data MUST be defined using values\nthat can be represented in plain text as the plain text representation\n(for example, use `\"foo\"` and not `\"Zm9vCg==\"`)."
+          }
+        },
+        "vendorParams": {
+          "target": "smithy.api#Document",
+          "traits": {
+            "smithy.api#documentation": "Defines vendor-specific parameters that are used to influence the\nrequest. For example, some vendors might utilize environment variables,\nconfiguration files on disk, or other means to influence the\nserialization formats used by clients or servers.\n\nIf a `vendorParamsShape` is set, these parameters MUST be compatible with\nthat shape's definition."
+          }
+        },
+        "vendorParamsShape": {
+          "target": "smithy.api#String",
+          "traits": {
+            "smithy.api#documentation": "The ID of the shape that should be used to validate the `vendorParams`\nmember contents.\n\nIf set, the parameters in `vendorParams` MUST be compatible with this\nshape's definition.",
+            "smithy.api#idRef": {
+              "failWhenMissing": true
+            }
+          }
+        },
+        "expect": {
+          "target": "smithy.test#Expectation",
+          "traits": {
+            "smithy.api#documentation": "Defines the kind of response that is expected from the service call.",
+            "smithy.api#required": {}
+          }
+        },
+        "tags": {
+          "target": "smithy.test#TagList",
+          "traits": {
+            "smithy.api#documentation": "Attaches a list of tags that can be used to categorize and group\ntest cases. If a test case uses a feature that requires special\nconfiguration, it should be tagged."
+          }
+        }
+      },
+      "traits": {
+        "smithy.api#documentation": "A single smoke test case definition.",
+        "smithy.api#private": {}
+      }
+    },
+    "smithy.test#Tag": {
+      "type": "string",
+      "traits": {
+        "smithy.api#pattern": "^[A-Za-z][A-Za-z0-9_\\-]+$",
+        "smithy.api#private": {}
+      }
+    },
+    "smithy.test#TagList": {
+      "type": "list",
+      "member": {
+        "target": "smithy.test#Tag"
+      },
+      "traits": {
+        "smithy.api#private": {}
+      }
+    },
+    "smithy.test#smokeTests": {
+      "type": "list",
+      "member": {
+        "target": "smithy.test#SmokeTestCase",
+        "traits": {
+          "smithy.api#documentation": "A list of smoke tests to perform on the operation"
+        }
+      },
+      "traits": {
+        "smithy.api#documentation": "Defines a set of test cases to send to a live service to ensure that a\nclient can successfully connect to a service and get the right kind of\nresponse.",
+        "smithy.api#trait": {
+          "selector": "operation"
+        }
       }
     },
     "smithy.waiters#Acceptor": {

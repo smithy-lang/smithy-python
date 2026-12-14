@@ -138,6 +138,7 @@ final class DirectedPythonClientCodegen
     public void generateService(GenerateServiceDirective<GenerationContext, PythonSettings> directive) {
         new ClientGenerator(directive.context(), directive.service()).run();
         new EndpointTestGenerator(directive.context()).run();
+        new SmokeTestGenerator(directive.context()).run();
 
         var protocolGenerator = directive.context().protocolGenerator();
         if (protocolGenerator == null) {
