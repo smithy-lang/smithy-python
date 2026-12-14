@@ -42,6 +42,7 @@ from smithy_core.response import (
     EMPTY_ERROR_RESPONSE_METADATA,
     EMPTY_RESPONSE_METADATA,
     ErrorResponseMetadata,
+    ResponseMetadata,
 )
 from smithy_core.retries import (
     RETRY_STRATEGY,
@@ -244,6 +245,189 @@ async def test_response_metadata_attached_when_retries_are_exhausted() -> None:
 
     assert exc_info.value.response_metadata.request_id == "stub-request-id"
     assert exc_info.value.response_metadata.http_status_code == 200
+
+
+class _RecordAttemptMetadata(Interceptor[Any, Any, Any, Any]):
+    """Records the response metadata each attempt completion hook sees."""
+
+    def __init__(self) -> None:
+        self.before_attempt_completion: list[Any] = []
+        self.after_attempt: list[Any] = []
+
+    def modify_before_attempt_completion(
+        self, context: OutputContext[Any, Any, Any, Any]
+    ) -> Any:
+        response: Any = context.response
+        self.before_attempt_completion.append(response.response_metadata)
+        return response
+
+    def read_after_attempt(self, context: OutputContext[Any, Any, Any, Any]) -> None:
+        response: Any = context.response
+        self.after_attempt.append(response.response_metadata)
+
+
+def _with_interceptor(
+    call: ClientCall[Any, Any], interceptor: Interceptor[Any, Any, Any, Any]
+) -> ClientCall[Any, Any]:
+    return replace(call, interceptor=InterceptorChain([interceptor]))
+
+
+async def test_attempt_completion_hooks_see_output_response_metadata() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    interceptor = _RecordAttemptMetadata()
+
+    await harness.pipeline(_with_interceptor(retryable_client_call(), interceptor))
+
+    expected = harness.protocol.stub_response_metadata
+    assert interceptor.before_attempt_completion == [expected]
+    assert interceptor.after_attempt == [expected]
+
+
+async def test_attempt_completion_hooks_see_error_response_metadata() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    interceptor = _RecordAttemptMetadata()
+
+    async def raise_coded_error(**kwargs: Any) -> StubOutput:
+        raise CallError(
+            "Rate exceeded",
+            response_metadata=ErrorResponseMetadata(error_code="ThrottlingException"),
+        )
+
+    harness.protocol.deserialize_response = raise_coded_error  # type: ignore[method-assign]
+
+    with pytest.raises(CallError):
+        await harness.pipeline(_with_interceptor(retryable_client_call(), interceptor))
+
+    expected = ErrorResponseMetadata(
+        request_id="stub-request-id",
+        extended_request_id="stub-extended-request-id",
+        http_status_code=200,
+        error_code="ThrottlingException",
+    )
+    assert interceptor.before_attempt_completion == [expected]
+    assert interceptor.after_attempt == [expected]
+
+
+async def test_each_attempt_sees_its_own_response_metadata() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    interceptor = _RecordAttemptMetadata()
+    request_ids = iter(["first-request-id", "second-request-id"])
+
+    def extract(**kwargs: Any) -> ResponseMetadata:
+        harness.protocol.extract_response_metadata_calls += 1
+        return ResponseMetadata(request_id=next(request_ids), http_status_code=503)
+
+    async def fail(**kwargs: Any) -> StubOutput:
+        raise CallError("Service unavailable", is_retry_safe=True)
+
+    harness.protocol.extract_response_metadata = extract  # type: ignore[method-assign]
+    harness.protocol.deserialize_response = fail  # type: ignore[method-assign]
+    call = retryable_client_call(SimpleRetryStrategy(max_attempts=2))
+
+    with patch("smithy_core.aio.client.sleep", AsyncMock()):
+        with pytest.raises(CallError) as exc_info:
+            await harness.pipeline(_with_interceptor(call, interceptor))
+
+    assert [m.request_id for m in interceptor.before_attempt_completion] == [
+        "first-request-id",
+        "second-request-id",
+    ]
+    assert exc_info.value.response_metadata.request_id == "second-request-id"
+    # The end of the call reuses the final attempt's metadata.
+    assert harness.protocol.extract_response_metadata_calls == 2
+
+
+class _RetryOnErrorCode(Interceptor[Any, Any, Any, Any]):
+    """Marks an error retryable from its metadata, as service customizations do."""
+
+    def modify_before_attempt_completion(
+        self, context: OutputContext[Any, Any, Any, Any]
+    ) -> Any:
+        error = context.response
+        if (
+            isinstance(error, CallError)
+            and error.response_metadata.error_code == "IDPCommunicationError"
+            and error.response_metadata.http_status_code == 400
+        ):
+            error.is_retry_safe = True
+        return error
+
+
+async def test_attempt_completion_hook_can_make_an_error_retryable() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    harness.protocol.stub_response_metadata = ResponseMetadata(http_status_code=400)
+    attempts = 0
+
+    async def fail_once(**kwargs: Any) -> StubOutput:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise CallError(
+                "IdP unreachable",
+                response_metadata=ErrorResponseMetadata(
+                    error_code="IDPCommunicationError"
+                ),
+            )
+        return StubOutput()
+
+    harness.protocol.deserialize_response = fail_once  # type: ignore[method-assign]
+    call = retryable_client_call(SimpleRetryStrategy(max_attempts=2))
+
+    with patch("smithy_core.aio.client.sleep", AsyncMock()):
+        output = await harness.pipeline(_with_interceptor(call, _RetryOnErrorCode()))
+
+    assert isinstance(output, StubOutput)
+    assert harness.transport.send_calls == 2
+
+
+class _ReplaceError(Interceptor[Any, Any, Any, Any]):
+    def __init__(self, hook: str) -> None:
+        self.hook = hook
+        self.replacement = CallError("Replaced")
+
+    def modify_before_attempt_completion(
+        self, context: OutputContext[Any, Any, Any, Any]
+    ) -> Any:
+        if self.hook == "modify_before_attempt_completion":
+            return self.replacement
+        return context.response
+
+    def modify_before_completion(
+        self, context: OutputContext[Any, Any, Any, Any]
+    ) -> Any:
+        if self.hook == "modify_before_completion":
+            return self.replacement
+        return context.response
+
+
+@pytest.mark.parametrize(
+    "hook", ["modify_before_attempt_completion", "modify_before_completion"]
+)
+async def test_response_metadata_attached_to_error_replaced_by_interceptor(
+    hook: str,
+) -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    interceptor = _ReplaceError(hook)
+
+    with pytest.raises(CallError) as exc_info:
+        await harness.pipeline(_with_interceptor(retryable_client_call(), interceptor))
+
+    assert exc_info.value is interceptor.replacement
+    assert exc_info.value.response_metadata.request_id == "stub-request-id"
+    assert exc_info.value.response_metadata.http_status_code == 200
+    assert harness.protocol.extract_response_metadata_calls == 1
+
+
+async def test_failed_metadata_extraction_is_not_retried_for_the_same_response() -> (
+    None
+):
+    harness = pipeline_harness(NonDuplexTransport())
+    harness.protocol.extract_response_metadata_error = RuntimeError("boom")
+
+    output = await harness.pipeline(retryable_client_call())
+
+    assert output.response_metadata is EMPTY_RESPONSE_METADATA
+    assert harness.protocol.extract_response_metadata_calls == 1
 
 
 async def test_auth_option_signer_properties_override_scheme_defaults() -> None:

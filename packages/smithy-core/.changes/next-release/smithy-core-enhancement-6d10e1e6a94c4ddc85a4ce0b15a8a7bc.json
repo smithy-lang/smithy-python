@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Response metadata, such as the status code and request IDs, is now attached to the result or error of each attempt before `modify_before_attempt_completion` runs, so attempt completion interceptors and the retry strategy can read it. The metadata callers receive is unchanged."
+}

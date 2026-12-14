@@ -11,7 +11,7 @@ import logging
 import uuid
 from collections.abc import Mapping, Sequence
 from copy import copy
-from dataclasses import fields, replace
+from dataclasses import dataclass, fields, replace
 from functools import partial
 from typing import Any, ClassVar, Protocol
 
@@ -140,6 +140,8 @@ class RequestPipelineBase[TRequest, TResponse]:
             # A success turned into an error by an interceptor leaves its body open.
             yield from self._release_response(output_context.transport_response)
 
+        # Each attempt already attached its response's metadata, but the hooks
+        # since then may have replaced the result, so it's attached again.
         self._attach_response_metadata(output_context)
 
         if isinstance(output_context.response, Exception):
@@ -157,10 +159,15 @@ class RequestPipelineBase[TRequest, TResponse]:
         """Attach metadata about the transport response to the result or error.
 
         This runs for successes and failures alike, so that request identifiers
-        stay available to callers for debugging. The extracted values are merged
-        into the result's existing metadata, which keeps the code a protocol set on
-        an error. Results that do not carry the attribute are left untouched, as
-        are cases where no response was received at all.
+        stay available to callers for debugging. It runs at the end of every
+        attempt, so attempt completion hooks and the retry strategy can read it,
+        and again at the end of the call, for a result that those hooks or the
+        completion hooks replaced.
+
+        The extracted values are merged into the result's existing metadata, which
+        keeps the code a protocol set on an error. Results that do not carry the
+        attribute are left untouched, as are cases where no response was received
+        at all.
         """
         result = output_context.response
         transport_response = output_context.transport_response
@@ -174,11 +181,13 @@ class RequestPipelineBase[TRequest, TResponse]:
         if not hasattr(result, "response_metadata"):
             return
 
+        extracted = self._extract_response_metadata(
+            transport_response, output_context.properties
+        )
+        if extracted is None:
+            return
+
         try:
-            extracted = self.protocol.extract_response_metadata(
-                response=transport_response,
-                context=output_context.properties,
-            )
             target: Any = result
             target.response_metadata = replace(
                 target.response_metadata,
@@ -188,9 +197,39 @@ class RequestPipelineBase[TRequest, TResponse]:
             )
         except Exception as e:
             # Metadata is diagnostic and must never fail a call. The statements
-            # above can raise: a broken protocol, an existing value that isn't a
-            # dataclass, or the assignment itself if the output shape is frozen.
+            # above can raise: an existing value that isn't a dataclass, or the
+            # assignment itself if the output shape is frozen.
             self._logger.debug("Unable to attach response metadata: %s", e)
+
+    def _extract_response_metadata(
+        self, transport_response: Any, properties: TypedProperties
+    ) -> ResponseMetadata | None:
+        """Extract a response's metadata, once per response.
+
+        The result is recorded in the properties, so attaching it again at the end
+        of the call reuses the value from the final attempt rather than asking the
+        protocol a second time.
+
+        :returns: The extracted metadata, or None if the protocol failed to extract
+            it.
+        """
+        recorded = properties.get(_EXTRACTED_RESPONSE_METADATA)
+        if recorded is not None and recorded.response is transport_response:
+            return recorded.metadata
+
+        metadata: ResponseMetadata | None = None
+        try:
+            metadata = self.protocol.extract_response_metadata(
+                response=transport_response, context=properties
+            )
+        except Exception as e:
+            # Metadata is diagnostic and must never fail a call.
+            self._logger.debug("Unable to extract response metadata: %s", e)
+
+        properties[_EXTRACTED_RESPONSE_METADATA] = _ExtractedResponseMetadata(
+            response=transport_response, metadata=metadata
+        )
+        return metadata
 
     def _handle_execution[I: SerializeableShape, O: DeserializeableShape](
         self, call: CallLike[I, O], request_future: Any
@@ -547,6 +586,9 @@ class RequestPipelineBase[TRequest, TResponse]:
                 properties=request_context.properties,
             )
 
+        # Before the attempt completion hooks, so they and the retry strategy can
+        # read the status code and request IDs, not just the error code.
+        self._attach_response_metadata(output_context)
         output_context = self._finalize_attempt(call, output_context)
         if isinstance(output_context.response, Exception):
             # The caller never sees a failed attempt's response, so release it now
@@ -679,6 +721,25 @@ class RequestPipelineBase[TRequest, TResponse]:
             output_context = replace(output_context, response=e)
 
         return output_context
+
+
+@dataclass(frozen=True)
+class _ExtractedResponseMetadata:
+    """The metadata extracted from a transport response, bound to that response.
+
+    Retry attempts share one properties object, so the value is tagged with its
+    source response and only reused for that exact response. ``metadata`` is None if
+    the protocol failed to extract it.
+    """
+
+    response: Any
+    metadata: ResponseMetadata | None
+
+
+_EXTRACTED_RESPONSE_METADATA = PropertyKey(
+    key="extracted_response_metadata", value_type=_ExtractedResponseMetadata
+)
+"""Where the pipeline records the metadata of the latest attempt's response."""
 
 
 def _timeout_message(error: Exception) -> str:
