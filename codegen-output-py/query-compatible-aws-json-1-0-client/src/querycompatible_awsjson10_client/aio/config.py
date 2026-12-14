@@ -9,7 +9,10 @@ from smithy_aws_core.aio.config.aws_config import (
 )
 from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.aio.protocols import AsyncAwsJson10ClientProtocol
-from smithy_aws_core.config.resolvers import EndpointUriResolver
+from smithy_aws_core.config.resolvers import (
+    EndpointUriResolver,
+    ignores_configured_endpoint_urls,
+)
 from smithy_aws_core.config.types import FieldSpec
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_core.aio.interfaces import AsyncEndpointResolver
@@ -79,6 +82,7 @@ class AsyncQueryCompatibleJSONRPC10Config(AsyncAwsConfig):
         "endpoint_uri": FieldSpec(
             default=None,
             resolver=EndpointUriResolver("query_compatible_json_rpc_10").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(

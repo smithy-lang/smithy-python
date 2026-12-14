@@ -277,6 +277,17 @@ def test_aws_config_resolves_the_endpoint_from_the_environment(
 
 
 @pytest.mark.parametrize("aio", [False, True])
+def test_aws_config_ignores_configured_endpoint_urls(
+    features: ModuleType, aio: bool, aws_env: pytest.MonkeyPatch
+) -> None:
+    aws_env.setenv("AWS_ENDPOINT_URL_FIELD_NOTES", _ENDPOINT)
+    aws_env.setenv("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "true")
+    config_class = features.AsyncFieldNotesConfig if aio else features.FieldNotesConfig
+    config = _call(aio, config_class.resolve())
+    assert config.endpoint_uri is None
+
+
+@pytest.mark.parametrize("aio", [False, True])
 def test_aws_config_rejects_unknown_fields(
     features: ModuleType, aio: bool, aws_env: pytest.MonkeyPatch
 ) -> None:

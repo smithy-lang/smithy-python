@@ -324,7 +324,9 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                 _ENDPOINT_URI_RESOLVER,
                 "(",
                 _quote(_sdk_id(service).replace(" ", "_").lower()),
-                ").program),",
+                ").program, skip_resolver=",
+                _IGNORES_CONFIGURED_ENDPOINT_URLS,
+                "),",
             )
             for name, _annotation, _docs, spec in fields:
                 writer.line(_quote(name), ": ", _FIELD_SPEC, "(", *spec, "),")
@@ -458,12 +460,14 @@ _SERVICE: Final = _model.ShapeId("aws.api", "service")
 # config adds.
 _BASE_FIELDS: Final = frozenset(
     {
+        "auth_scheme_preference",
         "aws_access_key_id",
         "aws_credentials_identity_resolver",
         "aws_secret_access_key",
         "aws_session_token",
         "endpoint_uri",
         "http_request_config",
+        "ignore_configured_endpoint_urls",
         "interceptors",
         "max_attempts",
         "region",
@@ -483,6 +487,9 @@ _DATACLASS: Final = TypeReference("dataclass", "dataclasses")
 _FIELD: Final = TypeReference("field", "dataclasses")
 _FIELD_SPEC: Final = _aws("FieldSpec", "config.types")
 _ENDPOINT_URI_RESOLVER: Final = _aws("EndpointUriResolver", "config.resolvers")
+_IGNORES_CONFIGURED_ENDPOINT_URLS: Final = _aws(
+    "ignores_configured_endpoint_urls", "config.resolvers"
+)
 _HOST_PREFIX_RESOLVER: Final = _aws(
     "resolve_disable_host_prefix_injection_program", "config.resolvers"
 )
