@@ -129,7 +129,10 @@ class CodegenIntegration:
     ) -> Mapping[_model.ShapeId, _auth.AuthContribution]:
         """Auth schemes the integration supports, by auth trait ID.
 
-        They join the core auth schemes for the services the integration matches.
+        Each matching integration contributes once when the client generator
+        is created. A registered scheme applies when its trait is on the service,
+        even if the model omits the trait definition. Later integrations can
+        override earlier contributions for the same ID.
         """
         del service
         return {}

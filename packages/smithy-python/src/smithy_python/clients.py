@@ -9,8 +9,9 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
-from . import _client_emitter, _pagination, _waiters
+from . import _auth, _client_emitter, _pagination, _waiters
 from . import dependencies as _dependencies
+from . import exceptions as _exceptions
 from . import files as _files
 from . import generation as _generation
 from . import integrations as _integrations
@@ -42,9 +43,17 @@ class ClientGenerator:
         :param integrations: Integrations that may change the generated clients.
             Those that match the service apply, in order.
         """
-        self._plan = plan
+        service = plan.selection.service
+        assert service is not None  # noqa: S101 - ClientPlan requires a service
         self._protocols = protocols
-        self._integrations = tuple(integrations)
+        self._integrations = tuple(
+            integration for integration in integrations if integration.matches(service)
+        )
+        contributions = dict(_auth.DEFAULT_AUTH_SCHEMES)
+        for integration in self._integrations:
+            contributions.update(integration.auth_schemes(service))
+        self._auth_schemes = _auth.supported_schemes(service, contributions)
+        self._plan = _with_registered_auth(plan, service, self._auth_schemes)
 
     def generate(
         self, context: _generation.GenerationContext[_generation.ClientSettings]
@@ -61,26 +70,30 @@ class ClientGenerator:
         protocol = _protocols.select_protocol(
             service, context.settings.protocol, self._protocols
         )
-        integrations = tuple(
-            integration
-            for integration in self._integrations
-            if integration.matches(service)
+        _client_emitter.check_supported(plan, self._auth_schemes)
+        endpoints = _client_emitter.plan_endpoints(
+            plan, self._auth_schemes, self._integrations
         )
-        _client_emitter.check_supported(plan, integrations)
-        endpoints = _client_emitter.plan_endpoints(plan, integrations)
         paginators = _pagination.plan_paginators(plan)
         waiters = _waiters.plan_waiters(plan, paginators)
         _schemas.SchemaGenerator().generate(context)
         _models.ModelGenerator().generate(context)
         _client_emitter.write_client(
-            context, plan, protocol, endpoints, paginators, waiters, integrations
+            context,
+            plan,
+            protocol,
+            endpoints,
+            paginators,
+            waiters,
+            self._auth_schemes,
+            self._integrations,
         )
 
     def context(
         self,
         dependencies: _dependencies.DependencySet | None = None,
     ) -> _generation.GenerationContext[_generation.ClientSettings]:
-        """Return a generation context backed by this generator's plan."""
+        """Return a context whose operation auth includes matching integrations."""
         plan = self._plan
         dependencies = dependencies or _dependencies.DependencySet()
         return _generation.GenerationContext(
@@ -112,6 +125,8 @@ class ClientPlan:
     The schema plan covers selected data shapes, contained operations, and the
     service. The model plan covers data declarations and lazy operation exports.
     Planning neither writes files nor resolves a protocol implementation.
+    ClientGenerator completes implicit auth for service traits identified only
+    by integrations, leaving this plan reusable.
     """
 
     model: _model.Model
@@ -163,13 +178,14 @@ class ClientPlan:
                 *(() if settings.protocol is None else (settings.protocol,)),
             ),
         )
+        defaults = _service_auth_schemes(model, service)
         operation_models = tuple(
             _generation.OperationModel(
                 name=symbols.schema_name(operation.id),
                 input_name=symbols.declaration_name(operation.input),
                 output_name=symbols.declaration_name(operation.output),
                 error_ids=operation.errors,
-                auth_scheme_ids=_effective_auth_schemes(model, service, operation),
+                auth_scheme_ids=_effective_auth_schemes(service, operation, defaults),
             )
             for operation in operations
         )
@@ -305,47 +321,95 @@ _KNOWN_AUTH_SCHEMES = frozenset(
 )
 
 
-def _effective_auth_schemes(
+def _is_auth_scheme(model: _model.Model, trait_id: _model.ShapeId) -> bool:
+    if trait_id in _KNOWN_AUTH_SCHEMES:
+        return True
+    definition = model.find_shape(trait_id)
+    return definition is not None and definition.has_trait(_AUTH_DEFINITION)
+
+
+def _service_auth_schemes(
     model: _model.Model,
     service: _model.ServiceShape,
-    operation: _model.OperationShape,
+    registered: Collection[_model.ShapeId] = (),
 ) -> tuple[_model.ShapeId, ...]:
-    """Smithy's effective auth schemes in ``NO_AUTH_AWARE`` mode.
+    """A service sets explicit priority or defaults to shape ID order."""
+    if service.has_trait(_AUTH):
+        return _auth_priority(service)
+    return tuple(
+        trait_id
+        for trait_id in sorted(service.traits, key=str)
+        if trait_id in registered or _is_auth_scheme(model, trait_id)
+    )
 
-    Service schemes are ordered by shape ID unless an ``auth`` trait on the
-    operation, or else the service, orders them. ``noAuth`` is appended when no
-    scheme applies or the operation has ``optionalAuth``.
-    """
-    supported = sorted(
-        (
-            trait_id
-            for trait_id in service.traits
-            if trait_id in _KNOWN_AUTH_SCHEMES
-            or (
-                (definition := model.find_shape(trait_id)) is not None
-                and definition.has_trait(_AUTH_DEFINITION)
+
+def _auth_priority(
+    service: _model.ServiceShape, operation: _model.OperationShape | None = None
+) -> tuple[_model.ShapeId, ...]:
+    """An explicit list is authoritative even if trait definitions were stripped."""
+    source = operation if operation is not None else service
+    priority = source.get_trait(_AUTH)
+    if not isinstance(priority, tuple):
+        raise _exceptions.CodegenError(f"Invalid auth trait on {source.id}")
+    schemes: list[_model.ShapeId] = []
+    for value in priority:
+        if not isinstance(value, str):
+            raise _exceptions.CodegenError(
+                f"Invalid auth scheme {value!r} on {source.id}"
             )
-        ),
-        key=str,
-    )
-    priority = (
-        operation.get_trait(_AUTH)
-        if operation.has_trait(_AUTH)
-        else service.get_trait(_AUTH)
-    )
+        scheme = _model.ShapeId.from_string(value)
+        if not service.has_trait(scheme):
+            raise _exceptions.CodegenError(
+                f"{source.id} requires auth {scheme}, which is not applied to service {service.id}"
+            )
+        schemes.append(scheme)
+    return tuple(schemes)
+
+
+def _effective_auth_schemes(
+    service: _model.ServiceShape,
+    operation: _model.OperationShape,
+    defaults: tuple[_model.ShapeId, ...],
+) -> tuple[_model.ShapeId, ...]:
+    """An operation may override service priority or allow anonymous requests."""
     schemes = (
-        supported
-        if not isinstance(priority, tuple)
-        else [
-            scheme_id
-            for value in priority
-            if isinstance(value, str)
-            and (scheme_id := _model.ShapeId.from_string(value)) in supported
-        ]
+        _auth_priority(service, operation) if operation.has_trait(_AUTH) else defaults
     )
     if not schemes or operation.has_trait(_OPTIONAL_AUTH):
-        schemes.append(_NO_AUTH)
-    return tuple(schemes)
+        return (*schemes, _NO_AUTH)
+    return schemes
+
+
+def _with_registered_auth(
+    plan: ClientPlan,
+    service: _model.ServiceShape,
+    schemes: tuple[_auth.AuthContribution, ...],
+) -> ClientPlan:
+    """Complete implicit auth for service traits known only to integrations.
+
+    Integrations are supplied to ClientGenerator after the immutable model plan
+    is built. A plan may be shared by generators with different integrations.
+    """
+    if service.has_trait(_AUTH):
+        return plan
+    additional = {
+        scheme.scheme_id
+        for scheme in schemes
+        if not _is_auth_scheme(plan.model, scheme.scheme_id)
+    }
+    if not additional:
+        return plan
+    defaults = _service_auth_schemes(plan.model, service, additional)
+    operations = tuple(
+        replace(
+            export,
+            auth_scheme_ids=_effective_auth_schemes(service, op.operation, defaults),
+        )
+        if not op.operation.has_trait(_AUTH)
+        else export
+        for op, export in zip(plan.operations, plan.models.operations, strict=True)
+    )
+    return replace(plan, models=replace(plan.models, operations=operations))
 
 
 def _reference_counts(model: _model.Model) -> Counter[_model.ShapeId]:

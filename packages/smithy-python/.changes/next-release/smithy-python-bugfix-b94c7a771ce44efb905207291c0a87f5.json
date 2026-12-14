@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Generated clients now use registered authentication schemes even when the model omits their trait definitions. Generation fails when an operation explicitly requires an unsupported scheme with no fallback."
+}

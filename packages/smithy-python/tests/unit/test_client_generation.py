@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tomllib
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -24,10 +25,12 @@ from smithy_core.retries import SimpleRetryStrategy
 from smithy_http import HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import HTTPRequest, HTTPRequestConfiguration
 from smithy_python import aws as _aws
+from smithy_python._auth import HTTP_BEARER_AUTH, AuthContribution
 from smithy_python.clients import ClientGenerator, ClientPlan
 from smithy_python.exceptions import CodegenError
 from smithy_python.generation import ClientSettings
-from smithy_python.model import ShapeId, load_model
+from smithy_python.integrations import CodegenIntegration
+from smithy_python.model import ServiceShape, ShapeId, load_model
 
 _CBOR = "smithy.protocols#rpcv2Cbor"
 
@@ -1330,6 +1333,110 @@ def test_api_key_auth_signs_requests_in_the_query(
     package.Greeter(config).greet(name="Ana")
     (request,) = transport.requests
     assert request.destination.query == "key=s3cret"
+
+
+_TENANT = ShapeId("example", "tenantAuth")
+
+
+class _TenantAuth(CodegenIntegration):
+    """Bind a private trait to the existing bearer token implementation."""
+
+    calls = 0
+
+    def matches(self, service: ServiceShape) -> bool:
+        return service.has_trait(_TENANT)
+
+    def auth_schemes(self, service: ServiceShape) -> dict[ShapeId, AuthContribution]:
+        self.calls += 1
+        return {_TENANT: replace(HTTP_BEARER_AUTH, scheme_id=_TENANT)}
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+def test_private_auth_without_a_trait_definition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, explicit: bool
+) -> None:
+    shapes = _shapes()
+    traits = shapes["example#Greeter"]["traits"]
+    traits[str(_TENANT)] = {}
+    if explicit:
+        traits["smithy.api#auth"] = [str(_TENANT)]
+    shapes["example#Ping"]["traits"] = {"smithy.api#auth": []}
+    shapes["example#Empty"]["traits"] = {"smithy.api#optionalAuth": {}}
+
+    name = f"greeter_tenant_{explicit}"
+    integration = _TenantAuth()
+    plan = _plan(shapes, name)
+    generator = ClientGenerator(plan, integrations=[integration])
+    context = generator.context()
+    generator.generate(context)
+    context.files.commit(tmp_path)
+    assert integration.calls == 1
+    assert {
+        op.name: tuple(map(str, op.auth_scheme_ids))
+        for op in context.plan.models.operations
+    } == {
+        "GREET": ("example#tenantAuth",),
+        "PING": ("smithy.api#noAuth",),
+        "EMPTY": ("example#tenantAuth", "smithy.api#noAuth"),
+    }
+
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    package = importlib.import_module(name)
+    for aio in (False, True):
+        transport = (_AsyncTransport if aio else _Transport)(body=_cbor_map({}))
+        config = _config(package, transport, aio=aio)
+        config.token = "tenant"
+        client = (package.AsyncGreeter if aio else package.Greeter)(config)
+        call = client.greet(name="Ana")
+        if aio:
+            asyncio.run(call)
+        (request,) = transport.requests
+        assert request.fields["Authorization"].as_string() == "Bearer tenant"
+
+
+def test_private_auth_respects_overrides_and_is_local_to_the_generator() -> None:
+    shapes = _shapes()
+    _add_api_key(shapes)
+    shapes["example#Greeter"]["traits"][str(_TENANT)] = {}
+    shapes["example#Greet"]["traits"]["smithy.api#auth"] = [
+        "smithy.api#httpApiKeyAuth",
+        str(_TENANT),
+    ]
+    plan = _plan(shapes)
+    generator = ClientGenerator(plan, integrations=[_TenantAuth()])
+    greet, ping, _ = generator.context().plan.models.operations
+    api_key = ShapeId("smithy.api", "httpApiKeyAuth")
+    assert greet.auth_scheme_ids == (api_key, _TENANT)
+    assert ping.auth_scheme_ids == (_TENANT, api_key)
+    _, original_ping, _ = ClientGenerator(plan).context().plan.models.operations
+    assert original_ping.auth_scheme_ids == (api_key,)
+
+
+@pytest.mark.parametrize("target", ["example#Greeter", "example#Greet"])
+def test_unresolved_explicit_auth_does_not_become_anonymous(
+    tmp_path: Path, target: str
+) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"][str(_TENANT)] = {}
+    shapes[target]["traits"]["smithy.api#auth"] = [str(_TENANT)]
+    with pytest.raises(CodegenError, match=r"example#Greet.*example#tenantAuth"):
+        _generate(tmp_path, "greeter_missing_auth", shapes)
+    assert not any(tmp_path.iterdir())
+
+
+def test_explicit_auth_must_be_applied_to_the_service() -> None:
+    shapes = _shapes()
+    _add_api_key(shapes)
+    shapes["example#Greet"]["traits"]["smithy.api#auth"] = [
+        str(_TENANT),
+        "smithy.api#httpApiKeyAuth",
+    ]
+    with pytest.raises(
+        CodegenError, match=r"example#tenantAuth.*service example#Greeter"
+    ):
+        _plan(shapes)
 
 
 def test_an_operation_needs_one_supported_auth_scheme(tmp_path: Path) -> None:
