@@ -129,6 +129,7 @@ class CodegenIntegration:
     ) -> Mapping[_model.ShapeId, _auth.AuthContribution]:
         """Auth schemes the integration supports, by auth trait ID.
 
+        Each key must match the contribution's ``scheme_id``.
         Each matching integration contributes once when the client generator
         is created. A registered scheme applies when its trait is on the service,
         even if the model omits the trait definition. Later integrations can

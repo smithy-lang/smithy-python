@@ -42,6 +42,8 @@ class ClientGenerator:
         :param protocols: The protocol contributions by protocol ID.
         :param integrations: Integrations that may change the generated clients.
             Those that match the service apply, in order.
+        :raises CodegenError: If an integration registers an auth scheme under
+            a different ID than the scheme declares.
         """
         service = plan.selection.service
         assert service is not None  # noqa: S101 - ClientPlan requires a service
@@ -51,7 +53,13 @@ class ClientGenerator:
         )
         contributions = dict(_auth.DEFAULT_AUTH_SCHEMES)
         for integration in self._integrations:
-            contributions.update(integration.auth_schemes(service))
+            for trait_id, scheme in integration.auth_schemes(service).items():
+                if trait_id != scheme.scheme_id:
+                    raise _exceptions.CodegenError(
+                        f"{type(integration).__name__} registered auth trait {trait_id} "
+                        f"with a contribution whose scheme_id is {scheme.scheme_id}"
+                    )
+                contributions[trait_id] = scheme
         self._auth_schemes = _auth.supported_schemes(service, contributions)
         self._plan = _with_registered_auth(plan, service, self._auth_schemes)
 
@@ -60,11 +68,18 @@ class ClientGenerator:
     ) -> None:
         """Register every file and dependency in the generation context.
 
+        :raises ValueError: If the context's operations differ from the
+            generator's resolved operations.
         :raises CodegenError: If no supported protocol can be selected, the
             service's endpoint rules are unsupported, or the service needs another
             feature client generation does not support yet.
         """
         plan = self._plan
+        if context.plan.models.operations != plan.models.operations:
+            raise ValueError(
+                "The context's operations do not match the client plan. "
+                "Use generator.context() to include the resolved auth schemes."
+            )
         service = plan.selection.service
         assert service is not None  # noqa: S101 - ClientPlan requires a service
         protocol = _protocols.select_protocol(

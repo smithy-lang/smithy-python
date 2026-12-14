@@ -1392,8 +1392,39 @@ def test_private_auth_without_a_trait_definition(
         call = client.greet(name="Ana")
         if aio:
             asyncio.run(call)
-        (request,) = transport.requests
-        assert request.fields["Authorization"].as_string() == "Bearer tenant"
+        transport.body = b""
+        ping_call = client.ping()
+        if aio:
+            asyncio.run(ping_call)
+        greet, ping = transport.requests
+        assert greet.fields["Authorization"].as_string() == "Bearer tenant"
+        assert "Authorization" not in ping.fields
+
+
+def test_private_auth_rejects_a_context_missing_the_integration() -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"][str(_TENANT)] = {}
+    plan = _plan(shapes)
+    context = ClientGenerator(plan).context()
+    generator = ClientGenerator(plan, integrations=[_TenantAuth()])
+    with pytest.raises(ValueError, match=r"generator\.context\(\)"):
+        generator.generate(context)
+
+
+def test_private_auth_rejects_a_mismatched_scheme_id() -> None:
+    class MismatchedAuth(_TenantAuth):
+        def auth_schemes(
+            self, service: ServiceShape
+        ) -> dict[ShapeId, AuthContribution]:
+            return {_TENANT: HTTP_BEARER_AUTH}
+
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"][str(_TENANT)] = {}
+    with pytest.raises(
+        CodegenError,
+        match=r"MismatchedAuth.*example#tenantAuth.*smithy.api#httpBearerAuth",
+    ):
+        ClientGenerator(_plan(shapes), integrations=[MismatchedAuth()])
 
 
 def test_private_auth_respects_overrides_and_is_local_to_the_generator() -> None:
@@ -1415,15 +1446,13 @@ def test_private_auth_respects_overrides_and_is_local_to_the_generator() -> None
 
 
 @pytest.mark.parametrize("target", ["example#Greeter", "example#Greet"])
-def test_unresolved_explicit_auth_does_not_become_anonymous(
-    tmp_path: Path, target: str
-) -> None:
+def test_unresolved_explicit_auth_does_not_become_anonymous(target: str) -> None:
     shapes = _shapes()
     shapes["example#Greeter"]["traits"][str(_TENANT)] = {}
     shapes[target]["traits"]["smithy.api#auth"] = [str(_TENANT)]
+    generator = ClientGenerator(_plan(shapes))
     with pytest.raises(CodegenError, match=r"example#Greet.*example#tenantAuth"):
-        _generate(tmp_path, "greeter_missing_auth", shapes)
-    assert not any(tmp_path.iterdir())
+        generator.generate(generator.context())
 
 
 def test_explicit_auth_must_be_applied_to_the_service() -> None:
