@@ -9288,7 +9288,6 @@ async def test_rest_json_omits_empty_list_query_values_request_omits_serializing
         )
 
 
-@mark.xfail()
 async def test_rest_json_client_populates_default_values_in_input_request_operation_with_defaults() -> (
     None
 ):
@@ -9361,7 +9360,6 @@ async def test_rest_json_client_populates_default_values_in_input_request_operat
         )
 
 
-@mark.xfail()
 async def test_rest_json_client_skips_top_level_default_values_in_input_request_operation_with_defaults() -> (
     None
 ):
@@ -9434,7 +9432,6 @@ async def test_rest_json_client_skips_top_level_default_values_in_input_request_
         )
 
 
-@mark.xfail()
 async def test_rest_json_client_uses_explicitly_provided_member_values_over_defaults_request_operation_with_defaults() -> (
     None
 ):
@@ -9617,7 +9614,6 @@ async def test_rest_json_client_uses_explicitly_provided_values_in_top_level_req
         )
 
 
-@mark.xfail()
 async def test_rest_json_client_ignores_non_top_level_defaults_on_members_with_client_optional_request_operation_with_defaults() -> (
     None
 ):

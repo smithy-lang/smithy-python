@@ -339,7 +339,7 @@ def test_generated_models_are_lazy_and_runtime_compatible(
     assert renamed.__module__ == f"{_PACKAGE}.models"
     value = renamed(value="hello")
     assert value.value == "hello"
-    assert value.count == 0
+    assert value.count is None
     assert pickle.loads(pickle.dumps(value)) == value
 
     def get_input(_: int) -> type[Any]:
