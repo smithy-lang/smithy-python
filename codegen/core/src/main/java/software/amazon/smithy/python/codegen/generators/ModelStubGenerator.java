@@ -44,6 +44,7 @@ public final class ModelStubGenerator implements Runnable {
     private static final int STUB_PARTITION_SIZE = 250;
     private static final Symbol TYPED_DICT = typingSymbol("TypedDict");
     private static final Symbol REQUIRED = typingSymbol("Required");
+    private static final Symbol UNION = typingSymbol("Union");
     // Models type a streaming body as the async client's StreamingBlob, which is a
     // superset of this one of the same name, so this one is imported under an alias.
     private static final Symbol SYNC_STREAMING_BLOB = Symbol.builder()
@@ -387,7 +388,7 @@ public final class ModelStubGenerator implements Runnable {
         }
         var paramsSymbol = inputParams.paramsSymbol(shape);
         writer.addLocallyDefinedSymbol(paramsSymbol);
-        writer.write("$L = Union[$L]", paramsSymbol.getName(), String.join(" | ", variantNames));
+        writer.write("$L = $T[$L]", paramsSymbol.getName(), UNION, String.join(" | ", variantNames));
         writer.writeDocs(
                 String.format("Dictionary form of `%s`, setting exactly one variant.",
                         symbolProvider.toSymbol(shape).getName()),
@@ -426,7 +427,6 @@ public final class ModelStubGenerator implements Runnable {
             UnaryOperator<Symbol> typeResolver
     ) {
         writer.addStdlibImport("dataclasses", "dataclass");
-        writer.addStdlibImport("typing", "Union");
         writer.addImport("smithy_core.deserializers", "ShapeDeserializer");
         var parentSymbol = symbolProvider.toSymbol(shape);
         var parentName = parentSymbol.getName();
@@ -467,7 +467,7 @@ public final class ModelStubGenerator implements Runnable {
                 });
         writer.write("");
         variantNames.add(unknownName);
-        writer.write("$L = Union[$L]", parentName, String.join(" | ", variantNames));
+        writer.write("$L = $T[$L]", parentName, UNION, String.join(" | ", variantNames));
         shape.getTrait(DocumentationTrait.class)
                 .ifPresent(trait -> writer.writeDocs(trait.getValue(), context));
         writer.write("");

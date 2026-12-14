@@ -6,6 +6,7 @@ package software.amazon.smithy.python.codegen.writer;
 
 import static software.amazon.smithy.python.codegen.SymbolProperties.IMPORTABLE;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -14,6 +15,9 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.UnaryOperator;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import software.amazon.smithy.codegen.core.CodegenException;
 import software.amazon.smithy.codegen.core.Symbol;
 import software.amazon.smithy.codegen.core.SymbolReference;
@@ -572,13 +576,7 @@ public final class PythonWriter extends SymbolWriter<PythonWriter, ImportDeclara
         @Override
         public String apply(Object type, String indent) {
             if (type instanceof Symbol unmappedSymbol) {
-                var typeSymbol = symbolMapper.apply(unmappedSymbol);
-                // If a symbol has the IMPORTABLE property set to false, don't import it and
-                // treat the lack of the property being set as true
-                if (typeSymbol.getProperty(IMPORTABLE).orElse(true)) {
-                    addUseImports(typeSymbol);
-                }
-                return resolvePlaceholder(typeSymbol);
+                return format(symbolMapper.apply(unmappedSymbol));
             } else if (type instanceof SymbolReference typeSymbol) {
                 var mapped = symbolMapper.apply(typeSymbol.getSymbol());
                 var alias = typeSymbol.getAlias().equals(typeSymbol.getSymbol().getName())
@@ -590,6 +588,51 @@ public final class PythonWriter extends SymbolWriter<PythonWriter, ImportDeclara
                 throw new CodegenException(
                         "Invalid type provided to $T. Expected a Symbol, but found `" + type + "`");
             }
+        }
+
+        private String format(Symbol symbol) {
+            // If a symbol has the IMPORTABLE property set to false, don't import it and
+            // treat the lack of the property being set as true
+            if (!symbol.getProperty(IMPORTABLE).orElse(true)) {
+                return resolvePlaceholder(symbol);
+            }
+            if (symbol.getNamespace().isEmpty() && !symbol.getReferences().isEmpty()) {
+                return formatTypeExpression(symbol);
+            }
+            addUseImports(symbol);
+            return resolvePlaceholder(symbol);
+        }
+
+        /**
+         * Formats a type expression such as {@code list[Mapping]}, resolving each referenced
+         * name so that it gets the same alias as the referenced symbol.
+         */
+        private String formatTypeExpression(Symbol expression) {
+            addDependency(expression);
+            Map<String, Symbol> referenced = new HashMap<>();
+            for (var reference : expression.getReferences()) {
+                if (!reference.hasOption(SymbolReference.ContextOption.USE)) {
+                    continue;
+                }
+                var symbol = reference.getSymbol();
+                if (reference.getAlias().equals(symbol.getName())) {
+                    referenced.putIfAbsent(symbol.getName(), symbol);
+                } else {
+                    addUseImports(reference);
+                }
+            }
+            if (referenced.isEmpty()) {
+                return expression.getName();
+            }
+            // Match whole names only, longest first.
+            var names = referenced.keySet()
+                    .stream()
+                    .sorted(Comparator.comparingInt(String::length).reversed())
+                    .map(Pattern::quote)
+                    .collect(Collectors.joining("|"));
+            var pattern = Pattern.compile("(?<![\\w.])(?:" + names + ")(?!\\w)");
+            return pattern.matcher(expression.getName())
+                    .replaceAll(match -> Matcher.quoteReplacement(format(referenced.get(match.group()))));
         }
 
         /**

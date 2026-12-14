@@ -6,6 +6,7 @@ package software.amazon.smithy.python.codegen.generators;
 
 import java.util.ArrayList;
 import java.util.Set;
+import software.amazon.smithy.codegen.core.Symbol;
 import software.amazon.smithy.codegen.core.SymbolProvider;
 import software.amazon.smithy.model.Model;
 import software.amazon.smithy.model.shapes.MemberShape;
@@ -24,6 +25,12 @@ import software.amazon.smithy.utils.SmithyInternalApi;
  */
 @SmithyInternalApi
 public final class UnionGenerator implements Runnable {
+
+    private static final Symbol UNION = Symbol.builder()
+            .name("Union")
+            .namespace("typing", ".")
+            .putProperty(SymbolProperties.STDLIB, true)
+            .build();
 
     private final GenerationContext context;
     private final Model model;
@@ -48,7 +55,6 @@ public final class UnionGenerator implements Runnable {
 
     @Override
     public void run() {
-        writer.addStdlibImports("typing", Set.of("Union"));
         writer.pushState();
         var parentSymbol = symbolProvider.toSymbol(shape);
         var parentName = parentSymbol.getName();
@@ -145,7 +151,7 @@ public final class UnionGenerator implements Runnable {
 
         // We need to use the old union syntax until we either migrate away from
         // Sphinx or Sphinx fixes the issue upstream: https://github.com/sphinx-doc/sphinx/issues/10785
-        writer.write("$L = Union[$L]", parentName, String.join(" | ", memberNames));
+        writer.write("$L = $T[$L]", parentName, UNION, String.join(" | ", memberNames));
         shape.getTrait(DocumentationTrait.class).ifPresent(trait -> {
             writer.writeDocs(trait.getValue(), context);
         });
