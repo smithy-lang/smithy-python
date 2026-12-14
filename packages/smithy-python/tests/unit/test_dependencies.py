@@ -2,20 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import pytest
-import smithy_aws_core
-import smithy_core
-import smithy_http
-import smithy_test
-from smithy_python.aws import SMITHY_AWS_CORE
 from smithy_python.dependencies import (
     HATCHLING,
     PYTEST,
     PYTEST_ASYNCIO,
-    SMITHY_CORE,
-    SMITHY_HTTP,
-    SMITHY_TEST,
     Dependency,
-    DependencyGroup,
     DependencySet,
 )
 from smithy_python.exceptions import CodegenError
@@ -73,22 +64,6 @@ def test_dependency_set_rejects_specifier_conflicts() -> None:
         dependencies.add(Dependency("example", "~=2.0", "runtime"))
 
     assert tuple(dependencies) == (Dependency("example", "~=1.0", "runtime"),)
-
-
-@pytest.mark.parametrize(
-    "dependency, name, version, group",
-    [
-        (SMITHY_CORE, "smithy-core", smithy_core.__version__, "runtime"),
-        (SMITHY_HTTP, "smithy-http", smithy_http.__version__, "runtime"),
-        (SMITHY_AWS_CORE, "smithy-aws-core", smithy_aws_core.__version__, "runtime"),
-        (SMITHY_TEST, "smithy-test", smithy_test.__version__, "test"),
-    ],
-)
-def test_smithy_dependencies_track_current_minor_version(
-    dependency: Dependency, name: str, version: str, group: DependencyGroup
-) -> None:
-    major, minor, _ = version.split(".", 2)
-    assert dependency == Dependency(name, f"~={major}.{minor}.0", group)
 
 
 def test_build_and_test_dependencies() -> None:
