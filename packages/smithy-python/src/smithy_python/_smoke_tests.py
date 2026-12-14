@@ -10,6 +10,8 @@ an async client, so the harness decides how clients are built and closed.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING, Final
 
 from . import _endpoint_tests, _endpoints
@@ -25,6 +27,8 @@ if TYPE_CHECKING:
     from .clients import ClientPlan, OperationPlan
     from .generation import ClientSettings, GenerationContext
     from .writer import PythonWriter
+
+type _Part = str | TypeReference
 
 type SmokeTestConfig = tuple[Mapping[str, _model.Node], tuple[str, ...]]
 """The config fields a case's vendor params set, and the reasons it can't run."""
@@ -80,6 +84,13 @@ _PYTEST_RAISES: Final = TypeReference(
 _CALL_ERROR: Final = TypeReference(
     "CallError", "smithy_core.exceptions", dependencies=(_dependencies.SMITHY_CORE,)
 )
+_DOCUMENT: Final = TypeReference(
+    "Document", "smithy_core.documents", dependencies=(_dependencies.SMITHY_CORE,)
+)
+_DATETIME: Final = TypeReference("datetime", "datetime")
+_TIMEZONE: Final = TypeReference("timezone", "datetime")
+_DECIMAL: Final = TypeReference("Decimal", "decimal")
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 _AWAITABLE: Final = TypeReference("Awaitable", "collections.abc")
 _CALLABLE: Final = TypeReference("Callable", "collections.abc")
 
@@ -105,37 +116,36 @@ def _write_test(
         raise _exceptions.CodegenError("Invalid smokeTests trait: id")
     fields, skips = _config(case, smoke_test_config)
     params = _object(case.get("params", {}), "params")
-    skip_list = list(skips)
-    arguments = _arguments(plan, operation, params, skip_list)
+    arguments = _arguments(plan, operation, params)
     expect = _object(case.get("expect"), "expect")
     writer.line()
     writer.line()
-    if skip_list:
-        reason = _endpoints.literal("; ".join(dict.fromkeys(skip_list)))
+    if skips:
+        reason = _endpoints.literal("; ".join(dict.fromkeys(skips)))
         writer.line("@", _PYTEST_MARK, ".skip(reason=", reason, ")")
     writer.line(f"async def test_{_name(case_id)}(smoke_client: SmokeClient) -> None:")
     config = ", ".join(
         f"{name}={_endpoint_tests.literal(value)}" for name, value in fields.items()
     )
-    call = f"await client.{operation.method_name}({', '.join(arguments)})"
+    call = ["await client.", operation.method_name, "(", *arguments, ")"]
     with writer.indent():
         writer.line(f"client = await smoke_client({config})")
         if "failure" in expect and (error := _modeled_error(plan, expect)) is not None:
             writer.line("with ", _PYTEST_RAISES, "(", error, "):")
             with writer.indent():
-                writer.line(call)
+                writer.line(*call)
         elif "failure" in expect:
             writer.line(
                 "# A client-side error, such as missing credentials, doesn't count."
             )
             writer.line("with ", _PYTEST_RAISES, "(", _CALL_ERROR, ") as error:")
             with writer.indent():
-                writer.line(call)
+                writer.line(*call)
             writer.line(
                 "assert error.value.response_metadata.http_status_code is not None"
             )
         else:
-            writer.line(call)
+            writer.line(*call)
 
 
 def _config(
@@ -163,73 +173,144 @@ def _modeled_error(
 
 
 def _arguments(
-    plan: ClientPlan,
-    operation: OperationPlan,
-    params: Mapping[str, _model.Node],
-    skips: list[str],
-) -> list[str]:
+    plan: ClientPlan, operation: OperationPlan, params: Mapping[str, _model.Node]
+) -> list[_Part]:
     shape = plan.model.get_shape(operation.operation.input)
-    arguments: list[str] = []
+    arguments: list[list[_Part]] = []
     for name, value in params.items():
         member = shape.members.get(name)
         if member is None:
             raise _exceptions.CodegenError(
                 f"Smoke test input for {shape.id} sets {name}, which it doesn't have"
             )
-        if plan.model.get_target(member).type in _UNWRITABLE:
-            skips.append(
-                f"Smoke tests can't set {plan.model.get_target(member).type} values"
-            )
         arguments.append(
-            f"{plan.symbols.member_name(member.id)}="
-            f"{_value(plan, plan.model.get_target(member), value)}"
+            [
+                f"{plan.symbols.member_name(member.id)}=",
+                *_member_value(plan, member, value),
+            ]
         )
-    return arguments
+    return _join(arguments)
 
 
-# Member types whose values a test can't write as JSON literals.
-_UNWRITABLE: Final = frozenset(
-    {
-        _model.ShapeType.BLOB,
-        _model.ShapeType.TIMESTAMP,
-        _model.ShapeType.BIG_DECIMAL,
-        _model.ShapeType.DOCUMENT,
-    }
-)
+def _member_value(
+    plan: ClientPlan, member: _model.MemberShape, value: _model.Node
+) -> list[_Part]:
+    """A member's value, written as the member's target shape requires."""
+    target = plan.model.get_target(member)
+    if target.type is _model.ShapeType.DOCUMENT:
+        return [_DOCUMENT, "(", _endpoint_tests.literal(value), ")"]
+    return _value(plan, target, member, value)
 
 
-def _value(plan: ClientPlan, shape: _model.Shape, value: _model.Node) -> str:
+def _value(
+    plan: ClientPlan,
+    shape: _model.Shape,
+    member: _model.MemberShape | None,
+    value: _model.Node,
+) -> list[_Part]:
     """A value in its dictionary form, with members by their generated names."""
+    if value is None:
+        return ["None"]
     if isinstance(shape, _model.ListShape) and isinstance(value, tuple):
-        target = plan.model.get_target(shape.member)
-        return "[" + ", ".join(_value(plan, target, item) for item in value) + "]"
+        items = [_member_value(plan, shape.member, item) for item in value]
+        return ["[", *_join(items), "]"]
     if isinstance(shape, _model.MapShape) and isinstance(value, Mapping):
-        target = plan.model.get_target(shape.value)
-        return (
-            "{"
-            + ", ".join(
-                f"{_endpoints.literal(k)}: {_value(plan, target, v)}"
-                for k, v in value.items()
-            )
-            + "}"
-        )
+        entries = [
+            [f"{_endpoints.literal(key)}: ", *_member_value(plan, shape.value, item)]
+            for key, item in value.items()
+        ]
+        return ["{", *_join(entries), "}"]
     if shape.type in (_model.ShapeType.STRUCTURE, _model.ShapeType.UNION) and (
         isinstance(value, Mapping)
     ):
-        entries: list[str] = []
+        entries: list[list[_Part]] = []
         for name, item in value.items():
-            member = shape.members.get(name)
-            if member is None:
+            target = shape.members.get(name)
+            if target is None:
                 raise _exceptions.CodegenError(
                     f"Smoke test input for {shape.id} sets {name}, which it "
                     "doesn't have"
                 )
             entries.append(
-                f"{_endpoints.literal(plan.symbols.member_name(member.id))}: "
-                f"{_value(plan, plan.model.get_target(member), item)}"
+                [
+                    f"{_endpoints.literal(plan.symbols.member_name(target.id))}: ",
+                    *_member_value(plan, target, item),
+                ]
             )
-        return "{" + ", ".join(entries) + "}"
-    return _endpoint_tests.literal(value)
+        return ["{", *_join(entries), "}"]
+    return _scalar(shape, member, value)
+
+
+def _scalar(
+    shape: _model.Shape, member: _model.MemberShape | None, value: _model.Node
+) -> list[_Part]:
+    kind = shape.type
+    if kind is _model.ShapeType.BLOB and isinstance(value, str):
+        return [repr(value.encode())]
+    if kind is _model.ShapeType.TIMESTAMP:
+        return _timestamp(shape, member, value)
+    if kind is _model.ShapeType.BIG_DECIMAL and isinstance(value, int | float | str):
+        return [_DECIMAL, "(", _endpoints.literal(str(value)), ")"]
+    if kind in (_model.ShapeType.FLOAT, _model.ShapeType.DOUBLE):
+        return _float(value)
+    return [_endpoint_tests.literal(value)]
+
+
+def _float(value: _model.Node) -> list[_Part]:
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return [f"float({value})"]
+    special = {"NaN": "nan", "Infinity": "inf", "-Infinity": "-inf"}
+    if isinstance(value, str) and value in special:
+        return [f'float("{special[value]}")']
+    raise _exceptions.CodegenError(f"Invalid smokeTests float value: {value!r}")
+
+
+def _timestamp(
+    shape: _model.Shape, member: _model.MemberShape | None, value: _model.Node
+) -> list[_Part]:
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        moment = _EPOCH + timedelta(milliseconds=int(value * 1000))
+    elif isinstance(value, str):
+        fmt = (member.get_trait("timestampFormat") if member else None) or (
+            shape.get_trait("timestampFormat")
+        )
+        if fmt in (None, "date-time"):
+            moment = datetime.fromisoformat(value)
+        elif fmt == "http-date":
+            moment = parsedate_to_datetime(value)
+        else:
+            raise _exceptions.CodegenError(
+                f"Invalid smokeTests timestamp format {fmt!r} for {value!r}"
+            )
+        if moment.tzinfo is None:
+            raise _exceptions.CodegenError(
+                f"Invalid smokeTests timestamp without a time zone: {value!r}"
+            )
+        moment = moment.astimezone(UTC)
+    else:
+        raise _exceptions.CodegenError(f"Invalid smokeTests timestamp: {value!r}")
+    fields = ", ".join(
+        str(part)
+        for part in (
+            moment.year,
+            moment.month,
+            moment.day,
+            moment.hour,
+            moment.minute,
+            moment.second,
+            moment.microsecond,
+        )
+    )
+    return [_DATETIME, f"({fields}, ", _TIMEZONE, ".utc)"]
+
+
+def _join(items: list[list[_Part]]) -> list[_Part]:
+    joined: list[_Part] = []
+    for index, item in enumerate(items):
+        if index:
+            joined.append(", ")
+        joined.extend(item)
+    return joined
 
 
 def _object(node: _model.Node, what: str) -> Mapping[str, _model.Node]:

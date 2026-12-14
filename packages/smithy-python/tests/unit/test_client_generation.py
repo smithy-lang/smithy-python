@@ -4,6 +4,7 @@
 import asyncio
 import base64
 import importlib
+import importlib.util
 import json
 import struct
 import subprocess
@@ -1471,6 +1472,141 @@ def test_smoke_tests_run_against_the_client(
 
     with pytest.raises(AssertionError):
         asyncio.run(run_without_response())
+
+
+def _add_value_smoke_test(shapes: dict[str, Any], *, documents: bool) -> None:
+    http_date = {"smithy.api#timestampFormat": "http-date"}
+    shapes["example#Greeter"]["operations"].append({"target": "example#Put"})
+    params: dict[str, Any] = {
+        "blob": "data",
+        "at": "2026-01-02T03:04:05Z",
+        "epoch": 1.5,
+        "httpDate": "Fri, 02 Jan 2026 03:04:05 GMT",
+        "amount": 1.5,
+        "score": 2,
+        "special": "NaN",
+        "meta": {"a": [1, 2]},
+        "detail": {"blob": "x", "at": "2026-01-02T03:04:05Z"},
+        "times": [1],
+        "blobs": {"k": "v"},
+        "documents": [{"b": 1}],
+    }
+    members: dict[str, Any] = {
+        "blob": {"target": "smithy.api#Blob"},
+        "at": {"target": "smithy.api#Timestamp"},
+        "epoch": {"target": "smithy.api#Timestamp"},
+        "httpDate": {"target": "smithy.api#Timestamp", "traits": http_date},
+        "amount": {"target": "smithy.api#BigDecimal"},
+        "score": {"target": "smithy.api#Double"},
+        "special": {"target": "smithy.api#Double"},
+        "meta": {"target": "smithy.api#Document"},
+        "detail": {"target": "example#Detail"},
+        "times": {"target": "example#Times"},
+        "blobs": {"target": "example#Blobs"},
+        "documents": {"target": "example#Documents"},
+    }
+    if not documents:
+        # The rpcv2Cbor protocol of the test service can't serialize documents.
+        for name in ("meta", "documents"):
+            del members[name]
+            del params[name]
+    shapes["example#Put"] = {
+        "type": "operation",
+        "input": {"target": "example#PutInput"},
+        "output": {"target": "example#EmptyOutput"},
+        "traits": {
+            "smithy.test#smokeTests": [
+                {
+                    "id": "PutValues",
+                    "params": params,
+                    "expect": {"success": {}},
+                }
+            ]
+        },
+    }
+    shapes["example#PutInput"] = {"type": "structure", "members": members}
+    shapes["example#Detail"] = {
+        "type": "structure",
+        "members": {
+            "blob": {"target": "smithy.api#Blob"},
+            "at": {"target": "smithy.api#Timestamp"},
+        },
+    }
+    shapes["example#Times"] = {
+        "type": "list",
+        "member": {"target": "smithy.api#Timestamp"},
+    }
+    shapes["example#Blobs"] = {
+        "type": "map",
+        "key": {"target": "smithy.api#String"},
+        "value": {"target": "smithy.api#Blob"},
+    }
+    shapes["example#Documents"] = {
+        "type": "list",
+        "member": {"target": "smithy.api#Document"},
+    }
+
+
+def test_smoke_test_values_are_written_from_the_shapes_of_the_input(
+    tmp_path: Path,
+) -> None:
+    shapes = _shapes()
+    _add_value_smoke_test(shapes, documents=True)
+    _generate(tmp_path, "greeter_values", shapes)
+    source = (tmp_path / "tests/smoke/test_smoke.py").read_text()
+    noon = "datetime(2026, 1, 2, 3, 4, 5, 0, timezone.utc)"
+    for expected in (
+        "blob=b'data'",
+        f"at={noon}",
+        "epoch=datetime(1970, 1, 1, 0, 0, 1, 500000, timezone.utc)",
+        f"http_date={noon}",
+        'amount=Decimal("1.5")',
+        "score=float(2)",
+        'special=float("nan")',
+        'meta=Document({"a": [1, 2]})',
+        f'detail={{"blob": b\'x\', "at": {noon}}}',
+        "times=[datetime(1970, 1, 1, 0, 0, 1, 0, timezone.utc)]",
+        "blobs={\"k\": b'v'}",
+        'documents=[Document({"b": 1})]',
+    ):
+        assert expected in source, expected
+    assert "skip" not in source
+
+
+def test_smoke_test_values_are_accepted_by_the_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shapes = _shapes()
+    _add_value_smoke_test(shapes, documents=False)
+    _generate(tmp_path, "greeter_accepts", shapes)
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    package = importlib.import_module("greeter_accepts")
+    spec = importlib.util.spec_from_file_location(
+        "greeter_accepts_smoke", tmp_path / "tests/smoke/test_smoke.py"
+    )
+    assert spec is not None and spec.loader is not None
+    tests = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tests)
+
+    async def run() -> list[HTTPRequest]:
+        config = package.AsyncConfig(
+            endpoint_uri="https://example.com",
+            retry_strategy=SimpleRetryStrategy(max_attempts=1),
+        )
+        async with package.AsyncGreeter(config=config) as client:
+            controller = await mock_async(client)
+            controller.expect_request().respond_with(200, dict(_HEADERS), _cbor_map({}))
+
+            async def smoke_client(**fields: Any) -> Any:
+                return client
+
+            await tests.test_put_values(smoke_client)
+        return controller.requests
+
+    (request,) = asyncio.run(run())
+    assert request.destination.host == "example.com"
 
 
 def test_services_without_smoke_tests_get_no_smoke_module(tmp_path: Path) -> None:
