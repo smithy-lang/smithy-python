@@ -42,6 +42,7 @@ from smithy_core.exceptions import MissingDependencyError
 
 from .. import Field, Fields, tuples_to_fields
 from .. import interfaces as http_interfaces
+from .._private.client_config import specialize
 from ..exceptions import SmithyHTTPError
 from . import interfaces as http_aio_interfaces
 
@@ -158,7 +159,9 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
     # negotiates HTTP/2.
     SUPPORTS_DUPLEX_STREAMING = True
 
-    def __init__(self, client_config: AWSCRTHTTPClientConfig | None = None) -> None:
+    def __init__(
+        self, client_config: http_interfaces.HTTPClientConfiguration | None = None
+    ) -> None:
         """
         :param client_config: Configuration that applies to all requests made with this
         client.
@@ -239,9 +242,9 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
     def _init(
         self,
         eventloop: _AWSCRTEventLoop,
-        client_config: AWSCRTHTTPClientConfig | None,
+        client_config: http_interfaces.HTTPClientConfiguration | None,
     ) -> None:
-        self._config = client_config or AWSCRTHTTPClientConfig()
+        self._config = specialize(client_config, AWSCRTHTTPClientConfig)
         self._eventloop = eventloop
         self._client_bootstrap = eventloop._bootstrap  # pyright: ignore[reportPrivateUsage]
         tls_ctx_options = crt_io.TlsContextOptions()
@@ -251,6 +254,10 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
             )
         self._tls_ctx = crt_io.ClientTlsContext(tls_ctx_options)
         self._socket_options = crt_io.SocketOptions()
+        if self._config.connect_timeout is not None:
+            self._socket_options.connect_timeout_ms = int(
+                self._config.connect_timeout * 1000
+            )
         self._connections: ConnectionPoolDict = {}
         self._closed = False
 

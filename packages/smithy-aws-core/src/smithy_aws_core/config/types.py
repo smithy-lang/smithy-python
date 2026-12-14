@@ -61,6 +61,12 @@ class FieldSpec:
     default_factory: Callable[[], Any] | None = None
     """Factory for mutable defaults (lists, dicts) that need a fresh instance per config."""
 
+    default_from: Callable[[Any], Any] | None = None
+    """Derives the default from the config's fields that resolve before this one.
+
+    It returns the value, or a :py:data:`smithy_core.program.Program` of it.
+    """
+
     resolver: Callable[..., Any] | None = None
     """Function that resolves the field from env/profile/etc.
 
@@ -82,15 +88,15 @@ class FieldSpec:
     """
 
     def __post_init__(self) -> None:
-        has_default = self.default is not UNSET
-        has_factory = self.default_factory is not None
-        if has_default and has_factory:
+        defaults = (
+            self.default is not UNSET,
+            self.default_factory is not None,
+            self.default_from is not None,
+        )
+        if sum(defaults) != 1:
             raise ValueError(
-                "FieldSpec: cannot set both 'default' and 'default_factory'"
-            )
-        if not has_default and not has_factory:
-            raise ValueError(
-                "FieldSpec: exactly one of 'default' or 'default_factory' must be set"
+                "FieldSpec: exactly one of 'default', 'default_factory' or "
+                "'default_from' must be set"
             )
 
 

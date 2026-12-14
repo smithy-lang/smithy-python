@@ -198,6 +198,38 @@ class SharedConfigContext(_SharedConfigContextBase):
         """
         return run_program(self._parsed_profiles())
 
+    def imds_region(self, endpoint: str) -> str | None:
+        """Get the region of the EC2 instance the process runs on, if any."""
+        return _read_imds_region(endpoint)
+
+
+_IMDS_TIMEOUT = 1
+
+
+def _read_imds_region(endpoint: str) -> str | None:
+    """Read the instance region from IMDSv2, or None if the lookup fails."""
+    import urllib.request
+
+    # CAUTION: IMDS is link-local, so a proxy would send the lookup off the host.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        token_request = urllib.request.Request(  # noqa: S310
+            f"{endpoint}/latest/api/token",
+            method="PUT",
+            headers={"x-aws-ec2-metadata-token-ttl-seconds": "60"},
+        )
+        with opener.open(token_request, timeout=_IMDS_TIMEOUT) as response:
+            token = response.read().decode()
+        region_request = urllib.request.Request(  # noqa: S310
+            f"{endpoint}/latest/meta-data/placement/region",
+            headers={"x-aws-ec2-metadata-token": token},
+        )
+        with opener.open(region_request, timeout=_IMDS_TIMEOUT) as response:
+            return response.read().decode() or None
+    # CAUTION: a failed lookup must not fail client creation, so auto falls back.
+    except Exception:
+        return None
+
 
 def _resolve_config_paths(
     config_file_path: Path | None = None,

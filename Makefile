@@ -1,6 +1,6 @@
 .DEFAULT_GOAL:=help
 
-.PHONY: help check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests generate-codegen-output-py check-codegen-output-py test-codegen-output-py api-snapshot aio-check changelog-check what-will-release wwr wwr-json canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
+.PHONY: help defaults-mode check-defaults-mode check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests generate-codegen-output-py check-codegen-output-py test-codegen-output-py api-snapshot aio-check changelog-check what-will-release wwr wwr-json canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
 
 help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -19,6 +19,7 @@ static-analysis: ## Catches defects CI can find without running the code's tests
 	$(MAKE) check-import-stability
 	$(MAKE) check-api
 	$(MAKE) check-codegen-output-py
+	$(MAKE) check-defaults-mode
 
 
 test-unit: ## Runs the python unit tests.
@@ -156,6 +157,14 @@ api-snapshot: ## Records the public API surface and dual-mode mirrors of each pa
 
 aio-check: ## Enforces aio naming and separation in package sources.
 	uv run python scripts/aio-naming/aio_naming.py
+
+
+defaults-mode: ## Regenerates the defaults mode table, since the package doesn't publish its JSON source.
+	uv run python scripts/defaults-mode/generate.py
+
+
+check-defaults-mode: ## Catches a defaults mode table that no longer matches its JSON source.
+	uv run python scripts/defaults-mode/generate.py --check
 
 
 changelog-check: ## Asserts the latest commit's package source changes carry changelog fragments of a fitting bump.
