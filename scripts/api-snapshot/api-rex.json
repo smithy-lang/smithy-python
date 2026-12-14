@@ -622,6 +622,13 @@
     "ShapeType": "rex-class"
   },
   "smithy_aws_event_stream": {
+    "BytesReader": "rex-protocol",
+    "Codec": "rex-protocol",
+    "DeserializeableShape": "rex-protocol",
+    "Event": "rex-class",
+    "EventError": "rex-exception",
+    "EventReceiver": "rex-protocol",
+    "ShapeDeserializer": "rex-protocol",
     "aio": "rex-module",
     "events": "rex-module",
     "exceptions": "rex-module",
@@ -689,6 +696,7 @@
     "deserializers": "rex-module",
     "documents": "rex-module",
     "endpoints": "rex-module",
+    "eventstream": "rex-module",
     "exceptions": "rex-module",
     "interceptors": "rex-module",
     "interfaces": "rex-module",
@@ -824,16 +832,20 @@
     "ClientTransport": "rex-protocol",
     "DeserializeableShape": "rex-protocol",
     "EndpointResolver": "rex-protocol",
+    "EventStreamClientProtocol": "rex-protocol",
     "Interceptor": "rex-class",
     "OPERATION": "rex-PropertyKey",
+    "OutputEventStream": "rex-class",
     "PropertyKey": "rex-class",
     "RequestContext": "rex-class",
     "RequestPipelineBase": "rex-class",
     "ResourceLifecycleError": "rex-exception",
     "RetryStrategy": "rex-protocol",
     "SerializeableShape": "rex-protocol",
+    "ShapeDeserializer": "rex-protocol",
     "ShapeID": "rex-class",
     "TypedProperties": "rex-protocol",
+    "UnsupportedStreamError": "rex-exception",
     "is_retryable": "rex-function",
     "read_streaming_blob": "rex-function",
     "run_program": "rex-function"
@@ -881,6 +893,10 @@
     "StaticEndpointResolver": "rex-class",
     "resolve_static_uri": "rex-function"
   },
+  "smithy_core.eventstream": {
+    "DeserializeableShape": "rex-protocol",
+    "EventReceiver": "rex-protocol"
+  },
   "smithy_core.exceptions": {
     "EMPTY_ERROR_RESPONSE_METADATA": "rex-ErrorResponseMetadata",
     "ErrorResponseMetadata": "rex-class",
@@ -903,6 +919,7 @@
     "ProtocolConstructor": "rex-type_alias",
     "StreamingBlob": "rex-type_alias",
     "auth": "rex-module",
+    "eventstream": "rex-module",
     "identity": "rex-module",
     "retries": "rex-module"
   },
@@ -1104,7 +1121,6 @@
     "HTTPResponse": "rex-protocol",
     "HttpClientProtocol": "rex-class",
     "MissingDependencyError": "rex-exception",
-    "Program": "rex-type_alias",
     "PropertyKey": "rex-class",
     "RpcClientProtocol": "rex-class",
     "RpcV2CborClientProtocol": "rex-class",
@@ -1272,6 +1288,7 @@
   "smithy_http.protocols": {
     "APIOperation": "rex-class",
     "AnyStreamingBlob": "rex-type_alias",
+    "BytesReader": "rex-protocol",
     "CBORCodec": "rex-class",
     "CallError": "rex-exception",
     "ClientProtocol": "rex-protocol",
@@ -1283,6 +1300,7 @@
     "Document": "rex-class",
     "Endpoint": "rex-protocol",
     "ErrorResponseMetadata": "rex-class",
+    "EventReceiver": "rex-protocol",
     "ExpectationNotMetError": "rex-exception",
     "HTTPBindingSerializer": "rex-class",
     "HTTPErrorIdentifier": "rex-class",
@@ -1296,6 +1314,7 @@
     "ModeledError": "rex-exception",
     "ORIGINAL_SHAPE_ID": "rex-ShapeID",
     "Program": "rex-type_alias",
+    "PropertyKey": "rex-class",
     "ProtocolSettings": "rex-class",
     "RequestCompression": "rex-class",
     "RequiredTrait": "rex-class",
@@ -1306,6 +1325,7 @@
     "SeekableBytesReader": "rex-protocol",
     "SerializeableShape": "rex-protocol",
     "SerializeableStruct": "rex-protocol",
+    "ShapeDeserializer": "rex-protocol",
     "ShapeID": "rex-class",
     "ShapeType": "rex-class",
     "SyncStreamingBlob": "rex-type_alias",
@@ -1314,6 +1334,7 @@
     "UNIT": "rex-Schema",
     "URI": "rex-protocol",
     "UnsupportedStreamError": "rex-exception",
+    "is_bytes_reader": "rex-function",
     "tuples_to_fields": "rex-function"
   },
   "smithy_http.restjson": {

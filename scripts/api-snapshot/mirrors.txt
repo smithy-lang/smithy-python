@@ -50,11 +50,17 @@ Dual-mode symbols (async in aio, sync twin outside):
         AsyncAwsJson11ClientProtocol  AwsJson11ClientProtocol
         AsyncRestJsonClientProtocol   RestJsonClientProtocol
         AsyncRestXmlClientProtocol    RestXmlClientProtocol
+  smithy_aws_event_stream/
+    aio/
+      __init__.py
+        AsyncAWSEventReceiver  AWSEventReceiver
   smithy_core/
     aio/
       client.py
         AsyncClient           Client
         AsyncRequestPipeline  RequestPipeline
+      eventstream.py
+        AsyncOutputEventStream  OutputEventStream
       identity.py
         AsyncCachingIdentityResolver  CachingIdentityResolver
         AsyncChainedIdentityResolver  ChainedIdentityResolver
@@ -117,4 +123,4 @@ Dual-mode symbols (async in aio, sync twin outside):
       http_record.py
         AsyncHTTPRecorder  HTTPRecorder
         instrument_async   instrument
-60 dual-mode symbol(s).
+62 dual-mode symbol(s).

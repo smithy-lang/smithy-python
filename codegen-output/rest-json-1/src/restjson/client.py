@@ -10,10 +10,17 @@ from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.config.types import ConfigSource
 from smithy_aws_core.identity.chain.resolver import IdentityChain
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
+from smithy_core.eventstream import OutputEventStream
 from smithy_http.interfaces import HTTPClient
 
 from . import __version__, models as _models
 from .config import Plugin, RestJsonProtocolConfig
+from .models import (
+    EventStream,
+    OutputStreamOutput,
+    OutputStreamWithInitialResponseOutput,
+    _EventStreamDeserializer,
+)
 
 from typing import TYPE_CHECKING
 
@@ -3618,6 +3625,97 @@ class RestJsonProtocolClient(AwsClient[RestJsonProtocolConfig]):
             _models.OPERATION_WITH_NESTED_STRUCTURE,
             [],
             plugins,
+        )
+
+    @_overload
+    def output_stream(
+        self,
+        request: _models.OutputStreamInput | _models.OutputStreamInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> OutputEventStream[EventStream, OutputStreamOutput]: ...
+
+    @_overload
+    def output_stream(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: _Unpack[_models.OutputStreamInputDict],
+    ) -> OutputEventStream[EventStream, OutputStreamOutput]:
+        """
+        Invokes the OutputStream operation.
+
+        Args:
+            plugins:
+                A list of callables that modify the configuration dynamically.
+                Changes made by these plugins only apply for the duration of the
+                operation execution and will not affect any other operation
+                invocations.
+
+        Returns:
+            An `OutputEventStream` for server-to-client streaming.
+        """
+
+    def output_stream(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> OutputEventStream[EventStream, OutputStreamOutput]:
+        pipeline, call = self._prepare_call(
+            self._select_input(_models.OUTPUT_STREAM, args, kwargs),
+            _models.OUTPUT_STREAM,
+            [],
+            plugins,
+        )
+        return pipeline.output_stream(
+            call, EventStream, _EventStreamDeserializer().deserialize
+        )
+
+    @_overload
+    def output_stream_with_initial_response(
+        self,
+        request: _models.OutputStreamWithInitialResponseInput
+        | _models.OutputStreamWithInitialResponseInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> OutputEventStream[EventStream, OutputStreamWithInitialResponseOutput]: ...
+
+    @_overload
+    def output_stream_with_initial_response(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: _Unpack[_models.OutputStreamWithInitialResponseInputDict],
+    ) -> OutputEventStream[EventStream, OutputStreamWithInitialResponseOutput]:
+        """
+        Invokes the OutputStreamWithInitialResponse operation.
+
+        Args:
+            plugins:
+                A list of callables that modify the configuration dynamically.
+                Changes made by these plugins only apply for the duration of the
+                operation execution and will not affect any other operation
+                invocations.
+
+        Returns:
+            An `OutputEventStream` for server-to-client streaming.
+        """
+
+    def output_stream_with_initial_response(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> OutputEventStream[EventStream, OutputStreamWithInitialResponseOutput]:
+        pipeline, call = self._prepare_call(
+            self._select_input(
+                _models.OUTPUT_STREAM_WITH_INITIAL_RESPONSE, args, kwargs
+            ),
+            _models.OUTPUT_STREAM_WITH_INITIAL_RESPONSE,
+            [],
+            plugins,
+        )
+        return pipeline.output_stream(
+            call, EventStream, _EventStreamDeserializer().deserialize
         )
 
     @_overload

@@ -94,12 +94,13 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
         :param call: The operation to invoke and associated context.
         :param event_type: The event type to send in the input stream.
         """
+        protocol = self._event_stream_protocol()
         request_future = Future[RequestContext[I, TRequest]]()
         output_future = asyncio.create_task(
             self._await_output(self._execute_request(call, request_future))
         )
         input_stream = await self._start_publisher(
-            call, event_type, request_future, output_future
+            protocol, call, event_type, request_future, output_future
         )
         return AsyncInputEventStream(
             input_stream=input_stream, output_future=output_future
@@ -116,21 +117,30 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
         event_deserializer: Callable[[ShapeDeserializer], E],
         /,
     ) -> AsyncOutputEventStream[E, O]:
-        """Invoke an input stream operation asynchronously.
+        """Invoke an output stream operation asynchronously.
 
         :param call: The operation to invoke and associated context.
         :param event_type: The event type to receive in the output stream.
         :param event_deserializer: The method used to deserialize events.
         """
+        protocol = self._event_stream_protocol()
         output, output_context = await self._execute_request(call, None)
-        output_stream = self._event_stream_protocol().create_event_receiver(
-            operation=call.operation,
-            request=output_context.transport_request,
-            response=output_context.transport_response,
-            event_type=event_type,
-            event_deserializer=event_deserializer,
-            context=output_context.properties,
-        )
+        try:
+            output_stream = protocol.create_event_receiver(
+                operation=call.operation,
+                request=output_context.transport_request,
+                response=output_context.transport_response,
+                event_type=event_type,
+                event_deserializer=event_deserializer,
+                context=output_context.properties,
+            )
+        except Exception:
+            # The caller never gets the stream, so release its response now rather
+            # than holding the connection until it's garbage collected.
+            await run_program_async(
+                self._release_response(output_context.transport_response)
+            )
+            raise
         return AsyncOutputEventStream(output_stream=output_stream, output=output)
 
     async def duplex_stream[
@@ -146,7 +156,7 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
         event_deserializer: Callable[[ShapeDeserializer], OE],
         /,
     ) -> AsyncDuplexEventStream[IE, OE, O]:
-        """Invoke an input stream operation asynchronously.
+        """Invoke a duplex stream operation asynchronously.
 
         :param call: The operation to invoke and associated context.
         :param input_event_type: The event type to send in the input stream.
@@ -165,13 +175,15 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
                 f"support duplex streaming can implement AsyncDuplexClientTransport "
                 f"by setting SUPPORTS_DUPLEX_STREAMING to True."
             )
+        protocol = self._event_stream_protocol()
         request_future = Future[RequestContext[I, TRequest]]()
         execute_task = asyncio.create_task(self._execute_request(call, request_future))
         input_stream = await self._start_publisher(
-            call, input_event_type, request_future, execute_task
+            protocol, call, input_event_type, request_future, execute_task
         )
         output_future = asyncio.create_task(
             self._await_output_stream(
+                protocol=protocol,
                 call=call,
                 execute_task=execute_task,
                 output_event_type=output_event_type,
@@ -184,6 +196,7 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
 
     async def _start_publisher[I: SerializeableShape, E: SerializeableShape](
         self,
+        protocol: AsyncClientProtocol[TRequest, TResponse],
         call: ClientCall[I, Any],
         event_type: "TypeForm[E]",
         request_future: Future[RequestContext[I, TRequest]],
@@ -191,7 +204,7 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
     ) -> "AsyncEventPublisher[E]":
         request_context = await request_future
         try:
-            return await self._event_stream_protocol().create_event_publisher(
+            return await protocol.create_event_publisher(
                 operation=call.operation,
                 request=request_context.transport_request,
                 event_type=event_type,
@@ -219,20 +232,29 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
         OE: DeserializeableShape,
     ](
         self,
+        protocol: AsyncClientProtocol[TRequest, TResponse],
         call: ClientCall[I, O],
         execute_task: Awaitable[tuple[O, OutputContext[I, O, TRequest, TResponse]]],
         output_event_type: "TypeForm[OE]",
         event_deserializer: Callable[[ShapeDeserializer], OE],
     ) -> tuple[O, AsyncEventReceiver[OE]]:
         output, output_context = await execute_task
-        output_stream = self._event_stream_protocol().create_event_receiver(
-            operation=call.operation,
-            request=output_context.transport_request,
-            response=output_context.transport_response,
-            event_type=output_event_type,
-            event_deserializer=event_deserializer,
-            context=output_context.properties,
-        )
+        try:
+            output_stream = protocol.create_event_receiver(
+                operation=call.operation,
+                request=output_context.transport_request,
+                response=output_context.transport_response,
+                event_type=output_event_type,
+                event_deserializer=event_deserializer,
+                context=output_context.properties,
+            )
+        except Exception:
+            # The caller never gets the stream, so release its response now rather
+            # than holding the connection until it's garbage collected.
+            await run_program_async(
+                self._release_response(output_context.transport_response)
+            )
+            raise
         return output, output_stream
 
     async def _execute_request[I: SerializeableShape, O: DeserializeableShape](

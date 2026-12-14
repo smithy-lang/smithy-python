@@ -199,11 +199,12 @@ final class ClientGenerator implements Runnable {
                     var paginatorNames = paginatorNames(operations, eventStreamIndex);
                     var waiterNames = waiterNames(operations, eventStreamIndex, paginatorNames);
                     for (OperationShape operation : operations) {
-                        if (eventStreamIndex.getInputInfo(operation).isPresent()
-                                || eventStreamIndex.getOutputInfo(operation).isPresent()) {
-                            // Sync clients don't support event streams.
-                            if (!sync) {
-                                generateEventStreamOperation(writer, operation);
+                        var hasInputStream = eventStreamIndex.getInputInfo(operation).isPresent();
+                        if (hasInputStream || eventStreamIndex.getOutputInfo(operation).isPresent()) {
+                            // Sync clients only receive event streams, so they leave out
+                            // operations that send them.
+                            if (!sync || !hasInputStream) {
+                                generateEventStreamOperation(writer, operation, sync);
                             }
                         } else {
                             generateOperation(writer, operation, sync);
@@ -935,7 +936,7 @@ final class ClientGenerator implements Runnable {
         writeDefaultPlugins(writer, defaultPlugins);
     }
 
-    private void generateEventStreamOperation(PythonWriter writer, OperationShape operation) {
+    private void generateEventStreamOperation(PythonWriter writer, OperationShape operation, boolean sync) {
         writer.addDependency(SmithyPythonDependency.SMITHY_CORE);
         writer.addDependency(SmithyPythonDependency.SMITHY_AWS_CORE.withOptionalDependencies("eventstream"));
         var operationSymbol = symbolProvider.toSymbol(operation);
@@ -1004,7 +1005,9 @@ final class ClientGenerator implements Runnable {
                     RuntimeTypes.OUTPUT_EVENT_STREAM,
                     outputStreamSymbol.orElseThrow(),
                     outputSymbol);
-            outputDocs = "An `AsyncOutputEventStream` for server-to-client streaming.";
+            outputDocs = sync
+                    ? "An `OutputEventStream` for server-to-client streaming."
+                    : "An `AsyncOutputEventStream` for server-to-client streaming.";
             stream = """
                     return await pipeline.output_stream(
                         call,
@@ -1012,10 +1015,11 @@ final class ClientGenerator implements Runnable {
                         ${outputStreamDeserializer:T}().deserialize
                     )""";
         }
-        // Sync clients don't support event streams, so this is only ever async.
+        // Sync clients only receive event streams, so a sync method is only ever
+        // output-only; its body and types are mapped to their sync twins.
         writeOverloadedOperation(writer,
                 input,
-                false,
+                sync,
                 true,
                 List.of(),
                 returns,

@@ -235,6 +235,7 @@ _OVERLOAD: Final = _typing("overload")
 _UNPACK: Final = _typing("Unpack")
 _INPUT_STREAM: Final = _core("AsyncInputEventStream", "aio.eventstream")
 _OUTPUT_STREAM: Final = _core("AsyncOutputEventStream", "aio.eventstream")
+_SYNC_OUTPUT_STREAM: Final = _core("OutputEventStream", "eventstream")
 _DUPLEX_STREAM: Final = _core("AsyncDuplexEventStream", "aio.eventstream")
 _TYPE_CHECKING: Final = _typing("TYPE_CHECKING")
 _CALLABLE: Final = TypeReference("Callable", "collections.abc")
@@ -711,8 +712,9 @@ def _write_client(
             plan.operations, plan.models.operations, paginators, waiters, strict=True
         ):
             streams = _event_streams(plan, operation)
-            if streams != (None, None) and not mode.is_async:
-                # As in the Java generator, only async clients stream events.
+            if streams[0] is not None and not mode.is_async:
+                # As in the Java generator, sync clients only receive event streams,
+                # so they leave out operations that send them.
                 continue
             operation_plugins = tuple(
                 reference
@@ -787,8 +789,9 @@ def _write_operation(
         output = (_INPUT_STREAM, "[", models, ".", input_event, ", ", *output, "]")
         returns = "An `AsyncInputEventStream` that sends events."
     elif output_event is not None:
-        output = (_OUTPUT_STREAM, "[", models, ".", output_event, ", ", *output, "]")
-        returns = "An `AsyncOutputEventStream` that receives events."
+        stream = _OUTPUT_STREAM if mode.is_async else _SYNC_OUTPUT_STREAM
+        output = (stream, "[", models, ".", output_event, ", ", *output, "]")
+        returns = f"An `{stream.name}` that receives events."
     plugins: tuple[str | TypeReference, ...] = (
         "plugins: list[",
         plugin,
@@ -844,7 +847,11 @@ def _write_operation(
         if streams == (None, None):
             writer.line("return ", "await " if mode.is_async else "", "self._invoke(")
         else:
-            writer.line("pipeline, call = await self._prepare_call(")
+            writer.line(
+                "pipeline, call = ",
+                "await " if mode.is_async else "",
+                "self._prepare_call(",
+            )
         with writer.indent():
             writer.line(
                 "self._select_input(", models, ".", constant, ", args, kwargs),"
@@ -880,7 +887,11 @@ def _write_operation(
             )
         else:
             assert output_event is not None  # noqa: S101 - one side streams
-            writer.line("return await pipeline.output_stream(")
+            writer.line(
+                "return ",
+                "await " if mode.is_async else "",
+                "pipeline.output_stream(",
+            )
             with writer.indent():
                 writer.line("call,")
                 writer.line(models, ".", output_event, ",")
