@@ -267,9 +267,9 @@ class _CountingTransport(_SyncTransport):
     def __init__(self) -> None:
         self.sent = 0
 
-    def send(self, request: Any) -> StubResponse:
+    def send(self, request: Any, *, context: Any = None) -> StubResponse:
         self.sent += 1
-        return super().send(request)
+        return super().send(request, context=context)
 
 
 def test_sync_output_stream_requires_an_event_stream_protocol() -> None:
@@ -296,7 +296,7 @@ class _BodyTransport(_SyncTransport):
     def __init__(self) -> None:
         self.response = _BodyResponse()
 
-    def send(self, request: Any) -> Any:
+    def send(self, request: Any, *, context: Any = None) -> Any:
         return self.response
 
 

@@ -99,8 +99,8 @@ class Urllib3HTTPClient(HTTPClient):
         self,
         request: HTTPRequest,
         *,
-        request_config: HTTPRequestConfiguration | None = None,
         context: TypedProperties | None = None,
+        request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponseInterface:
         """Send HTTP request using urllib3.
 
@@ -109,10 +109,10 @@ class Urllib3HTTPClient(HTTPClient):
         discards it.
 
         :param request: The request including destination URI, fields, payload.
-        :param request_config: Configuration specific to this request.
         :param context: The properties of the call the request belongs to. If
             ``request_config`` isn't passed, the configuration under
             :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
+        :param request_config: Configuration specific to this request.
         """
         if self._closed:
             raise SmithyHTTPError(

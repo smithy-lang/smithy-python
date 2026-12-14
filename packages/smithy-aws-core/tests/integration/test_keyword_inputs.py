@@ -56,7 +56,7 @@ class _Transport:
         self._response = response
 
     def send(
-        self, request: Any, *, request_config: Any = None, context: Any = None
+        self, request: Any, *, context: Any = None, request_config: Any = None
     ) -> HTTPResponse:
         self.requests.append(request)
         self.bodies.append(read_streaming_blob(request.body))
@@ -73,7 +73,7 @@ class _Transport:
 
 class _AsyncTransport(_Transport):
     async def send(  # pyright: ignore[reportIncompatibleMethodOverride]
-        self, request: Any, *, request_config: Any = None, context: Any = None
+        self, request: Any, *, context: Any = None, request_config: Any = None
     ) -> HTTPResponse:
         self.requests.append(request)
         self.bodies.append(await read_streaming_blob_async(request.body))

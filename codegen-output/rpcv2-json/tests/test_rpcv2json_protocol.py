@@ -4806,8 +4806,8 @@ class RequestTestHTTPClient:
         self,
         request: HTTPRequest,
         *,
-        request_config: HTTPRequestConfiguration | None = None,
         context: TypedProperties | None = None,
+        request_config: HTTPRequestConfiguration | None = None,
     ) -> _smithy_http_interfaces_HTTPResponse:
         # Raise the exception with the request object to bypass actual request handling
         raise TestHttpServiceError(request)
@@ -4836,8 +4836,8 @@ class ResponseTestHTTPClient:
         self,
         request: HTTPRequest,
         *,
-        request_config: HTTPRequestConfiguration | None = None,
         context: TypedProperties | None = None,
+        request_config: HTTPRequestConfiguration | None = None,
     ) -> _smithy_http_HTTPResponse:
         # Pre-construct the response from the request and return it
         return _smithy_http_HTTPResponse(

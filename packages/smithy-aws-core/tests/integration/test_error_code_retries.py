@@ -37,7 +37,7 @@ class _Transport:
         self._responses = responses
 
     def send(
-        self, request: Any, *, request_config: Any = None, context: Any = None
+        self, request: Any, *, context: Any = None, request_config: Any = None
     ) -> HTTPResponse:
         self.attempts += 1
         if not self._responses:
@@ -58,7 +58,7 @@ class _Transport:
 
 class _AsyncTransport(_Transport):
     async def send(  # pyright: ignore[reportIncompatibleMethodOverride]
-        self, request: Any, *, request_config: Any = None, context: Any = None
+        self, request: Any, *, context: Any = None, request_config: Any = None
     ) -> HTTPResponse:
         return super().send(request, request_config=request_config, context=context)
 
