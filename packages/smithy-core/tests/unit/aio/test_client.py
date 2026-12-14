@@ -200,7 +200,7 @@ class _BodyTransport(DuplexTransport):
         super().__init__()
         self.response = _BodyResponse()
 
-    async def send(self, request: Any) -> Any:
+    async def send(self, request: Any, *, context: Any = None) -> Any:
         self.send_calls += 1
         return self.response
 
@@ -319,7 +319,7 @@ async def test_response_metadata_kept_when_retry_times_out_waiting_for_send_toke
 async def test_response_metadata_empty_when_no_response_received() -> None:
     harness = pipeline_harness(NonDuplexTransport())
 
-    async def fail_to_send(**kwargs: Any) -> Any:
+    async def fail_to_send(*args: Any, **kwargs: Any) -> Any:
         raise CallError("Connection failed")
 
     harness.transport.send = fail_to_send  # type: ignore[method-assign]

@@ -119,8 +119,8 @@ class _AsyncMockTransport(AsyncMockHTTPClient):
         self,
         request: HTTPRequest,
         *,
-        request_config: HTTPRequestConfiguration | None = None,
         context: TypedProperties | None = None,
+        request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse:
         captured = copy(request)
         body = request.body

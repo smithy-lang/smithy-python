@@ -274,8 +274,8 @@ class _MockTransport(MockHTTPClient):
         self,
         request: HTTPRequest,
         *,
-        request_config: HTTPRequestConfiguration | None = None,
         context: TypedProperties | None = None,
+        request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse:
         captured = copy(request)
         captured.body = read_streaming_blob(request.body)

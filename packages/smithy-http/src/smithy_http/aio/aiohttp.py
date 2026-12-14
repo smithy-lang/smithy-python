@@ -111,16 +111,16 @@ class AIOHTTPClient(AsyncHTTPClient):
         self,
         request: HTTPRequest,
         *,
-        request_config: HTTPRequestConfiguration | None = None,
         context: TypedProperties | None = None,
+        request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponseInterface:
         """Send HTTP request using aiohttp client.
 
         :param request: The request including destination URI, fields, payload.
-        :param request_config: Configuration specific to this request.
         :param context: The properties of the call the request belongs to. If
             ``request_config`` isn't passed, the configuration under
             :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
+        :param request_config: Configuration specific to this request.
         """
         if self._closed:
             raise SmithyHTTPError(
@@ -155,7 +155,8 @@ class AIOHTTPClient(AsyncHTTPClient):
 
         # A timeout passed to a request replaces the session's whole timeout, so
         # start from the session's and override only the read timeout. With no
-        # per-request value, pass nothing and the session's timeout applies.
+        # per-request value, pass nothing and the session's timeout applies. Keeping
+        # the session's ``sock_connect`` matters because the connect timeout sets it.
         timeout: dict[str, Any] = {}
         if request_config.read_timeout is not None:
             session_timeout = self._session.timeout

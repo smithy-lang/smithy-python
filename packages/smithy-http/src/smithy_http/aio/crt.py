@@ -188,14 +188,14 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
         self,
         request: http_aio_interfaces.HTTPRequest,
         *,
-        request_config: http_interfaces.HTTPRequestConfiguration | None = None,
         context: TypedProperties | None = None,
+        request_config: http_interfaces.HTTPRequestConfiguration | None = None,
     ) -> AsyncAWSCRTHTTPResponse:
         """Send HTTP request using awscrt client.
 
         :param request: The request including destination URI, fields, payload.
-        :param request_config: Configuration specific to this request.
         :param context: The properties of the call the request belongs to.
+        :param request_config: Configuration specific to this request.
         """
         if self._closed:
             raise SmithyHTTPError(

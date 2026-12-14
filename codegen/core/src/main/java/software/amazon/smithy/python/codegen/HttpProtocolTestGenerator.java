@@ -797,8 +797,8 @@ public final class HttpProtocolTestGenerator implements Runnable {
                         self,
                         request: $3T,
                         *,
-                        request_config: $6T | None = None,
                         context: ${12T} | None = None,
+                        request_config: $6T | None = None,
                     ) -> $7T:
                         # Raise the exception with the request object to bypass actual request handling
                         raise $1T(request)
@@ -827,8 +827,8 @@ public final class HttpProtocolTestGenerator implements Runnable {
                         self,
                         request: $3T,
                         *,
-                        request_config: $6T | None = None,
                         context: ${12T} | None = None,
+                        request_config: $6T | None = None,
                     ) -> ${10T}:
                         # Pre-construct the response from the request and return it
                         return ${10T}(

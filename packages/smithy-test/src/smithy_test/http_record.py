@@ -140,8 +140,8 @@ class _RecordingTransport:
         self,
         request: HTTPRequest,
         *,
-        request_config: HTTPRequestConfiguration | None = None,
         context: TypedProperties | None = None,
+        request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse:
         if self._inner is None:
             raise HTTPRecordError(

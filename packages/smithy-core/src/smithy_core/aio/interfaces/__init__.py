@@ -76,9 +76,8 @@ class AsyncClientTransport[I: Request, O: Response](Protocol):
         """Send a request over the transport and receive the response.
 
         :param request: The request to send.
-        :param context: The properties of the current call. The client's config is
-            under ``"config"``. A transport reads the properties it understands, such
-            as its own timeouts, and ignores the rest.
+        :param context: The properties of the current call. A transport reads the
+            properties it understands, such as its own timeouts, and ignores the rest.
         """
         ...
 
