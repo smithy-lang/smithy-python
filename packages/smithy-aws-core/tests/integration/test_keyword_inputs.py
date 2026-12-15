@@ -311,6 +311,38 @@ async def test_streaming_blob_is_sent_unchanged(sync: bool, tmp_path: Path) -> N
     assert transport.requests[0].fields["x-foo"].as_string() == "Foo"
 
 
+async def test_omitted_streaming_blob_is_sent_as_an_empty_body(
+    sync: bool, tmp_path: Path
+) -> None:
+    client, transport, recorder = await _client(sync, tmp_path)
+
+    await _result(client.streaming_traits(foo="Foo"))
+
+    assert recorder.inputs[0].blob == b""
+    assert transport.bodies[0] == b""
+
+
+async def test_streaming_blob_is_present_in_a_response_without_a_body(
+    sync: bool, tmp_path: Path
+) -> None:
+    client, _, _ = await _client(sync, tmp_path, response=b"")
+
+    output = await _result(client.streaming_traits(foo="Foo"))
+
+    body = output.blob
+    assert body is not None
+    if sync:
+        assert read_streaming_blob(body) == b""
+    else:
+        assert await read_streaming_blob_async(body) == b""
+
+
+def test_streaming_blob_defaults_to_empty_bytes_in_models() -> None:
+    assert models.StreamingTraitsInput().blob == b""
+    assert models.StreamingTraitsOutput().blob == b""
+    assert models.StreamingTraitsRequireLengthInput().blob == b""
+
+
 async def test_streaming_request_unpacks_from_the_form_each_client_accepts(
     tmp_path: Path,
 ) -> None:

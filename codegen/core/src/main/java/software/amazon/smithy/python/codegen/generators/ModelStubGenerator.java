@@ -257,7 +257,9 @@ public final class ModelStubGenerator implements Runnable {
                 var memberName = symbolProvider.toMemberName(member);
                 var mandatory = CodegenUtils.isRequiredMember(index, member)
                         && !OperationIndex.of(model).isInputStructure(shape);
-                if (mandatory) {
+                if (inputParams.isStreamingBlob(member)) {
+                    writer.write("$L: $T = ...", memberName, typeResolver.apply(memberTypeSymbol(member)));
+                } else if (mandatory) {
                     writer.write("$L: $T", memberName, typeResolver.apply(memberTypeSymbol(member)));
                 } else {
                     writer.write("$L: $T | None = ...", memberName, typeResolver.apply(memberTypeSymbol(member)));
@@ -360,6 +362,8 @@ public final class ModelStubGenerator implements Runnable {
                         : paramType(writer, member, typeResolver);
                 if (inputParams.mustBeSet(member)) {
                     writer.write("$L: $T[$L]", memberName, REQUIRED, type);
+                } else if (inputParams.isStreamingBlob(member)) {
+                    writer.write("$L: $L", memberName, type);
                 } else {
                     writer.write("$L: $L | None", memberName, type);
                 }

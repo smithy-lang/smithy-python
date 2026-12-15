@@ -320,13 +320,13 @@ public class PythonCodegenTest {
         assertTrue(models.contains("from smithy_core.interfaces import StreamingBlob as SyncStreamingBlob\n"));
         assertGenerated(models, """
                     name: Required[str]
-                    image: Required[SyncStreamingBlob]
+                    image: SyncStreamingBlob
 
                 class AsyncUploadCityImageInputDict(TypedDict, total=False):
                 """);
         assertGenerated(models, """
                     name: Required[str]
-                    image: Required[StreamingBlob]
+                    image: StreamingBlob
                 """);
         assertTrue(models.contains("class UploadCityImageInputDict(TypedDict, total=False):"));
         assertFalse(models.contains("AsyncCreateConnectorInputDict"));
@@ -354,8 +354,8 @@ public class PythonCodegenTest {
                         **kwargs: _Unpack[_models.AsyncUploadCityImageInputDict],
                     ) -> UploadCityImageOutput:
                 """);
-        assertKeys(models, "UploadCityImageInputDict", "name: Required[str]", "image: Required[SyncStreamingBlob]");
-        assertKeys(models, "AsyncUploadCityImageInputDict", "name: Required[str]", "image: Required[StreamingBlob]");
+        assertKeys(models, "UploadCityImageInputDict", "name: Required[str]", "image: SyncStreamingBlob");
+        assertKeys(models, "AsyncUploadCityImageInputDict", "name: Required[str]", "image: StreamingBlob");
         // The package is marked as typed, so the stub is used once it is installed.
         assertEquals("", Files.readString(tempDir.resolve("src/weather/py.typed")));
 

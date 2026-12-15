@@ -5,7 +5,7 @@
     "src/restjson_client/__init__.py": "d4cd63adc5de562e0c477522373b39f8e87e7e01a4da3255b383e5b795389e05",
     "src/restjson_client/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/restjson_client/_private/endpoints.py": "7d515fe771678e82ddbe07798d6b7e48c25c6c9bec19cec9318deb0bc5064ead",
-    "src/restjson_client/_private/models_0.pyi": "41f61d05702ffb85c24de72af097dfe3031429dd35a89a275a3ff3057c7e71ff",
+    "src/restjson_client/_private/models_0.pyi": "c2835b3649ed4445ffbe6d8718174887ba377314d5523cb2f376c4d8b04e9fae",
     "src/restjson_client/_private/models_1.pyi": "7e1ced8c2876777fb8b30c013c58e8c1172a905d18cb6ff8b1335eae32fd65b2",
     "src/restjson_client/_private/schemas.py": "e4b6a2e3f2bd1a705bd1eb25db6414320894c1a293047ec0d5eca6c23a463a68",
     "src/restjson_client/_private/schemas_0.py": "01c7b2bba3056c00b1b5e93ede369e549eb493d5a2f429c08c4e1dca96f606a8",

@@ -234,7 +234,8 @@ public final class InputParams {
      * @return Whether the member is a required parameter or key.
      */
     public boolean mustBeSet(MemberShape member) {
-        if (!member.hasTrait(RequiredTrait.class)
+        if (isStreamingBlob(member)
+                || !member.hasTrait(RequiredTrait.class)
                 || member.getMemberTrait(model, DefaultTrait.class).isPresent()
                 || member.hasTrait(ClientOptionalTrait.class)) {
             return false;

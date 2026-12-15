@@ -31,6 +31,7 @@ import software.amazon.smithy.model.traits.ErrorTrait;
 import software.amazon.smithy.model.traits.InputTrait;
 import software.amazon.smithy.model.traits.RetryableTrait;
 import software.amazon.smithy.model.traits.SensitiveTrait;
+import software.amazon.smithy.model.traits.StreamingTrait;
 import software.amazon.smithy.python.codegen.CodegenUtils;
 import software.amazon.smithy.python.codegen.GenerationContext;
 import software.amazon.smithy.python.codegen.PythonSettings;
@@ -227,9 +228,11 @@ public final class StructureGenerator implements Runnable {
 
             var memberName = symbolProvider.toMemberName(member);
             writer.putContext("quote", recursiveShapes.contains(target) ? "'" : "");
+            writer.putContext("dataStream", isDataStream(member));
             writer.write("""
                     $L: ${quote:L}$T${quote:L}\
-                    ${?sensitive} = field(repr=False)${/sensitive}
+                    ${?dataStream}${^sensitive} = b""${/sensitive}${/dataStream}\
+                    ${?sensitive} = field(repr=False${?dataStream}, default=b""${/dataStream})${/sensitive}
                     $C
                     """,
                     memberName,
@@ -253,9 +256,11 @@ public final class StructureGenerator implements Runnable {
 
             // A @default is applied by serialization and deserialization, because an
             // unset member and one set to its default are sent differently.
-            writer.putContext("nullable", true);
+            // An empty body and an absent one send the same request.
+            var dataStream = isDataStream(member);
+            writer.putContext("nullable", !dataStream);
             writer.putContext("defaultKey", "default");
-            writer.putContext("defaultValue", "None");
+            writer.putContext("defaultValue", dataStream ? "b\"\"" : "None");
             writer.putContext("useField", requiresField);
 
             writer.putContext("quote", recursiveShapes.contains(target) ? "'" : "");
@@ -364,7 +369,14 @@ public final class StructureGenerator implements Runnable {
                 var target = model.expectShape(member.getTarget());
                 writer.putContext("propertyName", symbolProvider.toMemberName(member));
                 var defaultValue = appliedDefault(member);
-                if (defaultValue != null && !isTopLevelInput()) {
+                if (isDataStream(member)) {
+                    var gen = new MemberSerializerGenerator(context, writer, member, "serializer");
+                    writer.write("""
+                            if self.${propertyName:L} != b"":
+                                ${C|}
+                            """,
+                            writer.consumer(w -> target.accept(gen)));
+                } else if (defaultValue != null && !isTopLevelInput()) {
                     var gen = new MemberSerializerGenerator(context, writer, member, "serializer");
                     var defaultGen = new MemberSerializerGenerator(
                             context,
@@ -401,6 +413,11 @@ public final class StructureGenerator implements Runnable {
                 .stream()
                 .filter(member -> !CodegenUtils.isEventStreamMember(model, member))
                 .toList();
+    }
+
+    private boolean isDataStream(MemberShape member) {
+        var target = model.expectShape(member.getTarget());
+        return target.isBlobShape() && target.hasTrait(StreamingTrait.class);
     }
 
     private boolean isNullable(MemberShape member) {
@@ -507,6 +524,9 @@ public final class StructureGenerator implements Runnable {
     private Map<String, String> memberDefaults() {
         var defaults = new LinkedHashMap<String, String>();
         for (MemberShape member : optionalMembers) {
+            if (isDataStream(member)) {
+                continue;
+            }
             var value = appliedDefault(member);
             if (value != null) {
                 defaults.put(symbolProvider.toMemberName(member), value);

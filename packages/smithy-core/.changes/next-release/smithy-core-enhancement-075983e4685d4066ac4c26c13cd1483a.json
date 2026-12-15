@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Streaming blob members of generated models default to empty bytes and are never `None`. An empty streaming body is sent the same way as an omitted one."
+}

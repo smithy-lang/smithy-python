@@ -2089,7 +2089,7 @@ class StreamingTraitsRequireLengthInput(_SerdeShape):
     "Dataclass for StreamingTraitsRequireLengthInput structure."
 
     foo: str | None = ...
-    blob: _smithy_core_aio_interfaces_StreamingBlob | None = ...
+    blob: _smithy_core_aio_interfaces_StreamingBlob = ...
 
 class StreamingTraitsRequireLengthInputDict(TypedDict, total=False):
     """
@@ -2099,7 +2099,7 @@ class StreamingTraitsRequireLengthInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: _smithy_core_interfaces_StreamingBlob | None
+    blob: _smithy_core_interfaces_StreamingBlob
 
 class AsyncStreamingTraitsRequireLengthInputDict(TypedDict, total=False):
     """
@@ -2108,7 +2108,7 @@ class AsyncStreamingTraitsRequireLengthInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: _smithy_core_aio_interfaces_StreamingBlob | None
+    blob: _smithy_core_aio_interfaces_StreamingBlob
 
 class StringEnum(UnknownEnumMixin, StrEnum):
     V = "enumvalue"
@@ -3953,7 +3953,7 @@ class StreamingTraitsInput(_SerdeShape):
     "Dataclass for StreamingTraitsInput structure."
 
     foo: str | None = ...
-    blob: _smithy_core_aio_interfaces_StreamingBlob | None = ...
+    blob: _smithy_core_aio_interfaces_StreamingBlob = ...
 
 class StreamingTraitsInputDict(TypedDict, total=False):
     """
@@ -3963,7 +3963,7 @@ class StreamingTraitsInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: _smithy_core_interfaces_StreamingBlob | None
+    blob: _smithy_core_interfaces_StreamingBlob
 
 class AsyncStreamingTraitsInputDict(TypedDict, total=False):
     """
@@ -3972,14 +3972,14 @@ class AsyncStreamingTraitsInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: _smithy_core_aio_interfaces_StreamingBlob | None
+    blob: _smithy_core_aio_interfaces_StreamingBlob
 
 @dataclass(kw_only=True)
 class StreamingTraitsOutput(_SerdeShape):
     "Dataclass for StreamingTraitsOutput structure."
 
     foo: str | None = ...
-    blob: _smithy_core_aio_interfaces_StreamingBlob | None = ...
+    blob: _smithy_core_aio_interfaces_StreamingBlob = ...
     response_metadata: ResponseMetadata = ...
     """
     Metadata about the response that produced this output.
@@ -4007,7 +4007,7 @@ class StreamingTraitsWithMediaTypeInput(_SerdeShape):
     "Dataclass for StreamingTraitsWithMediaTypeInput structure."
 
     foo: str | None = ...
-    blob: _smithy_core_aio_interfaces_StreamingBlob | None = ...
+    blob: _smithy_core_aio_interfaces_StreamingBlob = ...
 
 class StreamingTraitsWithMediaTypeInputDict(TypedDict, total=False):
     """
@@ -4017,7 +4017,7 @@ class StreamingTraitsWithMediaTypeInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: _smithy_core_interfaces_StreamingBlob | None
+    blob: _smithy_core_interfaces_StreamingBlob
 
 class AsyncStreamingTraitsWithMediaTypeInputDict(TypedDict, total=False):
     """
@@ -4026,14 +4026,14 @@ class AsyncStreamingTraitsWithMediaTypeInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: _smithy_core_aio_interfaces_StreamingBlob | None
+    blob: _smithy_core_aio_interfaces_StreamingBlob
 
 @dataclass(kw_only=True)
 class StreamingTraitsWithMediaTypeOutput(_SerdeShape):
     "Dataclass for StreamingTraitsWithMediaTypeOutput structure."
 
     foo: str | None = ...
-    blob: _smithy_core_aio_interfaces_StreamingBlob | None = ...
+    blob: _smithy_core_aio_interfaces_StreamingBlob = ...
     response_metadata: ResponseMetadata = ...
     """
     Metadata about the response that produced this output.
