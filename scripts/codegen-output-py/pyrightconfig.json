@@ -5,7 +5,8 @@
     "../../codegen-output-py",
     "generate.py",
     "refresh_models.py",
-    "tests/_typecheck.py"
+    "tests/_typecheck.py",
+    "tests/test_client_config_forms.py"
   ],
   "extraPaths": [
     "../../codegen-output-py/aws-json-1-0-client/src",

@@ -683,9 +683,13 @@ class TestConstructionBlocking:
         )
 
     def test_typed_overrides_cover_all_base_config_fields(self):
-        assert set(AsyncAwsConfigOverrides.__annotations__) == set(
-            AsyncAwsConfig._FIELDS  # pyright: ignore[reportPrivateUsage]
-        )
+        assert set(AsyncAwsConfigOverrides.__annotations__) == {
+            *AsyncAwsConfig._FIELDS,  # pyright: ignore[reportPrivateUsage]
+            "profile",
+            "fs",
+            "config_file_path",
+            "credentials_file_path",
+        }
 
     @pytest.mark.asyncio
     async def test_unknown_override_field_raises_error(self):

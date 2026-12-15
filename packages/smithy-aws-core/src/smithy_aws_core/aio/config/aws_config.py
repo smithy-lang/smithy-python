@@ -33,6 +33,7 @@ class AsyncAwsConfigOverrides(
     _AwsConfigOverridesBase[
         "_AsyncTransport",
         "_AsyncCredentialsResolver",
+        AsyncFileSystem,
     ],
     total=False,
 ):
@@ -59,57 +60,25 @@ class AsyncAwsConfig(
     _RESOLVE_PREFIX: ClassVar[str] = "await "
 
     @classmethod
-    async def resolve(
-        cls,
-        *,
-        profile: str | None = None,
-        fs: AsyncFileSystem | None = None,
-        config_file_path: str | None = None,
-        credentials_file_path: str | None = None,
-        **overrides: Unpack[AsyncAwsConfigOverrides],
-    ) -> Self:
+    async def resolve(cls, **overrides: Unpack[AsyncAwsConfigOverrides]) -> Self:
         """Resolve a config object from environment, config files, and defaults.
 
         This is the only supported way to create a config instance.
 
-        :param profile: Override the active profile name.
-        :param fs: Override the filesystem abstraction.
-        :param config_file_path: Override path for config file.
-        :param credentials_file_path: Override path for credentials file.
-        :param overrides: Explicit field values that skip resolution.
+        :param overrides: Explicit field values that skip resolution, and the
+            ``profile``, ``fs``, ``config_file_path`` and ``credentials_file_path``
+            that locate the config files.
         :returns: A fully-resolved config instance.
         :raises ProfileNotFoundError: If a profile is requested via ``profile`` or
             the ``AWS_PROFILE`` environment variable but is not defined in the
             config files.
         """
-        return await cls._resolve(
-            profile=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
-            overrides=overrides,
-        )
+        return await cls._resolve(overrides=overrides)
 
     @classmethod
-    async def _resolve(
-        cls,
-        *,
-        profile: str | None,
-        fs: AsyncFileSystem | None,
-        config_file_path: str | None,
-        credentials_file_path: str | None,
-        overrides: Mapping[str, object],
-    ) -> Self:
+    async def _resolve(cls, *, overrides: Mapping[str, object]) -> Self:
         """Internal resolution entry point for generated typed config factories."""
-        return await run_program_async(
-            cls._resolve_program(
-                profile=profile,
-                fs=fs,
-                config_file_path=config_file_path,
-                credentials_file_path=credentials_file_path,
-                overrides=overrides,
-            )
-        )
+        return await run_program_async(cls._resolve_program(overrides=overrides))
 
     @classmethod
     def _new_context(cls, **kwargs: Any) -> AsyncSharedConfigContext:

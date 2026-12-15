@@ -203,8 +203,10 @@ class ClientBase[C]:
             if self._config is None:
                 config = yield lambda: self._new_config(self._config_inputs)
             else:
-                # Copy so plugins don't mutate the caller's config.
-                config = _copy_config(self._config)
+                config = self._config
+            # Copy so plugins don't mutate the caller's config, or the containers
+            # a keyword input shares with it.
+            config = _copy_config(config)
             for plugin in self._client_plugins:
                 plugin(config)
             for plugin in self._plugins or ():

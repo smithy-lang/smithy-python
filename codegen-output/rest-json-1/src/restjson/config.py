@@ -18,7 +18,6 @@ from smithy_aws_core.config.aws_config import (
     AwsConfigOverrides,
     http_client_config,
 )
-from smithy_aws_core.config.filesystem import FileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
     ignores_configured_endpoint_urls,
@@ -779,25 +778,13 @@ class RestJsonProtocolConfig(AwsConfig):
 
     @classmethod
     def resolve(  # pyright: ignore[reportIncompatibleMethodOverride]
-        cls,
-        *,
-        profile: str | None = None,
-        fs: FileSystem | None = None,
-        config_file_path: str | None = None,
-        credentials_file_path: str | None = None,
-        **overrides: Unpack[RestJsonProtocolConfigOverrides],
+        cls, **overrides: Unpack[RestJsonProtocolConfigOverrides]
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit
         overrides.
         """
-        return cls._resolve(
-            profile=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
-            overrides=overrides,
-        )
+        return cls._resolve(overrides=overrides)
 
 
 Plugin: TypeAlias = Callable[[RestJsonProtocolConfig], None]

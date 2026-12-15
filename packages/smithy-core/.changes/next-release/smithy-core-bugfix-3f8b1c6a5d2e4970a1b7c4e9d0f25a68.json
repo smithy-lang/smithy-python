@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Clients created with keyword config fields no longer add SDK interceptors to a list the caller passed in."
+}

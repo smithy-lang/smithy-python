@@ -178,11 +178,6 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
         if sync
         else _aws("AsyncAwsConfigOverrides", "aio.config.aws_config")
     )
-    file_system = (
-        _aws("FileSystem", "config.filesystem")
-        if sync
-        else _aws("AsyncFileSystem", "aio.config.filesystem")
-    )
     settings = config.protocol_settings
     client_protocol = _generic(_core("ClientProtocol", "interfaces"), _ANY, _ANY)
     protocol_input = (
@@ -396,11 +391,6 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
         )
         with writer.indent():
             writer.line("cls,")
-            writer.line("*,")
-            writer.line("profile: str | None = None,")
-            writer.line("fs: ", file_system, " | None = None,")
-            writer.line("config_file_path: str | None = None,")
-            writer.line("credentials_file_path: str | None = None,")
             writer.line("**overrides: ", _UNPACK, "[", overrides, "],")
         writer.line(") -> ", _SELF, ":")
         with writer.indent():
@@ -410,14 +400,9 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                     "config files."
                 )
             )
-            writer.line("return ", "" if sync else "await ", "cls._resolve(")
-            with writer.indent():
-                writer.line("profile=profile,")
-                writer.line("fs=fs,")
-                writer.line("config_file_path=config_file_path,")
-                writer.line("credentials_file_path=credentials_file_path,")
-                writer.line("overrides=overrides,")
-            writer.line(")")
+            writer.line(
+                "return ", "" if sync else "await ", "cls._resolve(overrides=overrides)"
+            )
 
 
 def _builtin_field(
