@@ -91,6 +91,28 @@ async def test_async_setup_resolves_keyword_inputs() -> None:
     assert call.context["config"].applied == ["input", "client", "post_setup"]
 
 
+def test_setup_does_not_mutate_containers_passed_as_keyword_inputs() -> None:
+    shared: list[str] = []
+    clients = [_SyncClient(applied=shared), _SyncClient(applied=shared)]
+
+    for client in clients:
+        client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert shared == []
+
+
+async def test_async_setup_does_not_mutate_containers_passed_as_keyword_inputs() -> (
+    None
+):
+    shared: list[str] = []
+    clients = [_AsyncClient(applied=shared), _AsyncClient(applied=shared)]
+
+    for client in clients:
+        await client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert shared == []
+
+
 def test_config_and_keyword_inputs_are_exclusive() -> None:
     with pytest.raises(TypeError):
         _SyncClient(_Config(), applied=["input"])
