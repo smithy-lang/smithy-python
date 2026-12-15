@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.18.0
+
+### Features
+* Added the `defaults_mode` config field, set in code, by `AWS_DEFAULTS_MODE` or by `defaults_mode` in a shared config profile, and the `connect_timeout` config field. The unset mode is `standard`, which sets a 3.1 second connect timeout on the default transport, in place of the transport's own default. `legacy` keeps the transport's own default. `auto` picks a mode from the environment the client runs in. It reads the instance region from IMDS at the endpoint set by `AWS_EC2_METADATA_SERVICE_ENDPOINT` or `AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE`, or the matching profile keys, and uses `standard` if the lookup fails.
+* Added the `auth_scheme_preference` and `ignore_configured_endpoint_urls` config fields, set in code, by `AWS_AUTH_SCHEME_PREFERENCE` and `AWS_IGNORE_CONFIGURED_ENDPOINT_URLS`, or by the matching keys in a shared config profile.
+
+### Enhancements
+* Added the `CREDENTIALS_HTTP` and `CREDENTIALS_IMDS` feature IDs for tracking container endpoint and EC2 instance metadata credentials in the User-Agent header.
+* The awsQuery and ec2Query serializers read member keys, flattening and timestamp formats once per schema instead of once per value, and skip percent-encoding text that needs none. Serializing is about 2.4x faster for awsQuery and 2.5x faster for ec2Query.
+* `profile`, `fs`, `config_file_path` and `credentials_file_path` are fields of `AwsConfigOverrides` and `AsyncAwsConfigOverrides`, so clients created with keyword config fields accept them too.
+
+### Bug fixes
+* Treat the retry mode from the environment and shared config as case-insensitive
+* Spaces and tabs are removed from auth scheme names set in code, as they are from names set in the environment and config files.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.14.0` to `~=0.15.0`.
+* Bump `smithy-http` from `~=0.11.0` to `~=0.12.0`.
+* Bump `smithy-aws-event-stream` from `~=0.8.0` to `~=0.9.0`.
+* Bump `smithy-json` from `~=0.8.0` to `~=0.9.0`.
+* Bump `smithy-xml` from `~=0.7.0` to `~=0.8.0`.
+
 ## v0.17.0
 
 ### Breaking Changes

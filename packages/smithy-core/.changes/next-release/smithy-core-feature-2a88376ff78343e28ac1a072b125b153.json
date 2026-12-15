@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Added `auth_scheme_preference` to `ClientCall`. The request pipeline tries the auth schemes it names first, in order, and ignores names the operation does not support."
-}

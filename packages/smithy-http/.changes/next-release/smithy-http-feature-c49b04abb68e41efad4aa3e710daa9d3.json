@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Sync HTTP protocols now receive output event streams through `create_event_receiver`. Input event streams still need an async client."
-}

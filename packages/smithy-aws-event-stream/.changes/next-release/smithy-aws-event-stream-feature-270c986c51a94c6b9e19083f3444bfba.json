@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Added `AWSEventReceiver`, which receives AWS event stream events for sync clients."
-}

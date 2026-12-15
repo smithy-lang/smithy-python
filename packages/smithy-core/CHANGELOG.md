@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.15.0
+
+### Breaking Changes
+* Generated model members with a modeled default are now typed `T | None` and default to `None`. The default, read from the member's traits once per member, is applied when a nested structure is serialized and when a response is deserialized, and unset top-level input members are omitted from requests. Code that reads a defaulted member from a model it built must handle `None`.
+
+### Features
+* Added `auth_scheme_preference` to `ClientCall`. The request pipeline tries the auth schemes it names first, in order, and ignores names the operation does not support.
+* Added sync output event streams. `RequestPipeline.output_stream` returns an `OutputEventStream` for protocols that implement `EventStreamClientProtocol`.
+* Clients accept config fields as keyword arguments, which are resolved when the client first needs its config.
+
+### Enhancements
+* `DocumentValue` now lists `None` last in its union. The types it accepts are unchanged.
+
+### Bug fixes
+* A request is signed with the next auth scheme its endpoint allows when the endpoint does not list the preferred one, instead of failing, and the endpoint is resolved again with that scheme's identity. A repeated name in the auth scheme preference is used once, and a warning is logged once per client for each preferred name the client does not support.
+* Clients created with keyword config fields no longer add SDK interceptors to a list the caller passed in.
+* Async event stream operations now raise `UnsupportedStreamError` before sending the request when the configured protocol doesn't support event streams.
+* Output and duplex event stream operations now close the response when the protocol fails to create the event receiver, rather than leaving its connection open.
+
 ## v0.14.0
 
 ### Features

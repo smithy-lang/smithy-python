@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.8.0
+
+### Bug fixes
+* Escape line feed, next line, and line separator characters in serialized XML text.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.14.0` to `~=0.15.0`.
+
 ## v0.7.0
 
 ### Enhancements

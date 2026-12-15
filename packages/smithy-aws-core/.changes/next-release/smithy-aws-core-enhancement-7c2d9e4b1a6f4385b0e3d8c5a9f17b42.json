@@ -1,4 +1,0 @@
-{
-  "type": "enhancement",
-  "description": "`profile`, `fs`, `config_file_path` and `credentials_file_path` are fields of `AwsConfigOverrides` and `AsyncAwsConfigOverrides`, so clients created with keyword config fields accept them too."
-}

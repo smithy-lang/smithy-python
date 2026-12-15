@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.0
+
+### Enhancements
+* JSONCodec and JSONDocument read member keys, jsonName lookups and timestamp formats once per schema instead of once per value, and JSONCodec builds output as one string. Serializing is about 2x faster, deserializing about 15% faster, and reading typed documents about 15% faster.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.14.0` to `~=0.15.0`.
+
 ## v0.8.0
 
 ### Enhancements

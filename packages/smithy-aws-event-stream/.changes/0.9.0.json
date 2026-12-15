@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "feature",
+      "description": "Added `AWSEventReceiver`, which receives AWS event stream events for sync clients."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-core` from `~=0.14.0` to `~=0.15.0`."
+    }
+  ]
+}

@@ -1,4 +1,0 @@
-{
-  "type": "enhancement",
-  "description": "Type aliases now list `None` last in their unions. The types they accept are unchanged."
-}

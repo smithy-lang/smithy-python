@@ -1,4 +1,0 @@
-{
-  "type": "enhancement",
-  "description": "Generated AWS configs take `profile`, `fs`, `config_file_path` and `credentials_file_path` through their overrides type, so generated clients accept them as keyword config fields."
-}

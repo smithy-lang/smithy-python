@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.12.0
+
+### Features
+* Added `connect_timeout` to `HTTPClientConfiguration`. `Urllib3HTTPClient`, `AIOHTTPClient` and `AWSCRTHTTPClient` accept a base `HTTPClientConfiguration` and apply the settings they support.
+* Sync HTTP protocols now receive output event streams through `create_event_receiver`. Input event streams still need an async client.
+
+### Bug fixes
+* RPC output event streams no longer raise `MissingInitialResponse` when the event stream is the only required output member and the service sends no `initial-response`.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.14.0` to `~=0.15.0`.
+* Bump `smithy-cbor` from `~=0.6.0` to `~=0.7.0`.
+* Bump `smithy-json` from `~=0.8.0` to `~=0.9.0`.
+* Bump `smithy-aws-event-stream` from `~=0.8.0` to `~=0.9.0`.
+
 ## v0.11.0
 
 ### Breaking Changes
