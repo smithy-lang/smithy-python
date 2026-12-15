@@ -596,12 +596,12 @@ def check_params(models):
     )
     equal(
         fields(models["UploadDocumentInputDict"])["body"],
-        ("Required[SyncStreamingBlob]", "The bytes of the document."),
+        ("SyncStreamingBlob", "The bytes of the document."),
         "UploadDocumentInputDict.body",
     )
     equal(
         fields(models["AsyncUploadDocumentInputDict"])["body"],
-        ("Required[StreamingBlob]", "The bytes of the document."),
+        ("StreamingBlob", "The bytes of the document."),
         "AsyncUploadDocumentInputDict.body",
     )
 

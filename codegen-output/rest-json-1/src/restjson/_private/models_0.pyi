@@ -3290,7 +3290,7 @@ class StreamingTraitsInput(_SerdeShape):
     """Dataclass for StreamingTraitsInput structure."""
 
     foo: str | None = ...
-    blob: StreamingBlob | None = ...
+    blob: StreamingBlob = ...
 
 class StreamingTraitsInputDict(TypedDict, total=False):
     """
@@ -3300,7 +3300,7 @@ class StreamingTraitsInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: SyncStreamingBlob | None
+    blob: SyncStreamingBlob
 
 class AsyncStreamingTraitsInputDict(TypedDict, total=False):
     """
@@ -3309,14 +3309,14 @@ class AsyncStreamingTraitsInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: StreamingBlob | None
+    blob: StreamingBlob
 
 @dataclass(kw_only=True)
 class StreamingTraitsOutput(_SerdeShape):
     """Dataclass for StreamingTraitsOutput structure."""
 
     foo: str | None = ...
-    blob: StreamingBlob | None = ...
+    blob: StreamingBlob = ...
     response_metadata: ResponseMetadata = ...
     """
     Metadata about the response that produced this output. Use this to
@@ -3330,7 +3330,7 @@ class StreamingTraitsRequireLengthInput(_SerdeShape):
     """Dataclass for StreamingTraitsRequireLengthInput structure."""
 
     foo: str | None = ...
-    blob: StreamingBlob | None = ...
+    blob: StreamingBlob = ...
 
 class StreamingTraitsRequireLengthInputDict(TypedDict, total=False):
     """
@@ -3340,7 +3340,7 @@ class StreamingTraitsRequireLengthInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: SyncStreamingBlob | None
+    blob: SyncStreamingBlob
 
 class AsyncStreamingTraitsRequireLengthInputDict(TypedDict, total=False):
     """
@@ -3349,7 +3349,7 @@ class AsyncStreamingTraitsRequireLengthInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: StreamingBlob | None
+    blob: StreamingBlob
 
 @dataclass(kw_only=True)
 class StreamingTraitsRequireLengthOutput(_SerdeShape):
@@ -3368,7 +3368,7 @@ class StreamingTraitsWithMediaTypeInput(_SerdeShape):
     """Dataclass for StreamingTraitsWithMediaTypeInput structure."""
 
     foo: str | None = ...
-    blob: StreamingBlob | None = ...
+    blob: StreamingBlob = ...
 
 class StreamingTraitsWithMediaTypeInputDict(TypedDict, total=False):
     """
@@ -3378,7 +3378,7 @@ class StreamingTraitsWithMediaTypeInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: SyncStreamingBlob | None
+    blob: SyncStreamingBlob
 
 class AsyncStreamingTraitsWithMediaTypeInputDict(TypedDict, total=False):
     """
@@ -3387,14 +3387,14 @@ class AsyncStreamingTraitsWithMediaTypeInputDict(TypedDict, total=False):
     """
 
     foo: str | None
-    blob: StreamingBlob | None
+    blob: StreamingBlob
 
 @dataclass(kw_only=True)
 class StreamingTraitsWithMediaTypeOutput(_SerdeShape):
     """Dataclass for StreamingTraitsWithMediaTypeOutput structure."""
 
     foo: str | None = ...
-    blob: StreamingBlob | None = ...
+    blob: StreamingBlob = ...
     response_metadata: ResponseMetadata = ...
     """
     Metadata about the response that produced this output. Use this to

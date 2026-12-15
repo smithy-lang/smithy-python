@@ -298,7 +298,7 @@ def test_model_generator_emits_runtime_and_stub(tmp_path: Path) -> None:
     assert '"Input docs."' in stub
     assert "required: str | None = ..." in stub
     assert "list_: str | None = ..." in stub
-    assert "stream: StreamingBlob | None = ..." in stub
+    assert "stream: StreamingBlob = ..." in stub
     assert "events: Events | None = ..." not in stub
     assert "class EventsItem(_SerdeShape):" in stub
     assert "Events = EventsItem | EventsUnknown" in stub

@@ -238,6 +238,9 @@ class ModelRegistry:
             if value is None:
                 if top_level or (value := self._member_default(member)) is None:
                     continue
+            elif value == b"" and self._is_data_stream(member):
+                # An empty body and an absent one send the same request.
+                continue
             writer, _ = member.get_extension(self._codec)
             writer(serializer, member, value)
 
@@ -412,7 +415,7 @@ class ModelRegistry:
             if self._is_event_stream_member(member):
                 continue
             fname = field_names[i]
-            if fname in kwargs:
+            if fname in kwargs or self._is_data_stream(member):
                 continue
             if not _non_nullable(member):
                 continue
@@ -546,13 +549,16 @@ class ModelRegistry:
     def _field_spec(self, member: Schema, input_nullable: bool) -> Any:
         """The dataclass default for a member.
 
-        A member is mandatory (no default) only when its container is NOT an input
+        A data stream member defaults to empty bytes. Otherwise a member is mandatory (no default) only when its container is NOT an input
         structure, it is @required, it is not @clientOptional, and it has no
         @default. Other members default to None. A @default is applied by
         serialization and deserialization, because an unset member and one set to
         its default are sent differently. Sensitive members get repr=False.
         """
         sensitive = member.get_trait(SensitiveTrait) is not None
+        if self._is_data_stream(member):
+            # An empty body and an absent one send the same request.
+            return _field(default=b"", repr=False) if sensitive else b""
         if not input_nullable and _non_nullable(member):
             return _field(repr=False) if sensitive else _MANDATORY
         return _field(default=None, repr=False) if sensitive else None
@@ -827,7 +833,7 @@ class ModelRegistry:
             members[field_names[i]] = member
             if own_token and member.get_trait(IdempotencyTokenTrait) is not None:
                 continue
-            if _non_nullable(member):
+            if _non_nullable(member) and not self._is_data_stream(member):
                 required.append(field_names[i])
         cls = self.build(self._target_name(schema))
         return members, tuple(required), cls
@@ -1024,6 +1030,9 @@ class ModelRegistry:
         except Exception:
             return False
         return target.get_trait(StreamingTrait) is not None
+
+    def _is_data_stream(self, member: Schema) -> bool:
+        return member.shape_type is ShapeType.BLOB and self._is_streaming(member)
 
     def _is_event_stream_member(self, member: Schema) -> bool:
         try:

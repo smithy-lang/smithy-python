@@ -416,7 +416,8 @@ def test_streaming_blob_inputs_get_a_dictionary_form_per_client(
     stub = (source / "models.pyi").read_text()
     assert "class GreetInputDict(TypedDict, total=False):" in stub
     assert "class AsyncGreetInputDict(TypedDict, total=False):" in stub
-    assert "_smithy_core_interfaces_StreamingBlob | None" in stub
+    assert "_smithy_core_interfaces_StreamingBlob\n" in stub
+    assert "_smithy_core_interfaces_StreamingBlob | None" not in stub
     assert "models.AsyncGreetInputDict" in (source / "aio/client.py").read_text()
     sync_client = (source / "client.py").read_text()
     assert "models.GreetInputDict" in sync_client
