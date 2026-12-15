@@ -24,6 +24,7 @@ from smithy_core.shapes import ShapeType
 from smithy_core.utils import ensure_utc
 
 from ..settings import CBORSettings
+from .schema_extensions import MEMBER_KEY
 
 # CBOR major types, shifted into the high 3 bits of the initial byte.
 _MAJOR_UINT = 0 << 5
@@ -57,9 +58,7 @@ class CBORShapeSerializer(ShapeSerializer):
     def __init__(self, sink: BytesWriter, settings: CBORSettings) -> None:
         self._sink = sink
         self.settings = settings
-
-    def write(self, data: bytes) -> None:
-        self._sink.write(data)
+        self.write: Callable[[bytes], object] = sink.write
 
     @override
     def begin_struct(self, schema: Schema) -> AbstractContextManager[ShapeSerializer]:
@@ -84,11 +83,11 @@ class CBORShapeSerializer(ShapeSerializer):
 
     @override
     def write_null(self, schema: Schema) -> None:
-        self.write(bytes((_MAJOR_SIMPLE | _SIMPLE_NULL,)))
+        self.write(_NULL)
 
     @override
     def write_boolean(self, schema: Schema, value: bool) -> None:
-        self.write(bytes((_MAJOR_SIMPLE | (_SIMPLE_TRUE if value else _SIMPLE_FALSE),)))
+        self.write(_TRUE if value else _FALSE)
 
     @override
     def write_integer(self, schema: Schema, value: int) -> None:
@@ -96,13 +95,7 @@ class CBORShapeSerializer(ShapeSerializer):
 
     @override
     def write_float(self, schema: Schema, value: float) -> None:
-        # A `float` shape encodes as IEEE single (major 7, add_info 26); `double` as
-        # IEEE double (add_info 27). Half-precision is not emitted. NaN/Infinity
-        # round-trip through struct.pack unchanged.
-        if schema.shape_type is ShapeType.FLOAT:
-            self.write(bytes((_MAJOR_SIMPLE | 26,)) + _struct.pack(">f", value))
-        else:
-            self.write(bytes((_MAJOR_SIMPLE | 27,)) + _struct.pack(">d", value))
+        self.write(_encode_float(schema, value))
 
     @override
     def write_big_integer(self, schema: Schema, value: int) -> None:
@@ -131,20 +124,15 @@ class CBORShapeSerializer(ShapeSerializer):
 
     @override
     def write_string(self, schema: Schema, value: str) -> None:
-        encoded = value.encode("utf-8")
-        self.write(_encode_head(_MAJOR_TEXT, len(encoded)))
-        self.write(encoded)
+        self.write(_encode_text(value))
 
     @override
     def write_blob(self, schema: Schema, value: bytes) -> None:
-        self.write(_encode_head(_MAJOR_BYTES, len(value)))
-        self.write(value)
+        self.write(_encode_head(_MAJOR_BYTES, len(value)) + value)
 
     @override
     def write_timestamp(self, schema: Schema, value: datetime.datetime) -> None:
-        # timestampFormat MUST NOT be respected.
-        self.write(_encode_head(_MAJOR_TAG, _TAG_EPOCH))
-        self.write_float(schema, ensure_utc(value).timestamp())
+        self.write(_encode_timestamp(schema, value))
 
     @override
     def write_document(self, schema: Schema, value: Document) -> None:
@@ -202,27 +190,50 @@ def _write_head_fixed(
     buf[offset + 1 : offset + width] = arg.to_bytes(width - 1, "big")
 
 
+# Heads whose argument fits in the initial byte, built once instead of per value.
+_SMALL_UINTS = tuple(bytes((_MAJOR_UINT | n,)) for n in range(_W_1BYTE))
+_SMALL_TEXT_HEADS = tuple(bytes((_MAJOR_TEXT | n,)) for n in range(_W_1BYTE))
+
+_NULL = bytes((_MAJOR_SIMPLE | _SIMPLE_NULL,))
+_TRUE = bytes((_MAJOR_SIMPLE | _SIMPLE_TRUE,))
+_FALSE = bytes((_MAJOR_SIMPLE | _SIMPLE_FALSE,))
+_EPOCH_TAG = bytes((_MAJOR_TAG | _TAG_EPOCH,))
+
+# A `float` shape encodes as IEEE single (major 7, add_info 26); everything else as
+# IEEE double (add_info 27). Half-precision is not emitted. NaN/Infinity round-trip
+# through struct.pack unchanged.
+_SINGLE_PREFIX = _MAJOR_SIMPLE | _W_4BYTE
+_DOUBLE_PREFIX = _MAJOR_SIMPLE | _W_8BYTE
+_pack_single = _struct.Struct(">Bf").pack
+_pack_double = _struct.Struct(">Bd").pack
+
+
 def _encode_int(value: int) -> bytes:
     if value >= 0:
+        if value < _W_1BYTE:
+            return _SMALL_UINTS[value]
         return _encode_head(_MAJOR_UINT, value)
     # Negative integers encode -1 - n as an unsigned argument.
     return _encode_head(_MAJOR_NEGINT, -1 - value)
 
 
-# Attribute name under which a member schema's pre-encoded CBOR key (text header +
-# UTF-8 name) is memoized. Member schemas are long-lived and shared, so encoding the
-# key once per schema removes a per-serialization encode + head allocation.
-_CBOR_KEY_ATTR = "_cbor_encoded_key"
+def _encode_text(value: str) -> bytes:
+    encoded = value.encode("utf-8")
+    length = len(encoded)
+    if length < _W_1BYTE:
+        return _SMALL_TEXT_HEADS[length] + encoded
+    return _encode_head(_MAJOR_TEXT, length) + encoded
 
 
-def _encoded_member_key(schema: Schema) -> bytes:
-    key = getattr(schema, _CBOR_KEY_ATTR, None)
-    if key is None:
-        encoded = schema.expect_member_name().encode("utf-8")
-        key = _encode_head(_MAJOR_TEXT, len(encoded)) + encoded
-        # Schema is a frozen dataclass; object.__setattr__ is its own escape hatch.
-        object.__setattr__(schema, _CBOR_KEY_ATTR, key)
-    return key
+def _encode_float(schema: Schema, value: float) -> bytes:
+    if schema.shape_type is ShapeType.FLOAT:
+        return _pack_single(_SINGLE_PREFIX, value)
+    return _pack_double(_DOUBLE_PREFIX, value)
+
+
+def _encode_timestamp(schema: Schema, value: datetime.datetime) -> bytes:
+    # timestampFormat MUST NOT be respected.
+    return _EPOCH_TAG + _pack_double(_DOUBLE_PREFIX, ensure_utc(value).timestamp())
 
 
 class _CBORStructSerializer(ShapeSerializer):
@@ -242,6 +253,7 @@ class _CBORStructSerializer(ShapeSerializer):
                 "CBOR struct serialization requires a seekable BytesIO sink."
             )
         self._sink: BytesIO = sink
+        self._write = sink.write
         self._width = _head_width(len(schema.members))
         self._offset = sink.tell()
         sink.write(bytes(self._width))  # reserved header slot, patched on close
@@ -283,23 +295,23 @@ class _CBORStructSerializer(ShapeSerializer):
 
     @override
     def write_null(self, schema: Schema) -> None:
-        self._write_key(schema)
-        self._parent.write_null(schema)
+        self._count += 1
+        self._write(schema.get_extension(MEMBER_KEY) + _NULL)
 
     @override
     def write_boolean(self, schema: Schema, value: bool) -> None:
-        self._write_key(schema)
-        self._parent.write_boolean(schema, value)
+        self._count += 1
+        self._write(schema.get_extension(MEMBER_KEY) + (_TRUE if value else _FALSE))
 
     @override
     def write_integer(self, schema: Schema, value: int) -> None:
-        self._write_key(schema)
-        self._parent.write_integer(schema, value)
+        self._count += 1
+        self._write(schema.get_extension(MEMBER_KEY) + _encode_int(value))
 
     @override
     def write_float(self, schema: Schema, value: float) -> None:
-        self._write_key(schema)
-        self._parent.write_float(schema, value)
+        self._count += 1
+        self._write(schema.get_extension(MEMBER_KEY) + _encode_float(schema, value))
 
     @override
     def write_big_integer(self, schema: Schema, value: int) -> None:
@@ -313,18 +325,19 @@ class _CBORStructSerializer(ShapeSerializer):
 
     @override
     def write_string(self, schema: Schema, value: str) -> None:
-        self._write_key(schema)
-        self._parent.write_string(schema, value)
+        self._count += 1
+        self._write(schema.get_extension(MEMBER_KEY) + _encode_text(value))
 
     @override
     def write_blob(self, schema: Schema, value: bytes) -> None:
-        self._write_key(schema)
-        self._parent.write_blob(schema, value)
+        self._count += 1
+        head = _encode_head(_MAJOR_BYTES, len(value))
+        self._write(schema.get_extension(MEMBER_KEY) + head + value)
 
     @override
     def write_timestamp(self, schema: Schema, value: datetime.datetime) -> None:
-        self._write_key(schema)
-        self._parent.write_timestamp(schema, value)
+        self._count += 1
+        self._write(schema.get_extension(MEMBER_KEY) + _encode_timestamp(schema, value))
 
     @override
     def write_document(self, schema: Schema, value: Document) -> None:
@@ -338,7 +351,7 @@ class _CBORStructSerializer(ShapeSerializer):
 
     def _write_key(self, schema: Schema) -> None:
         self._count += 1
-        self._sink.write(_encoded_member_key(schema))
+        self._write(schema.get_extension(MEMBER_KEY))
 
 
 class _CBORMapSerializer(MapSerializer):
@@ -351,7 +364,5 @@ class _CBORMapSerializer(MapSerializer):
 
     @override
     def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]) -> None:
-        encoded = key.encode("utf-8")
-        self._parent.write(_encode_head(_MAJOR_TEXT, len(encoded)))
-        self._parent.write(encoded)
+        self._parent.write(_encode_text(key))
         value_writer(self._parent)

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7.0
+
+### Enhancements
+* CBORCodec matches struct keys by their encoded bytes instead of decoding them, caches member keys as schema extensions, and writes each struct member in one call. Serializing is about 20% faster and deserializing about 28% faster.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.14.0` to `~=0.15.0`.
+
 ## v0.6.0
 
 ### Dependencies

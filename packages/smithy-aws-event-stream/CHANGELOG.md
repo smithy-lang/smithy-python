@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.0
+
+### Features
+* Added `AWSEventReceiver`, which receives AWS event stream events for sync clients.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.14.0` to `~=0.15.0`.
+
 ## v0.8.0
 
 ### Enhancements

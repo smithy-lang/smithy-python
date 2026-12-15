@@ -339,7 +339,7 @@ def test_generated_models_are_lazy_and_runtime_compatible(
     assert renamed.__module__ == f"{_PACKAGE}.models"
     value = renamed(value="hello")
     assert value.value == "hello"
-    assert value.count == 0
+    assert value.count is None
     assert pickle.loads(pickle.dumps(value)) == value
 
     def get_input(_: int) -> type[Any]:
@@ -482,7 +482,9 @@ def test_partitioned_stub_preserves_public_models(
         for path in sorted(package.rglob("*"))
         if path.suffix in {".py", ".pyi"}
     )
-    result = _run_tool("ruff", "check", "--isolated", *generated)
+    result = _run_tool(
+        "ruff", "check", "--isolated", "--select", "E4,E7,E9,F", *generated
+    )
     assert result.returncode == 0, result.stdout + result.stderr
 
 

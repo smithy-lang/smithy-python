@@ -161,9 +161,7 @@ Both exceptions have three fields:
 
 ```python
 try:
-    await ec2.wait_until_instance_running(
-        instance_ids=[instance_id], max_wait_time=600
-    )
+    await ec2.wait_until_instance_running(instance_ids=[instance_id], max_wait_time=600)
 except WaiterFailureError as error:
     print(f"The instance failed to start after {error.attempts} attempts.")
 ```

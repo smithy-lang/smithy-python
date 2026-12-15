@@ -21,19 +21,15 @@ class AuthScheme[R, I: Identity, IP: Mapping[str, Any], SP: Mapping[str, Any]](
 ):
     scheme_id: ShapeID
 
-    def identity_properties(self, *, context: TypedProperties) -> IP:
-        ...
+    def identity_properties(self, *, context: TypedProperties) -> IP: ...
 
     def identity_resolver(
         self, *, context: TypedProperties
-    ) -> IdentityResolver[I, IP]:
-        ...
+    ) -> IdentityResolver[I, IP]: ...
 
-    def signer_properties(self, *, context: TypedProperties) -> SP:
-        ...
+    def signer_properties(self, *, context: TypedProperties) -> SP: ...
 
-    def signer(self) -> Signer[R, I, SP]:
-        ...
+    def signer(self) -> Signer[R, I, SP]: ...
 
     def event_signer(self, *, request: R) -> EventSigner[I, SP] | None:
         return None
@@ -48,19 +44,15 @@ class AsyncAuthScheme[
 ](Protocol):
     scheme_id: ShapeID
 
-    def identity_properties(self, *, context: TypedProperties) -> IP:
-        ...
+    def identity_properties(self, *, context: TypedProperties) -> IP: ...
 
     def identity_resolver(
         self, *, context: TypedProperties
-    ) -> AsyncIdentityResolver[I, IP]:
-        ...
+    ) -> AsyncIdentityResolver[I, IP]: ...
 
-    def signer_properties(self, *, context: TypedProperties) -> SP:
-        ...
+    def signer_properties(self, *, context: TypedProperties) -> SP: ...
 
-    def signer(self) -> AsyncSigner[R, I, SP] | Signer[R, I, SP]:
-        ...
+    def signer(self) -> AsyncSigner[R, I, SP] | Signer[R, I, SP]: ...
 
     def event_signer(self, *, request: R) -> EventSigner[I, SP] | None:
         return None
@@ -80,13 +72,14 @@ request.
 class AuthSchemeResolver(Protocol):
     def resolve_auth_scheme(
         self, *, auth_parameters: AuthParams[Any, Any]
-    ) -> Sequence[AuthOption]:
-        ...
+    ) -> Sequence[AuthOption]: ...
+
 
 class AuthOption(Protocol):
     scheme_id: ShapeID
     identity_properties: TypedProperties
     signer_properties: TypedProperties
+
 
 @dataclass(kw_only=True, frozen=True)
 class AuthParams[I: SerializeableShape, O: DeserializeableShape]:
@@ -121,7 +114,6 @@ In Python, each identity type MUST implement the following `Protocol`:
 ```python
 @runtime_checkable
 class Identity(Protocol):
-
     expiration: datetime | None = None
 
     @property
@@ -142,9 +134,7 @@ Identity resolvers are responsible for contructiong an `Identity` for a request.
 ```python
 # smithy_core.interfaces.identity
 class IdentityResolver[I: Identity, IP: Mapping[str, Any]](Protocol):
-
-    def get_identity(self, *, properties: IP) -> I:
-        ...
+    def get_identity(self, *, properties: IP) -> I: ...
 
     def invalidate(self) -> None:
         return None
@@ -152,9 +142,7 @@ class IdentityResolver[I: Identity, IP: Mapping[str, Any]](Protocol):
 
 # smithy_core.aio.interfaces.identity
 class AsyncIdentityResolver[I: Identity, IP: Mapping[str, Any]](Protocol):
-
-    async def get_identity(self, *, properties: IP) -> I:
-        ...
+    async def get_identity(self, *, properties: IP) -> I: ...
 
     async def invalidate(self) -> None:
         return None
@@ -184,14 +172,12 @@ configuration needed. The signing properties are constructed by the
 ```python
 # smithy_core.interfaces.auth
 class Signer[R, I, SP: Mapping[str, Any]](Protocol):
-    def sign(self, *, request: R, identity: I, properties: SP) -> R:
-        ...
+    def sign(self, *, request: R, identity: I, properties: SP) -> R: ...
 
 
 # smithy_core.aio.interfaces.auth
 class AsyncSigner[R: Request, I, SP: Mapping[str, Any]](Protocol):
-    async def sign(self, *, request: R, identity: I, properties: SP) -> R:
-        ...
+    async def sign(self, *, request: R, identity: I, properties: SP) -> R: ...
 ```
 
 Signers are constructed by the `AuthScheme`'s `signer` method.
@@ -208,12 +194,9 @@ signing method are identical to those pased to the request signer.
 
 ```python
 class EventSigner[I, SP: Mapping[str, Any]](Protocol):
+    def sign(self, *, event: Any, identity: I, properties: SP) -> Any: ...
 
-    def sign(self, *, event: Any, identity: I, properties: SP) -> Any:
-        ...
-
-    def sign_empty(self, *, event: Any, identity: I, properties: SP) -> Any:
-        ...
+    def sign_empty(self, *, event: Any, identity: I, properties: SP) -> Any: ...
 ```
 
 ## Configuration

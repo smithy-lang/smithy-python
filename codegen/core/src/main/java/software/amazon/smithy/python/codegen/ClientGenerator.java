@@ -192,6 +192,8 @@ final class ClientGenerator implements Runnable {
                                 """, writer.consumer(w -> writeDefaultPlugins(w, servicePlugins)));
                     }
 
+                    writeInit(writer, configSym);
+
                     var topDownIndex = TopDownIndex.of(model);
                     var eventStreamIndex = EventStreamIndex.of(model);
                     var paginatedIndex = PaginatedIndex.of(model);
@@ -199,11 +201,12 @@ final class ClientGenerator implements Runnable {
                     var paginatorNames = paginatorNames(operations, eventStreamIndex);
                     var waiterNames = waiterNames(operations, eventStreamIndex, paginatorNames);
                     for (OperationShape operation : operations) {
-                        if (eventStreamIndex.getInputInfo(operation).isPresent()
-                                || eventStreamIndex.getOutputInfo(operation).isPresent()) {
-                            // Sync clients don't support event streams.
-                            if (!sync) {
-                                generateEventStreamOperation(writer, operation);
+                        var hasInputStream = eventStreamIndex.getInputInfo(operation).isPresent();
+                        if (hasInputStream || eventStreamIndex.getOutputInfo(operation).isPresent()) {
+                            // Sync clients only receive event streams, so they leave out
+                            // operations that send them.
+                            if (!sync || !hasInputStream) {
+                                generateEventStreamOperation(writer, operation, sync);
                             }
                         } else {
                             generateOperation(writer, operation, sync);
@@ -228,18 +231,37 @@ final class ClientGenerator implements Runnable {
                         }
                     }
 
+                    writer.addStdlibImport("typing", "Any");
                     writer.write(code.apply("""
-                            async def _new_config(self) -> $T:
+                            async def _new_config(self, inputs: dict[str, Any]) -> $T:
                                 return $L
                             """),
                             configSym,
                             isAwsConfig
-                                    ? writer.format(code.apply("await $T.resolve()"), configSym)
-                                    : writer.format("$T()", configSym));
+                                    ? writer.format(code.apply("await $T.resolve(**inputs)"), configSym)
+                                    : writer.format("$T(**inputs)", configSym));
                     writer.pushState(new ClientSetupSection(sync, configSym));
                     writer.popState();
                 });
 
+    }
+
+    private void writeInit(PythonWriter writer, Symbol configSym) {
+        var overridesSym = configSym.toBuilder().name(configSym.getName() + "Overrides").build();
+        writer.addStdlibImport("typing", "Unpack", "_Unpack");
+        writer.write("""
+                def __init__(
+                    self,
+                    config: $1T | None = None,
+                    plugins: list[$2T] | None = None,
+                    **inputs: _Unpack[$3T],
+                ) -> None:
+                    super().__init__(config, plugins, **inputs)
+
+                """,
+                configSym,
+                CodegenUtils.getPluginSymbol(context.settings()),
+                overridesSym);
     }
 
     private void writeDefaultPlugins(PythonWriter writer, Collection<SymbolReference> plugins) {
@@ -935,7 +957,7 @@ final class ClientGenerator implements Runnable {
         writeDefaultPlugins(writer, defaultPlugins);
     }
 
-    private void generateEventStreamOperation(PythonWriter writer, OperationShape operation) {
+    private void generateEventStreamOperation(PythonWriter writer, OperationShape operation, boolean sync) {
         writer.addDependency(SmithyPythonDependency.SMITHY_CORE);
         writer.addDependency(SmithyPythonDependency.SMITHY_AWS_CORE.withOptionalDependencies("eventstream"));
         var operationSymbol = symbolProvider.toSymbol(operation);
@@ -1004,7 +1026,9 @@ final class ClientGenerator implements Runnable {
                     RuntimeTypes.OUTPUT_EVENT_STREAM,
                     outputStreamSymbol.orElseThrow(),
                     outputSymbol);
-            outputDocs = "An `AsyncOutputEventStream` for server-to-client streaming.";
+            outputDocs = sync
+                    ? "An `OutputEventStream` for server-to-client streaming."
+                    : "An `AsyncOutputEventStream` for server-to-client streaming.";
             stream = """
                     return await pipeline.output_stream(
                         call,
@@ -1012,10 +1036,11 @@ final class ClientGenerator implements Runnable {
                         ${outputStreamDeserializer:T}().deserialize
                     )""";
         }
-        // Sync clients don't support event streams, so this is only ever async.
+        // Sync clients only receive event streams, so a sync method is only ever
+        // output-only; its body and types are mapped to their sync twins.
         writeOverloadedOperation(writer,
                 input,
-                false,
+                sync,
                 true,
                 List.of(),
                 returns,

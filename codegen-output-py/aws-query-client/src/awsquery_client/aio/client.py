@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -10,11 +10,23 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.aio.interfaces import AsyncHTTPClient
 
 from awsquery_client import __version__, models
-from awsquery_client.aio.config import AsyncQueryProtocolConfig, Plugin
+from awsquery_client.aio.config import (
+    AsyncQueryProtocolConfig,
+    AsyncQueryProtocolConfigOverrides,
+    Plugin,
+)
 
 
 class AsyncQueryProtocolClient(AsyncAwsClient[AsyncQueryProtocolConfig]):
     "A query service that sends query requests and XML responses."
+
+    def __init__(
+        self,
+        config: AsyncQueryProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[AsyncQueryProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     async def datetime_offsets(
@@ -1317,8 +1329,8 @@ class AsyncQueryProtocolClient(AsyncAwsClient[AsyncQueryProtocolConfig]):
             plugins,
         )
 
-    async def _new_config(self) -> AsyncQueryProtocolConfig:
-        return await AsyncQueryProtocolConfig.resolve()
+    async def _new_config(self, inputs: dict[str, Any]) -> AsyncQueryProtocolConfig:
+        return await AsyncQueryProtocolConfig.resolve(**inputs)
 
     _sdk_id = "Query_Protocol"
     _sdk_version = __version__

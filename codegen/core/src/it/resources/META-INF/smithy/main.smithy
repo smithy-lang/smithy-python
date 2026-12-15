@@ -25,6 +25,7 @@ service Weather {
         GetCurrentTime
         TestUnionListOperation
         StreamAtmosphericConditions
+        WatchCollectionDirectives
         CreateConnector
         UploadCityImage
     ]
@@ -798,6 +799,23 @@ operation StreamAtmosphericConditions {
         @httpHeader("x-initial-sample-rate")
         initialSampleRate: Double
 
+        @required
+        @httpPayload
+        stream: CollectionDirectives
+    }
+}
+
+// Exercises an output-only event stream, which sync clients also generate.
+@readonly
+@http(method: "GET", uri: "/cities/{cityId}/directives")
+operation WatchCollectionDirectives {
+    input := {
+        @required
+        @httpLabel
+        cityId: CityId
+    }
+
+    output := {
         @required
         @httpPayload
         stream: CollectionDirectives

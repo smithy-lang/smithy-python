@@ -64,6 +64,12 @@ public final class SchemaGenerator implements Consumer<Shape> {
     private static final int MIN_COMMON_OPERATION_COUNT = 12;
     private static final int AFFINITY_PASSES = 3;
 
+    // Weights of a trait value that is an object or an array. They equal the length of
+    // Object.toString() for these node types in the common case, so the weights stay
+    // close to the ones that existing partition layouts were built with.
+    private static final long OBJECT_TRAIT_VALUE_WEIGHT = 53;
+    private static final long ARRAY_TRAIT_VALUE_WEIGHT = 52;
+
     // Bit index -> trait id. MUST match smithy_core._schema_compact._TRAIT_BITS.
     private static final List<String> TRAIT_BITS = List.of(
             "smithy.api#required",
@@ -736,12 +742,12 @@ public final class SchemaGenerator implements Consumer<Shape> {
         long weight = 60L
                 + shape.getId().getNamespace().length()
                 + 2L * shape.getId().getName().length()
-                + traitsWeight(filterTraits(shape));
+                + traitsWeight(filterTraits(shape), stringStore);
         for (var member : shape.members()) {
             weight += 40L
                     + 2L * member.getMemberName().length()
                     + schemaReferenceWeight(member.getTarget())
-                    + traitsWeight(filterTraits(member));
+                    + traitsWeight(filterTraits(member), stringStore);
         }
         if (shape.isOperationShape()) {
             var operation = shape.asOperationShape().orElseThrow();
@@ -764,7 +770,7 @@ public final class SchemaGenerator implements Consumer<Shape> {
         return target.equals(UnitTypeTrait.UNIT) || PRELUDE_INTS.containsKey(target.toString());
     }
 
-    private long traitsWeight(Map<ShapeId, Optional<Node>> traits) {
+    static long traitsWeight(Map<ShapeId, Optional<Node>> traits, Map<String, String> stringStore) {
         long weight = 2;
         for (var entry : traits.entrySet()) {
             weight += stringStore.get(entry.getKey().toString()).length() + 4L;
@@ -772,10 +778,29 @@ public final class SchemaGenerator implements Consumer<Shape> {
                 var value = entry.getValue().get();
                 weight += value.isStringNode()
                         ? stringStore.get(value.expectStringNode().getValue()).length()
-                        : value.toString().length();
+                        : nonStringTraitValueWeight(value);
             }
         }
         return weight;
+    }
+
+    /**
+     * Weighs a trait value that is not a string.
+     *
+     * <p>Object and array nodes do not override {@code toString()}, so that text ends with
+     * the hex of {@code hashCode()}. That hash is computed from the identity hash of a
+     * {@code NodeType} constant, so its length can differ between JVM runs. A weight taken
+     * from it can move a partition boundary from one run to the next, so these two node
+     * types get a fixed weight.
+     */
+    static long nonStringTraitValueWeight(Node value) {
+        if (value.isObjectNode()) {
+            return OBJECT_TRAIT_VALUE_WEIGHT;
+        }
+        if (value.isArrayNode()) {
+            return ARRAY_TRAIT_VALUE_WEIGHT;
+        }
+        return value.toString().length();
     }
 
     private Set<String> schemaStrings(Collection<Shape> shapes) {

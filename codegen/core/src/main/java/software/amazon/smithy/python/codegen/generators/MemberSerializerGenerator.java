@@ -40,6 +40,7 @@ import software.amazon.smithy.utils.SmithyInternalApi;
 public final class MemberSerializerGenerator extends AbstractMemberGenerator {
 
     private final String serializerName;
+    private final String property;
 
     public MemberSerializerGenerator(
             GenerationContext context,
@@ -47,8 +48,23 @@ public final class MemberSerializerGenerator extends AbstractMemberGenerator {
             MemberShape member,
             String serializerName
     ) {
+        this(context, writer, member, serializerName, null);
+    }
+
+    /**
+     * @param property The Python expression to serialize for a structure member, in
+     *     place of the member's attribute.
+     */
+    public MemberSerializerGenerator(
+            GenerationContext context,
+            PythonWriter writer,
+            MemberShape member,
+            String serializerName,
+            String property
+    ) {
         super(context, writer, member);
         this.serializerName = serializerName;
+        this.property = property;
     }
 
     private void pushMemberState() {
@@ -70,6 +86,8 @@ public final class MemberSerializerGenerator extends AbstractMemberGenerator {
         } else if (parent.isMapShape()) {
             writer.putContext("property", "v");
             writer.putContext("isMapMember", true);
+        } else if (property != null && member.equals(this.member)) {
+            writer.putContext("property", property);
         } else {
             writer.putContext("property", "self." + context.symbolProvider().toMemberName(member));
         }

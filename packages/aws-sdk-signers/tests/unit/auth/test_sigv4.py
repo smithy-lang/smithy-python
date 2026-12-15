@@ -3,7 +3,6 @@
 import os
 import pathlib
 import re
-from collections.abc import Iterable
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler
 from io import BytesIO
@@ -76,15 +75,16 @@ class SignatureTestCase:
         return token_match.group(1) if token_match else None
 
 
-def generate_test_cases() -> Iterable[str]:
+def generate_test_cases() -> list[str]:
+    cases: list[str] = []
     for dirpath, _, filenames in os.walk(TESTSUITE_DIR):
         # Skip over tests without a request file
         if not any(f.endswith(".req") for f in filenames):
             continue
 
-        test_case_name = os.path.relpath(dirpath, TESTSUITE_DIR).replace(os.sep, "/")
-
-        yield test_case_name
+        cases.append(os.path.relpath(dirpath, TESTSUITE_DIR).replace(os.sep, "/"))
+    assert cases, f"No SigV4 test cases found under {TESTSUITE_DIR}"
+    return sorted(cases)
 
 
 @pytest.mark.parametrize("test_case_name", generate_test_cases())

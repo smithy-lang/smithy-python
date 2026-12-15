@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from smithy_python import __version__
 from smithy_python.cli import main
+from smithy_python.dependencies import SMITHY_CORE, SMITHY_HTTP
 
 VALID_MODEL = '{"smithy": "2.0", "shapes": {"example#Service": {"type": "service"}}}'
 
@@ -101,11 +102,11 @@ def test_client_generation_writes_complete_package(
     project = tomllib.loads((output / "pyproject.toml").read_text())
     assert project["project"]["description"] == "Python client for Service"
     assert project["project"]["dependencies"] == [
-        "smithy-core~=0.13.0",
-        "smithy-http[aiohttp,cbor,urllib3]~=0.10.0",
+        f"smithy-core{SMITHY_CORE.specifier}",
+        f"smithy-http[aiohttp,cbor,urllib3]{SMITHY_HTTP.specifier}",
     ]
     assert project["project"]["optional-dependencies"] == {
-        "awscrt": ["smithy-http[awscrt]~=0.10.0"]
+        "awscrt": [f"smithy-http[awscrt]{SMITHY_HTTP.specifier}"]
     }
     assert "Programming Language :: Python :: 3.12" in project["project"]["classifiers"]
     assert project["tool"]["pytest"]["ini_options"] == {
@@ -188,7 +189,7 @@ def test_types_generation_writes_complete_package(
         "requires-python": ">=3.12",
         "keywords": ["smithy", "example_types"],
         "license": {"text": "Apache-2.0"},
-        "dependencies": ["smithy-core~=0.13.0"],
+        "dependencies": [f"smithy-core{SMITHY_CORE.specifier}"],
     }
     assert project["build-system"] == {
         "requires": ["hatchling"],

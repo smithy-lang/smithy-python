@@ -176,7 +176,7 @@ def test_generated_endpoint_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
             sys.executable,
             "-m",
             "pytest",
-            "tests",
+            "tests/test_endpoints.py",
             "-q",
             "-p",
             "no:cacheprovider",
@@ -192,6 +192,39 @@ def test_generated_endpoint_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert "17 passed" in result.stdout
     assert "skipped" not in result.stdout
+
+
+def test_generated_smoke_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
+    projection = _ROOT / "codegen-output-py/features-client"
+    plugins = Path(__file__).parent
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/smoke",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "smoke_plugin",
+            "-o",
+            "addopts=",
+            "-o",
+            "asyncio_mode=auto",
+        ],
+        cwd=projection,
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join((str(projection / "src"), str(plugins))),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    # PingFips sets a vendor param no config field sets.
+    assert "4 passed, 1 skipped" in result.stdout, result.stdout
 
 
 @pytest.fixture(scope="module")
@@ -274,6 +307,17 @@ def test_aws_config_resolves_the_endpoint_from_the_environment(
     user_agent = request.fields["User-Agent"].as_string()
     assert "api/Field_Notes#0.0.1" in user_agent
     assert "app/jotter" in user_agent
+
+
+@pytest.mark.parametrize("aio", [False, True])
+def test_aws_config_ignores_configured_endpoint_urls(
+    features: ModuleType, aio: bool, aws_env: pytest.MonkeyPatch
+) -> None:
+    aws_env.setenv("AWS_ENDPOINT_URL_FIELD_NOTES", _ENDPOINT)
+    aws_env.setenv("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "true")
+    config_class = features.AsyncFieldNotesConfig if aio else features.FieldNotesConfig
+    config = _call(aio, config_class.resolve())
+    assert config.endpoint_uri is None
 
 
 @pytest.mark.parametrize("aio", [False, True])

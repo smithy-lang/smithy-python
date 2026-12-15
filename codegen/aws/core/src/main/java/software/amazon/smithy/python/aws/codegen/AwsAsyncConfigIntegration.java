@@ -47,9 +47,12 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
     // generated explicitly below.
     private static final Set<String> PREDEFINED_CONFIG_FIELDS = Set.of(
             "region",
+            "defaults_mode",
             "retry_mode",
             "max_attempts",
+            "ignore_configured_endpoint_urls",
             "endpoint_uri",
+            "auth_scheme_preference",
             "aws_access_key_id",
             "aws_secret_access_key",
             "aws_session_token",
@@ -57,6 +60,7 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             "sdk_ua_app_id",
             "user_agent_extra",
             "interceptors",
+            "connect_timeout",
             "http_request_config",
             "transport",
             "retry_strategy",
@@ -185,9 +189,9 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                     .namespace("smithy_aws_core.aio.config.aws_config", ".")
                     .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
                     .build();
-            var fileSystemSymbol = Symbol.builder()
-                    .name("AsyncFileSystem")
-                    .namespace("smithy_aws_core.aio.config.filesystem", ".")
+            var httpClientConfigSymbol = Symbol.builder()
+                    .name("http_client_config")
+                    .namespace("smithy_aws_core.config.aws_config", ".")
                     .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
                     .build();
             var fieldSpecSymbol = Symbol.builder()
@@ -233,7 +237,7 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                     .namespace("smithy_core.interfaces.auth", ".")
                     .addDependency(SmithyPythonDependency.SMITHY_CORE)
                     .build();
-            var overridesTypeName = "_" + configName + "Overrides";
+            var overridesTypeName = configName + "Overrides";
 
             writer.addStdlibImport("typing", "ClassVar");
             writer.addStdlibImport("typing", "Any");
@@ -262,7 +266,10 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                 writer.write("auth_scheme_resolver: $T | None", authSchemeResolverInterfaceSymbol);
             }
             for (ConfigProperty property : pluginProperties.values()) {
-                if (!PREDEFINED_CONFIG_FIELDS.contains(property.name())) {
+                // The client's own parameters shadow a field of the same name.
+                if (!PREDEFINED_CONFIG_FIELDS.contains(property.name())
+                        && !property.name().equals("config")
+                        && !property.name().equals("plugins")) {
                     // Match the nullable dataclass field and FieldSpec below.
                     writer.write("$L: $T | None", property.name(), property.type());
                 }
@@ -368,6 +375,12 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             writer.indent();
             writer.write("default=None,");
             writer.write("resolver=$T($S).program,", endpointUriResolverSymbol, snakeCaseServiceId);
+            writer.write("skip_resolver=$T,",
+                    Symbol.builder()
+                            .name("ignores_configured_endpoint_urls")
+                            .namespace("smithy_aws_core.config.resolvers", ".")
+                            .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
+                            .build());
             writer.dedent();
             writer.write("),");
 
@@ -412,7 +425,10 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             if (!sync) {
                 writer.addDependency(SmithyPythonDependency.SMITHY_HTTP.withOptionalDependencies("aiohttp"));
             }
-            writer.write("default_factory=lambda: $T(),", RuntimeTypes.AIOHTTP_CLIENT);
+            // The default transport applies the config's transport fields it supports.
+            writer.write("default_from=lambda config: $T(client_config=$T(config)),",
+                    RuntimeTypes.AIOHTTP_CLIENT,
+                    httpClientConfigSymbol);
             writer.dedent();
             writer.write("),");
 
@@ -455,11 +471,6 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             writer.write(code.apply("async def resolve(  # pyright: ignore[reportIncompatibleMethodOverride]"));
             writer.indent();
             writer.write("cls,");
-            writer.write("*,");
-            writer.write("profile: str | None = None,");
-            writer.write("fs: $T | None = None,", fileSystemSymbol);
-            writer.write("config_file_path: str | None = None,");
-            writer.write("credentials_file_path: str | None = None,");
             writer.write("**overrides: Unpack[$L],", overridesTypeName);
             writer.dedent();
             writer.write(") -> Self:");
@@ -467,15 +478,7 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             writer.writeDocs(
                     "Resolve config from environment, config files, defaults, and explicit overrides.",
                     context);
-            writer.write(code.apply("return await cls._resolve("));
-            writer.indent();
-            writer.write("profile=profile,");
-            writer.write("fs=fs,");
-            writer.write("config_file_path=config_file_path,");
-            writer.write("credentials_file_path=credentials_file_path,");
-            writer.write("overrides=overrides,");
-            writer.dedent();
-            writer.write(")");
+            writer.write(code.apply("return await cls._resolve(overrides=overrides)"));
             writer.dedent();
             writer.closeBlock("");
         }

@@ -12,7 +12,7 @@ from .. import exceptions as _exceptions
 from .. import model as _model
 from .. import models as _models
 from .._client_emitter import HOST_PREFIX_FIELD
-from ..integrations import ClientIntegration, ClientMode, ClientNames, ConfigPlan
+from ..integrations import ClientMode, ClientNames, CodegenIntegration, ConfigPlan
 from ..symbols import TypeReference
 from ._checksums import checksum_fields
 from ._dependencies import SMITHY_AWS_CORE
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 __all__ = ["AwsConfigIntegration"]
 
 
-class AwsConfigIntegration(ClientIntegration):
+class AwsConfigIntegration(CodegenIntegration):
     """Clients and configs of services with the ``aws.api#service`` trait.
 
     The configs subclass ``AwsConfig`` and ``AsyncAwsConfig``, so they resolve
@@ -61,6 +61,27 @@ class AwsConfigIntegration(ClientIntegration):
     def write_config(self, writer: PythonWriter, config: ConfigPlan) -> bool:
         _write_config(writer, config)
         return True
+
+    def smoke_test_config(
+        self, service: _model.ServiceShape, case: Mapping[str, _model.Node]
+    ) -> tuple[Mapping[str, _model.Node], tuple[str, ...]] | None:
+        del service
+        if case.get("vendorParamsShape") not in _VENDOR_PARAMS_SHAPES:
+            return None
+        vendor_params = case.get("vendorParams")
+        params: Mapping[str, _model.Node] = (
+            vendor_params if isinstance(vendor_params, Mapping) else {}
+        )
+        fields: dict[str, _model.Node] = {"region": params.get("region", "us-west-2")}
+        skips: list[str] = []
+        for name, value in params.items():
+            if name == "region":
+                continue
+            if name == "uri":
+                fields["endpoint_uri"] = value
+            elif _VENDOR_PARAM_DEFAULTS.get(name) != value:
+                skips.append(f"No config field sets the vendor param {name}")
+        return fields, tuple(skips)
 
     def endpoint_test_config(
         self, service: _model.ServiceShape
@@ -156,11 +177,6 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
         _aws("AwsConfigOverrides", "config.aws_config")
         if sync
         else _aws("AsyncAwsConfigOverrides", "aio.config.aws_config")
-    )
-    file_system = (
-        _aws("FileSystem", "config.filesystem")
-        if sync
-        else _aws("AsyncFileSystem", "aio.config.filesystem")
     )
     settings = config.protocol_settings
     client_protocol = _generic(_core("ClientProtocol", "interfaces"), _ANY, _ANY)
@@ -280,12 +296,15 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
             if compression
         ),
     ]
-    overrides = f"_{mode.config}Overrides"
+    overrides = f"{mode.config}Overrides"
     writer.line("class ", overrides, "(", overrides_base, ", total=False):")
     with writer.indent():
         writer.line(_quote(f"Explicit field values {mode.config}.resolve accepts."))
         writer.line()
         for name, annotation, _docs, _spec in fields:
+            # The client's own parameters shadow a field of the same name.
+            if name in ("config", "plugins"):
+                continue
             if name == "protocol":
                 writer.line(name, ": ", *protocol_input, " | None")
             else:
@@ -324,7 +343,9 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                 _ENDPOINT_URI_RESOLVER,
                 "(",
                 _quote(_sdk_id(service).replace(" ", "_").lower()),
-                ").program),",
+                ").program, skip_resolver=",
+                _IGNORES_CONFIGURED_ENDPOINT_URLS,
+                "),",
             )
             for name, _annotation, _docs, spec in fields:
                 writer.line(_quote(name), ": ", _FIELD_SPEC, "(", *spec, "),")
@@ -370,11 +391,6 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
         )
         with writer.indent():
             writer.line("cls,")
-            writer.line("*,")
-            writer.line("profile: str | None = None,")
-            writer.line("fs: ", file_system, " | None = None,")
-            writer.line("config_file_path: str | None = None,")
-            writer.line("credentials_file_path: str | None = None,")
             writer.line("**overrides: ", _UNPACK, "[", overrides, "],")
         writer.line(") -> ", _SELF, ":")
         with writer.indent():
@@ -384,14 +400,9 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                     "config files."
                 )
             )
-            writer.line("return ", "" if sync else "await ", "cls._resolve(")
-            with writer.indent():
-                writer.line("profile=profile,")
-                writer.line("fs=fs,")
-                writer.line("config_file_path=config_file_path,")
-                writer.line("credentials_file_path=credentials_file_path,")
-                writer.line("overrides=overrides,")
-            writer.line(")")
+            writer.line(
+                "return ", "" if sync else "await ", "cls._resolve(overrides=overrides)"
+            )
 
 
 def _builtin_field(
@@ -458,12 +469,14 @@ _SERVICE: Final = _model.ShapeId("aws.api", "service")
 # config adds.
 _BASE_FIELDS: Final = frozenset(
     {
+        "auth_scheme_preference",
         "aws_access_key_id",
         "aws_credentials_identity_resolver",
         "aws_secret_access_key",
         "aws_session_token",
         "endpoint_uri",
         "http_request_config",
+        "ignore_configured_endpoint_urls",
         "interceptors",
         "max_attempts",
         "region",
@@ -483,9 +496,29 @@ _DATACLASS: Final = TypeReference("dataclass", "dataclasses")
 _FIELD: Final = TypeReference("field", "dataclasses")
 _FIELD_SPEC: Final = _aws("FieldSpec", "config.types")
 _ENDPOINT_URI_RESOLVER: Final = _aws("EndpointUriResolver", "config.resolvers")
+_IGNORES_CONFIGURED_ENDPOINT_URLS: Final = _aws(
+    "ignores_configured_endpoint_urls", "config.resolvers"
+)
 _HOST_PREFIX_RESOLVER: Final = _aws(
     "resolve_disable_host_prefix_injection_program", "config.resolvers"
 )
 _SHAPE_ID: Final = _core("ShapeID", "shapes")
 _AUTH_SCHEME_RESOLVER: Final = _core("AuthSchemeResolver", "interfaces.auth")
 _DEFAULT_AUTH_RESOLVER: Final = _core("DefaultAuthResolver", "auth")
+
+
+_VENDOR_PARAMS_SHAPES: Final = frozenset(
+    {"aws.test#AwsVendorParams", "aws.test#S3VendorParams"}
+)
+# The vendor params shapes' defaults. A case that sets another value can't run until
+# the client has a config field for it.
+_VENDOR_PARAM_DEFAULTS: Final[Mapping[str, _model.Node]] = {
+    "useFips": False,
+    "useDualstack": False,
+    "useAccountIdRouting": True,
+    "useAccelerate": False,
+    "useGlobalEndpoint": False,
+    "forcePathStyle": False,
+    "useArnRegion": True,
+    "useMultiRegionAccessPoints": True,
+}

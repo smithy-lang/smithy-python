@@ -28,7 +28,7 @@ classifiers = [
   "Topic :: Software Development :: Libraries"
 ]
 dependencies = [
-    "smithy-core~=0.14.0",
+    "smithy-core~=0.15.0",
 ]
 
 [project.urls]
@@ -38,16 +38,16 @@ dependencies = [
 
 [project.optional-dependencies]
 awscrt = [
-    "awscrt~=0.32.0",
+    "awscrt>=0.32,<0.39",
 ]
 cbor = [
-    "smithy-cbor~=0.6.0",
+    "smithy-cbor~=0.7.0",
 ]
 json = [
-    "smithy-json~=0.8.0",
+    "smithy-json~=0.9.0",
 ]
 eventstream = [
-    "smithy-aws-event-stream~=0.8.0",
+    "smithy-aws-event-stream~=0.9.0",
 ]
 aiohttp = [
     "aiohttp>=3.11.12, <4.0",

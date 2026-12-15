@@ -16,8 +16,7 @@ An `AsyncEventPublisher` is used to send events to a service.
 
 ```python
 class AsyncEventPublisher[E: SerializeableShape](Protocol):
-    async def send(self, event: E) -> None:
-        ...
+    async def send(self, event: E) -> None: ...
 
     async def close(self) -> None:
         pass
@@ -61,9 +60,7 @@ An `AsyncEventReceiver` is used to receive events from a service.
 
 ```python
 class AsyncEventReceiver[E: DeserializeableShape](Protocol):
-
-    async def receive(self) -> E | None:
-        ...
+    async def receive(self) -> E | None: ...
 
     async def close(self) -> None:
         pass
@@ -177,7 +174,6 @@ class AsyncDuplexEventStream[
     OE: DeserializeableShape,
     O: DeserializeableShape,
 ]:
-
     input_stream: AsyncEventPublisher[IE]
     output_stream: AsyncEventReceiver[OE] | None = None
     output: O | None = None
@@ -191,11 +187,9 @@ class AsyncDuplexEventStream[
         self.input_stream = input_stream
         self._output_future = output_future
 
-    async def await_output(self) -> tuple[O, AsyncEventReceiver[OE]]:
-        ...
+    async def await_output(self) -> tuple[O, AsyncEventReceiver[OE]]: ...
 
-    async def close(self) -> None:
-        ...
+    async def close(self) -> None: ...
 
     async def __aenter__(self) -> Self:
         return self
@@ -205,7 +199,6 @@ class AsyncDuplexEventStream[
 
 
 class AsyncInputEventStream[IE: SerializeableShape, O]:
-
     input_stream: AsyncEventPublisher[IE]
     output: O | None = None
 
@@ -218,8 +211,7 @@ class AsyncInputEventStream[IE: SerializeableShape, O]:
         self.input_stream = input_stream
         self._output_future = output_future
 
-    async def await_output(self) -> O:
-        ...
+    async def await_output(self) -> O: ...
 
     async def close(self) -> None:
         await self.input_stream.close()
@@ -232,10 +224,9 @@ class AsyncInputEventStream[IE: SerializeableShape, O]:
 
 
 class AsyncOutputEventStream[OE: DeserializeableShape, O: DeserializeableShape]:
-
     output_stream: AsyncEventReceiver[OE]
     output: O
-    
+
     def __init__(self, output_stream: AsyncEventReceiver[OE], output: O) -> None:
         self.output_stream = output_stream
         self.output = output
@@ -300,12 +291,12 @@ of a number of different types.
 ```python
 type HEADER_VALUE = bool | int | bytes | str | datetime.datetime | uuid.UUID
 
+
 class EventMessage(Protocol):
     headers: Mapping[str, HEADER_VALUE]
     payload: bytes
 
-    def encode(self) -> bytes:
-        ...
+    def encode(self) -> bytes: ...
 ```
 
 This structure MUST NOT be exposed as the response type for a receiver or input

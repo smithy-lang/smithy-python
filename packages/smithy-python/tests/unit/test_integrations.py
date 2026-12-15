@@ -1,0 +1,272 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+import json
+import sys
+from importlib.metadata import EntryPoint
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+from smithy_python import integrations as _integrations
+from smithy_python.cli import main
+from smithy_python.clients import ClientGenerator, ClientPlan, OperationPlan
+from smithy_python.exceptions import CodegenError
+from smithy_python.generation import ClientSettings, GenerationContext
+from smithy_python.integrations import ClientMode, CodegenIntegration, load_integrations
+from smithy_python.model import ServiceShape, load_model
+from smithy_python.symbols import TypeReference
+
+_MODEL: dict[str, Any] = {
+    "smithy": "2.0",
+    "shapes": {
+        "example#Service": {
+            "type": "service",
+            "operations": [{"target": "example#Ping"}],
+            "traits": {
+                "smithy.protocols#rpcv2Cbor": {},
+                "smithy.api#title": "Example Service",
+            },
+        },
+        "example#Ping": {"type": "operation"},
+    },
+}
+
+
+class _ReadmeIntegration(CodegenIntegration):
+    """Replaces the README and adds a LICENSE file."""
+
+    def matches(self, service: ServiceShape) -> bool:
+        return True
+
+    def readme(self, plan: ClientPlan, readme: str) -> str:
+        service = plan.selection.service
+        assert service is not None
+        return f"# {service.title}\n\nwas: {readme}"
+
+    def write_files(
+        self,
+        context: GenerationContext[ClientSettings],
+        plan: ClientPlan,
+        modes: tuple[ClientMode, ClientMode],
+    ) -> None:
+        context.files.text_file("LICENSE", "license text\n")
+
+
+class _SuffixIntegration(CodegenIntegration):
+    def matches(self, service: ServiceShape) -> bool:
+        return True
+
+    def readme(self, plan: ClientPlan, readme: str) -> str:
+        return f"{readme}\nsuffix\n"
+
+
+class _PingPluginIntegration(CodegenIntegration):
+    """Adds a plugin module and applies its plugin to Ping only."""
+
+    def matches(self, service: ServiceShape) -> bool:
+        return True
+
+    def operation_plugins(
+        self, plan: ClientPlan, mode: ClientMode, operation: OperationPlan
+    ) -> tuple[TypeReference, ...]:
+        if operation.operation.id.name != "Ping":
+            return ()
+        module = f"{plan.settings.import_name}.{mode.directory.replace('/', '.')}ping"
+        return (
+            TypeReference("ping_plugin", module),
+            TypeReference("ping_plugin", module),
+        )
+
+    def write_files(
+        self,
+        context: GenerationContext[ClientSettings],
+        plan: ClientPlan,
+        modes: tuple[ClientMode, ClientMode],
+    ) -> None:
+        package = context.settings.import_name
+        for mode in modes:
+            module = f"{package}.{mode.directory.replace('/', '.')}ping"
+            writer = context.files.python_module(
+                f"src/{module.replace('.', '/')}.py", module
+            )
+            writer.line("from typing import Any")
+            writer.line()
+            writer.line()
+            writer.line("def ping_plugin(config: Any) -> None:")
+            with writer.indent():
+                writer.line("config.retry_strategy = None")
+
+
+class _Unmatched(CodegenIntegration):
+    def readme(self, plan: ClientPlan, readme: str) -> str:
+        raise AssertionError("an integration that doesn't match must not run")
+
+
+def _entry_point(name: str, value: str) -> EntryPoint:
+    return EntryPoint(name, value, _integrations.INTEGRATIONS_ENTRY_POINT_GROUP)
+
+
+def _install(
+    monkeypatch: pytest.MonkeyPatch, *points: EntryPoint, **objects: object
+) -> None:
+    module = ModuleType("_test_integrations")
+    for name, value in objects.items():
+        setattr(module, name, value)
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+
+    def entry_points(*, group: str) -> tuple[EntryPoint, ...]:
+        assert group == _integrations.INTEGRATIONS_ENTRY_POINT_GROUP
+        return points
+
+    monkeypatch.setattr(_integrations, "entry_points", entry_points)
+
+
+def _generate(output: Path, *integrations: CodegenIntegration) -> None:
+    plan = ClientPlan.from_model(
+        load_model(_MODEL), ClientSettings("example_client", "1.0.0", None)
+    )
+    generator = ClientGenerator(plan, integrations=integrations)
+    context = generator.context()
+    generator.generate(context)
+    context.files.commit(output)
+
+
+def test_loads_classes_and_instances_in_name_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    instance = _SuffixIntegration()
+    _install(
+        monkeypatch,
+        _entry_point("b", "_test_integrations:instance"),
+        _entry_point("a", "_test_integrations:Readme"),
+        Readme=_ReadmeIntegration,
+        instance=instance,
+    )
+
+    loaded = load_integrations()
+
+    assert len(loaded) == 2
+    assert isinstance(loaded[0], _ReadmeIntegration)
+    assert loaded[1] is instance
+
+
+def test_loads_nothing_without_entry_points(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch)
+
+    assert load_integrations() == ()
+
+
+@pytest.mark.parametrize(
+    ("value", "objects", "message"),
+    [
+        ("_test_integrations:missing", {}, "Could not load integration 'bad'"),
+        (
+            "_test_integrations:thing",
+            {"thing": object()},
+            "is not a CodegenIntegration",
+        ),
+    ],
+)
+def test_rejects_bad_entry_points(
+    monkeypatch: pytest.MonkeyPatch,
+    value: str,
+    objects: dict[str, object],
+    message: str,
+) -> None:
+    _install(monkeypatch, _entry_point("bad", value), **objects)
+
+    with pytest.raises(CodegenError, match=message):
+        load_integrations()
+
+
+def test_default_readme(tmp_path: Path) -> None:
+    _generate(tmp_path)
+
+    assert (tmp_path / "README.md").read_text() == (
+        "<!-- Code generated by smithy-python DO NOT EDIT. -->\n\n"
+        "## example_client Client Package\n\n"
+        "Python client for Example Service\n"
+    )
+
+
+def test_readme_integrations_apply_in_order(tmp_path: Path) -> None:
+    _generate(tmp_path, _Unmatched(), _ReadmeIntegration(), _SuffixIntegration())
+
+    assert (tmp_path / "README.md").read_text() == (
+        "<!-- Code generated by smithy-python DO NOT EDIT. -->\n\n"
+        "# Example Service\n\n"
+        "was: ## example_client Client Package\n\n"
+        "Python client for Example Service\n"
+        "\nsuffix\n"
+    )
+    assert (tmp_path / "LICENSE").read_text() == "license text\n"
+
+
+def test_operation_plugins_apply_to_their_operations(tmp_path: Path) -> None:
+    shapes = _MODEL["shapes"] | {"example#Pong": {"type": "operation"}}
+    shapes["example#Service"] = {
+        **shapes["example#Service"],
+        "operations": [{"target": "example#Ping"}, {"target": "example#Pong"}],
+    }
+    plan = ClientPlan.from_model(
+        load_model({"smithy": "2.0", "shapes": shapes}),
+        ClientSettings("example_client", "1.0.0", None),
+    )
+    generator = ClientGenerator(plan, integrations=(_PingPluginIntegration(),))
+    context = generator.context()
+    generator.generate(context)
+    context.files.commit(tmp_path)
+
+    for client, imported in (
+        ("client.py", "from example_client.ping import ping_plugin"),
+        ("aio/client.py", "from example_client.aio.ping import ping_plugin"),
+    ):
+        source = (tmp_path / "src/example_client" / client).read_text()
+        assert imported in source
+        ping, pong = source.split("def pong(", 1)
+        assert "models.PING,\n            [ping_plugin, ping_plugin],\n" in ping
+        assert "models.PONG,\n            [],\n" in pong
+
+
+def test_cli_applies_installed_integrations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install(
+        monkeypatch,
+        _entry_point("readme", "_test_integrations:Readme"),
+        Readme=_ReadmeIntegration,
+    )
+    model = tmp_path / "model.json"
+    model.write_text(json.dumps(_MODEL))
+    output = tmp_path / "output"
+
+    args = ("generate", "client", "--package", "example_client")
+    args += ("--package-version", "1.0.0", "--model", str(model))
+    assert main((*args, "--output", str(output)), environ={}) == 0
+
+    assert (
+        (output / "README.md")
+        .read_text()
+        .startswith(
+            "<!-- Code generated by smithy-python DO NOT EDIT. -->\n\n# Example Service\n"
+        )
+    )
+    assert (output / "LICENSE").read_text() == "license text\n"
+
+
+def test_cli_reports_bad_integrations(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _install(monkeypatch, _entry_point("bad", "_test_integrations:missing"))
+    model = tmp_path / "model.json"
+    model.write_text(json.dumps(_MODEL))
+
+    args = ("generate", "client", "--package", "example_client")
+    args += ("--package-version", "1.0.0", "--model", str(model))
+    assert main((*args, "--output", str(tmp_path / "output")), environ={}) == 1
+
+    assert "Could not load integration 'bad'" in capsys.readouterr().err

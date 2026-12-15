@@ -90,6 +90,48 @@ public class PythonWriterTest {
     }
 
     @Test
+    public void testTypeExpressionUsesTheAliasOfAReferencedSymbol() {
+        PythonWriter writer = createWriter("aws_sdk_example._private.models_0");
+        Symbol stdlib = frameworkSymbol("collections.abc", "Mapping");
+        Symbol model = generatedSymbol("aws_sdk_example.models", "Mapping");
+        Symbol list = Symbol.builder().name("list[Mapping]").addReference(model).build();
+
+        writer.write("x: $T[str, str]", stdlib);
+        writer.write("y: $T", list);
+        String out = writer.toString();
+        String normalized = normalize(out);
+
+        assertTrue(normalized.contains(
+                "from collections.abc import Mapping as _collections_abc_Mapping"));
+        assertTrue(normalized.contains("Mapping as _aws_sdk_example_models_Mapping"));
+        assertTrue(out.contains("x: _collections_abc_Mapping[str, str]"));
+        assertTrue(out.contains("y: list[_aws_sdk_example_models_Mapping]"), out);
+    }
+
+    @Test
+    public void testNestedTypeExpressionUsesTheAliasOfAReferencedSymbol() {
+        PythonWriter writer = createWriter(CURRENT_PACKAGE);
+        writer.addLocallyDefinedSymbol(generatedSymbol(CURRENT_PACKAGE, "Document"));
+        Symbol framework = frameworkSymbol("smithy_core.documents", "Document");
+        Symbol str = Symbol.builder().name("str").build();
+        Symbol map = Symbol.builder()
+                .name("dict[str, Document]")
+                .addReference(framework)
+                .build();
+        Symbol list = Symbol.builder()
+                .name("list[dict[str, Document] | None]")
+                .addReference(map)
+                .addReference(str)
+                .build();
+
+        writer.write("value: $T", list);
+        String out = writer.toString();
+
+        assertTrue(normalize(out).contains("from smithy_core.documents import Document as _Document"));
+        assertTrue(out.contains("value: list[dict[str, _Document] | None]"), out);
+    }
+
+    @Test
     public void testWriteDocsKeepsTripleQuotesInsideDocstring() {
         // S3 documents QuoteEscapeCharacter with the example """ a , b """, which
         // must not close the generated docstring early.

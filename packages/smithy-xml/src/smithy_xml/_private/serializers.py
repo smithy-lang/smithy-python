@@ -98,11 +98,11 @@ class XMLShapeSerializer(ShapeSerializer):
         self._sink.write(f"{start}>{_escape_text(text)}{end}".encode())
 
 
-_TEXT_SPECIALS = re.compile(r"[&<>\r]")
+_TEXT_SPECIALS = re.compile("[&<>\r\n\u0085\u2028]")
 
 
 def _escape_text(value: str) -> str:
-    # Carriage returns are encoded so XML end-of-line normalization keeps them.
+    # End-of-line characters are encoded so XML end-of-line normalization keeps them.
     if _TEXT_SPECIALS.search(value) is None:
         return value
     return (
@@ -110,16 +110,14 @@ def _escape_text(value: str) -> str:
         .replace("<", "&lt;")
         .replace(">", "&gt;")
         .replace("\r", "&#xD;")
+        .replace("\n", "&#xA;")
+        .replace("\u0085", "&#x85;")
+        .replace("\u2028", "&#x2028;")
     )
 
 
 def _escape_attr(value: str) -> str:
-    return (
-        _escape_text(value)
-        .replace('"', "&quot;")
-        .replace("\n", "&#xA;")
-        .replace("\t", "&#x9;")
-    )
+    return _escape_text(value).replace('"', "&quot;").replace("\t", "&#x9;")
 
 
 def _xmlns(trait: XMLNamespaceTrait | None) -> str:

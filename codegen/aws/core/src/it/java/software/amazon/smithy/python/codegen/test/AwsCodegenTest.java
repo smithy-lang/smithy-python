@@ -54,7 +54,8 @@ public class AwsCodegenTest {
         assertTrue(config.contains("auth_schemes = dict(self.auth_schemes or {})"));
         assertTrue(config.contains("auth_schemes[scheme.scheme_id] = scheme"));
         assertTrue(config.contains("self.auth_schemes = auth_schemes"));
-        assertTrue(config.contains("default_factory=lambda: AIOHTTPClient()"));
+        assertTrue(config.contains("default_from=lambda config: AIOHTTPClient("), config);
+        assertTrue(config.contains("client_config=http_client_config(config)"), config);
         assertFalse(config.contains("from smithy_http.aio.crt import AWSCRTHTTPClient"));
 
         var client = Files.readString(tempDir.resolve("src/restjson/aio/client.py"));
@@ -62,14 +63,15 @@ public class AwsCodegenTest {
                 client,
                 "from smithy_aws_core.aio.client import AsyncAwsClient",
                 "(AsyncAwsClient[AsyncRESTJSONConfig]):",
+                "**inputs: _Unpack[AsyncRESTJSONConfigOverrides],",
+                "super().__init__(config, plugins, **inputs)",
                 "await self._invoke(",
-                "async def _new_config(self) -> AsyncRESTJSONConfig:",
-                "return await AsyncRESTJSONConfig.resolve()",
+                "async def _new_config(self, inputs: dict[str, Any]) -> AsyncRESTJSONConfig:",
+                "return await AsyncRESTJSONConfig.resolve(**inputs)",
                 "_sdk_id = \"REST_JSON\"",
                 "_sdk_version = __version__");
         assertFalse(client.contains("smithy_request_plugin"));
         assertFalse(Files.exists(tempDir.resolve("src/restjson/aio/aws_request.py")));
-        assertFalse(client.contains("def __init__("));
         assertFalse(client.contains("def _ensure_setup("));
         assertFalse(client.contains("def _prepare_call["));
 

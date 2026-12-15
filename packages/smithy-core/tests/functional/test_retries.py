@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from smithy_core.aio.client import AsyncRequestPipeline
+from smithy_core.aio.interfaces import AsyncClientProtocol
 from smithy_core.aio.program import run_program_async
 from smithy_core.exceptions import CallError, ClientTimeoutError, RetryError
 from smithy_core.interceptors import RequestContext
@@ -396,7 +397,7 @@ class TestAdaptiveRetryPipeline:
     async def test_input_stream_raises_when_send_token_acquisition_fails(self):
         strategy = AdaptiveRetryStrategy()
         pipeline: AsyncRequestPipeline[Any, Any] = AsyncRequestPipeline(
-            protocol=MagicMock(), transport=MagicMock()
+            protocol=MagicMock(spec=AsyncClientProtocol), transport=MagicMock()
         )
         call = self._call(strategy)
         # Event stream inputs aren't retryable

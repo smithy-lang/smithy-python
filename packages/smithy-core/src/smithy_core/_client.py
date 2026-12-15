@@ -1,5 +1,6 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
+import logging
 from collections.abc import Callable
 from copy import copy
 from types import FunctionType
@@ -20,6 +21,8 @@ OPERATION = PropertyKey(key="operation", value_type=APIOperation[Any, Any])
 """The operation being invoked by the call."""
 
 _CLOSED_MESSAGE = "Cannot invoke an operation on a client that has been closed."
+
+_LOGGER = logging.getLogger("smithy_core.client")
 
 
 class ClientBase[C]:
@@ -51,22 +54,31 @@ class ClientBase[C]:
         self,
         config: C | None = None,
         plugins: list[Callable[[C], None]] | None = None,
+        **inputs: Any,
     ) -> None:
         """
         :param config: Optional configuration for the client. Here you can set things
             like the endpoint for HTTP services or auth credentials.
         :param plugins: A list of callables applied once to the client's base
             configuration. Their changes are inherited by every operation invocation.
+        :param inputs: Config fields to resolve at the first call, in place of
+            ``config``.
+        :raises TypeError: If both ``config`` and ``inputs`` are given.
         """
+        if config is not None and inputs:
+            raise TypeError(
+                "Pass either a config or config fields as keyword arguments, not both"
+            )
         self._config: Any = config
+        self._config_inputs: dict[str, Any] = inputs
         self._plugins = plugins
         self._setup_done = False
         self._closed = False
         self._transport: Any = None
         self._retry_strategy_resolver = RetryStrategyResolver()
 
-    def _new_config(self) -> Any:
-        """Effect: create the config used when none is passed to the constructor."""
+    def _new_config(self, inputs: dict[str, Any]) -> Any:
+        """Effect: resolve the config used when none is passed to the constructor."""
         raise NotImplementedError
 
     def _post_setup(self, config: C) -> Any:
@@ -105,6 +117,9 @@ class ClientBase[C]:
             supported_auth_schemes=config.auth_schemes,
             endpoint_resolver=config.endpoint_resolver,
             retry_strategy=retry_strategy,
+            # Configs that don't offer the preference keep the resolver's order.
+            auth_scheme_preference=getattr(config, "auth_scheme_preference", None)
+            or (),
         )
         return pipeline, call
 
@@ -186,14 +201,17 @@ class ClientBase[C]:
         self._raise_if_closed()
         if not self._setup_done:
             if self._config is None:
-                config = yield self._new_config
+                config = yield lambda: self._new_config(self._config_inputs)
             else:
-                # Copy so plugins don't mutate the caller's config.
-                config = _copy_config(self._config)
+                config = self._config
+            # Copy so plugins don't mutate the caller's config, or the containers
+            # a keyword input shares with it.
+            config = _copy_config(config)
             for plugin in self._client_plugins:
                 plugin(config)
             for plugin in self._plugins or ():
                 plugin(config)
+            _warn_unsupported_auth_scheme_preference(config)
             # Publish state only after setup fully succeeds, so a failed _post_setup
             # leaves the caller's config untouched (no re-applied plugins) and the
             # transport closeable.
@@ -251,3 +269,15 @@ def _copy_config[T](config: T) -> T:
             # record the copy as a plugin override and reject credential fields.
             object.__setattr__(new, name, copy(cast(Any, value)))
     return new
+
+
+def _warn_unsupported_auth_scheme_preference(config: Any) -> None:
+    """Warn about preferred auth scheme names the client has no scheme for."""
+    supported = {scheme_id.name for scheme_id in config.auth_schemes or ()}
+    for name in dict.fromkeys(getattr(config, "auth_scheme_preference", None) or ()):
+        if name not in supported:
+            _LOGGER.warning(
+                "Ignoring the preferred auth scheme %r, which the client doesn't "
+                "support.",
+                name,
+            )

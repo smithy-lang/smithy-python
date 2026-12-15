@@ -683,9 +683,13 @@ class TestConstructionBlocking:
         )
 
     def test_typed_overrides_cover_all_base_config_fields(self):
-        assert set(AsyncAwsConfigOverrides.__annotations__) == set(
-            AsyncAwsConfig._FIELDS  # pyright: ignore[reportPrivateUsage]
-        )
+        assert set(AsyncAwsConfigOverrides.__annotations__) == {
+            *AsyncAwsConfig._FIELDS,  # pyright: ignore[reportPrivateUsage]
+            "profile",
+            "fs",
+            "config_file_path",
+            "credentials_file_path",
+        }
 
     @pytest.mark.asyncio
     async def test_unknown_override_field_raises_error(self):
@@ -946,6 +950,34 @@ class TestResolveRetryMode:
                 result = await resolve_retry_mode(ctx)
             assert result.value == "standard"
             assert result.source == ConfigSource.ENV
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("raw", ["ADAPTIVE", "Adaptive"])
+    async def test_value_is_case_insensitive_from_env(self, raw: str):
+        with patch.dict(os.environ, {"AWS_RETRY_MODE": raw}, clear=True):
+            result = await resolve_retry_mode(AsyncSharedConfigContext())
+        assert result.value == "adaptive"
+
+    @pytest.mark.asyncio
+    async def test_value_is_case_insensitive_from_profile(self):
+        fs = FakeFileSystem(
+            {"/fake/config": "[profile default]\nretry_mode = Standard\n"}
+        )
+        with patch.dict(os.environ, {}, clear=True):
+            ctx = AsyncSharedConfigContext(
+                fs=fs,
+                config_file_path="/fake/config",
+                credentials_file_path="/fake/credentials",
+            )
+            result = await resolve_retry_mode(ctx)
+        assert result.value == "standard"
+
+    @pytest.mark.asyncio
+    async def test_legacy_is_case_insensitive(self):
+        with patch.dict(os.environ, {"AWS_RETRY_MODE": "LEGACY"}, clear=True):
+            with pytest.warns(UserWarning):
+                result = await resolve_retry_mode(AsyncSharedConfigContext())
+        assert result.value == "standard"
 
     @pytest.mark.asyncio
     async def test_resolves_adaptive_from_env(self):

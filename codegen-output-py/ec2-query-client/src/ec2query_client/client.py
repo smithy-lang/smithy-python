@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -10,11 +10,19 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from ec2query_client import __version__, models
-from ec2query_client.config import EC2ProtocolConfig, Plugin
+from ec2query_client.config import EC2ProtocolConfig, EC2ProtocolConfigOverrides, Plugin
 
 
 class EC2ProtocolClient(AwsClient[EC2ProtocolConfig]):
     "An EC2 query service that sends query requests and XML responses."
+
+    def __init__(
+        self,
+        config: EC2ProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[EC2ProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def datetime_offsets(
@@ -1004,8 +1012,8 @@ class EC2ProtocolClient(AwsClient[EC2ProtocolConfig]):
             plugins,
         )
 
-    def _new_config(self) -> EC2ProtocolConfig:
-        return EC2ProtocolConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> EC2ProtocolConfig:
+        return EC2ProtocolConfig.resolve(**inputs)
 
     _sdk_id = "EC2_Protocol"
     _sdk_version = __version__

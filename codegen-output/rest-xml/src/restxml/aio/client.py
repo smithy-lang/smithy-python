@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -13,7 +13,11 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.aio.interfaces import AsyncHTTPClient
 
 from .. import __version__, models as _models
-from .config import AsyncRestXmlProtocolConfig, Plugin
+from .config import (
+    AsyncRestXmlProtocolConfig,
+    AsyncRestXmlProtocolConfigOverrides,
+    Plugin,
+)
 
 from typing import TYPE_CHECKING
 
@@ -92,6 +96,14 @@ logger = logging.getLogger(__name__)
 
 class AsyncRestXmlProtocolClient(AsyncAwsClient[AsyncRestXmlProtocolConfig]):
     """A REST XML service that sends XML requests and responses."""
+
+    def __init__(
+        self,
+        config: AsyncRestXmlProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[AsyncRestXmlProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     async def all_query_string_types(
@@ -2860,8 +2872,8 @@ class AsyncRestXmlProtocolClient(AsyncAwsClient[AsyncRestXmlProtocolConfig]):
             plugins,
         )
 
-    async def _new_config(self) -> AsyncRestXmlProtocolConfig:
-        return await AsyncRestXmlProtocolConfig.resolve()
+    async def _new_config(self, inputs: dict[str, Any]) -> AsyncRestXmlProtocolConfig:
+        return await AsyncRestXmlProtocolConfig.resolve(**inputs)
 
     async def _post_setup(self, config: AsyncRestXmlProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

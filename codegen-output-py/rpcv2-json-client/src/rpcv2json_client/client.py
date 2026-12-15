@@ -1,15 +1,23 @@
 from __future__ import annotations
 
-from typing import Unpack, overload
+from typing import Any, Unpack, overload
 
 from smithy_http.client import HttpClient
 
 from rpcv2json_client import models
-from rpcv2json_client.config import Config, Plugin
+from rpcv2json_client.config import Config, ConfigOverrides, Plugin
 
 
 class RpcV2JsonProtocol(HttpClient[Config]):
     "Client for RpcV2JsonProtocol."
+
+    def __init__(
+        self,
+        config: Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def big_decimal_operation(
@@ -602,5 +610,5 @@ class RpcV2JsonProtocol(HttpClient[Config]):
             plugins,
         )
 
-    def _new_config(self) -> Config:
-        return Config()
+    def _new_config(self, inputs: dict[str, Any]) -> Config:
+        return Config(**inputs)

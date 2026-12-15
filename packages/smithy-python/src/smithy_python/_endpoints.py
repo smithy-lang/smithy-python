@@ -28,7 +28,7 @@ from .symbols import TypeReference
 if TYPE_CHECKING:
     from .writer import PythonWriter
 
-type Value = None | bool | int | str | tuple[Value, ...]
+type Value = bool | int | str | tuple[Value, ...] | None
 """A lowered value: a Python literal, with tuples for every sequence."""
 
 

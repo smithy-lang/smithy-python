@@ -7,9 +7,11 @@ from smithy_aws_core.aio.config.aws_config import (
     AsyncAwsConfig,
     AsyncAwsConfigOverrides,
 )
-from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.aio.protocols import AsyncRestXmlClientProtocol
-from smithy_aws_core.config.resolvers import EndpointUriResolver
+from smithy_aws_core.config.resolvers import (
+    EndpointUriResolver,
+    ignores_configured_endpoint_urls,
+)
 from smithy_aws_core.config.types import FieldSpec
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_core.aio.interfaces import AsyncEndpointResolver
@@ -39,7 +41,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncRestXmlProtocolNamespaceConfigOverrides(
+class AsyncRestXmlProtocolNamespaceConfigOverrides(
     AsyncAwsConfigOverrides, total=False
 ):
     "Explicit field values AsyncRestXmlProtocolNamespaceConfig.resolve accepts."
@@ -78,6 +80,7 @@ class AsyncRestXmlProtocolNamespaceConfig(AsyncAwsConfig):
         "endpoint_uri": FieldSpec(
             default=None,
             resolver=EndpointUriResolver("rest_xml_protocol_namespace").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(
@@ -108,21 +111,10 @@ class AsyncRestXmlProtocolNamespaceConfig(AsyncAwsConfig):
     @classmethod
     async def resolve(  # pyright: ignore[reportIncompatibleMethodOverride]
         cls,
-        *,
-        profile: str | None = None,
-        fs: AsyncFileSystem | None = None,
-        config_file_path: str | None = None,
-        credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncRestXmlProtocolNamespaceConfigOverrides],
+        **overrides: Unpack[AsyncRestXmlProtocolNamespaceConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
-        return await cls._resolve(
-            profile=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
-            overrides=overrides,
-        )
+        return await cls._resolve(overrides=overrides)
 
 
 type Plugin = Callable[[AsyncRestXmlProtocolNamespaceConfig], None]

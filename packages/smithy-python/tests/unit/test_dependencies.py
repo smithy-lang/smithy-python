@@ -6,9 +6,6 @@ from smithy_python.dependencies import (
     HATCHLING,
     PYTEST,
     PYTEST_ASYNCIO,
-    SMITHY_CORE,
-    SMITHY_HTTP,
-    SMITHY_TEST,
     Dependency,
     DependencySet,
 )
@@ -69,10 +66,7 @@ def test_dependency_set_rejects_specifier_conflicts() -> None:
     assert tuple(dependencies) == (Dependency("example", "~=1.0", "runtime"),)
 
 
-def test_runtime_dependency_catalog() -> None:
-    assert SMITHY_CORE == Dependency("smithy-core", "~=0.13.0", "runtime")
-    assert SMITHY_HTTP == Dependency("smithy-http", "~=0.10.0", "runtime")
+def test_build_and_test_dependencies() -> None:
     assert HATCHLING == Dependency("hatchling", "", "build")
-    assert SMITHY_TEST == Dependency("smithy-test", "~=0.5.0", "test")
     assert PYTEST == Dependency("pytest", ">=9.0.3,<10.0.0", "test")
     assert PYTEST_ASYNCIO == Dependency("pytest-asyncio", ">=1.3.0,<2.0.0", "test")

@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.8.0
+
+### Breaking Changes
+* Renamed ClientIntegration to CodegenIntegration, since an integration changes the Python code generated from a model, not only clients. Integrations that subclass ClientIntegration must subclass CodegenIntegration instead.
+
+### Features
+* Generated sync clients now include operations with an output event stream. Operations that send events are still generated on async clients only.
+* Client generation loads ClientIntegration entry points from the smithy_python.integrations group, so packages outside smithy-python can customize generated clients. Integrations can also rewrite the generated README with the new readme hook.
+* Generated clients accept config fields as keyword arguments, and each config has a public Overrides TypedDict that types them.
+* Client integrations can add plugins to the calls of one operation with the new operation_plugins hook.
+* Generated clients include `tests/smoke/test_smoke.py`, built from the `smithy.test#smokeTests` traits of their operations. Each test takes a `smoke_client` fixture that the test harness provides. AWS clients read the region and endpoint from the AWS vendor params. A failure case without an `errorId` passes only when the service returns an error. Parameter values are written from the shapes they set, so blob, timestamp, big decimal, float and document values are written as the client expects at any depth.
+
+### Enhancements
+* Generated AWS configs take `profile`, `fs`, `config_file_path` and `credentials_file_path` through their overrides type, so generated clients accept them as keyword config fields.
+* Type aliases now list `None` last in their unions. The types they accept are unchanged.
+
+### Bug fixes
+* Generated clients now pin their Ruff lint rules to `E4`, `E7`, `E9` and `F`. Ruff 0.16 expanded its default rule set, which made code generation fail when a newer Ruff was installed.
+* Updated the Smithy runtime and test dependency ranges for generated clients and types. This fixes an import error in generated AWS clients installed in a clean environment.
+* Generated AWS configs now skip the `endpoint_uri` resolver when `ignore_configured_endpoint_urls` is set.
+
 ## v0.7.0
 
 ### Breaking Changes

@@ -15,6 +15,7 @@ from smithy_core.interfaces import BytesReader
 from smithy_core.schemas import Schema
 
 from ..settings import CBORSettings
+from .schema_extensions import MEMBERS_BY_KEY
 
 # Major type occupies the high 3 bits; the low 5 bits are the "additional information".
 _MAJOR_UINT = 0
@@ -48,6 +49,14 @@ _BREAK = 0xFF
 # Initial byte of a CBOR null (major 7, simple value 22).
 _NULL_BYTE = (_MAJOR_SIMPLE << 5) | _SIMPLE_NULL
 
+# Initial bytes of a double, and the first and last text heads that hold their length.
+_DOUBLE_BYTE = (_MAJOR_SIMPLE << 5) | _W_8BYTE
+_SHORT_TEXT_FIRST = _MAJOR_TEXT << 5
+_SHORT_TEXT_LAST = _SHORT_TEXT_FIRST | (_W_1BYTE - 1)
+_TEXT_1BYTE = _SHORT_TEXT_FIRST | _W_1BYTE
+
+_unpack_double = _struct.Struct(">d").unpack_from
+
 
 class CBORDecodeError(SmithyError):
     pass
@@ -56,7 +65,10 @@ class CBORDecodeError(SmithyError):
 class CBORShapeDeserializer(ShapeDeserializer):
     def __init__(self, source: BytesReader, settings: CBORSettings) -> None:
         self._settings = settings
-        self._data = source.read()
+        data = source.read()
+        # Struct keys are looked up by slices of this buffer, so the slices must be
+        # hashable bytes even when a reader returns a bytearray.
+        self._data: bytes = data if type(data) is bytes else bytes(data)
         self._len: int = len(self._data)
         self._pos: int = 0
 
@@ -67,29 +79,38 @@ class CBORShapeDeserializer(ShapeDeserializer):
         consumer: Callable[[Schema, ShapeDeserializer], None],
     ) -> None:
         count = self._expect(_MAJOR_MAP)
-        members_get = schema.members.get
-        cursor = self
-        read_text = self._read_text
-        skip_value = self._skip_value
-        read_null = self.read_null
+        by_key = schema.get_extension(MEMBERS_BY_KEY).get
+        members_get = (schema.member_target or schema).members.get
+        data = self._data
+        size = self._len
 
         indefinite = count == -1
         remaining = count
         while True:
             if indefinite:
-                if cursor._at_break():
-                    cursor._consume_break()
+                if self._at_break():
+                    self._consume_break()
                     break
             else:
                 if remaining <= 0:
                     break
                 remaining -= 1
-            key = read_text()
-            member = members_get(key)
+            # A short definite text key is matched by its raw bytes, head included, so
+            # it is never decoded. Any other key form takes the general path.
+            pos = self._pos
+            initial = data[pos] if pos < size else -1
+            if _SHORT_TEXT_FIRST <= initial <= _SHORT_TEXT_LAST:
+                # A cut-off key is a short slice that matches no member, so it is
+                # skipped, and the skip raises on the end of input.
+                end = pos + 1 + (initial & 0x1F)
+                member = by_key(data[pos:end])
+                self._pos = end
+            else:
+                member = members_get(self._read_text())
             if member is None:
-                skip_value()
-            elif cursor._at_null():
-                read_null()
+                self._skip_value()
+            elif self._pos < size and data[self._pos] == _NULL_BYTE:
+                self._pos += 1
             else:
                 consumer(member, self)
 
@@ -125,8 +146,9 @@ class CBORShapeDeserializer(ShapeDeserializer):
 
     @override
     def is_null(self) -> bool:
-        initial = self._peek_byte()
-        return initial == ((_MAJOR_SIMPLE << 5) | _SIMPLE_NULL)
+        # Malformed responses are rare, so a cut-off body raises IndexError here
+        # rather than paying for a bounds check on every member.
+        return self._data[self._pos] == _NULL_BYTE
 
     @override
     def read_null(self) -> None:
@@ -147,6 +169,12 @@ class CBORShapeDeserializer(ShapeDeserializer):
 
     @override
     def read_integer(self, schema: Schema) -> int:
+        pos = self._pos
+        if pos < self._len:
+            initial = self._data[pos]
+            if initial < _W_1BYTE:  # major 0 with the value in the initial byte
+                self._pos = pos + 1
+                return initial
         major, arg = self._read_head()
         if major == _MAJOR_UINT:
             return arg
@@ -156,6 +184,10 @@ class CBORShapeDeserializer(ShapeDeserializer):
 
     @override
     def read_float(self, schema: Schema) -> float:
+        pos = self._pos
+        if pos + 9 <= self._len and self._data[pos] == _DOUBLE_BYTE:
+            self._pos = pos + 9
+            return _unpack_double(self._data, pos + 1)[0]
         major, add_info, arg = self._read_head_add_info()
         if major != _MAJOR_SIMPLE:
             raise CBORDecodeError("Expected CBOR float.")
@@ -192,6 +224,21 @@ class CBORShapeDeserializer(ShapeDeserializer):
 
     @override
     def read_string(self, schema: Schema) -> str:
+        data = self._data
+        pos = self._pos
+        if pos < self._len:
+            initial = data[pos]
+            if _SHORT_TEXT_FIRST <= initial <= _SHORT_TEXT_LAST:
+                start = pos + 1
+                end = start + (initial & 0x1F)
+            elif initial == _TEXT_1BYTE and pos + 1 < self._len:
+                start = pos + 2
+                end = start + data[pos + 1]
+            else:
+                return self._read_text()
+            if end <= self._len:
+                self._pos = end
+                return data[start:end].decode("utf-8")
         return self._read_text()
 
     @override

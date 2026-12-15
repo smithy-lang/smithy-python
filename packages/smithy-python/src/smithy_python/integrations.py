@@ -1,38 +1,50 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Extension points that let a provider change the clients a service generates.
+"""Extension points that let a provider change the code generated from a model.
 
-A :class:`ClientIntegration` applies to the services it matches. It can rename the
-clients and configs, replace the config classes, add client plugins and modules, and
-change how a client creates its default config. Integrations keep provider code,
-such as AWS config resolution, out of the core generator.
+A :class:`CodegenIntegration` overrides only the hooks it needs. The hooks today
+change generated clients: an integration can rename the clients and configs,
+replace the config classes, add client plugins and modules, and change how a
+client creates its default config. Integrations keep provider code, such as AWS
+config resolution, out of the core generator.
+
+Packages outside smithy-python add integrations by registering them as entry points
+in the ``smithy_python.integrations`` group. The CLI loads them after the built-in
+AWS integrations.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from importlib.metadata import entry_points
+from typing import TYPE_CHECKING, Final
 
 from ._endpoints import RulesExtension
+from .exceptions import CodegenError
 from .symbols import TypeReference
 
 if TYPE_CHECKING:
     from . import _auth, _endpoints
     from . import model as _model
     from ._endpoints import ClientContextField
-    from .clients import ClientPlan
+    from .clients import ClientPlan, OperationPlan
     from .generation import ClientSettings, GenerationContext
     from .writer import PythonWriter
 
 __all__ = [
-    "ClientIntegration",
+    "INTEGRATIONS_ENTRY_POINT_GROUP",
     "ClientMode",
     "ClientNames",
+    "CodegenIntegration",
     "ConfigPlan",
     "Part",
     "RulesExtension",
+    "load_integrations",
 ]
+
+INTEGRATIONS_ENTRY_POINT_GROUP: Final = "smithy_python.integrations"
+"""The entry point group that installed packages register client integrations in."""
 
 type Part = str | TypeReference
 """A piece of a generated line."""
@@ -92,11 +104,12 @@ class ConfigPlan:
     ``disable_request_compression`` and ``request_min_compression_size_bytes``."""
 
 
-class ClientIntegration:
-    """Changes the clients generated for the services it matches.
+class CodegenIntegration:
+    """Changes the Python code generated from a model.
 
-    Every method has a default that changes nothing, so an integration overrides
-    only what it needs.
+    The hooks today change generated clients, for the services ``matches``
+    accepts. Every method has a default that changes nothing, so an integration
+    overrides only what it needs.
     """
 
     def matches(self, service: _model.ServiceShape) -> bool:
@@ -191,6 +204,18 @@ class ClientIntegration:
         del service, builtin, value
         return None
 
+    def smoke_test_config(
+        self, service: _model.ServiceShape, case: Mapping[str, _model.Node]
+    ) -> tuple[Mapping[str, _model.Node], tuple[str, ...]] | None:
+        """The config fields a smoke test case's vendor params set.
+
+        Returns the fields and the reasons the case can't run, or None if the
+        integration doesn't read the case's vendor params shape. The first
+        integration that returns a config wins.
+        """
+        del service, case
+        return None
+
     def write_client_methods(
         self,
         writer: PythonWriter,
@@ -219,11 +244,66 @@ class ClientIntegration:
         del plan, mode, package
         return ()
 
+    def operation_plugins(
+        self, plan: ClientPlan, mode: ClientMode, operation: OperationPlan
+    ) -> tuple[TypeReference, ...]:
+        """Plugins the mode's client applies to every call of the operation.
+
+        They apply after the client's plugins and before the caller's. Waiters
+        call the operation method, so their calls apply them too.
+        """
+        del plan, mode, operation
+        return ()
+
     def write_files(
         self,
         context: GenerationContext[ClientSettings],
         plan: ClientPlan,
         modes: tuple[ClientMode, ClientMode],
     ) -> None:
-        """Register any extra modules, such as the modules of client plugins."""
+        """Register any extra modules or files, such as the modules of client
+        plugins."""
         del context, plan, modes
+
+    def readme(self, plan: ClientPlan, readme: str) -> str:
+        """The Markdown body of the package's ``README.md``.
+
+        Integrations apply in order, each given the body so far. The generated-file
+        notice is added above the result.
+
+        :param readme: The body the core generator or an earlier integration wrote.
+        """
+        del plan
+        return readme
+
+
+def load_integrations(
+    group: str = INTEGRATIONS_ENTRY_POINT_GROUP,
+) -> tuple[CodegenIntegration, ...]:
+    """Load the client integrations that installed packages register.
+
+    A package registers an integration as an entry point in the group, naming a
+    :class:`CodegenIntegration` subclass, which is created with no arguments, or an
+    instance. Integrations are returned in entry point name order, so generation
+    doesn't depend on install order.
+
+    :param group: The entry point group to load.
+    :raises CodegenError: If an entry point fails to load or names something else.
+    """
+    loaded: list[CodegenIntegration] = []
+    for entry_point in sorted(entry_points(group=group), key=lambda e: e.name):
+        try:
+            target: object = entry_point.load()
+            integration = target() if isinstance(target, type) else target
+        except Exception as error:
+            raise CodegenError(
+                f"Could not load integration {entry_point.name!r} "
+                f"({entry_point.value}): {error}"
+            ) from error
+        if not isinstance(integration, CodegenIntegration):
+            raise CodegenError(
+                f"Integration {entry_point.name!r} ({entry_point.value}) is not a "
+                "CodegenIntegration"
+            )
+        loaded.append(integration)
+    return tuple(loaded)

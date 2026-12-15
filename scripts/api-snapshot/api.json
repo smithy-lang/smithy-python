@@ -146,7 +146,8 @@
   "smithy_aws_core.config": {},
   "smithy_aws_core.config.aws_config": {
     "AwsConfig": "class",
-    "AwsConfigOverrides": "class"
+    "AwsConfigOverrides": "class",
+    "http_client_config": "function"
   },
   "smithy_aws_core.config.context": {
     "SharedConfigContext": "class",
@@ -178,15 +179,19 @@
   },
   "smithy_aws_core.config.resolvers": {
     "EndpointUriResolver": "class",
+    "ignores_configured_endpoint_urls": "function",
     "resolve_account_id_endpoint_mode": "function",
     "resolve_account_id_endpoint_mode_program": "function",
+    "resolve_auth_scheme_preference": "function",
     "resolve_bool": "function",
     "resolve_bool_program": "function",
+    "resolve_defaults_mode": "function",
     "resolve_disable_host_prefix_injection": "function",
     "resolve_disable_host_prefix_injection_program": "function",
     "resolve_disable_request_compression": "function",
     "resolve_disable_request_compression_program": "function",
     "resolve_endpoint_uri": "function",
+    "resolve_ignore_configured_endpoint_urls": "function",
     "resolve_max_attempts": "function",
     "resolve_region": "function",
     "resolve_request_checksum_calculation": "function",
@@ -211,7 +216,11 @@
   "smithy_aws_core.config.validators": {
     "logger": "Logger",
     "validate_account_id_endpoint_mode": "function",
+    "validate_auth_scheme_preference": "function",
+    "validate_connect_timeout": "function",
+    "validate_defaults_mode": "function",
     "validate_disable_request_compression": "function",
+    "validate_ignore_configured_endpoint_urls": "function",
     "validate_max_attempts": "function",
     "validate_profile": "function",
     "validate_region": "function",
@@ -322,7 +331,10 @@
     "parse_response_metadata": "function",
     "parse_retry_after": "function"
   },
-  "smithy_aws_event_stream": {},
+  "smithy_aws_event_stream": {
+    "AWSEventReceiver": "class",
+    "logger": "Logger"
+  },
   "smithy_aws_event_stream.aio": {
     "AsyncAWSEventPublisher": "class[async]",
     "AsyncAWSEventReceiver": "class[async]",
@@ -451,6 +463,9 @@
     "TypeRegistry": "class"
   },
   "smithy_core.endpoints": {},
+  "smithy_core.eventstream": {
+    "OutputEventStream": "class"
+  },
   "smithy_core.exceptions": {
     "AsyncBodyError": "exception",
     "CallError": "exception",
@@ -495,6 +510,7 @@
     "ClientTransport": "protocol",
     "Endpoint": "protocol",
     "EndpointResolver": "protocol",
+    "EventStreamClientProtocol": "protocol",
     "PropertyKey": "protocol",
     "ProtocolSettings": "class",
     "Request": "protocol",
@@ -951,10 +967,12 @@
     "TypesSettings": "class"
   },
   "smithy_python.integrations": {
-    "ClientIntegration": "class",
     "ClientMode": "class",
     "ClientNames": "class",
-    "ConfigPlan": "class"
+    "CodegenIntegration": "class",
+    "ConfigPlan": "class",
+    "INTEGRATIONS_ENTRY_POINT_GROUP": "str",
+    "load_integrations": "function"
   },
   "smithy_python.model": {},
   "smithy_python.models": {

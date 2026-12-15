@@ -4,8 +4,10 @@ from typing import Any, ClassVar, Self, Unpack
 
 from smithy_aws_core.auth.sigv4 import SigV4AuthScheme
 from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
-from smithy_aws_core.config.filesystem import FileSystem
-from smithy_aws_core.config.resolvers import EndpointUriResolver
+from smithy_aws_core.config.resolvers import (
+    EndpointUriResolver,
+    ignores_configured_endpoint_urls,
+)
 from smithy_aws_core.config.types import FieldSpec
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_aws_core.protocols import AwsJson10ClientProtocol
@@ -35,7 +37,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _QueryCompatibleJSONRPC10ConfigOverrides(AwsConfigOverrides, total=False):
+class QueryCompatibleJSONRPC10ConfigOverrides(AwsConfigOverrides, total=False):
     "Explicit field values QueryCompatibleJSONRPC10Config.resolve accepts."
 
     endpoint_resolver: EndpointResolver | None
@@ -72,6 +74,7 @@ class QueryCompatibleJSONRPC10Config(AwsConfig):
         "endpoint_uri": FieldSpec(
             default=None,
             resolver=EndpointUriResolver("query_compatible_json_rpc_10").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(
@@ -102,21 +105,10 @@ class QueryCompatibleJSONRPC10Config(AwsConfig):
     @classmethod
     def resolve(  # pyright: ignore[reportIncompatibleMethodOverride]
         cls,
-        *,
-        profile: str | None = None,
-        fs: FileSystem | None = None,
-        config_file_path: str | None = None,
-        credentials_file_path: str | None = None,
-        **overrides: Unpack[_QueryCompatibleJSONRPC10ConfigOverrides],
+        **overrides: Unpack[QueryCompatibleJSONRPC10ConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
-        return cls._resolve(
-            profile=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
-            overrides=overrides,
-        )
+        return cls._resolve(overrides=overrides)
 
 
 type Plugin = Callable[[QueryCompatibleJSONRPC10Config], None]

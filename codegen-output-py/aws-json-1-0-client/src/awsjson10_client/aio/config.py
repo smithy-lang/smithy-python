@@ -7,10 +7,10 @@ from smithy_aws_core.aio.config.aws_config import (
     AsyncAwsConfig,
     AsyncAwsConfigOverrides,
 )
-from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.aio.protocols import AsyncAwsJson10ClientProtocol
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
+    ignores_configured_endpoint_urls,
     resolve_disable_host_prefix_injection_program,
     resolve_disable_request_compression_program,
     resolve_request_min_compression_size_bytes_program,
@@ -47,7 +47,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _AsyncJSONRPC10ConfigOverrides(AsyncAwsConfigOverrides, total=False):
+class AsyncJSONRPC10ConfigOverrides(AsyncAwsConfigOverrides, total=False):
     "Explicit field values AsyncJSONRPC10Config.resolve accepts."
 
     endpoint_resolver: EndpointResolver | AsyncEndpointResolver | None
@@ -94,7 +94,9 @@ class AsyncJSONRPC10Config(AsyncAwsConfig):
     _FIELDS: ClassVar[dict[str, FieldSpec]] = {
         **AsyncAwsConfig._FIELDS,
         "endpoint_uri": FieldSpec(
-            default=None, resolver=EndpointUriResolver("json_rpc_10").program
+            default=None,
+            resolver=EndpointUriResolver("json_rpc_10").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(
@@ -136,21 +138,10 @@ class AsyncJSONRPC10Config(AsyncAwsConfig):
     @classmethod
     async def resolve(  # pyright: ignore[reportIncompatibleMethodOverride]
         cls,
-        *,
-        profile: str | None = None,
-        fs: AsyncFileSystem | None = None,
-        config_file_path: str | None = None,
-        credentials_file_path: str | None = None,
-        **overrides: Unpack[_AsyncJSONRPC10ConfigOverrides],
+        **overrides: Unpack[AsyncJSONRPC10ConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
-        return await cls._resolve(
-            profile=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
-            overrides=overrides,
-        )
+        return await cls._resolve(overrides=overrides)
 
 
 type Plugin = Callable[[AsyncJSONRPC10Config], None]

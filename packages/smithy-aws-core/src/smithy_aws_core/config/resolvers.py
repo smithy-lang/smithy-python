@@ -14,15 +14,19 @@ from .types import UNSET, ConfigSource, Resolved
 
 __all__ = [
     "EndpointUriResolver",
+    "ignores_configured_endpoint_urls",
     "resolve_account_id_endpoint_mode",
     "resolve_account_id_endpoint_mode_program",
+    "resolve_auth_scheme_preference",
     "resolve_bool",
     "resolve_bool_program",
+    "resolve_defaults_mode",
     "resolve_disable_host_prefix_injection",
     "resolve_disable_host_prefix_injection_program",
     "resolve_disable_request_compression",
     "resolve_disable_request_compression_program",
     "resolve_endpoint_uri",
+    "resolve_ignore_configured_endpoint_urls",
     "resolve_max_attempts",
     "resolve_region",
     "resolve_request_checksum_calculation",
@@ -47,6 +51,25 @@ def resolve_region(ctx: SharedConfigContext) -> Resolved[str | None]:
     :returns: Resolved region value with source.
     """
     return run_program(_region(ctx))
+
+
+def resolve_auth_scheme_preference(
+    ctx: SharedConfigContext,
+) -> Resolved[list[str] | None]:
+    """Resolve the auth scheme preference from the environment or config file."""
+    return run_program(_auth_scheme_preference(ctx))
+
+
+def resolve_ignore_configured_endpoint_urls(
+    ctx: SharedConfigContext,
+) -> Resolved[bool | None]:
+    """Resolve whether to ignore endpoint URLs set in the environment and config files."""
+    return run_program(_ignore_configured_endpoint_urls(ctx))
+
+
+def resolve_defaults_mode(ctx: SharedConfigContext) -> Resolved[str | None]:
+    """Resolve the defaults mode, lowercased, from the environment or config file."""
+    return run_program(_defaults_mode(ctx))
 
 
 def resolve_retry_mode(ctx: SharedConfigContext) -> Resolved[str | None]:
@@ -412,6 +435,11 @@ def resolve_request_min_compression_size_bytes_program(
     )
 
 
+def ignores_configured_endpoint_urls(config: Any) -> bool:
+    """Whether a config ignores endpoint URLs set in the environment and config files."""
+    return config.ignore_configured_endpoint_urls is True
+
+
 def _resolve_str(
     ctx: Any,
     *,
@@ -497,6 +525,9 @@ def _retry_mode(ctx: Any) -> Program[Resolved[str | None]]:
         env_vars=("AWS_RETRY_MODE",),
         profile_keys=("retry_mode",),
     )
+    if result.value is UNSET:
+        return result
+    result = Resolved(value=result.value.lower(), source=result.source)
 
     if result.value == "legacy":
         warnings.warn(
@@ -508,6 +539,17 @@ def _retry_mode(ctx: Any) -> Program[Resolved[str | None]]:
     return result
 
 
+def _defaults_mode(ctx: Any) -> Program[Resolved[str | None]]:
+    result = yield from _resolve_str(
+        ctx,
+        env_vars=("AWS_DEFAULTS_MODE",),
+        profile_keys=("defaults_mode",),
+    )
+    if result.value is UNSET:
+        return result
+    return Resolved(value=result.value.lower(), source=result.source)
+
+
 def _max_attempts(ctx: Any) -> Program[Resolved[int | None]]:
     return (
         yield from _resolve_int(
@@ -516,6 +558,34 @@ def _max_attempts(ctx: Any) -> Program[Resolved[int | None]]:
             profile_keys=("max_attempts",),
         )
     )
+
+
+def _ignore_configured_endpoint_urls(ctx: Any) -> Program[Resolved[bool | None]]:
+    return (
+        yield from resolve_bool_program(
+            ctx,
+            env_vars=("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS",),
+            profile_keys=("ignore_configured_endpoint_urls",),
+        )
+    )
+
+
+def _auth_scheme_names(names: list[str]) -> list[str]:
+    # Spaces and tabs between names are ignored, including inside a name.
+    stripped = (name.replace(" ", "").replace("\t", "") for name in names)
+    return [name for name in stripped if name]
+
+
+def _auth_scheme_preference(ctx: Any) -> Program[Resolved[list[str] | None]]:
+    result = yield from _resolve_str(
+        ctx,
+        env_vars=("AWS_AUTH_SCHEME_PREFERENCE",),
+        profile_keys=("auth_scheme_preference",),
+    )
+    if result.value is UNSET:
+        return result  # type: ignore[return-value]
+    names = _auth_scheme_names(result.value.split(","))
+    return Resolved(value=names, source=result.source)
 
 
 def _endpoint_uri(ctx: Any) -> Program[Resolved[str | None]]:

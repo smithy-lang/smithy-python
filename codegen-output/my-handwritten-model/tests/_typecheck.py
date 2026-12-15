@@ -102,3 +102,7 @@ def check_sync_calls(client: MyHandwrittenModel) -> None:
     client.list_items(**_request(ListItemsInputDict))
     client.list_items(_request(ListItemsInput))
     client.list_items(_request(ListItemsInputDict))
+    client.subscribe_to_events()
+    client.subscribe_to_events(**_request(SubscribeToEventsInputDict))
+    client.subscribe_to_events(_request(SubscribeToEventsInput))
+    client.subscribe_to_events(_request(SubscribeToEventsInputDict))

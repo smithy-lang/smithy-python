@@ -4,9 +4,9 @@ from typing import Any, ClassVar, Self, Unpack
 
 from smithy_aws_core.auth.sigv4 import SigV4AuthScheme
 from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
-from smithy_aws_core.config.filesystem import FileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
+    ignores_configured_endpoint_urls,
     resolve_disable_host_prefix_injection_program,
     resolve_disable_request_compression_program,
     resolve_request_min_compression_size_bytes_program,
@@ -43,7 +43,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _EC2ProtocolConfigOverrides(AwsConfigOverrides, total=False):
+class EC2ProtocolConfigOverrides(AwsConfigOverrides, total=False):
     "Explicit field values EC2ProtocolConfig.resolve accepts."
 
     endpoint_resolver: EndpointResolver | None
@@ -90,7 +90,9 @@ class EC2ProtocolConfig(AwsConfig):
     _FIELDS: ClassVar[dict[str, FieldSpec]] = {
         **AwsConfig._FIELDS,
         "endpoint_uri": FieldSpec(
-            default=None, resolver=EndpointUriResolver("ec2_protocol").program
+            default=None,
+            resolver=EndpointUriResolver("ec2_protocol").program,
+            skip_resolver=ignores_configured_endpoint_urls,
         ),
         "endpoint_resolver": FieldSpec(
             default_factory=lambda: BddEndpointResolver(
@@ -132,21 +134,10 @@ class EC2ProtocolConfig(AwsConfig):
     @classmethod
     def resolve(  # pyright: ignore[reportIncompatibleMethodOverride]
         cls,
-        *,
-        profile: str | None = None,
-        fs: FileSystem | None = None,
-        config_file_path: str | None = None,
-        credentials_file_path: str | None = None,
-        **overrides: Unpack[_EC2ProtocolConfigOverrides],
+        **overrides: Unpack[EC2ProtocolConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
-        return cls._resolve(
-            profile=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
-            overrides=overrides,
-        )
+        return cls._resolve(overrides=overrides)
 
 
 type Plugin = Callable[[EC2ProtocolConfig], None]

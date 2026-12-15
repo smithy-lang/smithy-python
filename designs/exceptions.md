@@ -86,6 +86,7 @@ type Fault = Literal["client", "server"] | None
 If None, then there was not enough information to determine fault.
 """
 
+
 @runtime_checkable
 class HasFault(Protocol):
     fault: Fault

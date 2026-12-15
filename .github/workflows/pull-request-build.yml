@@ -11,7 +11,7 @@ concurrency:
 env:
   DOWNLOAD_FOLDER: '.build-scripts/'
   SCRIPT_LOCATION: 'workflows/start-pull-request-build/pull-request-build-v1.sh'
-  IAM_ROLE_ARN: 'arn:aws:iam::644726205228:role/SmithyPythonGitHubRole'
+  IAM_ROLE_ARN: 'arn:aws:iam::221027285742:role/SmithyPythonGitHubRole'
   ROLE_SESSION_DURATION_SECONDS: 3600
 
 jobs:
@@ -26,7 +26,7 @@ jobs:
       contents: read
     steps:
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
         with:
           role-to-assume: ${{ env.IAM_ROLE_ARN }}
           role-session-name: PullRequestBuildGitHubAction

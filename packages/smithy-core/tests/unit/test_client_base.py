@@ -1,5 +1,6 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -11,6 +12,7 @@ from smithy_core.client import Client
 from smithy_core.exceptions import ExpectationNotMetError, ResourceLifecycleError
 from smithy_core.interceptors import Interceptor
 from smithy_core.retries import RetryStrategyOptions
+from smithy_core.shapes import ShapeID
 
 
 @dataclass
@@ -20,6 +22,7 @@ class _Config:
     endpoint_resolver: Any = field(default_factory=Mock)
     auth_scheme_resolver: Any = field(default_factory=Mock)
     auth_schemes: dict[Any, Any] = field(default_factory=dict[Any, Any])
+    auth_scheme_preference: list[str] = field(default_factory=list[str])
     interceptors: list[Any] = field(default_factory=list[Any])
     retry_strategy: Any = None
     applied: list[str] = field(default_factory=list[str])
@@ -36,8 +39,8 @@ class _SyncClient(Client[_Config]):
     _client_plugins = (_plugin("client"),)
     fail_post_setup = False
 
-    def _new_config(self) -> _Config:
-        return _Config()
+    def _new_config(self, inputs: dict[str, Any]) -> _Config:
+        return _Config(**inputs)
 
     def _post_setup(self, config: _Config) -> None:
         if self.fail_post_setup:
@@ -49,8 +52,8 @@ class _AsyncClient(AsyncClient[_Config]):
     _client_plugins = (_plugin("client"),)
     fail_post_setup = False
 
-    async def _new_config(self) -> _Config:
-        return _Config()
+    async def _new_config(self, inputs: dict[str, Any]) -> _Config:
+        return _Config(**inputs)
 
     async def _post_setup(self, config: _Config) -> None:
         if self.fail_post_setup:
@@ -70,6 +73,51 @@ def test_setup_applies_plugins_in_order_without_mutating_caller_config() -> None
 
     assert call.context["config"].applied == ["client", "user", "post_setup"]
     assert caller_config.applied == []
+
+
+def test_setup_resolves_keyword_inputs() -> None:
+    client = _SyncClient(applied=["input"])
+
+    _, call = client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert call.context["config"].applied == ["input", "client", "post_setup"]
+
+
+async def test_async_setup_resolves_keyword_inputs() -> None:
+    client = _AsyncClient(applied=["input"])
+
+    _, call = await client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert call.context["config"].applied == ["input", "client", "post_setup"]
+
+
+def test_setup_does_not_mutate_containers_passed_as_keyword_inputs() -> None:
+    shared: list[str] = []
+    clients = [_SyncClient(applied=shared), _SyncClient(applied=shared)]
+
+    for client in clients:
+        client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert shared == []
+
+
+async def test_async_setup_does_not_mutate_containers_passed_as_keyword_inputs() -> (
+    None
+):
+    shared: list[str] = []
+    clients = [_AsyncClient(applied=shared), _AsyncClient(applied=shared)]
+
+    for client in clients:
+        await client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert shared == []
+
+
+def test_config_and_keyword_inputs_are_exclusive() -> None:
+    with pytest.raises(TypeError):
+        _SyncClient(_Config(), applied=["input"])
+    with pytest.raises(TypeError):
+        _AsyncClient(_Config(), applied=["input"])
 
 
 def test_setup_runs_once() -> None:
@@ -102,6 +150,24 @@ def test_operation_plugins_are_scoped_to_the_call() -> None:
 
     assert call.context["config"].applied[-2:] == ["default", "operation"]
     assert next_call.context["config"].applied == ["client", "post_setup"]
+
+
+def test_auth_scheme_preference_the_client_does_not_support_is_warned_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    config = _Config(
+        auth_schemes={ShapeID("aws.auth#sigv4"): Mock()},
+        auth_scheme_preference=["sigv4a", "sigv4", "sigv4a"],
+    )
+    client = _SyncClient(config)
+
+    with caplog.at_level(logging.WARNING):
+        for _ in range(2):
+            client._prepare_call(Mock(), _operation(), [], None)  # pyright: ignore[reportPrivateUsage]
+
+    assert [record.getMessage() for record in caplog.records] == [
+        "Ignoring the preferred auth scheme 'sigv4a', which the client doesn't support."
+    ]
 
 
 @pytest.mark.parametrize("plugins", [[], [_plugin("default")]])

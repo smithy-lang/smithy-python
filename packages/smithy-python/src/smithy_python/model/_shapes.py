@@ -12,11 +12,11 @@ from typing import Final
 
 from ._shape_id import PRELUDE_NAMESPACE, ShapeId, as_shape_id
 
-type Node = None | bool | int | float | str | tuple[Node, ...] | Mapping[str, Node]
+type Node = bool | int | float | str | tuple[Node, ...] | Mapping[str, Node] | None
 """A deeply immutable JSON value: arrays are tuples, objects read-only mappings."""
 
 type JsonValue = (
-    None | bool | int | float | str | list[JsonValue] | dict[str, JsonValue]
+    bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
 )
 """A mutable JSON value, as produced by :func:`to_json`."""
 

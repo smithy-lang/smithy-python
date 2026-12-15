@@ -1,5 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -7,6 +8,7 @@ from smithy_core.aio.program import run_program_async
 
 from ...config.context import (
     _load_config,  # type: ignore[reportPrivateUsage]
+    _read_imds_region,  # type: ignore[reportPrivateUsage]
     _SharedConfigContextBase,  # type: ignore[reportPrivateUsage]
 )
 from ...config.merged_config import MergedConfig
@@ -85,3 +87,8 @@ class AsyncSharedConfigContext(_SharedConfigContextBase):
         read from disk once per context.
         """
         return await run_program_async(self._parsed_profiles())
+
+    async def imds_region(self, endpoint: str) -> str | None:
+        """Get the region of the EC2 instance the process runs on, if any."""
+        # The lookup is short and runs once per client, so a thread is enough.
+        return await asyncio.to_thread(_read_imds_region, endpoint)

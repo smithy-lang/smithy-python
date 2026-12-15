@@ -23,9 +23,9 @@ from smithy_http.testing import MockHTTPClient
 # Create mock client and configure responses
 mock_client = MockHTTPClient()
 mock_client.add_response(
-   status=200,
-   headers=[("Content-Type", "application/json")],
-   body=b'{"message": "success"}'
+    status=200,
+    headers=[("Content-Type", "application/json")],
+    body=b'{"message": "success"}',
 )
 
 # Use with your smithy-python client

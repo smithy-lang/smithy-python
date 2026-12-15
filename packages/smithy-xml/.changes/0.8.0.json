@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "bugfix",
+      "description": "Escape line feed, next line, and line separator characters in serialized XML text."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-core` from `~=0.14.0` to `~=0.15.0`."
+    }
+  ]
+}

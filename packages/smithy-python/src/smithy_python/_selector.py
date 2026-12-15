@@ -29,8 +29,7 @@ from .model import (
 
 type _Receiver = Callable[[Shape], bool]
 type _ValueData = (
-    None
-    | bool
+    bool
     | int
     | float
     | str
@@ -39,6 +38,7 @@ type _ValueData = (
     | tuple[Node, ...]
     | tuple[_Value, ...]
     | Mapping[str, Node]
+    | None
 )
 
 _IDENTIFIER: Final = re.compile(r"(?:[A-Za-z]|_+[A-Za-z0-9])[A-Za-z0-9_]*")

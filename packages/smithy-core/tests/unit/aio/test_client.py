@@ -3,7 +3,7 @@
 
 import logging
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass, field, replace
 from io import BytesIO, UnsupportedOperation
 from types import SimpleNamespace
@@ -11,7 +11,10 @@ from typing import Any, cast
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
-from smithy_core.aio.client import AsyncClient
+from smithy_core._pipeline import (
+    _prefer,  # pyright: ignore[reportPrivateUsage]
+)
+from smithy_core.aio.client import AsyncClient, AsyncRequestPipeline
 from smithy_core.aio.eventstream import AsyncDuplexEventStream, AsyncInputEventStream
 from smithy_core.aio.interfaces import AsyncClientTransport
 from smithy_core.aio.types import AsyncBytesReader
@@ -23,9 +26,11 @@ from smithy_core.exceptions import (
     CallError,
     ClientTimeoutError,
     EndpointResolutionError,
+    MissingDependencyError,
     ResourceLifecycleError,
     SmithyError,
     UnsupportedAuthSchemeError,
+    UnsupportedStreamError,
     UnsupportedTransportError,
 )
 from smithy_core.interceptors import (
@@ -66,6 +71,7 @@ from ._pipeline_harness import (
     StubEventReceiver,
     StubInput,
     StubOutput,
+    StubProtocol,
     StubRequest,
     TokenInput,
     UndeclaredTransport,
@@ -122,6 +128,115 @@ async def test_input_stream_does_not_require_duplex_support() -> None:
 
     assert isinstance(stream, AsyncInputEventStream)
     assert isinstance(await stream.await_output(), StubOutput)
+
+
+class _NoEventStreamProtocol(StubProtocol):
+    create_event_publisher = None  # pyright: ignore[reportAssignmentType]
+    create_event_receiver = None  # pyright: ignore[reportAssignmentType]
+
+
+type _Pipeline = AsyncRequestPipeline[Any, Any]
+
+
+async def _input_stream(pipeline: _Pipeline) -> object:
+    return await pipeline.input_stream(client_call(), StubEvent)
+
+
+async def _output_stream(pipeline: _Pipeline) -> object:
+    return await pipeline.output_stream(client_call(), StubEvent, StubEvent.deserialize)
+
+
+async def _duplex_stream(pipeline: _Pipeline) -> object:
+    return await pipeline.duplex_stream(
+        client_call(), StubEvent, StubEvent, StubEvent.deserialize
+    )
+
+
+@pytest.mark.parametrize(
+    "start_stream",
+    [
+        pytest.param(_input_stream, id="input"),
+        pytest.param(_output_stream, id="output"),
+        pytest.param(_duplex_stream, id="duplex"),
+    ],
+)
+async def test_event_streams_require_an_event_stream_protocol(
+    start_stream: Callable[[_Pipeline], Awaitable[object]],
+) -> None:
+    protocol = _NoEventStreamProtocol()
+    transport = DuplexTransport()
+    pipeline: _Pipeline = AsyncRequestPipeline(
+        protocol=cast(Any, protocol), transport=transport
+    )
+
+    with pytest.raises(UnsupportedStreamError, match="does not support event streams"):
+        await start_stream(pipeline)
+    # It fails before anything is sent.
+    assert protocol.serialize_request_calls == 0
+    assert transport.send_calls == 0
+
+
+class _ClosableBody:
+    def __init__(self) -> None:
+        self.closed = False
+
+    async def read(self, size: int = -1) -> bytes:
+        return b""
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class _BodyResponse:
+    def __init__(self) -> None:
+        self.body = _ClosableBody()
+
+    def consume_body(self) -> bytes:
+        return b""
+
+
+class _BodyTransport(DuplexTransport):
+    def __init__(self) -> None:
+        super().__init__()
+        self.response = _BodyResponse()
+
+    async def send(self, request: Any) -> Any:
+        self.send_calls += 1
+        return self.response
+
+
+class _FailingReceiverProtocol(StubProtocol):
+    def create_event_receiver(self, **kwargs: Any) -> StubEventReceiver:
+        raise MissingDependencyError("no event streams")
+
+
+async def test_output_stream_releases_response_when_receiver_fails() -> None:
+    transport = _BodyTransport()
+    pipeline: _Pipeline = AsyncRequestPipeline(
+        protocol=cast(Any, _FailingReceiverProtocol()), transport=transport
+    )
+
+    with pytest.raises(MissingDependencyError):
+        await pipeline.output_stream(
+            retryable_client_call(), StubEvent, StubEvent.deserialize
+        )
+    # The caller never gets the stream, so its response is closed.
+    assert transport.response.body.closed
+
+
+async def test_duplex_stream_releases_response_when_receiver_fails() -> None:
+    transport = _BodyTransport()
+    pipeline: _Pipeline = AsyncRequestPipeline(
+        protocol=cast(Any, _FailingReceiverProtocol()), transport=transport
+    )
+
+    stream = await pipeline.duplex_stream(
+        client_call(), StubEvent, StubEvent, StubEvent.deserialize
+    )
+    with pytest.raises(MissingDependencyError):
+        await stream.await_output()
+    # The caller never gets the stream, so its response is closed.
+    assert transport.response.body.closed
 
 
 async def test_response_metadata_attached_to_output() -> None:
@@ -335,6 +450,106 @@ async def test_signing_fails_when_the_endpoint_lists_other_auth_schemes() -> Non
     with pytest.raises(UnsupportedAuthSchemeError, match=r"com\.example#other"):
         await harness.pipeline(_signing_call(scheme, option, endpoint))
     scheme.signer.return_value.sign.assert_not_called()
+
+
+def _scheme(name: str) -> Mock:
+    scheme = Mock(scheme_id=ShapeID(f"com.example#{name}"))
+    scheme.identity_resolver.return_value.get_identity = AsyncMock()
+    scheme.signer.return_value.sign = AsyncMock()
+    scheme.signer_properties.return_value = {}
+    scheme.identity_properties.return_value = {}
+    return scheme
+
+
+def _option(scheme: Mock) -> AuthOption:
+    return AuthOption(
+        scheme_id=scheme.scheme_id,
+        identity_properties=TypedProperties(),
+        signer_properties=TypedProperties(),
+    )
+
+
+def _multi_auth_call(
+    schemes: list[Mock], endpoint: StubEndpoint, preference: tuple[str, ...] = ()
+) -> ClientCall[Any, Any]:
+    options = [_option(scheme) for scheme in schemes]
+    return replace(
+        client_call(),
+        auth_scheme_resolver=Mock(resolve_auth_scheme=Mock(return_value=options)),
+        supported_auth_schemes={scheme.scheme_id: scheme for scheme in schemes},
+        endpoint_resolver=Mock(resolve_endpoint=Mock(return_value=endpoint)),
+        auth_scheme_preference=preference,
+    )
+
+
+@pytest.mark.parametrize(
+    ("preference", "endpoint_schemes", "signer"),
+    [
+        ((), (), "first"),
+        (("second",), (), "second"),
+        (("second", "second"), (), "second"),
+        (("missing",), (), "first"),
+        (("second",), ("first",), "first"),
+        ((), ("second",), "second"),
+    ],
+    ids=[
+        "model-order",
+        "preferred",
+        "repeated-preference",
+        "unsupported-preference",
+        "endpoint-overrides-preference",
+        "endpoint-overrides-model-order",
+    ],
+)
+async def test_auth_scheme_selection(
+    preference: tuple[str, ...], endpoint_schemes: tuple[str, ...], signer: str
+) -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    schemes = {name: _scheme(name) for name in ("first", "second")}
+    endpoint = StubEndpoint()
+    endpoint.auth_schemes = tuple(
+        EndpointAuthScheme(scheme_id=schemes[name].scheme_id)
+        for name in endpoint_schemes
+    )
+
+    await harness.pipeline(
+        _multi_auth_call(list(schemes.values()), endpoint, preference)
+    )
+
+    for name, scheme in schemes.items():
+        assert scheme.signer.return_value.sign.called is (name == signer), name
+
+
+async def test_endpoint_is_resolved_again_with_the_fallback_identity() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    first, second = _scheme("first"), _scheme("second")
+    identities = {"first": Mock(), "second": Mock()}
+    for name, scheme in (("first", first), ("second", second)):
+        scheme.identity_resolver.return_value.get_identity = AsyncMock(
+            return_value=identities[name]
+        )
+    endpoint = StubEndpoint()
+    endpoint.auth_schemes = (EndpointAuthScheme(scheme_id=second.scheme_id),)
+    seen: list[Any] = []
+
+    def resolve_endpoint(params: Any) -> StubEndpoint:
+        seen.append(params.context[RESOLVED_IDENTITY])
+        return endpoint
+
+    call = replace(
+        _multi_auth_call([first, second], endpoint),
+        endpoint_resolver=Mock(resolve_endpoint=Mock(side_effect=resolve_endpoint)),
+    )
+    await harness.pipeline(call)
+
+    assert seen == [identities["first"], identities["second"]]
+    assert second.signer.return_value.sign.called
+
+
+def test_repeated_preference_names_select_an_option_once() -> None:
+    first, second = _option(_scheme("first")), _option(_scheme("second"))
+
+    assert _prefer([first, second], ["second", "second"]) == [second, first]
 
 
 class _ReplaceInput(Interceptor[Any, Any, Any, Any]):

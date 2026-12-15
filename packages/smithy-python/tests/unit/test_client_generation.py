@@ -4,6 +4,7 @@
 import asyncio
 import base64
 import importlib
+import importlib.util
 import json
 import struct
 import subprocess
@@ -17,7 +18,7 @@ from typing import Any
 import pytest
 from smithy_cbor import loads
 from smithy_core.aio.types import AsyncBytesReader
-from smithy_core.exceptions import EndpointResolutionError
+from smithy_core.exceptions import ClientTimeoutError, EndpointResolutionError
 from smithy_core.interceptors import InputContext
 from smithy_core.interceptors import Interceptor as SmithyInterceptor
 from smithy_core.retries import SimpleRetryStrategy
@@ -25,9 +26,11 @@ from smithy_http import HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import HTTPRequest, HTTPRequestConfiguration
 from smithy_python import aws as _aws
 from smithy_python.clients import ClientGenerator, ClientPlan
+from smithy_python.dependencies import PYTEST_ASYNCIO, SMITHY_HTTP, SMITHY_TEST
 from smithy_python.exceptions import CodegenError
 from smithy_python.generation import ClientSettings
 from smithy_python.model import ShapeId, load_model
+from smithy_test.aio import mock_async
 
 _CBOR = "smithy.protocols#rpcv2Cbor"
 
@@ -447,24 +450,101 @@ def test_configs_get_request_compression_fields_when_an_operation_compresses(
     assert config.request_min_compression_size_bytes == 0
 
 
-def test_event_stream_operations_are_async_only(tmp_path: Path) -> None:
+def _event_stream_shapes(side: str) -> dict[str, Any]:
     shapes = _shapes()
-    shapes["example#GreetOutput"]["members"]["events"] = {"target": "example#Events"}
-    shapes["example#Tick"] = {"type": "structure", "members": {}}
+    shapes[f"example#Greet{side}"]["members"]["events"] = {"target": "example#Events"}
+    shapes["example#Tick"] = {
+        "type": "structure",
+        "members": {"label": {"target": "smithy.api#String"}},
+    }
     shapes["example#Events"] = {
         "type": "union",
         "members": {"tick": {"target": "example#Tick"}},
         "traits": {"smithy.api#streaming": {}},
     }
-    _generate(tmp_path, "greeter_events", shapes)
+    return shapes
+
+
+def test_output_event_stream_operations_are_generated_on_both_clients(
+    tmp_path: Path,
+) -> None:
+    _generate(tmp_path, "greeter_events", _event_stream_shapes("Output"))
     source = tmp_path / "src/greeter_events"
     aio = (source / "aio/client.py").read_text()
     assert "AsyncOutputEventStream[models.Events, models.GreetOutput]" in aio
-    assert "pipeline.output_stream(" in aio
+    assert "return await pipeline.output_stream(" in aio
     assert "models._EventsDeserializer().deserialize" in aio
+    sync = (source / "client.py").read_text()
+    assert "OutputEventStream[models.Events, models.GreetOutput]" in sync
+    assert "from smithy_core.eventstream import OutputEventStream" in sync
+    assert "pipeline, call = self._prepare_call(" in sync
+    assert "return pipeline.output_stream(" in sync
+    assert "models._EventsDeserializer().deserialize" in sync
+    assert "await" not in sync
+    assert "smithy_core.aio" not in sync
+
+
+def test_input_event_stream_operations_are_async_only(tmp_path: Path) -> None:
+    _generate(tmp_path, "greeter_input_events", _event_stream_shapes("Input"))
+    source = tmp_path / "src/greeter_input_events"
+    aio = (source / "aio/client.py").read_text()
+    assert "AsyncInputEventStream[models.Events, models.GreetOutput]" in aio
     sync = (source / "client.py").read_text()
     assert "def greet(" not in sync
     assert "def ping(" in sync
+
+
+def _runtime_dependencies(output: Path) -> list[str]:
+    project = tomllib.loads((output / "pyproject.toml").read_text())
+    return project["project"]["dependencies"]
+
+
+def _event_frame(event_type: str, payload: dict[str, str]) -> bytes:
+    from smithy_aws_event_stream.events import EventMessage
+
+    return EventMessage(
+        headers={
+            ":message-type": "event",
+            ":event-type": event_type,
+            ":content-type": "application/cbor",
+        },
+        payload=_cbor_map(payload),
+    ).encode()
+
+
+def test_sync_client_receives_output_events(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _generate(tmp_path, "greeter_sync_events", _event_stream_shapes("Output"))
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    package = importlib.import_module("greeter_sync_events")
+    models: Any = importlib.import_module("greeter_sync_events.models")
+    body = b"".join(
+        (
+            _event_frame("initial-response", {"greeting": "Hello, Ana"}),
+            _event_frame("tick", {"label": "one"}),
+            _event_frame("tick", {"label": "two"}),
+        )
+    )
+    transport = _Transport(
+        body=body,
+        headers=[
+            ("Content-Type", "application/vnd.amazon.eventstream"),
+            ("smithy-protocol", "rpc-v2-cbor"),
+        ],
+    )
+    client = package.Greeter(_config(package, transport, aio=False))
+    with client.greet(name="Ana") as stream:
+        assert stream.output.greeting == "Hello, Ana"
+        events = list(stream.output_stream)
+    assert events == [
+        models.EventsTick(models.Tick(label="one")),
+        models.EventsTick(models.Tick(label="two")),
+    ]
+    (request,) = transport.requests
+    assert request.fields["Accept"].as_string() == "application/vnd.amazon.eventstream"
 
 
 def test_rpcv2_json_service_sends_json_and_requires_the_json_extra(
@@ -473,9 +553,9 @@ def test_rpcv2_json_service_sends_json_and_requires_the_json_extra(
     shapes = _shapes()
     shapes["example#Greeter"]["traits"] = {"smithy.protocols#rpcv2Json": {}}
     _generate(tmp_path, "greeter_json", shapes)
-    project = (tmp_path / "pyproject.toml").read_text()
-    assert '"smithy-http[aiohttp,json,urllib3]~=' in project
-    assert "cbor" not in project
+    requirements = _runtime_dependencies(tmp_path)
+    assert f"smithy-http[aiohttp,json,urllib3]{SMITHY_HTTP.specifier}" in requirements
+    assert not any("cbor" in req for req in requirements)
 
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(tmp_path / "src")
@@ -1251,9 +1331,10 @@ def test_endpoint_tests_set_config_and_keyword_arguments(tmp_path: Path) -> None
     assert '{"name": "ana", "friends": [{"name": "bo"}]},' in tests
     # A built-in at its default needs no config field.
     assert "mark.skip" not in tests
-    project = (tmp_path / "pyproject.toml").read_text()
-    assert '"smithy-test~=0.5.0",' in project
-    assert '"pytest-asyncio>=1.3.0,<2.0.0",' in project
+    project = tomllib.loads((tmp_path / "pyproject.toml").read_text())
+    requirements = project["dependency-groups"]["test"]
+    assert f"smithy-test{SMITHY_TEST.specifier}" in requirements
+    assert f"pytest-asyncio{PYTEST_ASYNCIO.specifier}" in requirements
 
 
 def test_endpoint_tests_skip_inputs_the_client_cannot_express(tmp_path: Path) -> None:
@@ -1301,6 +1382,236 @@ def test_services_without_endpoint_tests_get_no_test_module(tmp_path: Path) -> N
     _generate(tmp_path, "greeter_no_endpoint_tests", shapes)
     assert not (tmp_path / "tests").exists()
     assert "[dependency-groups]" not in (tmp_path / "pyproject.toml").read_text()
+
+
+def _add_smoke_tests(shapes: dict[str, Any]) -> None:
+    shapes["example#Greet"]["traits"]["smithy.test#smokeTests"] = [
+        {
+            "id": "GreetInvalid",
+            "params": {"name": "ana", "friends": [{"name": "bo"}]},
+            "expect": {"failure": {"errorId": "example#InvalidGreeting"}},
+        },
+        {"id": "GreetFailure", "params": {"name": "x"}, "expect": {"failure": {}}},
+    ]
+    shapes["example#Ping"]["traits"] = {
+        "smithy.test#smokeTests": [
+            {"id": "PingSuccess", "expect": {"success": {}}},
+            {
+                "id": "PingVendor",
+                "vendorParams": {"color": "blue"},
+                "vendorParamsShape": "example#VendorParams",
+                "expect": {"success": {}},
+            },
+        ]
+    }
+
+
+def test_smoke_tests_run_against_the_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shapes = _shapes()
+    _add_smoke_tests(shapes)
+    _generate(tmp_path, "greeter_smoke", shapes)
+    tests_source = (tmp_path / "tests/smoke/test_smoke.py").read_text()
+    assert (
+        '@mark.skip(reason="No integration reads the vendor params '
+        'example#VendorParams")'
+    ) in tests_source
+    assert 'await client.greet(name="ana", friends=[{"name": "bo"}])' in tests_source
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "tests/smoke")
+    )
+    package = importlib.import_module("greeter_smoke")
+    tests = importlib.import_module("test_smoke")
+    error = _cbor_map({"__type": "example#InvalidGreeting"})
+    responses = {
+        "test_greet_invalid": (400, error),
+        "test_greet_failure": (500, _cbor_map({})),
+        "test_ping_success": (200, _cbor_map({})),
+    }
+
+    async def run(name: str, status: int, body: bytes) -> list[HTTPRequest]:
+        config = package.AsyncConfig(
+            endpoint_uri="https://example.com",
+            retry_strategy=SimpleRetryStrategy(max_attempts=1),
+        )
+        async with package.AsyncGreeter(config=config) as client:
+            controller = await mock_async(client)
+            controller.expect_request().respond_with(status, dict(_HEADERS), body)
+
+            async def smoke_client(**fields: Any) -> Any:
+                assert fields == {}
+                return client
+
+            await getattr(tests, name)(smoke_client)
+        return controller.requests
+
+    for name, (status, body) in responses.items():
+        (request,) = asyncio.run(run(name, status, body))
+        assert request.destination.host == "example.com"
+
+    class _TimeOut(SmithyInterceptor[Any, Any, Any, Any]):
+        def read_before_transmit(self, context: Any) -> None:
+            raise ClientTimeoutError(message="no response")
+
+    async def run_without_response() -> None:
+        config = package.AsyncConfig(
+            endpoint_uri="https://example.com",
+            retry_strategy=SimpleRetryStrategy(max_attempts=1),
+            interceptors=[_TimeOut()],
+        )
+        async with package.AsyncGreeter(config=config) as client:
+
+            async def smoke_client(**fields: Any) -> Any:
+                return client
+
+            await tests.test_greet_failure(smoke_client)
+
+    with pytest.raises(AssertionError):
+        asyncio.run(run_without_response())
+
+
+def _add_value_smoke_test(shapes: dict[str, Any], *, documents: bool) -> None:
+    http_date = {"smithy.api#timestampFormat": "http-date"}
+    shapes["example#Greeter"]["operations"].append({"target": "example#Put"})
+    params: dict[str, Any] = {
+        "blob": "data",
+        "at": "2026-01-02T03:04:05Z",
+        "epoch": 1.5,
+        "httpDate": "Fri, 02 Jan 2026 03:04:05 GMT",
+        "amount": 1.5,
+        "score": 2,
+        "special": "NaN",
+        "meta": {"a": [1, 2]},
+        "detail": {"blob": "x", "at": "2026-01-02T03:04:05Z"},
+        "times": [1],
+        "blobs": {"k": "v"},
+        "documents": [{"b": 1}],
+    }
+    members: dict[str, Any] = {
+        "blob": {"target": "smithy.api#Blob"},
+        "at": {"target": "smithy.api#Timestamp"},
+        "epoch": {"target": "smithy.api#Timestamp"},
+        "httpDate": {"target": "smithy.api#Timestamp", "traits": http_date},
+        "amount": {"target": "smithy.api#BigDecimal"},
+        "score": {"target": "smithy.api#Double"},
+        "special": {"target": "smithy.api#Double"},
+        "meta": {"target": "smithy.api#Document"},
+        "detail": {"target": "example#Detail"},
+        "times": {"target": "example#Times"},
+        "blobs": {"target": "example#Blobs"},
+        "documents": {"target": "example#Documents"},
+    }
+    if not documents:
+        # The rpcv2Cbor protocol of the test service can't serialize documents.
+        for name in ("meta", "documents"):
+            del members[name]
+            del params[name]
+    shapes["example#Put"] = {
+        "type": "operation",
+        "input": {"target": "example#PutInput"},
+        "output": {"target": "example#EmptyOutput"},
+        "traits": {
+            "smithy.test#smokeTests": [
+                {
+                    "id": "PutValues",
+                    "params": params,
+                    "expect": {"success": {}},
+                }
+            ]
+        },
+    }
+    shapes["example#PutInput"] = {"type": "structure", "members": members}
+    shapes["example#Detail"] = {
+        "type": "structure",
+        "members": {
+            "blob": {"target": "smithy.api#Blob"},
+            "at": {"target": "smithy.api#Timestamp"},
+        },
+    }
+    shapes["example#Times"] = {
+        "type": "list",
+        "member": {"target": "smithy.api#Timestamp"},
+    }
+    shapes["example#Blobs"] = {
+        "type": "map",
+        "key": {"target": "smithy.api#String"},
+        "value": {"target": "smithy.api#Blob"},
+    }
+    shapes["example#Documents"] = {
+        "type": "list",
+        "member": {"target": "smithy.api#Document"},
+    }
+
+
+def test_smoke_test_values_are_written_from_the_shapes_of_the_input(
+    tmp_path: Path,
+) -> None:
+    shapes = _shapes()
+    _add_value_smoke_test(shapes, documents=True)
+    _generate(tmp_path, "greeter_values", shapes)
+    source = (tmp_path / "tests/smoke/test_smoke.py").read_text()
+    noon = "datetime(2026, 1, 2, 3, 4, 5, 0, timezone.utc)"
+    for expected in (
+        "blob=b'data'",
+        f"at={noon}",
+        "epoch=datetime(1970, 1, 1, 0, 0, 1, 500000, timezone.utc)",
+        f"http_date={noon}",
+        'amount=Decimal("1.5")',
+        "score=float(2)",
+        'special=float("nan")',
+        'meta=Document({"a": [1, 2]})',
+        f'detail={{"blob": b\'x\', "at": {noon}}}',
+        "times=[datetime(1970, 1, 1, 0, 0, 1, 0, timezone.utc)]",
+        "blobs={\"k\": b'v'}",
+        'documents=[Document({"b": 1})]',
+    ):
+        assert expected in source, expected
+    assert "skip" not in source
+
+
+def test_smoke_test_values_are_accepted_by_the_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shapes = _shapes()
+    _add_value_smoke_test(shapes, documents=False)
+    _generate(tmp_path, "greeter_accepts", shapes)
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    package = importlib.import_module("greeter_accepts")
+    spec = importlib.util.spec_from_file_location(
+        "greeter_accepts_smoke", tmp_path / "tests/smoke/test_smoke.py"
+    )
+    assert spec is not None and spec.loader is not None
+    tests = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tests)
+
+    async def run() -> list[HTTPRequest]:
+        config = package.AsyncConfig(
+            endpoint_uri="https://example.com",
+            retry_strategy=SimpleRetryStrategy(max_attempts=1),
+        )
+        async with package.AsyncGreeter(config=config) as client:
+            controller = await mock_async(client)
+            controller.expect_request().respond_with(200, dict(_HEADERS), _cbor_map({}))
+
+            async def smoke_client(**fields: Any) -> Any:
+                return client
+
+            await tests.test_put_values(smoke_client)
+        return controller.requests
+
+    (request,) = asyncio.run(run())
+    assert request.destination.host == "example.com"
+
+
+def test_services_without_smoke_tests_get_no_smoke_module(tmp_path: Path) -> None:
+    _generate(tmp_path, "greeter_no_smoke")
+    assert not (tmp_path / "tests/smoke").exists()
 
 
 def _add_api_key(shapes: dict[str, Any], **trait: Any) -> None:
@@ -1416,11 +1727,13 @@ def test_aws_services_get_named_resolving_clients(tmp_path: Path) -> None:
     assert (
         "class AsyncHelloWorldClient(AsyncAwsClient[AsyncHelloWorldConfig]):" in client
     )
-    assert "return await AsyncHelloWorldConfig.resolve()" in client
+    assert "return await AsyncHelloWorldConfig.resolve(**inputs)" in client
     assert "smithy_request_plugin" not in client
     assert '_sdk_id = "Hello_World"' in client
     assert not (source / "aws_request.py").exists()
-    assert '"smithy-aws-core~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
+    assert f"smithy-aws-core{_aws.SMITHY_AWS_CORE.specifier}" in _runtime_dependencies(
+        tmp_path
+    )
 
 
 def test_rest_json_services_use_the_aws_core_protocol(tmp_path: Path) -> None:
@@ -1451,7 +1764,10 @@ def test_rest_json_services_use_the_aws_core_protocol(tmp_path: Path) -> None:
         "AsyncRestJsonClientProtocol(_PROTOCOL_SETTINGS)"
         in (source / "aio/config.py").read_text()
     )
-    assert '"smithy-aws-core[json]~=0.16.0",' in (output / "pyproject.toml").read_text()
+    assert (
+        f"smithy-aws-core[json]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(output)
+    )
     # The service schema keeps the protocol trait, which the AST doesn't define.
     assert "aws.protocols#restJson1" in "".join(
         path.read_text() for path in (source / "_private").glob("schemas*.py")
@@ -1488,7 +1804,8 @@ def test_aws_json_services_use_the_aws_core_protocol(
         f"Async{protocol}(_PROTOCOL_SETTINGS)" in (source / "aio/config.py").read_text()
     )
     assert (
-        '"smithy-aws-core[json]~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
+        f"smithy-aws-core[json]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(tmp_path)
     )
     # The runtime reads query compatibility from the service schema.
     assert "aws.protocols#awsQueryCompatible" in "".join(
@@ -1519,7 +1836,8 @@ def test_query_services_use_the_aws_core_protocol(
     for path in ("config.py", "aio/config.py"):
         assert f" {protocol}(_PROTOCOL_SETTINGS)" in (source / path).read_text()
     assert (
-        '"smithy-aws-core[xml]~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
+        f"smithy-aws-core[xml]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(tmp_path)
     )
 
 
@@ -1550,7 +1868,8 @@ def test_rest_xml_services_use_the_aws_core_protocol(tmp_path: Path) -> None:
         in (source / "aio/config.py").read_text()
     )
     assert (
-        '"smithy-aws-core[xml]~=0.16.0",' in (tmp_path / "pyproject.toml").read_text()
+        f"smithy-aws-core[xml]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(tmp_path)
     )
 
 
@@ -1578,8 +1897,8 @@ def test_aws_clients_get_checksums_only_for_checksum_operations(
     assert "request_checksum_calculation" in config
     assert "response_checksum_validation" not in config
     assert (
-        '"smithy-aws-core[checksums]~='
-        in (tmp_path / "checked/pyproject.toml").read_text()
+        f"smithy-aws-core[checksums]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(tmp_path / "checked")
     )
 
 
@@ -1939,7 +2258,7 @@ def test_sigv4_services_sign_with_the_signing_name(tmp_path: Path) -> None:
     assert "config_file, profile_name = await self._profile_overrides(config)" in client
     assert "await AsyncIdentityChain.create(" in client
     assert "token_identity_resolver" not in client
-    assert "return await AsyncGreeterConfig.resolve()" in client
+    assert "return await AsyncGreeterConfig.resolve(**inputs)" in client
     assert "_SHARED_FIELDS" not in config
     models = (source / "models.py").read_text()
     assert '("aws.auth#sigv4",)' in models

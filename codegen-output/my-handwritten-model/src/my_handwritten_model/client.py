@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, overload as _overload
+from typing import Any, Unpack as _Unpack, overload as _overload
 
+from smithy_core.eventstream import OutputEventStream
 from smithy_core.pagination import ItemPaginator
 from smithy_core.waiters import wait
 from smithy_http.client import HttpClient
 
 from . import models as _models
-from .config import Config, Plugin
+from .config import Config, ConfigOverrides, Plugin
+from .models import (
+    SubscribeEventStream,
+    SubscribeToEventsOutput,
+    _SubscribeEventStreamDeserializer,
+)
 
 from typing import TYPE_CHECKING
 
@@ -23,6 +29,14 @@ logger = logging.getLogger(__name__)
 
 class MyHandwrittenModel(HttpClient[Config]):
     """Client for MyHandwrittenModel"""
+
+    def __init__(
+        self,
+        config: Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     def get_item(
@@ -310,5 +324,49 @@ class MyHandwrittenModel(HttpClient[Config]):
             stop_on_same_token=stop_on_same_token,
         )
 
-    def _new_config(self) -> Config:
-        return Config()
+    @_overload
+    def subscribe_to_events(
+        self,
+        request: _models.SubscribeToEventsInput | _models.SubscribeToEventsInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> OutputEventStream[SubscribeEventStream, SubscribeToEventsOutput]: ...
+
+    @_overload
+    def subscribe_to_events(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: _Unpack[_models.SubscribeToEventsInputDict],
+    ) -> OutputEventStream[SubscribeEventStream, SubscribeToEventsOutput]:
+        """
+        Output-only stream: the client subscribes, the server streams events.
+
+        Args:
+            plugins:
+                A list of callables that modify the configuration dynamically.
+                Changes made by these plugins only apply for the duration of the
+                operation execution and will not affect any other operation
+                invocations.
+
+        Returns:
+            An `OutputEventStream` for server-to-client streaming.
+        """
+
+    def subscribe_to_events(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> OutputEventStream[SubscribeEventStream, SubscribeToEventsOutput]:
+        pipeline, call = self._prepare_call(
+            self._select_input(_models.SUBSCRIBE_TO_EVENTS, args, kwargs),
+            _models.SUBSCRIBE_TO_EVENTS,
+            [],
+            plugins,
+        )
+        return pipeline.output_stream(
+            call, SubscribeEventStream, _SubscribeEventStreamDeserializer().deserialize
+        )
+
+    def _new_config(self, inputs: dict[str, Any]) -> Config:
+        return Config(**inputs)

@@ -275,13 +275,6 @@
       "severity": "error"
     },
     {
-      "column": 10,
-      "path": "packages/smithy-http/src/smithy_http/protocols.py",
-      "name": "bad-return",
-      "concise_description": "Function declared to return `OperationOutput` but is missing an explicit `return`",
-      "severity": "error"
-    },
-    {
       "column": 29,
       "path": "packages/smithy-http/src/smithy_http/protocols.py",
       "name": "missing-attribute",

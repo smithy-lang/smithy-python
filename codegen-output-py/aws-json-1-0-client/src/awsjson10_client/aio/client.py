@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -10,11 +10,23 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.aio.interfaces import AsyncHTTPClient
 
 from awsjson10_client import __version__, models
-from awsjson10_client.aio.config import AsyncJSONRPC10Config, Plugin
+from awsjson10_client.aio.config import (
+    AsyncJSONRPC10Config,
+    AsyncJSONRPC10ConfigOverrides,
+    Plugin,
+)
 
 
 class AsyncJSONRPC10Client(AsyncAwsClient[AsyncJSONRPC10Config]):
     "Client for JsonRpc10."
+
+    def __init__(
+        self,
+        config: AsyncJSONRPC10Config | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[AsyncJSONRPC10ConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     async def content_type_parameters(
@@ -655,8 +667,8 @@ class AsyncJSONRPC10Client(AsyncAwsClient[AsyncJSONRPC10Config]):
             plugins,
         )
 
-    async def _new_config(self) -> AsyncJSONRPC10Config:
-        return await AsyncJSONRPC10Config.resolve()
+    async def _new_config(self, inputs: dict[str, Any]) -> AsyncJSONRPC10Config:
+        return await AsyncJSONRPC10Config.resolve(**inputs)
 
     _sdk_id = "JSON_RPC_10"
     _sdk_version = __version__
