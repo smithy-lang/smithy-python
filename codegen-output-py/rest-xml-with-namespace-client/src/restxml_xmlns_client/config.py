@@ -4,7 +4,6 @@ from typing import Any, ClassVar, Self, Unpack
 
 from smithy_aws_core.auth.sigv4 import SigV4AuthScheme
 from smithy_aws_core.config.aws_config import AwsConfig, AwsConfigOverrides
-from smithy_aws_core.config.filesystem import FileSystem
 from smithy_aws_core.config.resolvers import (
     EndpointUriResolver,
     ignores_configured_endpoint_urls,
@@ -105,21 +104,10 @@ class RestXmlProtocolNamespaceConfig(AwsConfig):
     @classmethod
     def resolve(  # pyright: ignore[reportIncompatibleMethodOverride]
         cls,
-        *,
-        profile: str | None = None,
-        fs: FileSystem | None = None,
-        config_file_path: str | None = None,
-        credentials_file_path: str | None = None,
         **overrides: Unpack[RestXmlProtocolNamespaceConfigOverrides],
     ) -> Self:
         "Resolve the config from overrides, the environment, and config files."
-        return cls._resolve(
-            profile=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
-            overrides=overrides,
-        )
+        return cls._resolve(overrides=overrides)
 
 
 type Plugin = Callable[[RestXmlProtocolNamespaceConfig], None]

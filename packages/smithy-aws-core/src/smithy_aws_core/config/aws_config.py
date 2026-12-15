@@ -278,17 +278,14 @@ class _AwsConfigBase:
     def _resolve_program(
         cls,
         *,
-        profile: str | None,
-        fs: Any,
-        config_file_path: str | None,
-        credentials_file_path: str | None,
         overrides: Mapping[str, object],
     ) -> Program[Self]:
+        field_overrides = dict(overrides)
         ctx = cls._new_context(
-            profile_name=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
+            profile_name=field_overrides.pop("profile", None),
+            fs=field_overrides.pop("fs", None),
+            config_file_path=field_overrides.pop("config_file_path", None),
+            credentials_file_path=field_overrides.pop("credentials_file_path", None),
         )
 
         # Fail fast on a bad profile when one was provided (not the default)
@@ -302,7 +299,7 @@ class _AwsConfigBase:
         instance._ctx = ctx
 
         # Resolve each field
-        yield from instance._resolve_fields(dict(overrides))
+        yield from instance._resolve_fields(field_overrides)
 
         return instance
 
@@ -426,9 +423,15 @@ class _AwsConfigBase:
             )
 
 
-class _AwsConfigOverridesBase[TTransport, TCredentialsResolver](TypedDict, total=False):
+class _AwsConfigOverridesBase[TTransport, TCredentialsResolver, TFileSystem](
+    TypedDict, total=False
+):
     """Common keyword overrides accepted by AWS config resolution."""
 
+    profile: str | None
+    fs: TFileSystem | None
+    config_file_path: str | None
+    credentials_file_path: str | None
     region: str | None
     defaults_mode: str | None
     retry_mode: RetryStrategyType | None
@@ -453,6 +456,7 @@ class AwsConfigOverrides(
     _AwsConfigOverridesBase[
         "_Transport",
         "_CredentialsResolver",
+        FileSystem,
     ],
     total=False,
 ):
@@ -593,57 +597,25 @@ class AwsConfig(
     """
 
     @classmethod
-    def resolve(
-        cls,
-        *,
-        profile: str | None = None,
-        fs: FileSystem | None = None,
-        config_file_path: str | None = None,
-        credentials_file_path: str | None = None,
-        **overrides: Unpack[AwsConfigOverrides],
-    ) -> Self:
+    def resolve(cls, **overrides: Unpack[AwsConfigOverrides]) -> Self:
         """Resolve a config object from environment, config files, and defaults.
 
         This is the only supported way to create a config instance.
 
-        :param profile: Override the active profile name.
-        :param fs: Override the filesystem abstraction.
-        :param config_file_path: Override path for config file.
-        :param credentials_file_path: Override path for credentials file.
-        :param overrides: Explicit field values that skip resolution.
+        :param overrides: Explicit field values that skip resolution, and the
+            ``profile``, ``fs``, ``config_file_path`` and ``credentials_file_path``
+            that locate the config files.
         :returns: A fully-resolved config instance.
         :raises ProfileNotFoundError: If a profile is requested via ``profile`` or
             the ``AWS_PROFILE`` environment variable but is not defined in the
             config files.
         """
-        return cls._resolve(
-            profile=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
-            overrides=overrides,
-        )
+        return cls._resolve(overrides=overrides)
 
     @classmethod
-    def _resolve(
-        cls,
-        *,
-        profile: str | None,
-        fs: FileSystem | None,
-        config_file_path: str | None,
-        credentials_file_path: str | None,
-        overrides: Mapping[str, object],
-    ) -> Self:
+    def _resolve(cls, *, overrides: Mapping[str, object]) -> Self:
         """Internal resolution entry point for generated typed config factories."""
-        return run_program(
-            cls._resolve_program(
-                profile=profile,
-                fs=fs,
-                config_file_path=config_file_path,
-                credentials_file_path=credentials_file_path,
-                overrides=overrides,
-            )
-        )
+        return run_program(cls._resolve_program(overrides=overrides))
 
     @classmethod
     def _new_context(cls, **kwargs: Any) -> SharedConfigContext:

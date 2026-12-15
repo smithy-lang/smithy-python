@@ -189,11 +189,6 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                     .namespace("smithy_aws_core.aio.config.aws_config", ".")
                     .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
                     .build();
-            var fileSystemSymbol = Symbol.builder()
-                    .name("AsyncFileSystem")
-                    .namespace("smithy_aws_core.aio.config.filesystem", ".")
-                    .addDependency(AwsPythonDependency.SMITHY_AWS_CORE)
-                    .build();
             var httpClientConfigSymbol = Symbol.builder()
                     .name("http_client_config")
                     .namespace("smithy_aws_core.config.aws_config", ".")
@@ -476,11 +471,6 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             writer.write(code.apply("async def resolve(  # pyright: ignore[reportIncompatibleMethodOverride]"));
             writer.indent();
             writer.write("cls,");
-            writer.write("*,");
-            writer.write("profile: str | None = None,");
-            writer.write("fs: $T | None = None,", fileSystemSymbol);
-            writer.write("config_file_path: str | None = None,");
-            writer.write("credentials_file_path: str | None = None,");
             writer.write("**overrides: Unpack[$L],", overridesTypeName);
             writer.dedent();
             writer.write(") -> Self:");
@@ -488,15 +478,7 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             writer.writeDocs(
                     "Resolve config from environment, config files, defaults, and explicit overrides.",
                     context);
-            writer.write(code.apply("return await cls._resolve("));
-            writer.indent();
-            writer.write("profile=profile,");
-            writer.write("fs=fs,");
-            writer.write("config_file_path=config_file_path,");
-            writer.write("credentials_file_path=credentials_file_path,");
-            writer.write("overrides=overrides,");
-            writer.dedent();
-            writer.write(")");
+            writer.write(code.apply("return await cls._resolve(overrides=overrides)"));
             writer.dedent();
             writer.closeBlock("");
         }

@@ -17,7 +17,6 @@ from smithy_aws_core.aio.config.aws_config import (
     AsyncAwsConfig,
     AsyncAwsConfigOverrides,
 )
-from smithy_aws_core.aio.config.filesystem import AsyncFileSystem
 from smithy_aws_core.aio.protocols import AsyncRestJsonClientProtocol
 from smithy_aws_core.config.aws_config import http_client_config
 from smithy_aws_core.config.resolvers import (
@@ -781,25 +780,13 @@ class AsyncRestJsonProtocolConfig(AsyncAwsConfig):
 
     @classmethod
     async def resolve(  # pyright: ignore[reportIncompatibleMethodOverride]
-        cls,
-        *,
-        profile: str | None = None,
-        fs: AsyncFileSystem | None = None,
-        config_file_path: str | None = None,
-        credentials_file_path: str | None = None,
-        **overrides: Unpack[AsyncRestJsonProtocolConfigOverrides],
+        cls, **overrides: Unpack[AsyncRestJsonProtocolConfigOverrides]
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit
         overrides.
         """
-        return await cls._resolve(
-            profile=profile,
-            fs=fs,
-            config_file_path=config_file_path,
-            credentials_file_path=credentials_file_path,
-            overrides=overrides,
-        )
+        return await cls._resolve(overrides=overrides)
 
 
 Plugin: TypeAlias = Callable[[AsyncRestJsonProtocolConfig], None]
