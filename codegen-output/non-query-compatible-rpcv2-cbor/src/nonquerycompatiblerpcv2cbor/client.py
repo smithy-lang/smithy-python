@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -13,7 +13,11 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from . import __version__, models as _models
-from .config import NonQueryCompatibleRpcV2ProtocolConfig, Plugin
+from .config import (
+    NonQueryCompatibleRpcV2ProtocolConfig,
+    NonQueryCompatibleRpcV2ProtocolConfigOverrides,
+    Plugin,
+)
 
 from typing import TYPE_CHECKING
 
@@ -28,6 +32,14 @@ class NonQueryCompatibleRpcV2ProtocolClient(
     AwsClient[NonQueryCompatibleRpcV2ProtocolConfig]
 ):
     """Client for NonQueryCompatibleRpcV2Protocol"""
+
+    def __init__(
+        self,
+        config: NonQueryCompatibleRpcV2ProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[NonQueryCompatibleRpcV2ProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     def non_query_compatible_operation(
@@ -71,8 +83,10 @@ class NonQueryCompatibleRpcV2ProtocolClient(
             plugins,
         )
 
-    def _new_config(self) -> NonQueryCompatibleRpcV2ProtocolConfig:
-        return NonQueryCompatibleRpcV2ProtocolConfig.resolve()
+    def _new_config(
+        self, inputs: dict[str, Any]
+    ) -> NonQueryCompatibleRpcV2ProtocolConfig:
+        return NonQueryCompatibleRpcV2ProtocolConfig.resolve(**inputs)
 
     def _post_setup(self, config: NonQueryCompatibleRpcV2ProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

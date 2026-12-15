@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Unpack, cast, overload
+from typing import Any, Unpack, cast, overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -11,11 +11,23 @@ from smithy_core.eventstream import OutputEventStream
 from smithy_http.interfaces import HTTPClient
 
 from restjson_client import __version__, models
-from restjson_client.config import Plugin, RestJsonProtocolConfig
+from restjson_client.config import (
+    Plugin,
+    RestJsonProtocolConfig,
+    RestJsonProtocolConfigOverrides,
+)
 
 
 class RestJsonProtocolClient(AwsClient[RestJsonProtocolConfig]):
     "Client for RestJson."
+
+    def __init__(
+        self,
+        config: RestJsonProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: Unpack[RestJsonProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @overload
     def all_query_string_types(
@@ -4321,8 +4333,8 @@ class RestJsonProtocolClient(AwsClient[RestJsonProtocolConfig]):
             plugins,
         )
 
-    def _new_config(self) -> RestJsonProtocolConfig:
-        return RestJsonProtocolConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> RestJsonProtocolConfig:
+        return RestJsonProtocolConfig.resolve(**inputs)
 
     _sdk_id = "Rest_Json_Protocol"
     _sdk_version = __version__

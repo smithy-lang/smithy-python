@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -13,7 +13,7 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.aio.interfaces import AsyncHTTPClient
 
 from .. import __version__, models as _models
-from .config import AsyncQueryProtocolConfig, Plugin
+from .config import AsyncQueryProtocolConfig, AsyncQueryProtocolConfigOverrides, Plugin
 
 from typing import TYPE_CHECKING
 
@@ -60,6 +60,14 @@ logger = logging.getLogger(__name__)
 
 class AsyncQueryProtocolClient(AsyncAwsClient[AsyncQueryProtocolConfig]):
     """A query service that sends query requests and XML responses."""
+
+    def __init__(
+        self,
+        config: AsyncQueryProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[AsyncQueryProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     async def datetime_offsets(
@@ -1447,8 +1455,8 @@ class AsyncQueryProtocolClient(AsyncAwsClient[AsyncQueryProtocolConfig]):
             plugins,
         )
 
-    async def _new_config(self) -> AsyncQueryProtocolConfig:
-        return await AsyncQueryProtocolConfig.resolve()
+    async def _new_config(self, inputs: dict[str, Any]) -> AsyncQueryProtocolConfig:
+        return await AsyncQueryProtocolConfig.resolve(**inputs)
 
     async def _post_setup(self, config: AsyncQueryProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

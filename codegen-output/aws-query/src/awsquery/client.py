@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -13,7 +13,7 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from . import __version__, models as _models
-from .config import Plugin, QueryProtocolConfig
+from .config import Plugin, QueryProtocolConfig, QueryProtocolConfigOverrides
 
 from typing import TYPE_CHECKING
 
@@ -60,6 +60,14 @@ logger = logging.getLogger(__name__)
 
 class QueryProtocolClient(AwsClient[QueryProtocolConfig]):
     """A query service that sends query requests and XML responses."""
+
+    def __init__(
+        self,
+        config: QueryProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[QueryProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     def datetime_offsets(
@@ -1447,8 +1455,8 @@ class QueryProtocolClient(AwsClient[QueryProtocolConfig]):
             plugins,
         )
 
-    def _new_config(self) -> QueryProtocolConfig:
-        return QueryProtocolConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> QueryProtocolConfig:
+        return QueryProtocolConfig.resolve(**inputs)
 
     def _post_setup(self, config: QueryProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

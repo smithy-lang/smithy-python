@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.client import AwsClient
 from smithy_aws_core.config.merged_config import MergedConfig
@@ -13,7 +13,7 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.interfaces import HTTPClient
 
 from . import __version__, models as _models
-from .config import JsonProtocolConfig, Plugin
+from .config import JsonProtocolConfig, JsonProtocolConfigOverrides, Plugin
 
 from typing import TYPE_CHECKING
 
@@ -45,6 +45,14 @@ logger = logging.getLogger(__name__)
 
 class JsonProtocolClient(AwsClient[JsonProtocolConfig]):
     """Client for JsonProtocol"""
+
+    def __init__(
+        self,
+        config: JsonProtocolConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[JsonProtocolConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     def content_type_parameters(
@@ -804,8 +812,8 @@ class JsonProtocolClient(AwsClient[JsonProtocolConfig]):
             plugins,
         )
 
-    def _new_config(self) -> JsonProtocolConfig:
-        return JsonProtocolConfig.resolve()
+    def _new_config(self, inputs: dict[str, Any]) -> JsonProtocolConfig:
+        return JsonProtocolConfig.resolve(**inputs)
 
     def _post_setup(self, config: JsonProtocolConfig) -> None:
         if config.aws_credentials_identity_resolver is None:

@@ -143,7 +143,7 @@ _PROTOCOL_SETTINGS = ProtocolSettings(
 )
 
 
-class _JsonProtocolConfigOverrides(AwsConfigOverrides, total=False):
+class JsonProtocolConfigOverrides(AwsConfigOverrides, total=False):
     endpoint_resolver: EndpointResolver | None
     protocol: (
         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
@@ -300,7 +300,7 @@ class JsonProtocolConfig(AwsConfig):
         fs: FileSystem | None = None,
         config_file_path: str | None = None,
         credentials_file_path: str | None = None,
-        **overrides: Unpack[_JsonProtocolConfigOverrides],
+        **overrides: Unpack[JsonProtocolConfigOverrides],
     ) -> Self:
         """
         Resolve config from environment, config files, defaults, and explicit

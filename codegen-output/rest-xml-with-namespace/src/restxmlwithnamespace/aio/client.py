@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Unpack as _Unpack, cast, overload as _overload
+from typing import Any, Unpack as _Unpack, cast, overload as _overload
 
 from smithy_aws_core.aio.client import AsyncAwsClient
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
@@ -13,7 +13,11 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_http.aio.interfaces import AsyncHTTPClient
 
 from .. import __version__, models as _models
-from .config import AsyncRestXmlProtocolNamespaceConfig, Plugin
+from .config import (
+    AsyncRestXmlProtocolNamespaceConfig,
+    AsyncRestXmlProtocolNamespaceConfigOverrides,
+    Plugin,
+)
 
 from typing import TYPE_CHECKING
 
@@ -34,6 +38,14 @@ class AsyncRestXmlProtocolNamespaceClient(
     trait applied to it. See
     https://github.com/smithy-lang/smithy/issues/616
     """
+
+    def __init__(
+        self,
+        config: AsyncRestXmlProtocolNamespaceConfig | None = None,
+        plugins: list[Plugin] | None = None,
+        **inputs: _Unpack[AsyncRestXmlProtocolNamespaceConfigOverrides],
+    ) -> None:
+        super().__init__(config, plugins, **inputs)
 
     @_overload
     async def simple_scalar_properties(
@@ -77,8 +89,10 @@ class AsyncRestXmlProtocolNamespaceClient(
             plugins,
         )
 
-    async def _new_config(self) -> AsyncRestXmlProtocolNamespaceConfig:
-        return await AsyncRestXmlProtocolNamespaceConfig.resolve()
+    async def _new_config(
+        self, inputs: dict[str, Any]
+    ) -> AsyncRestXmlProtocolNamespaceConfig:
+        return await AsyncRestXmlProtocolNamespaceConfig.resolve(**inputs)
 
     async def _post_setup(self, config: AsyncRestXmlProtocolNamespaceConfig) -> None:
         if config.aws_credentials_identity_resolver is None:
