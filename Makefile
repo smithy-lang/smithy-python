@@ -1,6 +1,6 @@
 .DEFAULT_GOAL:=help
 
-.PHONY: help defaults-mode check-defaults-mode check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests generate-codegen-output-py check-codegen-output-py test-codegen-output-py api-snapshot aio-check changelog-check what-will-release wwr wwr-json canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
+.PHONY: help defaults-mode check-defaults-mode check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests generate-codegen-output-py check-codegen-output-py test-codegen-output-py api-snapshot aio-check changelog-check what-will-release wwr wwr-json pypi-existence canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
 
 help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -180,6 +180,13 @@ wwr: ## Catches malformed changelog fragments and unreadable package metadata be
 
 wwr-json: ## Gives release tooling the release plan as JSON on stdout, with no table or make echo to strip.
 	@uv run --no-project python scripts/release/plan.py --json -
+
+# For packages added by hand in a pull request; GitHub runs it on each one.
+# Only GitHub runs it, so keep it out of static-analysis.
+# Compares against PYPI_EXISTENCE_BASE; CI passes the pull request's base branch.
+PYPI_EXISTENCE_BASE ?= origin/develop
+pypi-existence: ## Catches new packages that don't exist on PyPI, owned by aws, yet.
+	uv run --no-project python scripts/release/pypi_existence.py $(PYPI_EXISTENCE_BASE)
 
 
 canonical-imports: ## Prevents re-export imports, which hide where symbols live and invite cycles.
