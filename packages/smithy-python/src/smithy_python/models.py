@@ -415,13 +415,12 @@ class _StubEmitter:
                 target = self.model.get_shape(member.target)
                 parts: tuple[_SourcePart, ...] = (
                     (streaming_blob,)
-                    if target.type is _model.ShapeType.BLOB
-                    and target.has_trait("streaming")
+                    if _is_data_stream(target)
                     else self._dict_type(member.target)
                 )
                 if self._must_be_set(shape, member):
                     parts = (_REQUIRED, "[", *parts, "]")
-                else:
+                elif not _is_data_stream(target):
                     parts = (*parts, " | None")
                 writer.line(self.symbols.member_name(member.id), ": ", *parts)
                 if docs := _member_documentation(
@@ -483,7 +482,8 @@ class _StubEmitter:
         # @clientOptional member and an input's idempotency token may be omitted.
         # CAUTION: smithy_core._dynamic_models.ModelRegistry enforces the same rule.
         if (
-            not member.has_trait("required")
+            _is_data_stream(self.model.get_target(member))
+            or not member.has_trait("required")
             or member.has_trait("default")
             or member.has_trait("clientOptional")
         ):
@@ -559,13 +559,15 @@ class _StubEmitter:
                 has_default = member.has_trait("default") or self.model.get_target(
                     member
                 ).has_trait("default")
+                data_stream = _is_data_stream(self.model.get_target(member))
                 mandatory = (
-                    shape.id not in self.inputs
+                    not data_stream
+                    and shape.id not in self.inputs
                     and member.has_trait("required")
                     and not member.has_trait("clientOptional")
                     and not has_default
                 )
-                if not mandatory:
+                if not mandatory and not data_stream:
                     reference = replace(reference, nullable=True)
                 writer.line(
                     self.symbols.member_name(member.id),
@@ -797,6 +799,10 @@ def _member_documentation(
 def _is_event_stream_member(model: _model.Model, member: _model.MemberShape) -> bool:
     target = model.get_target(member)
     return target.type is _model.ShapeType.UNION and target.has_trait("streaming")
+
+
+def _is_data_stream(target: _model.Shape) -> bool:
+    return target.type is _model.ShapeType.BLOB and target.has_trait("streaming")
 
 
 def _validate_member_names(context: GenerationContext[ModelArtifactSettings]) -> None:

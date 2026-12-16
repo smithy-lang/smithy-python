@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.1
+
+### Enhancements
+* Generated model stubs type streaming blob members as never `None`, and their dictionary forms no longer require them.
+
 ## v0.8.0
 
 ### Breaking Changes

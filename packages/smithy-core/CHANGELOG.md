@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.15.1
+
+### Enhancements
+* Streaming blob members of generated models default to empty bytes and are never `None`. An empty streaming body is sent the same way as an omitted one.
+
 ## v0.15.0
 
 ### Breaking Changes
