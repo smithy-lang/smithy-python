@@ -1,0 +1,27 @@
+--- /dev/null
++++ b/partitioned/.smithy-python-manifest.json
+@@ -0,0 +1,24 @@
++{
++  "files": {
++    "README.md": "9faa0a6796265260b64ffb329ceb504c71afecf6e7959e103eb6591430730397",
++    "pyproject.toml": "cb583286b86c88aef898577d2013645ec4ea141a10e6ba9bb010b6515438bd2a",
++    "src/partitioned/__init__.py": "78c8daa0d49eecfc80549a6f2a1cd98c51f922da5050efea51f9a1115a3821a4",
++    "src/partitioned/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "src/partitioned/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
++    "src/partitioned/_private/models_0.pyi": "8bcc7a8b4ad8020966c53b0bdf5e16bac446296a16ec889d6e2ab23846b7777e",
++    "src/partitioned/_private/models_1.pyi": "46238ec0923da317546fdd370d24171d59a291884dc32d85a9a87c7e5310d6d3",
++    "src/partitioned/_private/schemas.py": "77fa31deddd07d013a5371788fdb89fcd8dfb222148ef59fdbf5158bb2f86b00",
++    "src/partitioned/_private/schemas_0.py": "cfc9b456717c3c8f067a6e56b3cb2beca65d8e7858f4ba650d6a2b8e550ee477",
++    "src/partitioned/_private/schemas_1.py": "bcc04b009438ed66ca4caa5b52a11660edb9f128719dffb5c3f8f7de901414cd",
++    "src/partitioned/_private/schemas_2.py": "f8bd0f0f1b2127a89dabbdaac2d11b5aaf8293881c333e058169beefb22d544e",
++    "src/partitioned/aio/__init__.py": "efbde6efc0ab57786f5cb685a0367d5b9c58ea41d49a21e56e9759e52f877ff9",
++    "src/partitioned/aio/client.py": "56027d791e1a959d881d7d67052658964379821ef5f48dfe90cad426b013ad3b",
++    "src/partitioned/aio/config.py": "35e9cd06496d8c3c4bdc6853d46392b3b627563f6f27db8ee6992b80798ce046",
++    "src/partitioned/client.py": "4fec6208f1d6f6cdf4d71aeef4dd3c47d84c5ffdaaf0c194fbb0ec6eb3039006",
++    "src/partitioned/config.py": "d368c1fc8521bf0cd4d0a31eecf40ab89252d2929b0119ff9735ea228ddb360a",
++    "src/partitioned/models.py": "5bcc3d77ac9c501d473674f456648ee35e342d3a93df54d53962ae7832609a8c",
++    "src/partitioned/models.pyi": "a71bc99ac8302e349712974cc9936cd42d43ed70dd09b753d3c173a815a83e73",
++    "src/partitioned/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++  },
++  "version": 1
++}

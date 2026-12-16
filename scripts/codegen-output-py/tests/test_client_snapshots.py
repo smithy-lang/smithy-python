@@ -16,6 +16,7 @@ from types import ModuleType
 from typing import Any, NamedTuple
 
 import pytest
+from diffs import JAVA, projections
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.exceptions import ConfigError
 from smithy_aws_core.identity.chain.exceptions import IdentityChainError
@@ -28,17 +29,16 @@ from smithy_core.exceptions import SmithyIdentityError, WaiterFailureError
 from smithy_core.retries import SimpleRetryStrategy
 from smithy_http import HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import HTTPRequest, HTTPRequestConfiguration
+from smithy_python.clients import ClientPlan
+from smithy_python.generation import ClientSettings
 from smithy_python.model import OperationShape, load_model
 
-_ROOT = Path(__file__).resolve().parents[3]
-_INPUTS = _ROOT / "scripts/codegen-output-py"
-_PROJECTIONS: dict[str, Any] = json.loads(
-    (_INPUTS / "client-projections.json").read_text()
-)
-_CBOR = _PROJECTIONS["rpcv2-cbor-client"]
-_SOURCE = _ROOT / "codegen-output-py/rpcv2-cbor-client/src"
-_PACKAGE = _CBOR["package"]
-_JAVA_CLIENT = _ROOT / "codegen-output/rpcv2-cbor/src/rpcv2cbor/client.py"
+_PROJECTIONS = projections()
+_CBOR = _PROJECTIONS["rpcv2-cbor"]
+_SOURCE = _CBOR.output / "src"
+_PACKAGE = _CBOR.package
+_JAVA_CLIENT = JAVA / "rpcv2-cbor/src/rpcv2cbor/client.py"
+_FEATURES = _PROJECTIONS["features"]
 
 
 @pytest.fixture(scope="module")
@@ -69,13 +69,28 @@ def _methods(path: Path, class_name: str) -> set[str]:
 
 
 def test_clients_have_a_method_per_operation_like_java() -> None:
-    model = load_model(json.loads((_INPUTS / _CBOR["model"]).read_text()))
+    model = load_model(json.loads(_CBOR.model.read_text()))
     operations = sum(1 for _ in model.iter_shapes(OperationShape))
     native = _SOURCE / _PACKAGE
     sync = _methods(native / "client.py", "RpcV2Protocol")
     assert len(sync) == operations == 14
     assert sync == _methods(native / "aio/client.py", "AsyncRpcV2Protocol")
     assert sync == _methods(_JAVA_CLIENT, "RpcV2Protocol")
+
+
+def test_rpcv2_cbor_projection_can_be_planned_without_emitting_files() -> None:
+    model = load_model(_CBOR.model.read_bytes())
+    settings = ClientSettings("rpcv2cbor", "0.0.1", None)
+    plan = ClientPlan.from_model(model, settings)
+    assert len(plan.operations) == 14
+    assert plan.symbols.service_name == "RpcV2Protocol"
+    assert plan.symbols.aio_service_name == "AsyncRpcV2Protocol"
+    assert plan.selection.service is not None
+    assert plan.selection.service.has_trait("smithy.protocols#rpcv2Cbor")
+    assert len({op.operation.input for op in plan.operations}) == 14
+    assert len({op.operation.output for op in plan.operations}) == 14
+    assert all(op.input_name.endswith("Input") for op in plan.operations)
+    assert all(op.output_name.endswith("Output") for op in plan.operations)
 
 
 class _Transport:
@@ -170,7 +185,7 @@ def aws_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> pytest.MonkeyPat
 
 
 def test_generated_endpoint_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
-    projection = _ROOT / "codegen-output-py/features-client"
+    projection = _FEATURES.output
     result = subprocess.run(
         [
             sys.executable,
@@ -195,7 +210,7 @@ def test_generated_endpoint_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
 
 
 def test_generated_smoke_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
-    projection = _ROOT / "codegen-output-py/features-client"
+    projection = _FEATURES.output
     plugins = Path(__file__).parent
     result = subprocess.run(
         [
@@ -224,13 +239,13 @@ def test_generated_smoke_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
     )
     assert result.returncode == 0, result.stdout + result.stderr
     # PingFips sets a vendor param no config field sets.
-    assert "4 passed, 1 skipped" in result.stdout, result.stdout
+    assert "7 passed, 1 skipped" in result.stdout, result.stdout
 
 
 @pytest.fixture(scope="module")
 def features() -> Iterator[ModuleType]:
-    source = _ROOT / "codegen-output-py/features-client/src"
-    name = _PROJECTIONS["features-client"]["package"]
+    source = _FEATURES.output / "src"
+    name = _FEATURES.package
     sys.path.insert(0, str(source))
     try:
         yield importlib.import_module(name)
@@ -423,15 +438,15 @@ def test_bearer_clients_default_to_the_token_chain(
     assert isinstance(client._config.token_identity_resolver, chain)
 
 
-@pytest.fixture(scope="module")
-def handwritten() -> Iterator[ModuleType]:
-    source = _ROOT / "codegen-output/my-handwritten-model/src"
-    name = "my_handwritten_model"
+@pytest.fixture
+def java_features() -> Iterator[ModuleType]:
+    source = JAVA / "features/src"
+    name = _FEATURES.package
 
     def owned(module: str) -> bool:
         return module == name or module.startswith(name + ".")
 
-    # Another copy may already be imported, such as an installed package.
+    # The Python-generated package has the same name.
     saved = {
         module: sys.modules.pop(module)
         for module in tuple(sys.modules)
@@ -466,17 +481,9 @@ def test_snapshot_paginators_follow_tokens_through_the_runtime(
     aws_env: pytest.MonkeyPatch,
 ) -> None:
     if generator == "java":
-        package = request.getfixturevalue("handwritten")
-        transport = (_AsyncTransport if aio else _Transport)(*_PAGES)
-        config = (package.AsyncConfig if aio else package.Config)(
-            endpoint_uri=_ENDPOINT,
-            transport=transport,
-            retry_strategy=SimpleRetryStrategy(max_attempts=1),
-        )
-        client_class = (
-            package.AsyncMyHandwrittenModel if aio else package.MyHandwrittenModel
-        )
-        paginator = client_class(config).paginate_list_items(page_size=2)
+        package = request.getfixturevalue("java_features")
+        client, transport = _client(package, aio, *_PAGES, endpoint_uri=_ENDPOINT)
+        paginator = client.paginate_list_items(page_size=2)
     else:
         features = request.getfixturevalue("features")
         client, transport = _client(features, aio, *_PAGES, endpoint_uri=_ENDPOINT)
@@ -547,20 +554,14 @@ def _waiters(
     *bodies: Callable[[str, str], bytes | tuple[int, bytes]],
 ) -> _Waiters:
     if generator == "java":
-        package = request.getfixturevalue("handwritten")
+        package = request.getfixturevalue("java_features")
         member, error = "status", "smithy.python.tests.handwritten#ItemNotFound"
-        transport = (_AsyncTransport if aio else _Transport)(
-            *(body(member, error) for body in bodies)
-        )
-        config = (package.AsyncConfig if aio else package.Config)(
+        client, transport = _client(
+            package,
+            aio,
+            *(body(member, error) for body in bodies),
             endpoint_uri=_ENDPOINT,
-            transport=transport,
-            retry_strategy=SimpleRetryStrategy(max_attempts=1),
         )
-        client_class = (
-            package.AsyncMyHandwrittenModel if aio else package.MyHandwrittenModel
-        )
-        client = client_class(config)
         return _Waiters(
             client,
             transport,

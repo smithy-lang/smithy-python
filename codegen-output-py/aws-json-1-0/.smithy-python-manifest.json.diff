@@ -1,0 +1,22 @@
+--- /dev/null
++++ b/aws-json-1-0/.smithy-python-manifest.json
+@@ -0,0 +1,19 @@
++{
++  "files": {
++    "README.md": "b3898f7ae910d24c6a9b0bc6453a74e8a8ce96bfab14837b777836c5e01d082d",
++    "pyproject.toml": "827f24d23fc364a6901686dc0f47b4af3ad53cf663c435087a81caa3f49d15c4",
++    "src/awsjson10/__init__.py": "f5aff217a60aaf1fbb175ba4025e5de3fe9aa7c7a6872026f621ff3cf7b58dd2",
++    "src/awsjson10/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "src/awsjson10/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
++    "src/awsjson10/_private/schemas.py": "92f9e9a8983cc74aba6d71dc57a7acdf931fbd1c1af924ba1bac8205129b4194",
++    "src/awsjson10/aio/__init__.py": "b67b3ae6195b09ff498b8af90cccd47580c922cee90066ff0c40046d8d202892",
++    "src/awsjson10/aio/client.py": "0e33e7fcfac396428159c604ac8f2e3dea4bdc9f95f6fe71c15b4b84d04abbea",
++    "src/awsjson10/aio/config.py": "9aa3b7da69383ab541bd786621e4c1d75962cb263367f8933195767570ada636",
++    "src/awsjson10/client.py": "d3b8764ae504deb3213fb3f402f8c17d4c08f2eeb3b35aeaac96c488bc3cbd9c",
++    "src/awsjson10/config.py": "213819d073384241ac2aba2bf0affbcd0ca1594f78c57112486663010b3022ae",
++    "src/awsjson10/models.py": "838eb7d39fb2665420b0d51cd7004557ccda9d20f65ab0a0d147833204a31313",
++    "src/awsjson10/models.pyi": "8927e84349c87e5b66a98877c56f4964e3337efd1b92237ca825365109320290",
++    "src/awsjson10/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++  },
++  "version": 1
++}

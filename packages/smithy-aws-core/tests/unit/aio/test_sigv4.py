@@ -12,7 +12,10 @@ from smithy_aws_core.business_metrics import (
     add_feature_id,
     register_feature_id,
 )
+from smithy_core import URI
 from smithy_core.types import TypedProperties
+from smithy_http import Field, Fields
+from smithy_http.aio import HTTPRequest
 
 
 @dataclass
@@ -55,3 +58,40 @@ def test_identity_properties_keep_features_already_recorded(scheme_type: Any) ->
 
     assert features is context[FEATURE_IDS]
     assert list(context[FEATURE_IDS]) == [AwsFeatureId.RETRY_MODE_STANDARD]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        [],
+        [Field(name="Authorization", values=["Bearer token"])],
+    ],
+    ids=["unsigned", "bearer"],
+)
+def test_events_are_not_signed_unless_sigv4_signed_the_request(
+    fields: list[Field],
+) -> None:
+    request = HTTPRequest(
+        destination=URI(host="example.com"),
+        method="POST",
+        fields=Fields(fields),
+    )
+
+    assert AsyncSigV4AuthScheme(service="svc").event_signer(request=request) is None
+
+
+def test_events_are_signed_when_sigv4_signed_the_request() -> None:
+    request = HTTPRequest(
+        destination=URI(host="example.com"),
+        method="POST",
+        fields=Fields(
+            [
+                Field(
+                    name="Authorization",
+                    values=["AWS4-HMAC-SHA256 Credential=c, Signature=abc"],
+                )
+            ]
+        ),
+    )
+
+    assert AsyncSigV4AuthScheme(service="svc").event_signer(request=request) is not None

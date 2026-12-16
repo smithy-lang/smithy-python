@@ -28,9 +28,15 @@ from .._private.schemas import MY_HANDWRITTEN_JSON_MODEL
 
 if TYPE_CHECKING:
     from smithy_core.interceptors import Interceptor
-    from ..models import TradeEventStreamInput, TradeEventStreamOutput
+    from ..models import (
+        GetAttributesInput,
+        GetAttributesOutput,
+        TradeEventStreamInput,
+        TradeEventStreamOutput,
+    )
 
     _ServiceInterceptor = Union[
+        Interceptor[GetAttributesInput, GetAttributesOutput, Any, Any],
         Interceptor[TradeEventStreamInput, TradeEventStreamOutput, Any, Any],
     ]
 else:

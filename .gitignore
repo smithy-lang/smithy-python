@@ -37,3 +37,6 @@ dist
 
 # make gen
 /workspace/
+
+# Full Python generator output; codegen-output-py keeps its diffs.
+codegen-output-python/

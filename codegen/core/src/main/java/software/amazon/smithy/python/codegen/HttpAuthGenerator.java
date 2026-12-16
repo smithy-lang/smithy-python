@@ -107,10 +107,10 @@ final class HttpAuthGenerator implements Runnable {
                     .toList();
 
             writer.write("""
-                    if auth_parameters.operation == $S:
+                    if str(auth_parameters.operation.schema.id) == $S:
                         ${C|}
 
-                    """, operation.getId().getName(), writer.consumer(w -> writeAuthOptions(w, operationAuthSchemes)));
+                    """, operation.getId().toString(), writer.consumer(w -> writeAuthOptions(w, operationAuthSchemes)));
         }
     }
 

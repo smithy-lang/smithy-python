@@ -2,27 +2,11 @@ $version: "2.0"
 
 namespace smithy.python.tests.handwritten
 
-use smithy.protocols#rpcv2Cbor
 use smithy.test#smokeTests
 use smithy.waiters#waitable
 
-@rpcv2Cbor(
-    http: ["h2", "http/1.1"]
-    eventStreamHttp: ["h2"]
-)
-@title("My Handwritten Model")
-service MyHandwrittenModel {
-    version: "2020-07-14"
-    operations: [
-        TradeEventStream
-        PublishEvents
-        SubscribeToEvents
-        ListItems
-        GetItem
-    ]
-}
-
 /// Gets an item and its status.
+@auth([])
 @readonly
 @waitable(
     ItemReady: {
@@ -103,6 +87,7 @@ structure ItemNotFound {
 }
 
 /// Lists items a page at a time.
+@auth([])
 @paginated(inputToken: "nextToken", outputToken: "nextToken", items: "items", pageSize: "pageSize")
 @smokeTests([
     {
@@ -130,6 +115,7 @@ list ItemList {
 
 /// Bidirectional (duplex) stream. The non-stream members (sessionId, greeting) are
 /// carried as the initial-request and initial-response messages.
+@auth([])
 operation TradeEventStream {
     input := {
         sessionId: String
@@ -188,6 +174,7 @@ structure ThrottlingEvent {
 }
 
 /// Input-only stream: the client sends events, the server returns a summary.
+@auth([])
 operation PublishEvents {
     input := {
         channel: String
@@ -216,6 +203,7 @@ structure MetricEvent {
 }
 
 /// Output-only stream: the client subscribes, the server streams events.
+@auth([])
 operation SubscribeToEvents {
     input := {
         channel: String

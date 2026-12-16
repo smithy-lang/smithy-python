@@ -1,0 +1,24 @@
+--- /dev/null
++++ b/aws-query/.smithy-python-manifest.json
+@@ -0,0 +1,21 @@
++{
++  "files": {
++    "README.md": "5054b42597f3aa24aecda58b9ab873f22b6ed0aa9d61a726da2bf831ebb4c218",
++    "pyproject.toml": "68ffbb9808c306e36a80dc960d812ab3cbf1fcda1f7dda6d8f6674c5d7d2bda8",
++    "src/awsquery/__init__.py": "c5b82c6bb0f4fc1efcdd870bef58edbb22f427ac64d78aac4f13c9ac423dadd9",
++    "src/awsquery/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "src/awsquery/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
++    "src/awsquery/_private/schemas.py": "8af4054b43180282cf237dbf3df093f0b01213fc5bd7fdd6de7d9f79b87ea2fb",
++    "src/awsquery/_private/schemas_0.py": "cd935d0f6a027422ee51938e1c4598c735c85782faaa866c0cb17dc9c91c0bbb",
++    "src/awsquery/_private/schemas_1.py": "56ef96cde903be7ccebd4052a31fcef5b9d590845585c2e82bba135bc5d780d8",
++    "src/awsquery/aio/__init__.py": "fb4ebbbe4e6e7ad5dfead11388ba5ec17e18c8fe5c1e28323e22400a4f2d9b72",
++    "src/awsquery/aio/client.py": "47d2505fed73b696db08b5ce4625cbbf4678944f153114a72b4c3995f4f07f8d",
++    "src/awsquery/aio/config.py": "f783cbdf6e94ab26f2d899d85420b573a2f4408db776f6de1e27df469896ab7e",
++    "src/awsquery/client.py": "a4f3f5ea4631d3cc6fd1880f349aa578fe5f59b7f83641a7ff73e4ce8f373e2c",
++    "src/awsquery/config.py": "8eb2a7c3386bbf7386fd0e3aeb26e7c03d1133aaaabb128aebedfcc43768adcc",
++    "src/awsquery/models.py": "11c20bec45e601032cd4247135a71237ba265dbf9cc8912a09a3ab82df853904",
++    "src/awsquery/models.pyi": "a969a5ccf1ac63c4b27400e4dafbbb5c3a5490d254bb9abe2701b924545e978b",
++    "src/awsquery/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++  },
++  "version": 1
++}

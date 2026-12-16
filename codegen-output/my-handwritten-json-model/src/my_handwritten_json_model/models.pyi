@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Self, TypedDict, Union
 
 from smithy_core.deserializers import ShapeDeserializer
+from smithy_core.documents import Document
 from smithy_core.exceptions import ModeledError
 from smithy_core.response import ErrorResponseMetadata, ResponseMetadata
 from smithy_core.schemas import APIOperation
@@ -55,6 +56,27 @@ class GammaPayload(_SerdeShape):
 
     message: str | None = ...
     values: list[int] | None = ...
+
+@dataclass(kw_only=True)
+class GetAttributesInput(_SerdeShape):
+    """Dataclass for GetAttributesInput structure."""
+
+class GetAttributesInputDict(TypedDict, total=False):
+    """Dictionary form of `GetAttributesInput`."""
+
+@dataclass(kw_only=True)
+class GetAttributesOutput(_SerdeShape):
+    """Dataclass for GetAttributesOutput structure."""
+
+    attributes: dict[str, Document] | None = ...
+    response_metadata: ResponseMetadata = ...
+    """
+    Metadata about the response that produced this output.
+
+    Use this to recover the request identifiers a service's support team
+    needs in order to investigate a call. Members of the metadata are
+    individually optional.
+    """
 
 @dataclass(kw_only=True)
 class StreamServiceError(ServiceError, _SerdeShape):
@@ -152,4 +174,5 @@ class TradeEventStreamOutput(_SerdeShape):
     individually optional.
     """
 
+GET_ATTRIBUTES: APIOperation[GetAttributesInput, GetAttributesOutput]
 TRADE_EVENT_STREAM: APIOperation[TradeEventStreamInput, TradeEventStreamOutput]
