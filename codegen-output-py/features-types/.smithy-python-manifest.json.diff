@@ -1,0 +1,16 @@
+--- /dev/null
++++ b/features-types/.smithy-python-manifest.json
+@@ -0,0 +1,13 @@
++{
++  "files": {
++    "README.md": "9faf79511908020cf194456f1972ff25cccf8e9b99e9d97d55f91901c342021f",
++    "pyproject.toml": "9a0241d0769827737d29e6e9cb0769e27df587e27f4416f1400007d956bb668e",
++    "src/features_types/__init__.py": "619a033058229139a02f912a44a6b8997fb35c5af6736d09edd49927876a49dd",
++    "src/features_types/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "src/features_types/_private/schemas.py": "3fe31162ac1da4ee0c967bfc5c56d283f8c37071809e7518f3398f2cde1c58e1",
++    "src/features_types/models.py": "109ba89f863262a13122da3f60b59150f8c984c711f8c25696ce9fa815c46d36",
++    "src/features_types/models.pyi": "837b3607c7649884f673257163a8ad10b4379389b1ee284464419a865d4a2e0b",
++    "src/features_types/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++  },
++  "version": 1
++}

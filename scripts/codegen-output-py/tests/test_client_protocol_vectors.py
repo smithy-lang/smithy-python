@@ -3,8 +3,7 @@
 # pyright: reportPrivateUsage=false
 """Smithy protocol test vectors run against the Python-generated client snapshots.
 
-Vectors come from ``models/vectors``, extracted from the same assembled ASTs as the
-model inputs. Each request vector calls a client method and checks the request it
+Vectors come from the client vectors of each projection's model. Each request vector calls a client method and checks the request it
 sends. Each response vector feeds a response to a client method and checks the
 output or error it returns.
 """
@@ -13,7 +12,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import hashlib
 import importlib
 import inspect
 import json
@@ -24,12 +22,12 @@ from dataclasses import dataclass, is_dataclass
 from dataclasses import fields as dataclass_fields
 from datetime import UTC, datetime
 from decimal import Decimal
-from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 from urllib.parse import parse_qsl
 
 import pytest
+from diffs import Projection, projections
 from smithy_aws_core.aio.identity.static import AsyncStaticCredentialsResolver
 from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_aws_core.identity.static import StaticCredentialsResolver
@@ -50,15 +48,34 @@ from smithy_python.integrations import ClientNames
 from smithy_python.model import load_model
 from smithy_test import deep_equal, xml_equal
 
-_ROOT = Path(__file__).resolve().parents[3]
-_INPUTS = _ROOT / "scripts/codegen-output-py"
-_PROJECTIONS: dict[str, Any] = json.loads(
-    (_INPUTS / "client-projections.json").read_text()
-)
+_PROJECTIONS = {
+    name: projection
+    for name, projection in projections().items()
+    if projection.artifact == "client"
+}
+_VECTOR_TRAITS = ("smithy.test#httpRequestTests", "smithy.test#httpResponseTests")
 
 # Vectors the Java-generated clients also fail, by case ID. Clients don't support
-# the httpChecksumRequired trait yet.
-_EXPECTED_FAILURES = frozenset({"RestJsonHttpChecksumRequired"})
+# the httpChecksumRequired or discriminated traits yet.
+_EXPECTED_FAILURES = frozenset(
+    {
+        "RestJsonHttpChecksumRequired",
+        "RpcV2JsonRequestDiscriminatedUnion",
+        "RpcV2JsonRequestDiscriminatedUnionMultipleMembers",
+        "RpcV2JsonRequestDiscriminatedUnionDefaultDiscriminator",
+        "RpcV2JsonRequestNestedDiscriminatedUnion",
+        "RpcV2JsonRequestDiscriminatedUnionList",
+        "RpcV2JsonRequestStandardUnionInDiscriminatedUnion",
+        "RpcV2JsonResponseDiscriminatedUnion",
+        "RpcV2JsonResponseDiscriminatedUnionDiscriminatorLast",
+        "RpcV2JsonResponseDiscriminatedUnionDiscriminatorInMiddle",
+        "RpcV2JsonResponseDiscriminatedUnionDefaultDiscriminator",
+        "RpcV2JsonResponseNestedDiscriminatedUnionDiscriminatorsLast",
+        "RpcV2JsonResponseDiscriminatedUnionIgnoresUnknownFields",
+        "RpcV2JsonResponseDiscriminatedUnionList",
+        "RpcV2JsonResponseStandardUnionInDiscriminatedUnion",
+    }
+)
 
 # Response vectors that share a case ID with a passing request vector. The client
 # reads an empty blob payload as b"", not as unset. The Java tests expect b"".
@@ -80,18 +97,9 @@ _CREDENTIALS = AWSCredentialsIdentity(
 )
 
 
-def _projection_model(settings: dict[str, Any]) -> dict[str, Any]:
-    """The projection's model without the operations it omits, as generate.py
-    generates it."""
-    model: dict[str, Any] = json.loads((_INPUTS / settings["model"]).read_text())
-    omitted = set(settings.get("omitOperations", ()))
-    service = model["shapes"][settings["service"]]
-    service["operations"] = [
-        operation
-        for operation in service.get("operations", ())
-        if operation["target"] not in omitted
-    ]
-    return model
+def _projection_model(projection: Projection) -> dict[str, Any]:
+    # Decimal keeps vector numbers exact, such as big decimal params.
+    return json.loads(projection.model.read_text(), parse_float=Decimal)
 
 
 def _vector_body(case: dict[str, Any]) -> bytes:
@@ -112,16 +120,15 @@ class _Vector:
 
 def _vectors() -> Iterator[Any]:
     for projection, settings in sorted(_PROJECTIONS.items()):
-        path = _INPUTS / "models/vectors" / Path(settings["model"]).name
-        if not path.exists():
-            continue
-        vectors = json.loads(path.read_text(), parse_float=Decimal)
-        omitted = set(settings.get("omitOperations", ()))
-        for shape_id, kinds in vectors.items():
-            if shape_id in omitted:
-                continue
-            for kind, cases in sorted(kinds.items()):
-                for case in cases:
+        shapes: dict[str, Any] = _projection_model(settings)["shapes"]
+        for shape_id, shape in shapes.items():
+            traits: dict[str, Any] = shape.get("traits", {})
+            for trait, kind in zip(
+                _VECTOR_TRAITS, ("requests", "responses"), strict=True
+            ):
+                for case in traits.get(trait, ()):
+                    if case.get("appliesTo", "client") != "client":
+                        continue
                     failing = case["id"] in _EXPECTED_FAILURES or (
                         kind == "responses"
                         and case["id"] in _EXPECTED_RESPONSE_FAILURES
@@ -155,8 +162,8 @@ def _client(projection: str) -> _Client:
     if (client := _CLIENTS.get(projection)) is not None:
         return client
     settings = _PROJECTIONS[projection]
-    package_name = settings["package"]
-    sys.path.insert(0, str(_ROOT / "codegen-output-py" / projection / "src"))
+    package_name = settings.package
+    sys.path.insert(0, str(settings.output / "src"))
     try:
         package = importlib.import_module(package_name)
         models = importlib.import_module(f"{package_name}.models")
@@ -164,8 +171,8 @@ def _client(projection: str) -> _Client:
         sys.path.pop(0)
     plan = ClientPlan.from_model(
         load_model(_projection_model(settings)),
-        ClientSettings(package_name, settings["version"], None),
-        service_id=settings["service"],
+        ClientSettings(package_name, settings.version, None),
+        service_id=settings.service,
     )
     methods = {str(o.operation.id): o.method_name for o in plan.operations}
     error_operations: dict[str, str] = {}
@@ -556,21 +563,17 @@ def _check_response(
     assert deep_equal(actual, expected), (actual, expected)
 
 
-def test_vectors_match_their_provenance() -> None:
-    provenance = json.loads((_INPUTS / "models/provenance.json").read_text())
-    for path in sorted((_INPUTS / "models/vectors").iterdir()):
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        assert provenance[path.stem]["vectors_sha256"] == digest
-
-
 def test_every_client_vector_is_collected() -> None:
     # The Java clients run the same vectors: rpcv2Cbor has 29 request and 43
-    # response vectors, and rpcv2Json has 34 and 39. restJson1 has 244, and its
+    # response vectors, and rpcv2Json has 40 and 47. restJson1 has 244, and its
     # omitted event stream operations have none. awsJson1_0 has 67, awsJson1_1
     # has 118, and the query-compatible awsJson1_0 service has 3. restXml has
     # 178, and the restXml service with a namespace has 2. awsQuery has 77, and
-    # ec2Query has 59.
-    assert len(list(_vectors())) == (72 + 73 + 244 + 67 + 118 + 3 + 178 + 2 + 77 + 59)
+    # ec2Query has 59. The query-compatible rpcv2Cbor service has 3, and the
+    # non-query-compatible one has 1.
+    assert len(list(_vectors())) == (
+        72 + 87 + 244 + 67 + 118 + 3 + 178 + 2 + 77 + 59 + 3 + 1
+    )
 
 
 _EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream"
@@ -601,7 +604,7 @@ def _event_stream_vectors() -> Iterator[Any]:
     for projection, settings in sorted(_PROJECTIONS.items()):
         model = _projection_model(settings)
         shapes: dict[str, Any] = model["shapes"]
-        service = shapes[settings["service"]]
+        service = shapes[settings.service]
         for reference in service.get("operations", ()):
             shape_id = reference["target"]
             operation = shapes[shape_id]

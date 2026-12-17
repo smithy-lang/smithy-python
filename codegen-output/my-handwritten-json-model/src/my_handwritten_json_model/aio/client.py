@@ -12,6 +12,11 @@ from .. import models as _models
 from ..models import TradeEventStreamOutput, TradeEvents, _TradeEventsDeserializer
 from .config import AsyncConfig, AsyncConfigOverrides, Plugin
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..models import GetAttributesOutput
+
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +37,48 @@ class AsyncMyHandwrittenJsonModel(AsyncHttpClient[AsyncConfig]):
         **inputs: _Unpack[AsyncConfigOverrides],
     ) -> None:
         super().__init__(config, plugins, **inputs)
+
+    @_overload
+    async def get_attributes(
+        self,
+        request: _models.GetAttributesInput | _models.GetAttributesInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> GetAttributesOutput: ...
+
+    @_overload
+    async def get_attributes(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: _Unpack[_models.GetAttributesInputDict],
+    ) -> GetAttributesOutput:
+        """
+        rpcv2Cbor doesn't allow documents, so the document map lives in this
+        model.
+
+        Args:
+            plugins:
+                A list of callables that modify the configuration dynamically.
+                Changes made by these plugins only apply for the duration of the
+                operation execution and will not affect any other operation
+                invocations.
+
+        Returns:
+            An instance of `GetAttributesOutput`.
+        """
+
+    async def get_attributes(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> GetAttributesOutput:
+        return await self._invoke(
+            self._select_input(_models.GET_ATTRIBUTES, args, kwargs),
+            _models.GET_ATTRIBUTES,
+            [],
+            plugins,
+        )
 
     @_overload
     async def trade_event_stream(

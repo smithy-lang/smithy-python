@@ -9,6 +9,9 @@ n0 = "smithy.python.tests.handwritten.json"
 _A = "Alpha"
 _i = "id"
 _t = "timestamp"
+_At = "Attributes"
+_k = "key"
+_v = "value"
 _DSN = "DifferentShapeName"
 _n = "name"
 _nu = "number"
@@ -16,31 +19,37 @@ _IL = "IntegerList"
 _m = "member"
 _GP = "GammaPayload"
 _me = "message"
-_v = "values"
+_va = "values"
 _G = "Gamma"
 _sN = "sequenceNumber"
 _sH = "smithy.api#eventHeader"
 _p = "payload"
 _sP = "smithy.api#eventPayload"
+_GAI = "GetAttributesInput"
+_sSI = "smithy.synthetic#originalShapeId"
+_sU = "smithy.api#Unit"
+_s = "smithy.api#input"
+_GAO = "GetAttributesOutput"
+_sm = "smithy.api#output"
+_a = "attributes"
+_GA = "GetAttributes"
 _SSE = "StreamServiceError"
-_s = "smithy.api#error"
+_smi = "smithy.api#error"
 _se = "server"
 _TE = "ThrottlingEvent"
 _c = "client"
-_sm = "smithy.api#retryable"
+_smit = "smithy.api#retryable"
 _TEr = "TradeEvents"
-_smi = "smithy.api#streaming"
-_a = "alpha"
+_smith = "smithy.api#streaming"
+_al = "alpha"
 _b = "beta"
 _g = "gamma"
 _d = "delta"
 _th = "throttle"
 _TESI = "TradeEventStreamInput"
-_smit = "smithy.api#input"
 _sI = "sessionId"
 _e = "events"
 _TESO = "TradeEventStreamOutput"
-_smith = "smithy.api#output"
 _gr = "greeting"
 _TES = "TradeEventStream"
 _MHJM = "MyHandwrittenJsonModel"
@@ -48,11 +57,13 @@ _sJ = "smithy.protocols#rpcv2Json"
 
 ALPHA: StaticSchema = (18, n0, _A, 0, (_i, _t), ((3, 0), (4, 0)))
 
+ATTRIBUTES: StaticSchema = (17, n0, _At, 0, (_k, _v), ((3, 0), (13, 0)))
+
 DIFFERENT_SHAPE_NAME: StaticSchema = (18, n0, _DSN, 0, (_n, _nu), ((3, 0), (7, 0)))
 
 INTEGER_LIST: StaticSchema = (16, n0, _IL, 0, (_m,), ((7, 0),))
 
-GAMMA_PAYLOAD: StaticSchema = (18, n0, _GP, 0, (_me, _v), ((3, 0), (INTEGER_LIST, 0)))
+GAMMA_PAYLOAD: StaticSchema = (18, n0, _GP, 0, (_me, _va), ((3, 0), (INTEGER_LIST, 0)))
 
 GAMMA: StaticSchema = (
     18,
@@ -63,13 +74,34 @@ GAMMA: StaticSchema = (
     ((7, {_sH: None}), (GAMMA_PAYLOAD, {_sP: None})),
 )
 
-STREAM_SERVICE_ERROR: StaticSchema = (18, n0, _SSE, {_s: _se}, (_me,), ((3, 0),))
+GET_ATTRIBUTES_INPUT: StaticSchema = (18, n0, _GAI, {_sSI: _sU, _s: None})
+
+GET_ATTRIBUTES_OUTPUT: StaticSchema = (
+    18,
+    n0,
+    _GAO,
+    {_sm: None},
+    (_a,),
+    ((ATTRIBUTES, 0),),
+)
+
+GET_ATTRIBUTES: StaticOperationSchema = (
+    23,
+    n0,
+    _GA,
+    0,
+    GET_ATTRIBUTES_INPUT,
+    GET_ATTRIBUTES_OUTPUT,
+    (),
+)
+
+STREAM_SERVICE_ERROR: StaticSchema = (18, n0, _SSE, {_smi: _se}, (_me,), ((3, 0),))
 
 THROTTLING_EVENT: StaticSchema = (
     18,
     n0,
     _TE,
-    {_s: _c, _sm: MappingProxyType({"throttling": True})},
+    {_smi: _c, _smit: MappingProxyType({"throttling": True})},
     (_me,),
     ((3, 0),),
 )
@@ -78,8 +110,8 @@ TRADE_EVENTS: StaticSchema = (
     19,
     n0,
     _TEr,
-    {_smi: None},
-    (_a, _b, _g, _d, _th),
+    {_smith: None},
+    (_al, _b, _g, _d, _th),
     ((ALPHA, 0), (-1, 0), (GAMMA, 0), (DIFFERENT_SHAPE_NAME, 0), (THROTTLING_EVENT, 0)),
 )
 
@@ -87,7 +119,7 @@ TRADE_EVENT_STREAM_INPUT: StaticSchema = (
     18,
     n0,
     _TESI,
-    {_smit: None},
+    {_s: None},
     (_sI, _e),
     ((3, 0), (TRADE_EVENTS, 0)),
 )
@@ -96,7 +128,7 @@ TRADE_EVENT_STREAM_OUTPUT: StaticSchema = (
     18,
     n0,
     _TESO,
-    {_smith: None},
+    {_sm: None},
     (_gr, _e),
     ((3, 0), (TRADE_EVENTS, 0)),
 )

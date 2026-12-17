@@ -24,6 +24,8 @@ _registry = ModelRegistry(
         "DifferentShapeName": "DIFFERENT_SHAPE_NAME",
         "Gamma": "GAMMA",
         "GammaPayload": "GAMMA_PAYLOAD",
+        "GetAttributesInput": "GET_ATTRIBUTES_INPUT",
+        "GetAttributesOutput": "GET_ATTRIBUTES_OUTPUT",
         "StreamServiceError": "STREAM_SERVICE_ERROR",
         "ThrottlingEvent": "THROTTLING_EVENT",
         "TradeEvents": "TRADE_EVENTS",
@@ -42,6 +44,8 @@ _registry = ModelRegistry(
             "DifferentShapeName",
             "Gamma",
             "GammaPayload",
+            "GetAttributesInput",
+            "GetAttributesOutput",
             "StreamServiceError",
             "ThrottlingEvent",
             "TradeEventStreamInput",
@@ -53,7 +57,7 @@ _registry = ModelRegistry(
 )
 
 _operation_data = {}
-_operation_names = ("TRADE_EVENT_STREAM",)
+_operation_names = ("GET_ATTRIBUTES", "TRADE_EVENT_STREAM")
 for _operation_name in _operation_names:
     globals().pop(_operation_name, None)
 
@@ -77,6 +81,8 @@ def __getattr__(name: str):
 def __dir__():
     return sorted({*globals(), *_operation_names})
 
+
+_operation_data["GET_ATTRIBUTES"] = ("GET_ATTRIBUTES", (), ("smithy.api#noAuth",))
 
 _operation_data["TRADE_EVENT_STREAM"] = (
     "TRADE_EVENT_STREAM",

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from dataclasses import FrozenInstanceError
-from pathlib import Path
 
 import pytest
 from smithy_python.clients import ClientPlan, normalize_client_model
@@ -589,21 +588,3 @@ def test_empty_service_is_a_valid_plan_and_missing_service_is_an_invocation_erro
     assert [shape.id.name for shape in plan.schemas.shapes] == ["Service"]
     with pytest.raises(InvalidInvocationError, match="requires a service"):
         ClientPlan.from_model(_model({}), _SETTINGS)
-
-
-def test_rpcv2_cbor_projection_can_be_planned_without_emitting_files() -> None:
-    root = Path(__file__).resolve().parents[4]
-    model = load_model(
-        (root / "scripts/codegen-output-py/models/rpcv2-cbor.json").read_bytes()
-    )
-    settings = ClientSettings("rpcv2cbor", "0.0.1", None)
-    plan = ClientPlan.from_model(model, settings)
-    assert len(plan.operations) == 14
-    assert plan.symbols.service_name == "RpcV2Protocol"
-    assert plan.symbols.aio_service_name == "AsyncRpcV2Protocol"
-    assert plan.selection.service is not None
-    assert plan.selection.service.has_trait("smithy.protocols#rpcv2Cbor")
-    assert len({op.operation.input for op in plan.operations}) == 14
-    assert len({op.operation.output for op in plan.operations}) == 14
-    assert all(op.input_name.endswith("Input") for op in plan.operations)
-    assert all(op.output_name.endswith("Output") for op in plan.operations)

@@ -1,0 +1,29 @@
+--- /dev/null
++++ b/rest-json-1/.smithy-python-manifest.json
+@@ -0,0 +1,26 @@
++{
++  "files": {
++    "README.md": "890e1e49350724d68ee8eaa5b7e2af1c78f2b1b13ceb4b0e248e9d029b1d7ca4",
++    "pyproject.toml": "0f0e8d7b41e5bd8f270b8c6e0001318eb2d8cbd4d3a99d0945eb5732f0195e68",
++    "src/restjson/__init__.py": "45e8c36ba2e91cc42cfc9c10033b01dc249a4d5f8abb368e278a1154837e0531",
++    "src/restjson/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "src/restjson/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
++    "src/restjson/_private/models_0.pyi": "17ca0e7c3a48303e3a9f6dd8361ecd99dfe2ac1d87abd127c0b703c00c81678f",
++    "src/restjson/_private/models_1.pyi": "8d3080a1de53e4c2f3bf13cad6121e05110b3c7fc1d45a518034a3babe4dcf31",
++    "src/restjson/_private/schemas.py": "fee9994542bbf8836ba9f5a5b12baf8b3e53a0d10b97ef6267154fcdeeb47b10",
++    "src/restjson/_private/schemas_0.py": "c0124c198d57e20f2dbbf6fe2365ab48190493d12a65643a873a709e9e1966b3",
++    "src/restjson/_private/schemas_1.py": "2c437e0c0c938dfc95213e8456e2da2d32ae3057d42d2017833ea88ee214d6cf",
++    "src/restjson/_private/schemas_2.py": "f6ebbeeb184b0ba4b3527f687d1e94291bdbfd6bf3830ef36560619652914105",
++    "src/restjson/_private/schemas_3.py": "8821ca0c816ed6172df2f7a708bb0d636ce485bf4a5c8ae85335a6375eb5e292",
++    "src/restjson/_private/schemas_4.py": "fc7056426b4aa4034dc9cdc788206d1c919c40a61eaeedc9ac2c2e2c029ca393",
++    "src/restjson/aio/__init__.py": "67bb2c5b39958e531074384a8b466f768ce56f3666d0b398049b2b7f3b5e16a0",
++    "src/restjson/aio/client.py": "9b58d832c01413d4a4d820f6b3357637df8f615d415e886de9b262de323dd6c2",
++    "src/restjson/aio/config.py": "6b6bda9bca6c92a9281c298ed274cca2bd19f575542219c97d351cc71016a707",
++    "src/restjson/client.py": "6ce7aee0763744ca939abf788b912595cfa383b1eb13a2e8e2ca802221f93847",
++    "src/restjson/config.py": "7b22b43ead8f587549a8cc96619fb16af847127c37647497dbe46ee131f26706",
++    "src/restjson/models.py": "9b0d89c939b8d3c205b9fdca9d17b0cbc27e15e01809987177b83791340a599c",
++    "src/restjson/models.pyi": "b0a6537ca2a9b30d43f66a5dfaae6f10a06885b46b712f984a5fa78aca3e6abb",
++    "src/restjson/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++  },
++  "version": 1
++}

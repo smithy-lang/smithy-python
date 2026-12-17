@@ -5,5 +5,6 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
 
+sys.path.insert(0, str(_ROOT / "scripts" / "codegen-output-py"))
 # Tests that import a generated client statically need its package on the path.
-sys.path.insert(0, str(_ROOT / "codegen-output-py" / "rest-json-1-client" / "src"))
+sys.path.insert(0, str(_ROOT / "codegen-output-python" / "rest-json-1" / "src"))

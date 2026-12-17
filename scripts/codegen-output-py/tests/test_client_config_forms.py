@@ -15,13 +15,13 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from restjson_client.aio.client import AsyncRestJsonProtocolClient
-from restjson_client.aio.config import (
+from restjson.aio.client import AsyncRestJsonProtocolClient
+from restjson.aio.config import (
     AsyncRestJsonProtocolConfig,
     AsyncRestJsonProtocolConfigOverrides,
 )
-from restjson_client.client import RestJsonProtocolClient
-from restjson_client.config import (
+from restjson.client import RestJsonProtocolClient
+from restjson.config import (
     RestJsonProtocolConfig,
     RestJsonProtocolConfigOverrides,
 )

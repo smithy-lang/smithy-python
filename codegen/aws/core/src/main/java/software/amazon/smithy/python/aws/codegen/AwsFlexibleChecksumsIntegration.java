@@ -14,6 +14,7 @@ import software.amazon.smithy.model.shapes.ServiceShape;
 import software.amazon.smithy.python.codegen.CodegenUtils;
 import software.amazon.smithy.python.codegen.ConfigProperty;
 import software.amazon.smithy.python.codegen.GenerationContext;
+import software.amazon.smithy.python.codegen.PythonSettings;
 import software.amazon.smithy.python.codegen.SyncVariant;
 import software.amazon.smithy.python.codegen.integrations.PythonIntegration;
 import software.amazon.smithy.python.codegen.integrations.RuntimeClientPlugin;
@@ -91,6 +92,9 @@ public final class AwsFlexibleChecksumsIntegration implements PythonIntegration 
 
     @Override
     public List<RuntimeClientPlugin> getClientPlugins(GenerationContext context) {
+        if (context.settings().artifactType() == PythonSettings.ArtifactType.TYPES) {
+            return List.of();
+        }
         var model = context.model();
         var service = context.settings().service(model);
         var traits = checksumTraits(model, service);

@@ -11,16 +11,14 @@ import sys
 import tomllib
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import fields, is_dataclass
-from enum import EnumType
 from pathlib import Path
 from types import ModuleType
-from typing import Any, NamedTuple
+from typing import Any
 
 import pytest
+from diffs import JAVA, OUTPUT, Projection, projections
 from smithy_cbor import CBORCodec
 from smithy_core._schema_compact import hydrate
-from smithy_core.documents import Document
 from smithy_core.schemas import Schema
 from smithy_core.shapes import ShapeType
 from smithy_json import JSONCodec
@@ -28,26 +26,14 @@ from smithy_python.model import OperationShape, Shape, load_model
 from smithy_test import verify_models
 
 _ROOT = Path(__file__).resolve().parents[3]
-_INPUTS = _ROOT / "scripts/codegen-output-py"
-_PROJECTIONS: dict[str, Any] = json.loads((_INPUTS / "projections.json").read_text())
+_PROJECTIONS = {
+    name: projection
+    for name, projection in projections().items()
+    if projection.artifact == "types"
+}
 _COUNTS = {
     # Data schemas and public model exports, including ServiceError.
-    "aws-json-1-0": (44, 48),
-    "aws-json-1-1": (53, 41),
-    "aws-query": (73, 44),
-    "ec2-query": (56, 35),
-    "my-handwritten-json-model": (10, 17),
-    "my-handwritten-model": (27, 39),
-    "non-query-compatible-rpcv2-cbor": (0, 1),
-    "partitioned-types": (270, 276),
-    "query-compatible-aws-json-1-0": (2, 3),
-    "query-compatible-rpcv2-cbor": (2, 3),
-    "rest-json-1": (205, 197),
-    "rest-xml": (144, 124),
-    "rest-xml-with-namespace": (3, 4),
-    "rpcv2-cbor": (56, 37),
-    "rpcv2-json": (57, 31),
-    "types": (10, 16),
+    "features-types": (55, 69),
 }
 _SOURCE_TRAITS = {
     "smithy.api#required",
@@ -79,25 +65,9 @@ _SOURCE_TRAITS = {
 }
 
 
-class Projection(NamedTuple):
-    name: str
-    package: str
-    settings: dict[str, Any]
-
-    @property
-    def output(self) -> Path:
-        return _ROOT / "codegen-output-py" / self.name
-
-    @property
-    def model(self) -> dict[str, Any]:
-        return json.loads((_INPUTS / self.settings["model"]).read_text())
-
-
 @pytest.fixture(params=sorted(_PROJECTIONS))
 def projection(request: pytest.FixtureRequest) -> Projection:
-    name: str = request.param
-    settings = _PROJECTIONS[name]
-    return Projection(name, settings["package"], settings)
+    return _PROJECTIONS[request.param]
 
 
 @contextmanager
@@ -147,40 +117,6 @@ def _traits(schema: Schema) -> dict[str, Any]:
     return {str(id_): trait.document_value for id_, trait in schema.traits.items()}
 
 
-def _describe(schema: Schema) -> dict[str, Any]:
-    return {
-        "type": schema.shape_type,
-        "traits": _traits(schema),
-        "members": [
-            {
-                "id": str(member.id),
-                "type": member.shape_type,
-                "index": member.expect_member_index(),
-                "target": str(member.expect_member_target().id),
-                "traits": _traits(member),
-            }
-            for member in schema.members_by_index
-        ],
-    }
-
-
-def test_projection_set_matches_java_configuration() -> None:
-    projections = json.loads(
-        (_ROOT / "codegen/protocol-test/smithy-build.json").read_text()
-    )["projections"]
-    assert set(_PROJECTIONS) == set(projections) | {"types", "partitioned-types"}
-    for name, projection in projections.items():
-        settings = projection["plugins"]["python-client-codegen"]
-        assert _PROJECTIONS[name]["package"] == settings["module"]
-        assert _PROJECTIONS[name]["service"] == settings["service"]
-        assert _PROJECTIONS[name]["version"] == settings["moduleVersion"]
-    provenance = json.loads((_INPUTS / "models/provenance.json").read_text())
-    assert set(provenance) == set(projections)
-    for name, hashes in provenance.items():
-        content = (_INPUTS / _PROJECTIONS[name]["model"]).read_bytes()
-        assert hashlib.sha256(content).hexdigest() == hashes["fixture_sha256"]
-
-
 def test_artifact_contains_only_supported_files(projection: Projection) -> None:
     source = projection.output / "src" / projection.package
     manifest = json.loads(
@@ -208,8 +144,7 @@ def test_artifact_contains_only_supported_files(projection: Projection) -> None:
         )
     metadata = tomllib.loads((projection.output / "pyproject.toml").read_text())
     assert metadata["project"]["name"] == projection.package
-    assert metadata["project"]["version"] == projection.settings["version"]
-    assert metadata["project"]["description"] == projection.settings["description"]
+    assert metadata["project"]["version"] == projection.version
     assert all(
         dependency.startswith("smithy-core")
         for dependency in metadata["project"]["dependencies"]
@@ -251,7 +186,7 @@ def test_schema_ids_types_traits_and_member_order_match_ast(
     _, schemas = generated
     native = _schemas_by_id(schemas)
     assert len(native) == _COUNTS[projection.name][0]
-    model = load_model(projection.model)
+    model = load_model(json.loads(projection.model.read_text()))
     operations = tuple(model.iter_shapes(OperationShape))
     inputs = {str(operation.input) for operation in operations}
     outputs = {str(operation.output) for operation in operations}
@@ -356,77 +291,9 @@ def test_partition_facade_is_lazy_and_preserves_identity(
         getattr(schemas, "NOT_A_SCHEMA")
 
 
-def test_common_java_model_and_schema_behavior(projection: Projection) -> None:
-    if projection.name in ("types", "partitioned-types"):
-        return
-    with _import_package(projection.output / "src", projection.package) as (
-        models,
-        schemas,
-    ):
-        native = {
-            id_: _describe(schema) for id_, schema in _schemas_by_id(schemas).items()
-        }
-        surface = _model_surface(models)
-    java_source = _ROOT / "codegen-output" / projection.name / "src"
-    with _import_package(java_source, projection.package) as (models, schemas):
-        java = {
-            id_: _describe(schema) for id_, schema in _schemas_by_id(schemas).items()
-        }
-        java_surface = _model_surface(models)
-    common = native.keys() & java.keys()
-    # Dedicated client I/O structures have different IDs. Shared types can carry
-    # input/output markers in native types but not Java's normalized client model.
-    # AWS query error metadata is provided by Java's AWS integration.
-    assert common or not native
-    for id_ in common:
-        assert _common_metadata(native[id_]) == _common_metadata(java[id_]), id_
-    for name in surface.keys() & java_surface.keys():
-        assert surface[name] == java_surface[name], name
-
-
-def _common_metadata(description: dict[str, Any]) -> dict[str, Any]:
-    excluded = {
-        "smithy.api#input",
-        "smithy.api#output",
-        "aws.protocols#awsQueryError",
-    }
-    return {
-        **description,
-        "traits": {
-            id_: value
-            for id_, value in description["traits"].items()
-            if id_ not in excluded
-        },
-        "members": [
-            {
-                **member,
-                "traits": {
-                    id_: value
-                    for id_, value in member["traits"].items()
-                    if id_ not in excluded
-                },
-            }
-            for member in description["members"]
-        ],
-    }
-
-
-def _model_surface(models: ModuleType) -> dict[str, Any]:
-    surface: dict[str, Any] = {}
-    for name in models.__all__:
-        value = getattr(models, name)
-        if isinstance(value, EnumType):
-            surface[name] = {member.name: member.value for member in value}
-        elif is_dataclass(value):
-            surface[name] = tuple(field.name for field in fields(value))
-    return surface
-
-
-@pytest.mark.parametrize("tree", ["codegen-output", "codegen-output-py"])
-def test_retryable_error_classes_carry_retry_info(tree: str) -> None:
-    with _import_package(
-        _ROOT / tree / "my-handwritten-model/src", "my_handwritten_model"
-    ) as (models, _):
+@pytest.mark.parametrize("tree", [JAVA, OUTPUT], ids=["java", "python"])
+def test_retryable_error_classes_carry_retry_info(tree: Path) -> None:
+    with _import_package(tree / "features-types/src", "features_types") as (models, _):
         throttling = models.ThrottlingEvent()
         assert throttling.is_retry_safe is True
         assert throttling.is_throttling_error is True
@@ -434,7 +301,7 @@ def test_retryable_error_classes_carry_retry_info(tree: str) -> None:
 
 
 def test_rpcv2_cbor_models_round_trip_without_a_client() -> None:
-    with _import_package(_ROOT / "codegen-output-py/rpcv2-cbor/src", "rpcv2cbor") as (
+    with _import_package(OUTPUT / "rpcv2-cbor/src", "rpcv2cbor") as (
         models,
         schemas,
     ):
@@ -449,26 +316,25 @@ def test_rpcv2_cbor_models_round_trip_without_a_client() -> None:
 
 
 def test_partitioned_models_resolve_cross_partition_and_recursive_targets() -> None:
-    with _import_package(
-        _ROOT / "codegen-output-py/partitioned-types/src", "partitioned_types"
-    ) as (models, schemas):
-        private = (
-            _ROOT / "codegen-output-py/partitioned-types/src/partitioned_types/_private"
-        )
+    with _import_package(OUTPUT / "partitioned/src", "partitioned") as (
+        models,
+        schemas,
+    ):
+        private = OUTPUT / "partitioned/src/partitioned/_private"
         assert len(list(private.glob("models_*.pyi"))) == 2
         assert len(list(private.glob("schemas_*.py"))) == 3
-        left = models.PartitionItem000(
-            value="first", next=models.PartitionItem001(value="second")
+        left = models.PartitionItem258(
+            value="first", next=models.PartitionItem259(value="second")
         )
         assert JSONCodec().deserialize(JSONCodec().serialize(left), type(left)) == left
         cycle = hydrate(schemas.PARTITION_ITEM258)
         other = cycle.members["next"].expect_member_target()
-        assert str(other.id) == "example#PartitionItem259"
+        assert str(other.id) == "example.partitioned#PartitionItem259"
         assert other.members["next"].expect_member_target() is cycle
 
 
 def test_original_types_cover_renames_enums_unions_and_streaming_members() -> None:
-    with _import_package(_ROOT / "codegen-output-py/types/src", "example_types") as (
+    with _import_package(OUTPUT / "features-types/src", "features_types") as (
         models,
         schemas,
     ):
@@ -484,7 +350,7 @@ def test_original_types_cover_renames_enums_unions_and_streaming_members() -> No
             name="sample",
             count=3,
             tags=["one", "two"],
-            attributes={"answer": Document(42)},
+            attributes={"answer": "42"},
             choice=models.ExampleValueText(value="selected"),
             status=models.Status.ACTIVE,
             code=models.Code.OK,
@@ -495,7 +361,7 @@ def test_original_types_cover_renames_enums_unions_and_streaming_members() -> No
             "name": "sample",
             "count": 3,
             "tags": ["one", "two"],
-            "attributes": {"answer": 42},
+            "attributes": {"answer": "42"},
             "choice": {"text": "selected"},
             "status": "active",
             "code": 200,
@@ -509,12 +375,12 @@ def test_original_types_cover_renames_enums_unions_and_streaming_members() -> No
 
 
 def test_streaming_blob_serde_uses_stream_dispatch() -> None:
-    with _import_package(_ROOT / "codegen-output-py/rest-json-1/src", "restjson") as (
+    with _import_package(OUTPUT / "rest-json-1/src", "restjson") as (
         models,
         schemas,
     ):
         payload = b"stream"
-        value = models.StreamingTraitsInputOutput(blob=payload)
+        value = models.StreamingTraitsInput(blob=payload)
 
         class Serializer:
             def write_data_stream(self, schema: Schema, value: Any) -> None:
@@ -533,8 +399,8 @@ def test_streaming_blob_serde_uses_stream_dispatch() -> None:
         serializer = Serializer()
         value.serialize_members(serializer)
         assert serializer.written
-        decoded = models.StreamingTraitsInputOutput.deserialize(Deserializer())
+        decoded = models.StreamingTraitsInput.deserialize(Deserializer())
         assert decoded.blob is payload
-        assert str(hydrate(schemas.STREAMING_TRAITS_INPUT_OUTPUT).id).endswith(
-            "#StreamingTraitsInputOutput"
+        assert str(hydrate(schemas.STREAMING_TRAITS_INPUT).id).endswith(
+            "#StreamingTraitsInput"
         )

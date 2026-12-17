@@ -67,9 +67,20 @@ in `smithy-build.json` for each service that has tests for the protocol. For exa
                     "service": "com.example#MyNewProtocolTestService",
                     "module": "mynewprotocol",
                     "moduleVersion": "0.0.1"
+                },
+                "run::python-client": {
+                    "command": [
+                        "smithy-python", "generate", "client",
+                        "--service", "com.example#MyNewProtocolTestService",
+                        "--package", "mynewprotocol",
+                        "--package-version", "0.0.1"
+                    ]
                 }
             }
         }
     }
 }
 ```
+
+The `run::python-client` plugin runs the Python generator on the same projection.
+See `designs/codegen/snapshots.md`.

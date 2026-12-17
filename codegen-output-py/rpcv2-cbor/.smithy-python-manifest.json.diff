@@ -1,0 +1,22 @@
+--- /dev/null
++++ b/rpcv2-cbor/.smithy-python-manifest.json
+@@ -0,0 +1,19 @@
++{
++  "files": {
++    "README.md": "c94acd414c1cb52c1a8cac23a160933c408fb371778b2f7582623602aeb52ecc",
++    "pyproject.toml": "4293a200a3bdde10a78016ab9ba13fc4925cee4379c4f34627620cca6b05dabc",
++    "src/rpcv2cbor/__init__.py": "7ca04922806d9e8207df6a2dcf5799573b34e929035d9764885b737c3ca53d84",
++    "src/rpcv2cbor/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "src/rpcv2cbor/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
++    "src/rpcv2cbor/_private/schemas.py": "db1d3f19e2f47b5d114cc7858f1112e562d883a7babe5bc5472dc190d6506491",
++    "src/rpcv2cbor/aio/__init__.py": "889bc0366e177f7324386fdadfa84e8a220632df47d32ac9ef6fd1774a575ad1",
++    "src/rpcv2cbor/aio/client.py": "bd5a3b1284acf430103bd11aa390079ae06b15bcdb76e09efec896359d52a5ce",
++    "src/rpcv2cbor/aio/config.py": "3744c6a4d0b07d25f97d1c7d9b08315e7b8d83616b2eaad392f53eb006470538",
++    "src/rpcv2cbor/client.py": "fe4006bd63490371d5cee4fa9dea940df8c1b63f9498542363db3b29614f65ef",
++    "src/rpcv2cbor/config.py": "e17e53a41f03347b5da6c11802474401cd83ab7c6c3c1d055c8cfc48bf356dbc",
++    "src/rpcv2cbor/models.py": "aeb0a746a44b09721b6f47fdf054a24623c162ea71cedd39cb7524b1c951a156",
++    "src/rpcv2cbor/models.pyi": "4be281dec824d357101dbec52b3d63c4a928c62c56c255f11c8fd9d856841d3d",
++    "src/rpcv2cbor/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++  },
++  "version": 1
++}

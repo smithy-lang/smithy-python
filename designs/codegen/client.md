@@ -554,9 +554,9 @@ a static context parameter.
 
 Lowering tests port the Java generator's tests.
 
-The `features-client` snapshot covers every client feature in one AWS service.
-`models/features.smithy` is its source, and `models/features.json` is that
-model assembled by Smithy with its ruleset compiled by `CompileBdd`:
+The `features` client covers every client feature in one AWS service.
+`codegen/protocol-test/model/features.smithy` is its source. The protocol-test
+build compiles its ruleset with `CompileBdd`:
 
 | Feature | Fixture |
 | --- | --- |
@@ -575,16 +575,13 @@ profile, check the AWS user agent, check that unknown fields and direct
 construction fail, and check SigV4 signing with configured credentials and with
 credentials from the default chain. They check that a configured token is sent
 as a bearer token and that, without one, the token provider chain is consulted.
-The core config is covered by the `rpcv2-cbor-client` and `rpcv2-json-client`
-snapshots and by unit tests.
+The core config is covered by the `rpcv2-cbor` and `rpcv2-json` clients and by
+unit tests.
 
-Client snapshots sit alongside the types snapshots and cover the
-provider-neutral RPCv2 CBOR and RPCv2 JSON projections. Checks cover deterministic
+Client snapshots cover the provider-neutral RPCv2 CBOR and RPCv2 JSON
+projections. Checks cover deterministic
 regeneration, Ruff, strict Pyright consumer usage, lazy imports,
 plugins/interceptors, retries, response metadata, and transport lifecycle.
 
-The Python AST fixtures omit HTTP request/response test traits. Protocol-vector
-coverage reads them from a separate checked-in file per client projection, with
-its provenance hash, and runs each vector against the client snapshot. Tests read
-only checked-in inputs and never depend on Java
-output.
+Protocol-vector coverage reads the HTTP request and response test traits of
+each client projection's model and runs each vector against the client.

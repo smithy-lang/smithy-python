@@ -31,6 +31,8 @@ repositories {
 dependencies {
     implementation(project(":core"))
     implementation(project(":aws:core"))
+    implementation(project(":plugins:types"))
     implementation(libs.smithy.aws.protocol.tests)
     implementation(libs.smithy.protocol.tests)
+    implementation(libs.smithy.aws.smoke.test.model)
 }

@@ -84,10 +84,13 @@ class AsyncSigV4AuthScheme(
     def event_signer(
         self, *, request: HTTPRequest
     ) -> EventSigner[AWSCredentialsIdentity, SigV4SigningProperties] | None:
-        if not HAS_EVENT_STREAM:
+        if not HAS_EVENT_STREAM or "Authorization" not in request.fields:
             return None
 
         auth_value = request.fields["Authorization"].as_string()
+        # Events are signed only when SigV4 signed the request that opens the stream.
+        if not auth_value.startswith("AWS4-HMAC-SHA256 "):
+            return None
         signature: str = re.split("Signature=", auth_value)[-1]
 
         return SigV4EventSigner(
