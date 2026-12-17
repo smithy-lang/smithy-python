@@ -8,7 +8,7 @@ from typing import Any, Self
 
 from smithy_core.client import Client
 from smithy_core.exceptions import SmithyError
-from smithy_core.interfaces import AnyStreamingBlob
+from smithy_core.interfaces import AnyStreamingBlob, TypedProperties
 from smithy_core.utils import read_streaming_blob
 from smithy_http import HTTPResponse
 from smithy_http.identity.token import StaticTokenResolver
@@ -274,6 +274,7 @@ class _MockTransport(MockHTTPClient):
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse:
         captured = copy(request)
@@ -288,7 +289,7 @@ class _MockTransport(MockHTTPClient):
             self._captured_requests.append(captured)
             raise
         self.add_response(status, headers, body)
-        return super().send(captured, request_config=request_config)
+        return super().send(captured, request_config=request_config, context=context)
 
     def close(self) -> None:
         for transport in self.displaced:

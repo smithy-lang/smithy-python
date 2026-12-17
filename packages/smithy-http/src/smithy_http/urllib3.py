@@ -17,7 +17,7 @@ except ImportError:
     HAS_URLLIB3 = False  # type: ignore
 
 from smithy_core.exceptions import ClientTimeoutError, MissingDependencyError
-from smithy_core.interfaces import is_bytes_reader
+from smithy_core.interfaces import TypedProperties, is_bytes_reader
 
 from smithy_http import HTTPResponse
 from smithy_http.interfaces import HTTPRequest
@@ -25,6 +25,7 @@ from smithy_http.interfaces import HTTPResponse as HTTPResponseInterface
 
 from . import tuples_to_fields
 from ._private.client_config import specialize
+from ._private.request_config import resolve_request_config
 from .exceptions import SmithyHTTPError
 from .interfaces import HTTPClient, HTTPClientConfiguration, HTTPRequestConfiguration
 
@@ -98,6 +99,7 @@ class Urllib3HTTPClient(HTTPClient):
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponseInterface:
         """Send HTTP request using urllib3.
@@ -107,13 +109,16 @@ class Urllib3HTTPClient(HTTPClient):
         discards it.
 
         :param request: The request including destination URI, fields, payload.
+        :param context: The properties of the call the request belongs to. If
+            ``request_config`` isn't passed, the configuration under
+            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
         :param request_config: Configuration specific to this request.
         """
         if self._closed:
             raise SmithyHTTPError(
                 "Cannot send a request after the HTTP client has been closed."
             )
-        request_config = request_config or HTTPRequestConfiguration()
+        request_config = resolve_request_config(request_config, context)
         read_timeout = request_config.read_timeout
         timeout = urllib3.Timeout(
             connect=self._config.connect_timeout,

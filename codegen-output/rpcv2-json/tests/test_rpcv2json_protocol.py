@@ -7,6 +7,7 @@ from urllib.parse import parse_qsl
 
 from pytest import fail, mark, raises
 from smithy_core.aio.types import AsyncBytesReader
+from smithy_core.interfaces import TypedProperties
 from smithy_core.retries import SimpleRetryStrategy
 from smithy_http import HTTPResponse as _smithy_http_HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import (
@@ -4802,6 +4803,7 @@ class RequestTestHTTPClient:
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> _smithy_http_interfaces_HTTPResponse:
         # Raise the exception with the request object to bypass actual request handling
@@ -4831,6 +4833,7 @@ class ResponseTestHTTPClient:
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> _smithy_http_HTTPResponse:
         # Pre-construct the response from the request and return it

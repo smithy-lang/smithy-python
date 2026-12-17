@@ -23,6 +23,7 @@ from smithy_core.retries import (
     SimpleRetryStrategy,
     StandardRetryStrategy,
 )
+from smithy_core.types import TypedProperties
 
 from .aio._pipeline_harness import (
     TOKEN_OPERATION,
@@ -77,7 +78,7 @@ class _TrackedBodyTransport:
     def __init__(self) -> None:
         self.responses: list[_TrackedResponse] = []
 
-    def send(self, request: Any) -> _TrackedResponse:
+    def send(self, request: Any, *, context: Any = None) -> _TrackedResponse:
         response = _TrackedResponse()
         self.responses.append(response)
         return response
@@ -185,8 +186,8 @@ def test_failure_closing_a_body_does_not_hide_the_error() -> None:
 
     original_send = transport.send
 
-    def send(request: Any) -> _TrackedResponse:
-        response = original_send(request)
+    def send(request: Any, *, context: Any = None) -> _TrackedResponse:
+        response = original_send(request, context=context)
         response.body.close = fail_close  # type: ignore[method-assign]
         return response
 
@@ -205,7 +206,7 @@ class _SyncProtocol(StubProtocol):
 class _SyncTransport:
     TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = ()
 
-    def send(self, request: Any) -> StubResponse:
+    def send(self, request: Any, *, context: Any = None) -> StubResponse:
         return StubResponse()
 
 
@@ -266,9 +267,9 @@ class _CountingTransport(_SyncTransport):
     def __init__(self) -> None:
         self.sent = 0
 
-    def send(self, request: Any) -> StubResponse:
+    def send(self, request: Any, *, context: Any = None) -> StubResponse:
         self.sent += 1
-        return super().send(request)
+        return super().send(request, context=context)
 
 
 def test_sync_output_stream_requires_an_event_stream_protocol() -> None:
@@ -295,7 +296,7 @@ class _BodyTransport(_SyncTransport):
     def __init__(self) -> None:
         self.response = _BodyResponse()
 
-    def send(self, request: Any) -> Any:
+    def send(self, request: Any, *, context: Any = None) -> Any:
         return self.response
 
 
@@ -315,3 +316,26 @@ def test_sync_output_stream_releases_response_when_receiver_fails() -> None:
         pipeline.output_stream(retryable_client_call(), StubEvent, Mock())
     # The caller never gets the stream, so its response is closed.
     assert transport.response.body.closed
+
+
+class _ContextRecordingTransport(_SyncTransport):
+    def __init__(self) -> None:
+        self.contexts: list[Any] = []
+
+    def send(self, request: Any, *, context: Any = None) -> StubResponse:
+        self.contexts.append(context)
+        return StubResponse()
+
+
+def test_sync_pipeline_passes_the_call_context_to_the_transport() -> None:
+    transport = _ContextRecordingTransport()
+    pipeline: RequestPipeline[Any, Any] = RequestPipeline(
+        protocol=cast(Any, _SyncProtocol()), transport=cast(Any, transport)
+    )
+    config = object()
+    call = replace(retryable_client_call(), context=TypedProperties({"config": config}))
+
+    pipeline(call)
+
+    [context] = transport.contexts
+    assert context["config"] is config

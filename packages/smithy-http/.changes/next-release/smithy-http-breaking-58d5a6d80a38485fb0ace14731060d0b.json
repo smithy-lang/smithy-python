@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Added an optional `context` argument to `HTTPClient.send` and `AsyncHTTPClient.send`. Clients now pass it on every call, so a custom HTTP client's `send` must accept it."
+}
