@@ -254,15 +254,15 @@
   },
   "smithy_aws_core.identity.chain.providers": {},
   "smithy_aws_core.identity.chain.providers.environment": {
-    "EnvironmentCredentialsProvider": "class"
+    "EnvironmentProvider": "class"
   },
   "smithy_aws_core.identity.chain.providers.process": {
     "ProcessConfigurationError": "exception",
     "ProfileCredentialProcessProvider": "class"
   },
   "smithy_aws_core.identity.chain.providers.profile": {
-    "ProfileSessionCredentialsProvider": "class",
-    "ProfileStaticCredentialsProvider": "class"
+    "ProfileSessionKeysProvider": "class",
+    "ProfileStaticKeysProvider": "class"
   },
   "smithy_aws_core.identity.chain.providers.shared_config": {
     "SharedConfigProvider": "class"

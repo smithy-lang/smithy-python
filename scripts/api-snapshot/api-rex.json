@@ -394,10 +394,10 @@
     "without_feature_record": "rex-function"
   },
   "smithy_aws_core.identity.chain.providers": {
-    "EnvironmentCredentialsProvider": "rex-class",
+    "EnvironmentProvider": "rex-class",
     "ProfileCredentialProcessProvider": "rex-class",
-    "ProfileSessionCredentialsProvider": "rex-class",
-    "ProfileStaticCredentialsProvider": "rex-class",
+    "ProfileSessionKeysProvider": "rex-class",
+    "ProfileStaticKeysProvider": "rex-class",
     "SharedConfigProvider": "rex-class",
     "environment": "rex-module",
     "process": "rex-module",

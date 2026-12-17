@@ -8,8 +8,8 @@ from ..ordering import Standard, StandardProvider
 from ..provider import _ChainSetupBase  # pyright: ignore[reportPrivateUsage]
 
 __all__ = [
-    "ProfileSessionCredentialsProvider",
-    "ProfileStaticCredentialsProvider",
+    "ProfileSessionKeysProvider",
+    "ProfileStaticKeysProvider",
 ]
 
 _ACCESS_KEY_ID = "aws_access_key_id"
@@ -19,7 +19,7 @@ _ACCOUNT_ID = "aws_account_id"
 _ROLE_ARN = "role_arn"
 
 
-class ProfileSessionCredentialsProvider:
+class ProfileSessionKeysProvider:
     """Adds a resolver for session credentials from the active profile."""
 
     feature_ids: tuple[AwsFeatureId, ...] = (AwsFeatureId.CREDENTIALS_PROFILE,)
@@ -63,7 +63,7 @@ class ProfileSessionCredentialsProvider:
         setup._add_terminal(setup._static_resolver(identity))  # pyright: ignore[reportPrivateUsage]
 
 
-class ProfileStaticCredentialsProvider:
+class ProfileStaticKeysProvider:
     """Adds a resolver for static credentials from the active profile."""
 
     feature_ids: tuple[AwsFeatureId, ...] = (AwsFeatureId.CREDENTIALS_PROFILE,)

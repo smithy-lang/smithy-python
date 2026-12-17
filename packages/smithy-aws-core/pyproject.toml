@@ -40,17 +40,17 @@ dependencies = [
 
 # The built-in providers create resolvers in the mode of the chain that runs them.
 [project.entry-points."smithy_aws_core.aio.identity.chain_providers"]
-Environment = "smithy_aws_core.identity.chain.providers.environment:EnvironmentCredentialsProvider"
+Environment = "smithy_aws_core.identity.chain.providers.environment:EnvironmentProvider"
 SharedConfig = "smithy_aws_core.identity.chain.providers.shared_config:SharedConfigProvider"
-ProfileSessionKeys = "smithy_aws_core.identity.chain.providers.profile:ProfileSessionCredentialsProvider"
-ProfileStaticKeys = "smithy_aws_core.identity.chain.providers.profile:ProfileStaticCredentialsProvider"
+ProfileSessionKeys = "smithy_aws_core.identity.chain.providers.profile:ProfileSessionKeysProvider"
+ProfileStaticKeys = "smithy_aws_core.identity.chain.providers.profile:ProfileStaticKeysProvider"
 ProfileCredentialProcess = "smithy_aws_core.identity.chain.providers.process:ProfileCredentialProcessProvider"
 
 [project.entry-points."smithy_aws_core.identity.chain_providers"]
-Environment = "smithy_aws_core.identity.chain.providers.environment:EnvironmentCredentialsProvider"
+Environment = "smithy_aws_core.identity.chain.providers.environment:EnvironmentProvider"
 SharedConfig = "smithy_aws_core.identity.chain.providers.shared_config:SharedConfigProvider"
-ProfileSessionKeys = "smithy_aws_core.identity.chain.providers.profile:ProfileSessionCredentialsProvider"
-ProfileStaticKeys = "smithy_aws_core.identity.chain.providers.profile:ProfileStaticCredentialsProvider"
+ProfileSessionKeys = "smithy_aws_core.identity.chain.providers.profile:ProfileSessionKeysProvider"
+ProfileStaticKeys = "smithy_aws_core.identity.chain.providers.profile:ProfileStaticKeysProvider"
 ProfileCredentialProcess = "smithy_aws_core.identity.chain.providers.process:ProfileCredentialProcessProvider"
 
 [build-system]
