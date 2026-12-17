@@ -4,12 +4,14 @@ import asyncio
 import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from smithy_core import _waiters
 from smithy_core import waiters as sync_waiters
 from smithy_core.aio import waiters as async_waiters
+from smithy_core.callers import CALLER, Caller
 from smithy_core.exceptions import (
     CallError,
     ModeledError,
@@ -17,9 +19,11 @@ from smithy_core.exceptions import (
     WaiterFailureError,
     WaiterTimeoutError,
 )
+from smithy_core.interceptors import InputContext
 from smithy_core.response import ErrorResponseMetadata
 from smithy_core.schemas import APIOperation
 from smithy_core.shapes import ShapeID, ShapeType
+from smithy_core.types import TypedProperties
 
 _NS = "com.example"
 
@@ -215,6 +219,18 @@ def _wait(
 _AIO = pytest.mark.parametrize("aio", [False, True], ids=["sync", "async"])
 
 
+def _recorded_caller(plugin: Any) -> Caller | None:
+    """Apply a per-call plugin and return the caller it records for the call."""
+    config = SimpleNamespace(interceptors=[])
+    plugin(config)
+    properties = TypedProperties()
+    for interceptor in config.interceptors:
+        interceptor.read_before_execution(
+            InputContext(request=cast(Any, None), properties=properties)
+        )
+    return properties.get(CALLER)
+
+
 @_AIO
 def test_returns_the_output_that_matched(aio: bool, clock: _Clock) -> None:
     ready = _Output(status="READY")
@@ -227,7 +243,11 @@ def test_returns_the_output_that_matched(aio: bool, clock: _Clock) -> None:
     assert len(service.calls) == 2
     (first, first_plugins), (second, second_plugins) = service.calls
     assert first == request and first is not request and first is not second
-    assert first_plugins == [plugin] and first_plugins is not second_plugins
+    assert first_plugins is not None and second_plugins is not None
+    assert first_plugins[:-1] == second_plugins[:-1] == [plugin]
+    assert first_plugins is not second_plugins
+    assert _recorded_caller(first_plugins[-1]) is Caller.WAITER
+    assert _recorded_caller(second_plugins[-1]) is Caller.WAITER
     assert clock.sleeps == [2]
 
 

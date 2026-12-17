@@ -16,6 +16,7 @@ from smithy_aws_core.identity import AWSCredentialsIdentity
 from smithy_aws_core.interceptors.aws_request import AwsRequestInterceptor
 from smithy_core import URI
 from smithy_core.auth import RESOLVED_IDENTITY
+from smithy_core.callers import CALLER, Caller
 from smithy_core.endpoints import STATIC_ENDPOINT_CONFIG
 from smithy_core.interceptors import InputContext, RequestContext
 from smithy_core.retries import (
@@ -364,6 +365,25 @@ def test_registers_endpoint_override(
 ) -> None:
     properties = TypedProperties()
     properties[STATIC_ENDPOINT_CONFIG] = _EndpointConfig(endpoint_uri)
+    context = RequestContext[Any, Any](
+        request=Mock(), transport_request=Mock(), properties=properties
+    )
+    _interceptor().read_after_serialization(context)
+    assert list(properties.get(FEATURE_IDS, {})) == expected
+
+
+@pytest.mark.parametrize(
+    "caller,expected",
+    [
+        pytest.param(Caller.PAGINATOR, [AwsFeatureId.PAGINATOR], id="paginator"),
+        pytest.param(Caller.WAITER, [AwsFeatureId.WAITER], id="waiter"),
+        pytest.param(None, [], id="direct-call"),
+    ],
+)
+def test_registers_caller(caller: Caller | None, expected: list[AwsFeatureId]) -> None:
+    properties = TypedProperties()
+    if caller is not None:
+        properties[CALLER] = caller
     context = RequestContext[Any, Any](
         request=Mock(), transport_request=Mock(), properties=properties
     )

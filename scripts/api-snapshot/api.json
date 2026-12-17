@@ -444,6 +444,10 @@
     "NoAuthResolver": "class",
     "RESOLVED_IDENTITY": "PropertyKey"
   },
+  "smithy_core.callers": {
+    "CALLER": "PropertyKey",
+    "Caller": "class"
+  },
   "smithy_core.client": {
     "AUTH_SCHEME": "PropertyKey",
     "Client": "class",
