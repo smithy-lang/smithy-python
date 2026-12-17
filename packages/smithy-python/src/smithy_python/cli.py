@@ -233,11 +233,10 @@ def _generate_types(
     output_dir: Path,
     model: _model.Model,
 ) -> _selection.Selection:
-    description = args.package_description or f"{args.package} types package"
     settings = _generation.TypesSettings(
         package=args.package,
         package_version=args.package_version,
-        package_description=description,
+        package_description=args.package_description,
         selector=args.selector,
         generate_inputs_and_outputs=args.generate_inputs_and_outputs,
     )

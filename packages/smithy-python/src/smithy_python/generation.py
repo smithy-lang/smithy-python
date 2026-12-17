@@ -30,6 +30,7 @@ __all__ = [
 
 _SERVICE_ERROR = "ServiceError"
 _UNIT = _model.ShapeId("smithy.api", "Unit")
+_UNIT_SHAPE = _model.StructureShape(id=_UNIT, type=_model.ShapeType.STRUCTURE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +98,7 @@ class OperationModel:
     """
 
     name: str
+    id: _model.ShapeId
     input_name: str
     output_name: str
     error_ids: tuple[_model.ShapeId, ...]
@@ -140,7 +142,7 @@ class ModelPlan:
         input_dict_names: Mapping[_model.ShapeId, str] | None = None,
         async_input_dict_names: Mapping[_model.ShapeId, str] | None = None,
     ) -> ModelPlan:
-        """Plan declaration and union names in stable shape order."""
+        """Plan declaration and union names in shape ID order."""
         model_shapes: list[_model.Shape] = []
         declarations: dict[_model.ShapeId, str] = {}
         variants: dict[_model.ShapeId, str] = {}
@@ -153,10 +155,14 @@ class ModelPlan:
             and any(member.target == _UNIT for member in shape.members.values())
             for shape in shapes
         )
-        for shape in shapes:
+        candidates = (*shapes, _UNIT_SHAPE) if includes_unit else shapes
+        for shape in sorted(candidates, key=_id_order):
             if shape.type not in _model.DECLARATION_TYPES:
                 continue
             model_shapes.append(shape)
+            if shape.id == _UNIT:
+                declarations[shape.id] = "Unit"
+                continue
             declaration = symbols.declaration_name(shape.id)
             schema = schema_names[shape.id]
             declarations[shape.id] = declaration
@@ -242,3 +248,8 @@ class ArtifactGenerator[SettingsT: ArtifactSettings](Protocol):
     def generate(self, context: GenerationContext[SettingsT]) -> None:
         """Register every generated file and dependency."""
         ...
+
+
+def _id_order(item: _model.Shape) -> tuple[str, str]:
+    text = str(item.id)
+    return text.lower(), text

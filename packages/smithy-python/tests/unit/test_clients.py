@@ -122,8 +122,8 @@ def test_discovery_follows_all_resource_operation_relationships(
         }
     )
     assert [op.id.name for op in contained_operations(model, _service(model))] == [
-        "Nested",
         "Direct",
+        "Nested",
     ]
 
 
@@ -243,7 +243,7 @@ def test_unit_and_explicit_empty_io_remain_distinguishable() -> None:
         }
     )
     plan = ClientPlan.from_model(model, _SETTINGS)
-    assert [op.method_name for op in plan.operations] == ["no_io", "empty"]
+    assert [op.method_name for op in plan.operations] == ["empty", "no_io"]
     for name, original in (
         ("NoIO", "smithy.api#Unit"),
         ("Empty", "example#EmptyStructure"),
@@ -279,7 +279,7 @@ def test_canonical_io_is_reused_only_when_it_has_no_other_references() -> None:
     plan = ClientPlan.from_model(model, _SETTINGS)
     operation = plan.operations[0].operation
     assert operation.input == ShapeId("example", "OpInput")
-    assert operation.output == ShapeId("example", "OpOutput2")
+    assert operation.output == ShapeId("example", "OpOperationOutput")
     assert plan.model.get_shape("example#OpOutput") is model.get_shape(
         "example#OpOutput"
     )
@@ -362,8 +362,8 @@ def test_io_allocation_accounts_for_renames_and_union_variant_names() -> None:
         }
     )
     plan = ClientPlan.from_model(model, _SETTINGS)
-    assert plan.operations[0].input_name == "UnionOutputInput2"
-    assert plan.operations[0].output_name == "UnionOutputOutput2"
+    assert plan.operations[0].input_name == "UnionOutputOperationInput"
+    assert plan.operations[0].output_name == "UnionOutputOperationOutput"
     assert (
         plan.models.declaration_names[ShapeId("example", "Occupied")]
         == "UnionOutputOutput"
@@ -418,7 +418,7 @@ def test_ambiguous_operation_names_report_both_shape_ids() -> None:
             "example#Get_URL": {"type": "operation"},
         }
     )
-    with pytest.raises(ModelError, match="example#GetURL, example#Get_URL"):
+    with pytest.raises(ModelError, match="example#Get_URL, example#GetURL"):
         _symbols(model)
 
 

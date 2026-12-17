@@ -4,8 +4,8 @@
 
 The protocol-test Smithy build runs both generators on each projection's model.
 make generate-protocol-tests copies their output to codegen-output and
-codegen-output-python. codegen-output-py keeps a unified diff for each file
-that differs between the two.
+codegen-output-python. codegen-output-py keeps the unified diff hunks, from Java
+to Python, of each file that differs between the two.
 """
 
 import argparse
@@ -112,18 +112,16 @@ def projections() -> dict[str, Projection]:
 
 
 def diffs(java: dict[str, bytes], python: dict[str, bytes]) -> dict[str, str]:
-    """A unified diff for each path whose content differs between the trees."""
+    """The unified diff hunks for each path whose content differs between the trees."""
     result: dict[str, str] = {}
     for path in sorted(java.keys() | python.keys()):
         before, after = java.get(path), python.get(path)
         if before == after:
             continue
-        lines = difflib.unified_diff(
-            _lines(before),
-            _lines(after),
-            fromfile=f"a/{path}" if before is not None else "/dev/null",
-            tofile=f"b/{path}" if after is not None else "/dev/null",
-        )
+        lines = difflib.unified_diff(_lines(before), _lines(after))
+        # The diff file's path names the file, so the ---/+++ header is left out.
+        next(lines, None)
+        next(lines, None)
         result[path] = "".join(_mark_missing_newlines(lines))
     return result
 

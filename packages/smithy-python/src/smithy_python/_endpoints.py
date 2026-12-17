@@ -76,6 +76,11 @@ class RulesExtension:
     functions: frozenset[str]
     """The rules functions it adds to the standard library."""
 
+    default_bdd: (
+        Callable[[_model.ServiceShape], Mapping[str, _model.Node] | None] | None
+    ) = None
+    """The endpointBdd trait of a service with no rules, or None for no default."""
+
 
 @dataclass(frozen=True, slots=True)
 class EndpointPlan:
@@ -114,8 +119,9 @@ def plan_endpoints(
 ) -> EndpointPlan:
     """Lower a service's endpoint rules.
 
-    A service with no endpoint rules gets a BDD that requires the ``SDK::Endpoint``
-    built-in, the config's ``endpoint_uri``.
+    A service with no endpoint rules gets the default of the first extension that
+    has one, or a BDD that requires the ``SDK::Endpoint`` built-in, the config's
+    ``endpoint_uri``.
 
     :param service: The service.
     :param reserved: Config attribute names a client context field must not take.
@@ -135,7 +141,15 @@ def plan_endpoints(
             "compile the ruleset with Smithy's CompileBdd transform first."
         )
     else:
-        trait = MANUAL_ENDPOINT_BDD
+        trait = next(
+            (
+                default
+                for extension in extensions
+                if extension.default_bdd is not None
+                and (default := extension.default_bdd(service)) is not None
+            ),
+            MANUAL_ENDPOINT_BDD,
+        )
     fields = client_context_fields(service, reserved=reserved, customize=customize)
     bdd = lower(trait, {field.parameter: field.attribute for field in fields})
     provided = STANDARD_FUNCTIONS.union(
@@ -217,9 +231,13 @@ def lower(
     return _Lowering(trait, client_context_attributes).bdd()
 
 
-def write_endpoints(writer: PythonWriter, plan: EndpointPlan) -> None:
+def write_endpoints(
+    writer: PythonWriter, plan: EndpointPlan, service: _model.ServiceShape
+) -> None:
     """Write the ``BDD`` constant of a generated endpoints module."""
     bdd = plan.bdd
+    writer.module_docstring(f"Endpoint BDD for {service.id}.")
+    writer.lines_after_imports(1)
     writer.line("# fmt: off")
     writer.line("# Tags: ref=0, attr=1, call=2, list=3, map=4, error=5, endpoint=6.")
     writer.line("BDD = ", _ENDPOINT_BDD_TYPE, "(")

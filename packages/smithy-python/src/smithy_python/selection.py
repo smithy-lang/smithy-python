@@ -82,7 +82,7 @@ def resolve_service(
 def contained_operations(
     model: Model, service: ServiceShape
 ) -> tuple[OperationShape, ...]:
-    """Return service and resource operations once each, in model order.
+    """Return service and resource operations once each, in shape ID order.
 
     Only operation and resource relationships are followed. Resource depth and
     cycles do not consume the Python stack.
@@ -106,10 +106,16 @@ def contained_operations(
                 f"Expected an operation or resource in service {service.id}; "
                 f"found {shape.id} ({shape.type})"
             )
+    # Smithy's TopDownIndex order, which compares shape IDs ignoring case first.
     return tuple(
-        operation
-        for operation in model.iter_shapes(OperationShape)
-        if operation.id in operations and not operation.is_mixin
+        sorted(
+            (
+                operation
+                for operation in model.iter_shapes(OperationShape)
+                if operation.id in operations and not operation.is_mixin
+            ),
+            key=lambda operation: (str(operation.id).lower(), str(operation.id)),
+        )
     )
 
 

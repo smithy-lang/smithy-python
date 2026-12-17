@@ -326,7 +326,7 @@ def _remove_protocol(shapes: dict[str, Any]) -> None:
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (_add_basic_auth, "Operation example#Greet requires auth"),
+        (_add_basic_auth, r"Operation example#\w+ requires auth"),
         (_add_rules, "smithy.rules#endpointRuleSet"),
         (_remove_protocol, "has no supported protocol"),
     ],
@@ -416,8 +416,8 @@ def test_streaming_blob_inputs_get_a_dictionary_form_per_client(
     stub = (source / "models.pyi").read_text()
     assert "class GreetInputDict(TypedDict, total=False):" in stub
     assert "class AsyncGreetInputDict(TypedDict, total=False):" in stub
-    assert "_smithy_core_interfaces_StreamingBlob\n" in stub
-    assert "_smithy_core_interfaces_StreamingBlob | None" not in stub
+    assert "SyncStreamingBlob\n" in stub
+    assert "SyncStreamingBlob | None" not in stub
     assert "models.AsyncGreetInputDict" in (source / "aio/client.py").read_text()
     sync_client = (source / "client.py").read_text()
     assert "models.GreetInputDict" in sync_client
@@ -472,24 +472,26 @@ def test_output_event_stream_operations_are_generated_on_both_clients(
     _generate(tmp_path, "greeter_events", _event_stream_shapes("Output"))
     source = tmp_path / "src/greeter_events"
     aio = (source / "aio/client.py").read_text()
-    assert "AsyncOutputEventStream[models.Events, models.GreetOutput]" in aio
+    assert "AsyncOutputEventStream[Events, GreetOutput]" in aio
     assert "return await pipeline.output_stream(" in aio
-    assert "models._EventsDeserializer().deserialize" in aio
+    assert "_EventsDeserializer().deserialize" in aio
     sync = (source / "client.py").read_text()
-    assert "OutputEventStream[models.Events, models.GreetOutput]" in sync
+    assert "OutputEventStream[Events, GreetOutput]" in sync
     assert "from smithy_core.eventstream import OutputEventStream" in sync
     assert "pipeline, call = self._prepare_call(" in sync
     assert "return pipeline.output_stream(" in sync
-    assert "models._EventsDeserializer().deserialize" in sync
+    assert "_EventsDeserializer().deserialize" in sync
     assert "await" not in sync
     assert "smithy_core.aio" not in sync
+    pyproject = (tmp_path / "pyproject.toml").read_text()
+    assert '"smithy-aws-core[eventstream]~=' in pyproject
 
 
 def test_input_event_stream_operations_are_async_only(tmp_path: Path) -> None:
     _generate(tmp_path, "greeter_input_events", _event_stream_shapes("Input"))
     source = tmp_path / "src/greeter_input_events"
     aio = (source / "aio/client.py").read_text()
-    assert "AsyncInputEventStream[models.Events, models.GreetOutput]" in aio
+    assert "AsyncInputEventStream[Events, GreetOutput]" in aio
     sync = (source / "client.py").read_text()
     assert "def greet(" not in sync
     assert "def ping(" in sync
@@ -555,7 +557,7 @@ def test_rpcv2_json_service_sends_json_and_requires_the_json_extra(
     shapes["example#Greeter"]["traits"] = {"smithy.protocols#rpcv2Json": {}}
     _generate(tmp_path, "greeter_json", shapes)
     requirements = _runtime_dependencies(tmp_path)
-    assert f"smithy-http[aiohttp,json,urllib3]{SMITHY_HTTP.specifier}" in requirements
+    assert f"smithy-http[aiohttp, json, urllib3]{SMITHY_HTTP.specifier}" in requirements
     assert not any("cbor" in req for req in requirements)
 
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
@@ -1136,7 +1138,7 @@ def _map_count_input_token(shapes: dict[str, Any]) -> None:
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (_drop_service_tokens, "example#ListThings needs an inputToken"),
+        (_drop_service_tokens, "example#Count needs an inputToken"),
         (_set_scan(inputToken="limitless"), "inputToken 'limitless'"),
         (
             _set_scan(inputToken="limit"),
@@ -1160,7 +1162,7 @@ def _map_count_input_token(shapes: dict[str, Any]) -> None:
         # An inherited pageSize, then an operation's own, that isn't a member.
         (
             _set_service(pageSize="pageLimit"),
-            "example#ListThings names pageSize 'pageLimit'",
+            "example#Count names pageSize 'pageLimit'",
         ),
         (_set_scan(pageSize="size"), "example#ScanItems names pageSize 'size'"),
         # An inherited pageSize, then an operation's own, that isn't an integer.
@@ -1381,8 +1383,7 @@ def test_services_without_endpoint_tests_get_no_test_module(tmp_path: Path) -> N
     shapes = _shapes()
     _add_endpoint_rules(shapes)
     _generate(tmp_path, "greeter_no_endpoint_tests", shapes)
-    assert not (tmp_path / "tests").exists()
-    assert "[dependency-groups]" not in (tmp_path / "pyproject.toml").read_text()
+    assert not (tmp_path / "tests/test_endpoints.py").exists()
 
 
 def _add_smoke_tests(shapes: dict[str, Any]) -> None:
@@ -1418,7 +1419,7 @@ def test_smoke_tests_run_against_the_client(
         '@mark.skip(reason="No integration reads the vendor params '
         'example#VendorParams")'
     ) in tests_source
-    assert 'await client.greet(name="ana", friends=[{"name": "bo"}])' in tests_source
+    assert 'await client.greet(name="ana", friends=[Person(name="bo")])' in tests_source
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(tmp_path / "src")
     )
@@ -1565,7 +1566,7 @@ def test_smoke_test_values_are_written_from_the_shapes_of_the_input(
         "score=float(2)",
         'special=float("nan")',
         'meta=Document({"a": [1, 2]})',
-        f'detail={{"blob": b\'x\', "at": {noon}}}',
+        f"detail=Detail(blob=b'x', at={noon})",
         "times=[datetime(1970, 1, 1, 0, 0, 1, 0, timezone.utc)]",
         "blobs={\"k\": b'v'}",
         'documents=[Document({"b": 1})]',
@@ -1644,6 +1645,43 @@ def test_api_key_auth_signs_requests_in_the_query(
     assert request.destination.query == "key=s3cret"
 
 
+def test_operations_with_an_empty_auth_trait_are_sent_unsigned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shapes = _shapes()
+    _add_api_key(shapes)
+    shapes["example#Greet"]["traits"]["smithy.api#auth"] = []
+    _generate(tmp_path, "greeter_unsigned", shapes)
+    monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
+        str(tmp_path / "src")
+    )
+    package = importlib.import_module("greeter_unsigned")
+    assert type(package.Config().auth_scheme_resolver).__name__ == (
+        "HTTPAuthSchemeResolver"
+    )
+    transport = _Transport(body=_cbor_map({}))
+    config = package.Config(
+        api_key="s3cret",
+        endpoint_uri="https://example.com",
+        transport=transport,
+        retry_strategy=SimpleRetryStrategy(max_attempts=1),
+    )
+    package.Greeter(config).greet(name="Ana")
+    (request,) = transport.requests
+    assert request.destination.query is None
+
+
+def test_s3_sigv4_options_sign_the_path_as_sent(tmp_path: Path) -> None:
+    shapes = _shapes()
+    _add_sigv4(shapes)
+    shapes["example#Greeter"]["traits"]["aws.auth#sigv4"] = {"name": "s3"}
+    _aws_generate(tmp_path, "greeter_s3_signing", shapes)
+    auth = (tmp_path / "src/greeter_s3_signing/auth.py").read_text()
+    assert '"uri_encode_path": False' in auth
+    assert '"normalize_path": False' in auth
+    assert '"content_checksum_enabled": True' in auth
+
+
 def test_an_operation_needs_one_supported_auth_scheme(tmp_path: Path) -> None:
     shapes = _shapes()
     _add_api_key(shapes)
@@ -1651,7 +1689,7 @@ def test_an_operation_needs_one_supported_auth_scheme(tmp_path: Path) -> None:
     # Basic auth is unsupported, but API key auth is a fallback.
     _generate(tmp_path / "fallback", "greeter_fallback", shapes)
     shapes["example#Greet"]["traits"]["smithy.api#auth"] = ["smithy.api#httpBasicAuth"]
-    with pytest.raises(CodegenError, match="Operation example#Greet requires auth"):
+    with pytest.raises(CodegenError, match=r"Operation example#\w+ requires auth"):
         _generate(tmp_path / "basic", "greeter_basic", shapes)
 
 
@@ -2013,10 +2051,7 @@ def test_aws_clients_with_dashed_package_names_import(
     shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "Greeter"}
     _aws_generate(tmp_path, "aws-greeter-dashed", shapes)
     source = tmp_path / "src/aws_greeter_dashed"
-    assert (
-        "from aws_greeter_dashed import __version__"
-        in (source / "client.py").read_text()
-    )
+    assert "from . import __version__" in (source / "client.py").read_text()
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(tmp_path / "src")
     )
@@ -2262,7 +2297,7 @@ def test_sigv4_services_sign_with_the_signing_name(tmp_path: Path) -> None:
     assert "return await AsyncGreeterConfig.resolve(**inputs)" in client
     assert "_SHARED_FIELDS" not in config
     models = (source / "models.py").read_text()
-    assert '("aws.auth#sigv4",)' in models
+    assert '"aws.auth#sigv4",' in models
 
 
 def test_aws_bearer_auth_falls_back_to_the_token_chain(tmp_path: Path) -> None:

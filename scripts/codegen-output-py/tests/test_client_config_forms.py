@@ -106,6 +106,8 @@ def _sync_overrides(files: tuple[str, str]) -> RestJsonProtocolConfigOverrides:
         "retry_strategy": RetryStrategyOptions(max_attempts=3),
         "sdk_ua_app_id": "maximal-app",
         "transport": Urllib3HTTPClient(),
+        "use_dualstack_endpoint": False,
+        "use_fips_endpoint": False,
         "user_agent_extra": "maximal-extra",
     }
 
@@ -142,6 +144,8 @@ def _async_overrides(files: tuple[str, str]) -> AsyncRestJsonProtocolConfigOverr
         "retry_strategy": RetryStrategyOptions(max_attempts=3),
         "sdk_ua_app_id": "maximal-app",
         "transport": AIOHTTPClient(),
+        "use_dualstack_endpoint": False,
+        "use_fips_endpoint": False,
         "user_agent_extra": "maximal-extra",
     }
 

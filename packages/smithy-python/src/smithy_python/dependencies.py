@@ -14,6 +14,8 @@ __all__ = [
     "HATCHLING",
     "PYTEST",
     "PYTEST_ASYNCIO",
+    "SMITHY_AWS_CORE",
+    "SMITHY_CBOR",
     "SMITHY_CORE",
     "SMITHY_HTTP",
     "SMITHY_TEST",
@@ -107,7 +109,7 @@ class DependencySet(Collection[Dependency]):
 
 SMITHY_CORE = Dependency(
     package="smithy-core",
-    specifier="~=0.14.0",
+    specifier="~=0.15.0",
     group="runtime",
 )
 """Compatible smithy-core runtime for generated artifacts.
@@ -117,17 +119,34 @@ CAUTION: Keep each runtime specifier at its package's current minor version.
 
 SMITHY_HTTP = Dependency(
     package="smithy-http",
-    specifier="~=0.11.0",
+    specifier="~=0.12.0",
     group="runtime",
 )
 """Compatible smithy-http runtime for generated HTTP clients."""
 
+SMITHY_AWS_CORE = Dependency(
+    package="smithy-aws-core",
+    specifier="~=0.18.0",
+    group="runtime",
+)
+"""Compatible smithy-aws-core runtime for AWS clients and event streams.
+
+CAUTION: Keep the specifier at the package's current minor version.
+"""
+
 SMITHY_TEST = Dependency(
     package="smithy-test",
-    specifier="~=0.6.0",
+    specifier="~=0.7.0",
     group="test",
 )
 """Endpoint test checks for generated client tests."""
+
+SMITHY_CBOR = Dependency(
+    package="smithy-cbor",
+    specifier="~=0.7.0",
+    group="test",
+)
+"""CBOR decoding for generated protocol tests that compare CBOR bodies."""
 
 PYTEST = Dependency(
     package="pytest",

@@ -1,24 +1,27 @@
---- /dev/null
-+++ b/ec2-query/.smithy-python-manifest.json
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,26 @@
 +{
 +  "files": {
-+    "README.md": "d6fc84d324413a1bff98f84183852985d06e6114eabb5fe887c8e6e7d8696f72",
-+    "pyproject.toml": "7935e75da44635e91f98d3b27ef690b9ac064061a4981a9dfc9f062ef3bd3bc9",
-+    "src/ec2query/__init__.py": "7162937aa7e32a3b93b62aa0c86aefef12f04009511f5c6c361231e6237042ec",
-+    "src/ec2query/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-+    "src/ec2query/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
-+    "src/ec2query/_private/schemas.py": "3cea4a0f96613e8fb90ca142d468001f39a0ba5444acd6c9b0d021dcc410a747",
-+    "src/ec2query/_private/schemas_0.py": "ccf55049aa3b884da699bfce131342cc3852a1d7c3c85182cf5f8e4515ff207c",
-+    "src/ec2query/_private/schemas_1.py": "23095c45f0b77a2782edfd724910604dc7cd8b3dab8e1aa09da266ead83b255a",
-+    "src/ec2query/aio/__init__.py": "c8135e1f8ace470d6f24e5fc99a90d7c269106255e49527c8e2cf6204caf1d7b",
-+    "src/ec2query/aio/client.py": "4e1539cad5027f9a5aa3f99a22b65c6935e4250164e66f5cb561340ab5414f29",
-+    "src/ec2query/aio/config.py": "2e009def52c94f715d1e3daedbc03898df35df570bb0daabd3bdfd684220c9d9",
-+    "src/ec2query/client.py": "8b9c7c329d0d0bc5c7beb0dd46478268121afe898857434cc488f26319fe1787",
-+    "src/ec2query/config.py": "77b466df98a31b0540abaf8521b1ca54d750b503918f6836ecb6710d16052656",
-+    "src/ec2query/models.py": "e25aafe4feff6edc557cddde0cbe6c50a0ed8128f3203e97810e879dafbe94cb",
-+    "src/ec2query/models.pyi": "77ef59c80098b83c419c416227185f75a30c0bafdccac214c23806cb2b0960ca",
-+    "src/ec2query/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    "README.md": "70fbca55971facd5793689129d20a7b5e74671e506a6e5d9646f192a70d9b42c",
++    "pyproject.toml": "cc8f6cb62b3f254cd165d15ea7bc89fe4d2cc8e44525ccda01bdee41a5e45395",
++    "src/ec2query/__init__.py": "09f4ca41df370a86e1a2f721ca54b831c692b0e0d4a1811a2dde3efba94f6711",
++    "src/ec2query/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "src/ec2query/_private/endpoints.py": "956f8f2d8a6619a11a0c738271e8efdb84f2b0eff224fa367d57cd19f3389fd1",
++    "src/ec2query/_private/schemas.py": "85ef0241efe8e8899550dae2d5f8c7687991f2fa08f9c0e95d07a26c14dcd9f1",
++    "src/ec2query/_private/schemas_0.py": "7482caac0c41094593b36063a2e7f498456c5fe338ff3ed8fff889221ef4eccb",
++    "src/ec2query/_private/schemas_1.py": "6129a0c3340649008d6510c0b29ce356d3e7bc7e00236028ad8029096acfc1c1",
++    "src/ec2query/aio/__init__.py": "f47d66eeda89d04680ca44c20a25eb43dd4bd756fe478a2de664276d1daceac7",
++    "src/ec2query/aio/client.py": "6b7c6f7da6856251eb72a86e1cf3817f8bf7ba23ade27e34e8b450f50fcef4d5",
++    "src/ec2query/aio/config.py": "9c99e50b5caabdea21402e49ae672114c3a933dd5eb7048a8d544a944659f62b",
++    "src/ec2query/auth.py": "ce14d15c202544401770c3d96fad8c4aa0ce4c4e868713bc5c1b1b489697c243",
++    "src/ec2query/client.py": "fe7bf7cc71e8ab9cc54dea50963b12e4334dd6bd96b43afae50d29847a149488",
++    "src/ec2query/config.py": "834255b69cf5d96670aea7dafeb170520008d422392cb6dbcdfce5e3c495ee48",
++    "src/ec2query/models.py": "da15fba2a7b5c059eeaaed133c5584e9b7b1630951a6aae2a599831f4065c1d9",
++    "src/ec2query/models.pyi": "bc20c530e8c7c0125a61f8a47acf2e15c082e878798c2158b2b55ca41f47f520",
++    "src/ec2query/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "tests/_typecheck.py": "1a3fd32abc9a0c42e0a264e0ed5a59338bf6924752d813596f7c227d4178dda3",
++    "tests/test_ec2query_protocol.py": "2553a7d1bc02538ff104b68afa0d5197763db1fa19edb8419154991df4dd0475",
++    "tests/test_model_conformance.py": "70d279781806bc0ec263e9ca205a667ebd67ddf7db1fa1ea870f644c17e92a0c"
 +  },
 +  "version": 1
 +}

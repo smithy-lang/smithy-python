@@ -211,7 +211,10 @@ def test_schema_ids_types_traits_and_member_order_match_ast(
             member = schema.members[name]
             assert str(member.id) == f"{id_}${name}"
             assert member.expect_member_index() == index
-            assert str(member.expect_member_target().id) == str(member_source.target)
+            # As in the Java generator, primitives target their boxed shapes.
+            assert str(member.expect_member_target().id) == str(
+                member_source.target
+            ).replace("#Primitive", "#")
             _assert_source_traits(member, member_source)
 
 

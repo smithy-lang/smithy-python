@@ -4,8 +4,11 @@
 
 from __future__ import annotations
 
+import re
+from collections import deque
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from enum import Enum
 from math import ceil, isfinite, sqrt
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
@@ -36,6 +39,7 @@ class SchemaPlan:
     names: Mapping[_model.ShapeId, str]
     strings: Mapping[str, str]
     traits: Mapping[_model.ShapeId, _TraitPlan]
+    shape_weights: Mapping[_model.ShapeId, int]
 
     @classmethod
     def from_shapes(
@@ -50,9 +54,13 @@ class SchemaPlan:
 
         ``retained_traits`` are kept even when the model omits their definitions.
         """
-        emitted, recursive_groups = _schema_order(shapes)
-        operations = _partition_operations(model, emitted)
-        partition_groups = _merge_operation_groups(operations, recursive_groups)
+        emitted = _topological_order(model, shapes)
+        operations = tuple(
+            shape for shape in emitted if isinstance(shape, _model.OperationShape)
+        )
+        partition_groups = _merge_operation_groups(
+            operations, _recursive_groups(emitted)
+        )
         operations_by_group = _operations_by_group(
             partition_groups,
             _operation_closures(emitted, operations),
@@ -65,7 +73,7 @@ class SchemaPlan:
             operation.output for operation in model.iter_shapes(_model.OperationShape)
         }
         strings = _StringStore()
-        traits: dict[_model.ShapeId, _TraitPlan] = {}
+        filtered: dict[_model.ShapeId, _FilteredTraits] = {}
         for shape in emitted:
             additional: list[_model.ShapeId] = []
             if shape.type is _model.ShapeType.STRUCTURE:
@@ -73,26 +81,43 @@ class SchemaPlan:
                     additional.append(_INPUT_TRAIT)
                 if shape.id in outputs:
                     additional.append(_OUTPUT_TRAIT)
-            shape_traits = _plan_traits(shape, included, additional)
-            traits[shape.id] = shape_traits
+            filtered[shape.id] = _filter_traits(shape, included, additional)
             strings.intern(shape.id.namespace, preferred="n")
             strings.intern(shape.id.name)
-            _intern_traits(strings, shape_traits)
+            _intern_traits(strings, filtered[shape.id])
             for member in shape.members.values():
-                member_traits = _plan_traits(member, included)
-                traits[member.id] = member_traits
+                filtered[member.id] = _filter_traits(member, included)
+                # A primitive target is written as its boxed shape, which has no
+                # default, so the member carries the primitive's.
+                if (
+                    member.target in _PRIMITIVE_DEFAULTS
+                    and _DEFAULT_TRAIT in included
+                    and _DEFAULT_TRAIT not in filtered[member.id]
+                ):
+                    filtered[member.id][_DEFAULT_TRAIT] = _PRIMITIVE_DEFAULTS[
+                        member.target
+                    ]
                 strings.intern(member.name)
-                _intern_traits(strings, member_traits)
+                _intern_traits(strings, filtered[member.id])
 
+        names = {shape.id: symbols.schema_name(shape.id) for shape in emitted}
         return cls(
             shapes=emitted,
             partition_groups=partition_groups,
             operations_by_group=operations_by_group,
-            names=MappingProxyType(
-                {shape.id: symbols.schema_name(shape.id) for shape in emitted}
-            ),
+            names=MappingProxyType(names),
             strings=MappingProxyType(strings.values),
-            traits=MappingProxyType(traits),
+            traits=MappingProxyType(
+                {key: _plan_traits(value) for key, value in filtered.items()}
+            ),
+            shape_weights=MappingProxyType(
+                {
+                    shape.id: _schema_shape_weight(
+                        shape, filtered, strings.values, names, symbols
+                    )
+                    for shape in emitted
+                }
+            ),
         )
 
 
@@ -132,11 +157,12 @@ class SchemaGenerator:
                 ),
                 plan,
                 shapes,
-                facade="schemas",
+                facade=_SCHEMAS_FACADE,
             )
 
 
 _IMPORT_MODULE: Final = _symbols.TypeReference("import_module", "importlib")
+_SCHEMAS_FACADE: Final = _symbols.TypeReference("schemas", ".")
 
 
 def _write_schema_facade(
@@ -160,6 +186,9 @@ def _write_schema_facade(
         writer.line("for index, names in enumerate(_PARTITION_NAMES)")
         writer.line("for name in names")
     writer.line("}")
+    writer.line(
+        "__all__ = list(_PARTITIONS)  # pyright: ignore[reportUnsupportedDunderAll]"
+    )
     writer.line("del _PARTITION_NAMES")
     writer.line("def __getattr__(name: str):")
     with writer.indent():
@@ -181,7 +210,7 @@ def _write_schema_facade(
     writer.line()
     writer.line("def __dir__() -> list[str]:")
     with writer.indent():
-        writer.line("return sorted({*globals(), *_PARTITIONS})")
+        writer.line("return sorted({*globals(), *__all__})")
 
 
 def _write_schema_module(
@@ -189,16 +218,9 @@ def _write_schema_module(
     plan: SchemaPlan,
     shapes: tuple[_model.Shape, ...],
     *,
-    facade: str | None = None,
+    facade: _symbols.TypeReference | None = None,
 ) -> None:
     local = frozenset(shape.id for shape in shapes)
-    if facade is not None and any(
-        target in plan.names and target not in local
-        for shape in shapes
-        for target in _schema_references(shape)
-    ):
-        writer.line("from . import ", facade)
-        writer.line()
     strings = _schema_strings(plan, shapes)
     for value, name in plan.strings.items():
         if value in strings:
@@ -216,13 +238,6 @@ def _write_schema_module(
 # smithy_core._schema_compact without making smithy-python import smithy-core.
 _ENCODING_VERSION: Final = 2
 _UNIT_INT: Final = -1
-_PRIMITIVE_BOOLEAN_INT: Final = -2
-_PRIMITIVE_BYTE_INT: Final = -3
-_PRIMITIVE_SHORT_INT: Final = -4
-_PRIMITIVE_INTEGER_INT: Final = -5
-_PRIMITIVE_LONG_INT: Final = -6
-_PRIMITIVE_FLOAT_INT: Final = -7
-_PRIMITIVE_DOUBLE_INT: Final = -8
 
 _TYPE_INTS: Final[Mapping[_model.ShapeType, int]] = {
     _model.ShapeType.BLOB: 1,
@@ -253,6 +268,14 @@ def _shape_id(value: str) -> _model.ShapeId:
     return _model.ShapeId.from_string(value)
 
 
+_PRIMITIVE_DEFAULTS: Final[Mapping[_model.ShapeId, _model.Node]] = {
+    _shape_id("smithy.api#PrimitiveBoolean"): False,
+    **{
+        _shape_id(f"smithy.api#Primitive{name}"): 0
+        for name in ("Byte", "Short", "Integer", "Long", "Float", "Double")
+    },
+}
+
 _PRELUDE_INTS: Final[Mapping[_model.ShapeId, int]] = {
     _shape_id("smithy.api#Blob"): 1,
     _shape_id("smithy.api#Boolean"): 2,
@@ -267,13 +290,14 @@ _PRELUDE_INTS: Final[Mapping[_model.ShapeId, int]] = {
     _shape_id("smithy.api#BigInteger"): 11,
     _shape_id("smithy.api#BigDecimal"): 12,
     _shape_id("smithy.api#Document"): 13,
-    _shape_id("smithy.api#PrimitiveBoolean"): _PRIMITIVE_BOOLEAN_INT,
-    _shape_id("smithy.api#PrimitiveByte"): _PRIMITIVE_BYTE_INT,
-    _shape_id("smithy.api#PrimitiveShort"): _PRIMITIVE_SHORT_INT,
-    _shape_id("smithy.api#PrimitiveInteger"): _PRIMITIVE_INTEGER_INT,
-    _shape_id("smithy.api#PrimitiveLong"): _PRIMITIVE_LONG_INT,
-    _shape_id("smithy.api#PrimitiveFloat"): _PRIMITIVE_FLOAT_INT,
-    _shape_id("smithy.api#PrimitiveDouble"): _PRIMITIVE_DOUBLE_INT,
+    # As in the Java generator, primitives share their boxed shapes' targets.
+    _shape_id("smithy.api#PrimitiveBoolean"): 2,
+    _shape_id("smithy.api#PrimitiveByte"): 5,
+    _shape_id("smithy.api#PrimitiveShort"): 6,
+    _shape_id("smithy.api#PrimitiveInteger"): 7,
+    _shape_id("smithy.api#PrimitiveLong"): 8,
+    _shape_id("smithy.api#PrimitiveFloat"): 9,
+    _shape_id("smithy.api#PrimitiveDouble"): 10,
     _shape_id("smithy.api#Unit"): _UNIT_INT,
 }
 
@@ -349,6 +373,11 @@ _INCLUDED_TRAITS: Final = frozenset(
             "smithy.api#httpQueryParams",
             "smithy.api#httpResponseCode",
             "smithy.api#hostLabel",
+            # The loaded model has no prelude shapes to mark these as auth definitions.
+            "smithy.api#httpBasicAuth",
+            "smithy.api#httpDigestAuth",
+            "smithy.api#httpBearerAuth",
+            "smithy.api#httpApiKeyAuth",
             # awsJson1_0 and rpcv2 read these at runtime for query compatibility.
             "aws.protocols#awsQueryCompatible",
             "aws.protocols#awsQueryError",
@@ -393,6 +422,13 @@ type _SourcePart = str | _symbols.TypeReference
 type _TraitPlan = int | Mapping[_model.ShapeId, _model.Node]
 
 
+class _Valueless(Enum):
+    VALUELESS = "valueless"
+
+
+type _FilteredTraits = dict[_model.ShapeId, _model.Node | _Valueless]
+
+
 def _write_shape(
     writer: PythonWriter,
     plan: SchemaPlan,
@@ -400,7 +436,7 @@ def _write_shape(
     written: set[_model.ShapeId],
     *,
     local: Collection[_model.ShapeId],
-    facade: str | None,
+    facade: _symbols.TypeReference | None,
 ) -> None:
     is_operation = isinstance(shape, _model.OperationShape)
     annotation = _STATIC_OPERATION_SCHEMA if is_operation else _STATIC_SCHEMA
@@ -467,33 +503,38 @@ def _included_traits(model: _model.Model) -> frozenset[_model.ShapeId]:
     return frozenset(included)
 
 
-def _plan_traits(
+def _filter_traits(
     shape: _model.Shape,
     included: frozenset[_model.ShapeId],
     additional: Collection[_model.ShapeId] = (),
-) -> _TraitPlan:
-    bits = 0
-    values: dict[_model.ShapeId, _model.Node] = {}
-    valueless_bits: list[_model.ShapeId] = []
+) -> _FilteredTraits:
+    filtered: _FilteredTraits = {}
     for trait_id, value in shape.traits.items():
         if trait_id not in included:
             continue
         valueless = (
             trait_id != _DEFAULT_TRAIT and isinstance(value, Mapping) and not value
         )
-        bit = _TRAIT_BIT_INDEX.get(trait_id)
-        if valueless and bit is not None:
-            bits |= 1 << bit
-            valueless_bits.append(trait_id)
-        else:
-            values[trait_id] = None if valueless else value
+        filtered[trait_id] = _Valueless.VALUELESS if valueless else value
     for trait_id in additional:
+        filtered[trait_id] = _Valueless.VALUELESS
+    return filtered
+
+
+def _plan_traits(filtered: _FilteredTraits) -> _TraitPlan:
+    bits = 0
+    values: dict[_model.ShapeId, _model.Node] = {}
+    valueless_bits: list[_model.ShapeId] = []
+    for trait_id, value in filtered.items():
         bit = _TRAIT_BIT_INDEX.get(trait_id)
-        if bit is not None:
-            bits |= 1 << bit
-            valueless_bits.append(trait_id)
+        if value is _Valueless.VALUELESS:
+            if bit is None:
+                values[trait_id] = None
+            else:
+                bits |= 1 << bit
+                valueless_bits.append(trait_id)
         else:
-            values[trait_id] = None
+            values[trait_id] = value
     if not values:
         return bits
     values.update(dict.fromkeys(valueless_bits))
@@ -565,7 +606,7 @@ def _schema_ref(
     written: set[_model.ShapeId],
     *,
     local: Collection[_model.ShapeId],
-    facade: str | None,
+    facade: _symbols.TypeReference | None,
 ) -> tuple[_SourcePart, ...]:
     if (prelude := _PRELUDE_INTS.get(target)) is not None:
         return (str(prelude),)
@@ -582,12 +623,174 @@ def _schema_ref(
     return ("lambda: ", facade, ".", name)
 
 
-def _schema_order(
+def _topological_order(
+    model: _model.Model,
     shapes: tuple[_model.Shape, ...],
-) -> tuple[
-    tuple[_model.Shape, ...],
-    tuple[tuple[_model.Shape, ...], ...],
-]:
+) -> tuple[_model.Shape, ...]:
+    selected = {shape.id: shape for shape in shapes}
+    nodes: dict[_model.ShapeId, _model.Shape] = {}
+    for shape in model.iter_shapes():
+        nodes[shape.id] = shape
+        for member in shape.members.values():
+            nodes[member.id] = member
+    targets = {node_id: _neighbors(node, nodes) for node_id, node in nodes.items()}
+    # Shapes that normalization left unreferenced must not seed the traversal.
+    pending = [
+        *selected,
+        *(shape.id for shape in model.iter_shapes(_model.ServiceShape)),
+    ]
+    reachable = set(pending)
+    while pending:
+        for target in targets.get(pending.pop(), ()):
+            if target not in reachable:
+                reachable.add(target)
+                pending.append(target)
+    order = sorted(reachable, key=_id_order)
+
+    state: dict[_model.ShapeId, int] = {}
+    recursive: set[_model.ShapeId] = set()
+    finished: list[_model.ShapeId] = []
+    for root in order:
+        if root in state:
+            continue
+        state[root] = _ON_STACK
+        stack = [_Frame(root)]
+        while stack:
+            frame = stack[-1]
+            node_id = frame.node
+            node_targets = targets[node_id]
+            if frame.next < len(node_targets):
+                target = node_targets[frame.next]
+                frame.next += 1
+                if target not in state:
+                    state[target] = _ON_STACK
+                    stack.append(_Frame(target))
+                elif state[target] == _ON_STACK or target in recursive:
+                    recursive.add(node_id)
+                continue
+            stack.pop()
+            state[node_id] = _DONE
+            if node_id not in recursive:
+                finished.append(node_id)
+            elif stack:
+                recursive.add(stack[-1].node)
+
+    ordered = (*finished, *_recursive_order(order, targets, recursive))
+    missing = selected.keys() - set(ordered)
+    if missing:
+        raise _exceptions.CodegenError(
+            f"Schema shape {min(missing, key=_id_order)} is not in the model"
+        )
+    return tuple(selected[shape_id] for shape_id in ordered if shape_id in selected)
+
+
+@dataclass(slots=True)
+class _Frame:
+    node: _model.ShapeId
+    next: int = 0
+
+
+_ON_STACK: Final = 1
+_DONE: Final = 2
+_MAX_CLOSURE_EDGES: Final = 1_000_000
+_OBJECT_TRAIT_VALUE_WEIGHT: Final = 53
+_ARRAY_TRAIT_VALUE_WEIGHT: Final = 52
+
+
+def _id_order(shape_id: _model.ShapeId) -> tuple[str, str]:
+    text = str(shape_id)
+    return text.lower(), text
+
+
+def _neighbors(
+    node: _model.Shape,
+    nodes: Mapping[_model.ShapeId, _model.Shape],
+) -> tuple[_model.ShapeId, ...]:
+    if isinstance(node, _model.MemberShape):
+        candidates: tuple[_model.ShapeId, ...] = (node.target,)
+    else:
+        candidates = tuple(member.id for member in node.members.values())
+        if isinstance(node, _model.OperationShape):
+            candidates += (node.input, node.output, *node.errors)
+        elif isinstance(node, _model.ServiceShape):
+            candidates += (*node.operations, *node.resources, *node.errors)
+        elif isinstance(node, _model.ResourceShape):
+            candidates += (
+                *node.identifiers.values(),
+                *node.properties.values(),
+                *(
+                    target
+                    for target in (
+                        node.create,
+                        node.put,
+                        node.read,
+                        node.update,
+                        node.delete,
+                        node.list,
+                    )
+                    if target is not None
+                ),
+                *node.operations,
+                *node.collection_operations,
+                *node.resources,
+            )
+    return tuple(
+        sorted(
+            {target for target in candidates if target != node.id and target in nodes},
+            key=_id_order,
+        )
+    )
+
+
+def _recursive_order(
+    order: list[_model.ShapeId],
+    targets: Mapping[_model.ShapeId, tuple[_model.ShapeId, ...]],
+    recursive: set[_model.ShapeId],
+) -> list[_model.ShapeId]:
+    recursive_targets = {
+        node_id: [target for target in targets[node_id] if target in recursive]
+        for node_id in order
+        if node_id in recursive
+    }
+    budget = _MAX_CLOSURE_EDGES
+    by_length: dict[int, list[_model.ShapeId]] = {}
+    for root in order:
+        if root not in recursive:
+            continue
+        total = 0
+        if budget > 0:
+            visited = {root}
+            path_length = 0
+            stack = [_Frame(root)]
+            while stack:
+                frame = stack[-1]
+                node_id = frame.node
+                node_targets = recursive_targets[node_id]
+                if frame.next < len(node_targets):
+                    target = node_targets[frame.next]
+                    frame.next += 1
+                    if target in visited:
+                        if budget <= 0:
+                            break
+                        size = path_length + 1
+                        total += size
+                        budget -= size
+                    else:
+                        path_length += 1
+                        visited.add(target)
+                        stack.append(_Frame(target))
+                else:
+                    stack.pop()
+                    visited.discard(node_id)
+                    if path_length:
+                        path_length -= 1
+        by_length.setdefault(total, []).append(root)
+    return [node_id for length in sorted(by_length) for node_id in by_length[length]]
+
+
+def _recursive_groups(
+    shapes: tuple[_model.Shape, ...],
+) -> tuple[tuple[_model.Shape, ...], ...]:
     by_id = {shape.id: shape for shape in shapes}
     positions = {shape.id: index for index, shape in enumerate(shapes)}
     graph = {
@@ -623,7 +826,6 @@ def _schema_order(
                 visited.add(target)
                 pending.append((target, 0))
 
-    recursive: set[_model.ShapeId] = set()
     recursive_components: dict[_model.ShapeId, tuple[_model.ShapeId, ...]] = {}
     visited.clear()
     for root in reversed(finished):
@@ -640,24 +842,19 @@ def _schema_order(
                     visited.add(target)
                     component_pending.append(target)
         if len(component) > 1 or root in graph[root]:
-            recursive.update(component)
             ordered_component = tuple(sorted(component, key=positions.__getitem__))
             for shape_id in component:
                 recursive_components[shape_id] = ordered_component
 
-    emitted = (
-        *(by_id[shape_id] for shape_id in finished if shape_id not in recursive),
-        *(shape for shape in shapes if shape.id in recursive),
-    )
     groups: list[tuple[_model.Shape, ...]] = []
     grouped: set[_model.ShapeId] = set()
-    for shape in emitted:
+    for shape in shapes:
         if shape.id in grouped:
             continue
         group_ids = recursive_components.get(shape.id, (shape.id,))
         groups.append(tuple(by_id[shape_id] for shape_id in group_ids))
         grouped.update(group_ids)
-    return emitted, tuple(groups)
+    return tuple(groups)
 
 
 def _schema_references(shape: _model.Shape) -> tuple[_model.ShapeId, ...]:
@@ -680,7 +877,6 @@ def _merge_operation_groups(
     for operation in operations:
         _merge_groups(parents, group_by_shape, operation.id, operation.input)
         _merge_groups(parents, group_by_shape, operation.id, operation.output)
-        _merge_groups(parents, group_by_shape, operation.input, operation.output)
 
     merged: dict[int, list[_model.Shape]] = {}
     for index, group in enumerate(groups):
@@ -797,18 +993,6 @@ def _operation_closures(
             )
         closures[operation.id] = frozenset(visited)
     return closures
-
-
-def _partition_operations(
-    model: _model.Model,
-    shapes: tuple[_model.Shape, ...],
-) -> tuple[_model.OperationShape, ...]:
-    emitted = tuple(
-        shape for shape in shapes if isinstance(shape, _model.OperationShape)
-    )
-    if emitted:
-        return emitted
-    return tuple(model.iter_shapes(_model.OperationShape))
 
 
 def _operations_by_group(
@@ -996,45 +1180,69 @@ def _update_operation_counts(
 
 def _schema_group_weight(plan: SchemaPlan, group: tuple[_model.Shape, ...]) -> int:
     declarations = sum(
-        len(plan.strings[value]) + len(repr(value)) + 4
+        len(plan.strings[value]) + len(value) + 4
         for value in _schema_strings(plan, group)
     )
-    return declarations + sum(_schema_shape_weight(plan, shape) for shape in group)
+    return declarations + sum(plan.shape_weights[shape.id] for shape in group)
 
 
-def _schema_shape_weight(plan: SchemaPlan, shape: _model.Shape) -> int:
-    """Estimate compact-schema source bytes without rendering shapes twice."""
+def _schema_shape_weight(
+    shape: _model.Shape,
+    filtered: Mapping[_model.ShapeId, _FilteredTraits],
+    strings: Mapping[str, str],
+    names: Mapping[_model.ShapeId, str],
+    symbols: _symbols.SymbolProvider,
+) -> int:
+    def reference(target: _model.ShapeId) -> int:
+        if target in _PRELUDE_INTS:
+            return 4
+        return len(names[target] if target in names else symbols.schema_name(target))
+
     weight = (
         60
         + len(shape.id.namespace)
         + 2 * len(shape.id.name)
-        + _source_size(_trait_parts(plan, plan.traits[shape.id]))
-        + sum(
+        + _traits_weight(filtered[shape.id], strings)
+    )
+    for member in shape.members.values():
+        weight += (
             40
             + 2 * len(member.name)
-            + len(plan.names.get(member.target, member.target.name))
-            + _source_size(_trait_parts(plan, plan.traits[member.id]))
-            for member in shape.members.values()
+            + reference(member.target)
+            + _traits_weight(filtered[member.id], strings)
         )
-    )
     if isinstance(shape, _model.OperationShape):
-        weight += sum(
-            len(plan.names.get(target, target.name))
-            for target in (shape.input, shape.output, *shape.errors)
-        )
+        weight += reference(shape.input) + reference(shape.output)
+        weight += sum(reference(error) for error in shape.errors)
     return weight
 
 
-def _source_size(parts: Collection[_SourcePart]) -> int:
-    return sum(
-        len(part.name if isinstance(part, _symbols.TypeReference) else part)
-        for part in parts
-    )
+def _traits_weight(traits: _FilteredTraits, strings: Mapping[str, str]) -> int:
+    weight = 2
+    for trait_id, value in traits.items():
+        weight += len(strings[str(trait_id)]) + 4
+        if value is _Valueless.VALUELESS:
+            continue
+        if isinstance(value, str):
+            weight += len(strings[value])
+        elif isinstance(value, Mapping):
+            weight += _OBJECT_TRAIT_VALUE_WEIGHT
+        elif isinstance(value, tuple):
+            weight += _ARRAY_TRAIT_VALUE_WEIGHT
+        else:
+            weight += len(_java_scalar_text(value))
+    return weight
 
 
-def _intern_traits(strings: _StringStore, traits: _TraitPlan) -> None:
-    if isinstance(traits, int):
-        return
+def _java_scalar_text(value: bool | int | float | None) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return repr(value)
+
+
+def _intern_traits(strings: _StringStore, traits: _FilteredTraits) -> None:
     for trait_id, value in traits.items():
         strings.intern(str(trait_id))
         if isinstance(value, str):
@@ -1064,24 +1272,53 @@ def _collect_trait_strings(values: set[str], traits: _TraitPlan) -> None:
 
 
 class _StringStore:
-    __slots__ = ("_allocated", "_next", "values")
+    __slots__ = ("_allocated", "values")
 
     def __init__(self) -> None:
         self.values: dict[str, str] = {}
         self._allocated: set[str] = set()
-        self._next: dict[str, int] = {}
 
     def intern(self, value: str, *, preferred: str | None = None) -> str:
         existing = self.values.get(value)
         if existing is not None:
             return existing
-        prefix = preferred or "_s"
-        suffix = self._next.get(prefix, 0)
+        if preferred is None:
+            name = self._allocate_variable(value)
+        else:
+            name = self._assign_preferred_key(preferred)
+        self.values[value] = name
+        return name
+
+    def _assign_preferred_key(self, prefix: str) -> str:
+        suffix = 0
         candidate = f"{prefix}{suffix}"
         while candidate in self._allocated:
             suffix += 1
             candidate = f"{prefix}{suffix}"
-        self._next[prefix] = suffix + 1
         self._allocated.add(candidate)
-        self.values[value] = candidate
         return candidate
+
+    def _allocate_variable(self, literal: str) -> str:
+        sections = [section for section in re.split(r"[-_\s]", literal) if section]
+        name = "_"
+        deconfliction: deque[str] = deque()
+        if len(sections) > 1:
+            name += "".join(
+                section[0] for section in sections if _is_letter(section[0])
+            )
+        else:
+            for char in literal:
+                if ("A" <= char <= "Z") or (set(name) == {"_"} and _is_letter(char)):
+                    name += char
+                elif _is_letter(char):
+                    deconfliction.append(char)
+        if len(name) == 1:
+            name += "v"
+        while name in self._allocated:
+            name += deconfliction.popleft() if deconfliction else "_"
+        self._allocated.add(name)
+        return name
+
+
+def _is_letter(char: str) -> bool:
+    return "a" <= char <= "z" or "A" <= char <= "Z"

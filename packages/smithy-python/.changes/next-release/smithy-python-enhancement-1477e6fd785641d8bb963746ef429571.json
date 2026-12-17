@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Generated AWS clients for services without endpoint rules resolve regional endpoints from `region`, `use_fips_endpoint` and `use_dualstack_endpoint`."
+}

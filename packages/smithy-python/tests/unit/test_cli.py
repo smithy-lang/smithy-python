@@ -103,7 +103,7 @@ def test_client_generation_writes_complete_package(
     assert project["project"]["description"] == "Python client for Service"
     assert project["project"]["dependencies"] == [
         f"smithy-core{SMITHY_CORE.specifier}",
-        f"smithy-http[aiohttp,cbor,urllib3]{SMITHY_HTTP.specifier}",
+        f"smithy-http[aiohttp, cbor, urllib3]{SMITHY_HTTP.specifier}",
     ]
     assert project["project"]["optional-dependencies"] == {
         "awscrt": [f"smithy-http[awscrt]{SMITHY_HTTP.specifier}"]
@@ -184,7 +184,7 @@ def test_types_generation_writes_complete_package(
     assert project["project"] == {
         "name": "example_types",
         "version": "1.2.3",
-        "description": "example_types types package",
+        "description": "Python types for example_types",
         "readme": "README.md",
         "requires-python": ">=3.12",
         "keywords": ["smithy", "example_types"],
@@ -302,8 +302,8 @@ def test_types_generation_keeps_dashes_in_the_distribution_name(
     project = tomllib.loads((output / "pyproject.toml").read_text())
     assert project["project"]["name"] == "dashed-types"
     assert project["project"]["keywords"] == ["smithy", "dashed-types"]
-    wheel = project["tool"]["hatch"]["build"]["targets"]["wheel"]
-    assert wheel["packages"] == ["src/dashed_types"]
+    # Hatch finds src/dashed_types from the distribution name.
+    assert "hatch" not in project["tool"]
 
     monkeypatch.syspath_prepend(  # pyright: ignore[reportUnknownMemberType]
         str(output / "src")

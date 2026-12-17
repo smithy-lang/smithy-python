@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from smithy_python.dependencies import SMITHY_CORE, DependencySet
 from smithy_python.exceptions import CodegenError
-from smithy_python.files import FileManifest
+from smithy_python.files import GENERATED_HEADER, FileManifest
 from smithy_python.symbols import TypeReference
 
 _OWNERSHIP_MANIFEST = ".smithy-python-manifest.json"
@@ -43,7 +43,7 @@ def test_file_manifest_reuses_python_writer_and_records_dependencies(
 
     assert (
         output.joinpath("example/models.py").read_text(encoding="utf-8")
-        == "from smithy_core.documents import Document\n\n\n"
+        == f"{GENERATED_HEADER}\n\nfrom smithy_core.documents import Document\n\n\n"
         "value: list[Document]\n"
     )
     assert output.joinpath("example/py.typed").read_text(encoding="utf-8") == ""

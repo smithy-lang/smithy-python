@@ -1,22 +1,24 @@
---- /dev/null
-+++ b/my-handwritten-json-model/.smithy-python-manifest.json
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,23 @@
 +{
 +  "files": {
-+    "README.md": "1dc297f4f09cd17d8fda5e3689e1fc1c5f06b8c09e794a3f0bb780804aa5b66b",
-+    "pyproject.toml": "52ab870510f688f635e9a13192c3d886e8ccdad32c58673619c226749233444f",
-+    "src/my_handwritten_json_model/__init__.py": "2c1b3eabb5122c8ca1b3dcdbb6bf8cc9b87cbcf07c233a5fbe957f4ea54f799e",
-+    "src/my_handwritten_json_model/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-+    "src/my_handwritten_json_model/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
-+    "src/my_handwritten_json_model/_private/schemas.py": "296b6c11270542fdd8642ce536e49ccbf56fec4e02492e35017eb6ace1e2b43f",
-+    "src/my_handwritten_json_model/aio/__init__.py": "56a9dfdbd4abfe4446b6d798aa180e03ba6a49e87a512e7d68e514b0b032c2a4",
-+    "src/my_handwritten_json_model/aio/client.py": "1a3301053ce0a820227a75a871fe9896ba358ad7022d9df6cf5f39b5aed33259",
-+    "src/my_handwritten_json_model/aio/config.py": "45943eb18b0c35b0237678b8a47a7063edb0283166f42a22b8e9bb76eb73f755",
-+    "src/my_handwritten_json_model/client.py": "f18c1f1ae4fc0a0bc2d23465e9b61900df98c97646e582cfeb633c69aa84b883",
-+    "src/my_handwritten_json_model/config.py": "2928b12f4bde3ff67cfc8fad911c5a7eaea6dd5a1d94e87f03facbcf82e34e80",
-+    "src/my_handwritten_json_model/models.py": "103bd6c555e594a2099de27c0af1e19e16fd14a9a20f56f68794a66bc79f1204",
-+    "src/my_handwritten_json_model/models.pyi": "347176e661db20d4f67c88aafaf48a0092badcb7fe941ca5a6cefc146f8a661f",
-+    "src/my_handwritten_json_model/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    "README.md": "c072a87ae7d009f2eee56ffc7f0645d25cfde4d0c718610b8184266047ccaa40",
++    "pyproject.toml": "4f803ab3fcac650749f57fcd0d079dd190e0942fb3360d284fdd58e856ca4ffa",
++    "src/my_handwritten_json_model/__init__.py": "27f9739f7e55422f244c80ebe51f873fdf9539fcc055abe1b4d0a90103395004",
++    "src/my_handwritten_json_model/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "src/my_handwritten_json_model/_private/endpoints.py": "9431f4f288bdfd150f56734c45cfb6afbdd3f0ad9f17c2a0f30eaddd8a12f21a",
++    "src/my_handwritten_json_model/_private/schemas.py": "01e559f33225745fa2c5f4b65ea422105688538dc10859fe87b93647bb3b7e6d",
++    "src/my_handwritten_json_model/aio/__init__.py": "08e46579e358bc7ce8d3be5722426289c62a0e43971c209c8a46234d720f337b",
++    "src/my_handwritten_json_model/aio/client.py": "aaa16d5647ea821c8579e47e25639f2eec50e3c5a15774cb28a917f8913cb240",
++    "src/my_handwritten_json_model/aio/config.py": "7b22ded1a71c716196a96f4ef43c07020ce373a2c44c5b69c586967f974f6f70",
++    "src/my_handwritten_json_model/client.py": "da6d9beb8e895c68752484dfac5a5b1c80503e0b457a352eceee2aa311e2f7e4",
++    "src/my_handwritten_json_model/config.py": "7fba0cb8babc232a291f347a3cd72af62ecaae46de5fa9b3b22575059b51e6f4",
++    "src/my_handwritten_json_model/models.py": "365489b90a8392a6c70a9e0b31105dcc2ebe3aa15b0c0647625b7c668016e21f",
++    "src/my_handwritten_json_model/models.pyi": "c8bf79123cdd90980c1821f60c27ffefa340b25b2611db4cad84081c9fc8a340",
++    "src/my_handwritten_json_model/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "tests/_typecheck.py": "1f60740cbf88896fb86f56ffd6ae639fc6c8fe1ce1d0ef6b468b4d681dafc902",
++    "tests/test_model_conformance.py": "e5e25f3b09a65e76b6ad10b4b40e66cc83e58c8adb57a0e176aaecbf0e025100",
++    "tests/test_rpcv2json_protocol.py": "b05e4ecafa9ee913b5733df777019cc956619dd586fcd4675c396435d99eb148"
 +  },
 +  "version": 1
 +}

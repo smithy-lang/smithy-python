@@ -8,11 +8,12 @@ import ast
 import itertools
 import keyword
 import re
+import sys
 import warnings
 from collections import Counter
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 from unicodedata import normalize
 
@@ -64,16 +65,24 @@ class PythonWriter:
         dependencies: _dependencies.DependencySet | None = None,
         stub: bool = False,
         future_annotations: bool = False,
+        header: str | None = None,
     ) -> None:
         _validate_module(module, relative=False)
+        self._header = header
         self._module = _binding(module)
         self._dependencies = dependencies
         self._stub = stub
         # Postponed annotations let a module annotate with lazy model attributes,
         # such as ``models.Output``, without building the model at import.
         self._future_annotations = future_annotations
+        self._aliases: dict[tuple[str, str], str] = {}
+        self._first_party: str | None = None
+        self._docstring: str | None = None
+        self._lines_after_imports = 1 if stub else 2
         self._depth = 0
         self._lines: list[tuple[int, tuple[str | TypeReference, ...]]] = []
+        self._final_lines: list[tuple[str | TypeReference, ...]] = []
+        self._module_imports: set[str] = set()
 
     def line(self, *parts: str | TypeReference) -> None:
         """Append one line, concatenating its parts without separators."""
@@ -85,6 +94,34 @@ class PythonWriter:
                     self._dependencies.add(dependency)
                 pending.extend(reference.arguments)
         self._lines.append((self._depth, parts))
+
+    def import_module(self, module: str) -> str:
+        """Import a standard library module by its name and return that name."""
+        _validate_module(module, relative=False)
+        self._module_imports.add(module)
+        return module
+
+    def final_line(self, *parts: str | TypeReference) -> None:
+        """Append one module-level line that renders after the lines of ``line``."""
+        self._final_lines.append(parts)
+
+    def module_docstring(self, text: str) -> None:
+        """Set the module docstring, written after the header and before the imports."""
+        self._docstring = text
+
+    def lines_after_imports(self, count: int) -> None:
+        """Set the number of blank lines between the imports and the body."""
+        self._lines_after_imports = count
+
+    def first_party(self, package: str) -> None:
+        """Import a package outside this module's own as the module's own imports."""
+        _validate_module(package, relative=False)
+        self._first_party = _module_root(package)
+
+    def alias(self, module: str, name: str, alias: str) -> None:
+        """Import ``name`` from ``module`` under ``alias`` when it is referenced."""
+        _validate_identifier(alias, "import alias")
+        self._aliases[(module, name)] = alias
 
     @contextmanager
     def indent(self) -> Generator[None]:
@@ -98,28 +135,41 @@ class PythonWriter:
     def render(self) -> str:
         """Return complete source without changing the recorded lines."""
         names, imports = self._plan_imports(*self._names())
-        header = _render_imports(imports) + "\n" if imports else ""
+        header = _render_imports(imports, self._first_party) + "\n" if imports else ""
         if self._future_annotations:
             header = "from __future__ import annotations\n\n" + header
         body = self._body(lambda reference: self._annotation(reference, names))
-        separator = "\n" if self._stub else "\n\n"
-        return header + (
-            (separator if header else "") + "\n".join(body) + "\n" if body else ""
+        separator = "\n" * self._lines_after_imports
+        banner = f"{self._header}\n" if self._header else ""
+        if self._header and (header or body or self._docstring is not None):
+            banner += "\n"
+        if self._docstring is not None:
+            banner += f'"""{self._docstring}"""\n\n'
+        return (
+            banner
+            + header
+            + ((separator if header else "") + "\n".join(body) + "\n" if body else "")
         )
 
     def _body(self, reference: Callable[[TypeReference], str]) -> list[str]:
         body: list[str] = []
-        for depth, parts in self._lines:
+        for depth, parts in self._all_lines():
             text = "".join(
                 part if isinstance(part, str) else reference(part) for part in parts
             )
             body.append("    " * depth + text if text else "")
         return body
 
+    def _all_lines(self) -> list[tuple[int, tuple[str | TypeReference, ...]]]:
+        if not self._final_lines:
+            return self._lines
+        final = [(0, parts) for parts in self._final_lines]
+        return [*self._lines, (0, ()), (0, ()), *final] if self._lines else final
+
     def _references(self) -> list[TypeReference]:
         return [
             part
-            for _, parts in self._lines
+            for _, parts in self._all_lines()
             for part in parts
             if isinstance(part, TypeReference)
         ]
@@ -193,14 +243,18 @@ class PythonWriter:
             for (module_binding, _), (module, name) in representatives.items()
             if module is not None and module_binding not in ("builtins", self._module)
         )
-        counts = Counter(_binding(name) for _, name in external)
+        counts = Counter(
+            _binding(name)
+            for module, name in external
+            if (module, name) not in self._aliases
+        )
         names: dict[tuple[str | None, str], str] = {}
         # Each import with the local names of the places that use it.
         imports: list[tuple[_Import, set[frozenset[str]]]] = []
         for module, name in external:
             binding = _binding(name)
             scoped = local_names[_identity(module, name)]
-            alias = (
+            alias = self._aliases.get((module, name)) or (
                 f"_{module.replace('.', '_')}_{name}"
                 if binding in reserved
                 or _is_local(binding, scoped)
@@ -215,7 +269,8 @@ class PythonWriter:
                         module,
                         name,
                         alias,
-                        third_party=_module_root(module) in third_party_roots,
+                        third_party=_module_root(module) in third_party_roots
+                        or _module_root(module) not in sys.stdlib_module_names,
                     ),
                     scoped,
                 )
@@ -238,6 +293,10 @@ class PythonWriter:
             imports.append(
                 (_Import("builtins", None, "_builtins", third_party=False), qualified)
             )
+        imports.extend(
+            (_Import(module, None, module, third_party=False), set())
+            for module in sorted(self._module_imports)
+        )
 
         # Check the complete plan, including unaliased imports. No binding gets
         # priority merely because its reference was encountered first.
@@ -262,7 +321,58 @@ class PythonWriter:
             )
         for module, name in identities:
             names[(module, name)] = names[representatives[_identity(module, name)]]
-        return names, [item for item, _ in imports]
+        runtime = self._runtime_identities()
+        planned = [
+            replace(
+                item,
+                module=self._relative(item.module),
+                type_checking=_identity(item.module, item.name or "") not in runtime,
+            )
+            if item.name is not None
+            else item
+            for item, _ in imports
+        ]
+        planned.sort(key=lambda item: (item.module, item.name or "", item.alias))
+        return names, planned
+
+    def _runtime_identities(self) -> set[tuple[str | None, str]]:
+        """Identities with a reference that isn't only for type checking."""
+        runtime: set[tuple[str | None, str]] = set()
+        pending = [(reference, False) for reference in self._references()]
+        while pending:
+            reference, checking = pending.pop()
+            checking = checking or reference.type_checking
+            if not checking:
+                runtime.add(_identity(reference.module, reference.name))
+            pending.extend((argument, checking) for argument in reference.arguments)
+        return runtime
+
+    def _relative(self, module: str) -> str:
+        """Relativize a module in this module's own package, as the Java generator does."""
+        local = self._module
+        if (
+            module.startswith(".")
+            or local.startswith("tests")
+            or _module_root(module) != _module_root(local)
+        ):
+            return module
+        if module == local:
+            return "." + local.rsplit(".", 1)[-1]
+        if module.startswith(local + "."):
+            return "." + module[len(local) + 1 :]
+        local_parts = local.split(".")
+        parts = module.split(".")
+        common = 0
+        while (
+            common < min(len(local_parts), len(parts))
+            and parts[common] == local_parts[common]
+        ):
+            common += 1
+        prefix = "." * (len(local_parts) - common)
+        segments = module.split(".", common)
+        if common >= len(segments):
+            return prefix or "."
+        return prefix + segments[common]
 
     @staticmethod
     def _annotation(
@@ -300,6 +410,7 @@ class _Import:
     name: str | None
     alias: str
     third_party: bool
+    type_checking: bool = False
 
 
 @dataclass(eq=False, slots=True)
@@ -340,10 +451,18 @@ def _binding(name: str) -> str:
     return normalize("NFKC", name)
 
 
-def _render_imports(imports: list[_Import]) -> str:
+def _render_imports(imports: list[_Import], first_party: str | None) -> str:
     sections: dict[int, dict[str, list[_Import]]] = {}
     for item in imports:
-        section = 2 if item.module.startswith(".") else 1 if item.third_party else 0
+        section = (
+            3
+            if item.type_checking
+            else 2
+            if item.module.startswith(".") or _module_root(item.module) == first_party
+            else 1
+            if item.third_party
+            else 0
+        )
         sections.setdefault(section, {}).setdefault(item.module, []).append(item)
 
     rendered: list[str] = []
@@ -351,13 +470,23 @@ def _render_imports(imports: list[_Import]) -> str:
         lines: list[str] = []
         for module, items in sections[section].items():
             lines.extend(
-                f"import {module} as {item.alias}"
+                f"import {module}"
+                if item.alias == module
+                else f"import {module} as {item.alias}"
                 for item in items
                 if item.name is None
             )
             named = [item for item in items if item.name is not None]
             if named:
                 lines.extend(_render_from_import(module, named))
+        if section == 3:
+            # As the Java generator writes them: imported only for annotations.
+            lines = [
+                "from typing import TYPE_CHECKING",
+                "",
+                "if TYPE_CHECKING:",
+                *(f"    {line}" for line in lines),
+            ]
         rendered.append("\n".join(lines))
     return "\n\n".join(rendered)
 
@@ -372,7 +501,8 @@ def _render_from_import(module: str, imports: list[_Import]) -> list[str]:
         )
     prefix = f"from {module} import "
     joined = ", ".join(names)
-    if len(prefix) + len(joined) <= 88:
+    # The Java generator's limit counts the newline.
+    if len(prefix) + len(joined) < 88:
         return [prefix + joined]
     return [prefix + "(", *(f"    {name}," for name in names), ")"]
 

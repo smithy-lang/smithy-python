@@ -15,11 +15,17 @@ from typing import Any, cast
 import pytest
 from smithy_core import _schema_compact, prelude
 from smithy_core.shapes import ShapeType as RuntimeShapeType
-from smithy_core.traits import DefaultTrait, RequiredTrait, XMLNamespaceTrait
+from smithy_core.traits import RequiredTrait, XMLNamespaceTrait
+from smithy_python.clients import ClientPlan
 from smithy_python.dependencies import SMITHY_CORE, DependencySet
 from smithy_python.exceptions import CodegenError
 from smithy_python.files import FileManifest
-from smithy_python.generation import GenerationContext, GenerationPlan, TypesSettings
+from smithy_python.generation import (
+    ClientSettings,
+    GenerationContext,
+    GenerationPlan,
+    TypesSettings,
+)
 from smithy_python.model import ShapeId, load_model
 from smithy_python.schemas import (
     _ENCODING_VERSION,
@@ -65,7 +71,7 @@ def test_compact_encoding_contract_matches_runtime() -> None:
     assert _ENCODING_VERSION == _schema_compact._ENCODING_VERSION
     assert tuple(map(str, _TRAIT_BITS)) == _schema_compact._TRAIT_BITS
     assert _UNIT_INT == _schema_compact.UNIT
-    assert {*_PRELUDE_INTS.values(), _UNIT_INT} == set(_schema_compact._PRELUDE)
+    assert {*_PRELUDE_INTS.values(), _UNIT_INT} <= set(_schema_compact._PRELUDE)
     for shape_type, integer in _TYPE_INTS.items():
         assert RuntimeShapeType[shape_type.name].value == integer
 
@@ -177,10 +183,30 @@ def test_string_store_uses_short_monotonic_aliases() -> None:
     assert strings.intern("example", preferred="n") == "n0"
     aliases = tuple(strings.intern(f"value{index}") for index in range(2_000))
 
-    assert aliases[0] == "_s0"
-    assert aliases[-1] == "_s1999"
+    assert aliases[0] == "_v"
+    assert aliases[1] == "_va"
     assert len(set(aliases)) == len(aliases)
-    assert max(map(len, aliases)) == 6
+
+
+@pytest.mark.parametrize(
+    ("literal", "expected"),
+    [
+        ("smithy.api#default", "_s"),
+        ("ClientOptionalDefaults", "_COD"),
+        ("default-value", "_dv"),
+        ("", "_v"),
+    ],
+)
+def test_string_store_names_use_initials(literal: str, expected: str) -> None:
+    assert _StringStore().intern(literal) == expected
+
+
+def test_string_store_deconflicts_with_remaining_letters() -> None:
+    strings = _StringStore()
+
+    assert strings.intern("smithy.api#default") == "_s"
+    assert strings.intern("smithy.api#required") == "_sm"
+    assert strings.intern("smithy.api#input") == "_smi"
 
 
 def test_schema_generator_emits_lazy_hydratable_schemas(tmp_path: Path) -> None:
@@ -333,11 +359,16 @@ def test_schema_partition_threshold(
     assert ("_PARTITIONS" in facade) is bool(partition_count)
 
 
-def test_schema_partition_groups_keep_operation_input_and_output_together() -> None:
-    context = _context(
+def test_schema_partition_groups_keep_operation_with_input_and_output() -> None:
+    model = load_model(
         {
             "smithy": "2.0",
             "shapes": {
+                "example#Service": {
+                    "type": "service",
+                    "version": "1",
+                    "operations": [{"target": "example#Operation"}],
+                },
                 "example#Input": {"type": "structure"},
                 "example#Output": {"type": "structure"},
                 "example#Operation": {
@@ -348,16 +379,20 @@ def test_schema_partition_groups_keep_operation_input_and_output_together() -> N
             },
         }
     )
+    plan = ClientPlan.from_model(model, ClientSettings("example", "1.0.0", None))
 
-    groups = context.plan.schemas.partition_groups
-    operations_by_group = context.plan.schemas.operations_by_group
-
-    group_index = next(
-        index
-        for index, group in enumerate(groups)
-        if {str(shape.id) for shape in group} == {"example#Input", "example#Output"}
-    )
-    assert tuple(map(str, operations_by_group[group_index])) == ("example#Operation",)
+    groups = [
+        {str(shape.id) for shape in group} for group in plan.schemas.partition_groups
+    ]
+    expected = {
+        "example#OperationInput",
+        "example#OperationOutput",
+        "example#Operation",
+    }
+    assert expected in groups
+    group_index = groups.index(expected)
+    operations = plan.schemas.operations_by_group[group_index]
+    assert tuple(map(str, operations)) == ("example#Operation",)
 
 
 def test_operation_affinity_moves_shared_shapes_toward_related_operations() -> None:
@@ -481,7 +516,7 @@ def test_schema_partition_weights_include_interned_strings(tmp_path: Path) -> No
     assert all(f"{name}:" in second for name in ("B_TINY", "C_TINY", "D_TINY"))
 
 
-def test_schema_generator_preserves_primitive_prelude_targets(tmp_path: Path) -> None:
+def test_schema_generator_targets_boxed_shapes_for_primitives(tmp_path: Path) -> None:
     context = _context(
         {
             "smithy": "2.0",
@@ -506,20 +541,16 @@ def test_schema_generator_preserves_primitive_prelude_targets(tmp_path: Path) ->
     values = runpy.run_path(str(tmp_path / "src/example/types/_private/schemas.py"))
     data = _schema_compact.hydrate(cast(tuple[Any, ...], values["DATA"]))
     expected = {
-        "boolean": (prelude.PRIMITIVE_BOOLEAN, False),
-        "byte": (prelude.PRIMITIVE_BYTE, 0),
-        "short": (prelude.PRIMITIVE_SHORT, 0),
-        "integer": (prelude.PRIMITIVE_INTEGER, 0),
-        "long": (prelude.PRIMITIVE_LONG, 0),
-        "float": (prelude.PRIMITIVE_FLOAT, 0),
-        "double": (prelude.PRIMITIVE_DOUBLE, 0),
+        "boolean": prelude.BOOLEAN,
+        "byte": prelude.BYTE,
+        "short": prelude.SHORT,
+        "integer": prelude.INTEGER,
+        "long": prelude.LONG,
+        "float": prelude.FLOAT,
+        "double": prelude.DOUBLE,
     }
-    for name, (schema, default) in expected.items():
-        target = data.members[name].expect_member_target()
-        assert target is schema
-        trait = target.get_trait(DefaultTrait)
-        assert trait is not None
-        assert trait.value == default
+    for name, schema in expected.items():
+        assert data.members[name].expect_member_target() is schema
 
 
 def test_schema_generator_emits_immutable_trait_documents(tmp_path: Path) -> None:

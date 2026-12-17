@@ -36,6 +36,16 @@ REST_JSON: Final = ProtocolContribution(
     async_protocol=_aws("AsyncRestJsonClientProtocol", "aio.protocols", "json"),
     transport=RPCV2_CBOR.transport,
     async_transport=RPCV2_CBOR.async_transport,
+    test_module="test_restjson_protocol",
+    skip_tests=frozenset(
+        {
+            # Clients don't support the httpChecksumRequired trait yet.
+            "RestJsonHttpChecksumRequired",
+            "RestJsonHttpWithHeadersButNoPayload",
+            "RestJsonHttpWithEmptyStructurePayload",
+            "HttpPrefixEmptyHeaders",
+        }
+    ),
 )
 """The ``aws.protocols#restJson1`` contribution."""
 
@@ -45,6 +55,7 @@ AWS_JSON_10: Final = ProtocolContribution(
     async_protocol=_aws("AsyncAwsJson10ClientProtocol", "aio.protocols", "json"),
     transport=RPCV2_CBOR.transport,
     async_transport=RPCV2_CBOR.async_transport,
+    test_module="test_awsjson10_protocol",
 )
 """The ``aws.protocols#awsJson1_0`` contribution."""
 
@@ -54,6 +65,7 @@ AWS_JSON_11: Final = ProtocolContribution(
     async_protocol=_aws("AsyncAwsJson11ClientProtocol", "aio.protocols", "json"),
     transport=RPCV2_CBOR.transport,
     async_transport=RPCV2_CBOR.async_transport,
+    test_module="test_awsjson11_protocol",
 )
 """The ``aws.protocols#awsJson1_1`` contribution."""
 
@@ -63,6 +75,8 @@ REST_XML: Final = ProtocolContribution(
     async_protocol=_aws("AsyncRestXmlClientProtocol", "aio.protocols", "xml"),
     transport=RPCV2_CBOR.transport,
     async_transport=RPCV2_CBOR.async_transport,
+    settings=frozenset({"xml_namespace"}),
+    test_module="test_restxml_protocol",
 )
 """The ``aws.protocols#restXml`` contribution."""
 
@@ -77,6 +91,8 @@ AWS_QUERY: Final = ProtocolContribution(
     async_protocol=_AWS_QUERY_PROTOCOL,
     transport=RPCV2_CBOR.transport,
     async_transport=RPCV2_CBOR.async_transport,
+    settings=frozenset({"version"}),
+    test_module="test_awsquery_protocol",
 )
 """The ``aws.protocols#awsQuery`` contribution."""
 
@@ -86,6 +102,8 @@ EC2_QUERY: Final = ProtocolContribution(
     async_protocol=_EC2_QUERY_PROTOCOL,
     transport=RPCV2_CBOR.transport,
     async_transport=RPCV2_CBOR.async_transport,
+    settings=frozenset({"version"}),
+    test_module="test_ec2query_protocol",
 )
 """The ``aws.protocols#ec2Query`` contribution."""
 

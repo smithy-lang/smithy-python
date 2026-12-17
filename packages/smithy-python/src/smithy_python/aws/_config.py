@@ -11,7 +11,15 @@ from .. import dependencies as _dependencies
 from .. import exceptions as _exceptions
 from .. import model as _model
 from .. import models as _models
-from .._client_emitter import HOST_PREFIX_FIELD
+from .._client_emitter import (
+    AUTH_SCHEME_RESOLVER_DOCS,
+    AUTH_SCHEMES_DOCS,
+    ENDPOINT_RESOLVER_DOCS,
+    HOST_PREFIX_FIELD,
+    INTERCEPTORS_DOCS,
+    auth_scheme_resolver,
+    protocol_docs,
+)
 from ..integrations import ClientMode, ClientNames, CodegenIntegration, ConfigPlan
 from ..symbols import TypeReference
 from ._checksums import checksum_fields
@@ -187,6 +195,7 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
     )
     endpoint_resolver = _join(mode.endpoint_resolver)
     auth_schemes = ("dict[", _SHAPE_ID, ", ", mode.auth_scheme, "]")
+    has_auth = bool(config.auth_schemes)
     auth_fields = [field for scheme in config.auth_schemes for field in scheme.fields]
     compression = any(
         operation.operation.has_trait(
@@ -194,48 +203,10 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
         )
         for operation in config.plan.operations
     )
-    # Fields the base config lacks: (name, annotation, documentation, FieldSpec).
-    fields: list[tuple[str, tuple[Part, ...], str, tuple[Part, ...]]] = [
-        (
-            "endpoint_resolver",
-            (*endpoint_resolver, " | None"),
-            "Resolves the endpoint of each operation.",
-            ("default_factory=lambda: ", *endpoints.default_resolver(config.bdd)),
-        ),
-        (
-            "protocol",
-            (client_protocol, " | None"),
-            "Serializes requests and deserializes responses.",
-            (
-                "default_factory=lambda: ",
-                mode.protocol,
-                f"({settings}), converter=lambda p: p({settings}) "
-                "if isinstance(p, type) else p",
-            ),
-        ),
-        (
-            "auth_schemes",
-            (*auth_schemes, " | None"),
-            "Auth schemes by auth scheme ID.",
-            ("default_factory=lambda: ", *_default_auth_schemes(config)),
-        ),
-        (
-            "auth_scheme_resolver",
-            (_AUTH_SCHEME_RESOLVER, " | None"),
-            "Determines the auth scheme for each operation.",
-            # The default resolver orders each operation's effective auth schemes,
-            # so an operation with noAuth first is sent unsigned.
-            ("default_factory=", _DEFAULT_AUTH_RESOLVER),
-        ),
-        *(
-            (
-                field.name,
-                field.annotation if sync else field.async_annotation,
-                field.documentation,
-                _field_default(field.default if sync else field.async_default),
-            )
-            for field in auth_fields
-        ),
+    # The fields of the integrations, in the Java generator's order:
+    # (name, annotation, documentation, FieldSpec).
+    properties: dict[str, tuple[tuple[Part, ...], str, tuple[Part, ...]]] = {}
+    for name, *rest in (
         *(
             (
                 field.attribute,
@@ -248,21 +219,10 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
             for field in endpoints.client_context_fields
         ),
         *(
-            (
-                (
-                    HOST_PREFIX_FIELD[0],
-                    ("bool | None",),
-                    HOST_PREFIX_FIELD[1],
-                    ("default=None, resolver=", _HOST_PREFIX_RESOLVER),
-                ),
-            )
-            if config.host_prefix
-            else ()
-        ),
-        *(
             _builtin_field(definition, field)
             for definition, field in builtin_fields(service)
         ),
+        *(_sigv4_fields(sync) if service.has_trait(_SIGV4) else ()),
         *(
             (field.name, (field.type, " | None"), field.documentation, field.spec)
             for field in checksum_fields(config.plan)
@@ -284,30 +244,52 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                     "disable_request_compression",
                     "bool",
                     "False",
-                    "Disable automatic compression on operations that advertise support.",
+                    "Disable compression on operations that advertise support.",
                 ),
                 (
                     "request_min_compression_size_bytes",
                     "int",
                     "10240",
-                    "Minimum buffered request size for automatic compression; zero compresses all eligible requests.",
+                    "Minimum buffered request size for automatic compression; "
+                    "zero compresses all.",
                 ),
             )
             if compression
         ),
-    ]
+        *(
+            (
+                (
+                    HOST_PREFIX_FIELD[0],
+                    ("bool | None",),
+                    HOST_PREFIX_FIELD[1],
+                    ("default=None, resolver=", _HOST_PREFIX_RESOLVER),
+                ),
+            )
+            if config.host_prefix
+            else ()
+        ),
+        *(
+            (
+                field.name,
+                field.annotation if sync else field.async_annotation,
+                field.documentation,
+                _field_default(field.default if sync else field.async_default),
+            )
+            for field in auth_fields
+        ),
+    ):
+        properties.setdefault(name, tuple(rest))  # pyright: ignore[reportArgumentType]
     overrides = f"{mode.config}Overrides"
     writer.line("class ", overrides, "(", overrides_base, ", total=False):")
     with writer.indent():
-        writer.line(_quote(f"Explicit field values {mode.config}.resolve accepts."))
-        writer.line()
-        for name, annotation, _docs, _spec in fields:
+        writer.line("endpoint_resolver: ", *endpoint_resolver, " | None")
+        writer.line("protocol: ", *protocol_input, " | None")
+        if has_auth:
+            writer.line("auth_schemes: ", *auth_schemes, " | None")
+            writer.line("auth_scheme_resolver: ", _AUTH_SCHEME_RESOLVER, " | None")
+        for name, (annotation, _docs, _spec) in properties.items():
             # The client's own parameters shadow a field of the same name.
-            if name in ("config", "plugins"):
-                continue
-            if name == "protocol":
-                writer.line(name, ": ", *protocol_input, " | None")
-            else:
+            if name not in _BASE_FIELDS and name not in ("config", "plugins"):
                 writer.line(name, ": ", *annotation)
     writer.line()
     writer.line()
@@ -315,26 +297,46 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
     writer.line("@", _DATACLASS, "(kw_only=True, repr=False, init=False)")
     writer.line("class ", mode.config, "(", base, "):")
     with writer.indent():
-        writer.line(_quote(f"Configuration for {mode.client}."))
-        writer.line()
-        interceptor = _generic(_core("Interceptor", "interceptors"), *_ANY4)
-        writer.line(
-            "interceptors: list[",
-            interceptor,
-            "] = ",
-            _FIELD,
-            "(default_factory=list[",
-            interceptor,
-            "])",
+        sdk_id = _sdk_id(service)
+        _docstring(
+            writer,
+            f"{sdk_id} configuration."
+            if sync
+            else f"{sdk_id} configuration (async-resolved).",
         )
-        writer.line(_quote("Hooks called during the execution of a request."))
-        for name, annotation, docs, _spec in fields:
-            writer.line()
-            writer.line(name, ": ", *annotation, " = None")
-            writer.line(_quote(docs))
         writer.line()
+        writer.line("endpoint_resolver: ", *endpoint_resolver, " | None = None")
+        _docstring(writer, ENDPOINT_RESOLVER_DOCS)
+        writer.line()
+        writer.line("protocol: ", client_protocol, " | None = None")
+        _docstring(writer, protocol_docs(mode))
+        writer.line()
+        writer.line(
+            "interceptors: list[_ServiceInterceptor] = ",
+            _FIELD,
+            "(default_factory=lambda: [])",
+        )
+        _docstring(writer, INTERCEPTORS_DOCS)
+        writer.line()
+        if has_auth:
+            writer.line("auth_schemes: ", *auth_schemes, " | None = None")
+            _docstring(writer, AUTH_SCHEMES_DOCS)
+            writer.line()
+            writer.line(
+                "auth_scheme_resolver: ", _AUTH_SCHEME_RESOLVER, " | None = None"
+            )
+            _docstring(writer, AUTH_SCHEME_RESOLVER_DOCS)
+            writer.line()
+        for name, (annotation, docs, _spec) in properties.items():
+            writer.line(name, ": ", *annotation, " = None")
+            _docstring(writer, docs)
+            writer.line()
         writer.line("_FIELDS: ", _CLASS_VAR, "[dict[str, ", _FIELD_SPEC, "]] = {")
         with writer.indent():
+            # The base fields override the integrations' fields of the same name,
+            # and the fields after them override the base fields.
+            for name, (_annotation, _docs, spec) in properties.items():
+                writer.line(_quote(name), ": ", _FIELD_SPEC, "(", *spec, "),")
             writer.line("**", base, "._FIELDS,")
             writer.line(
                 '"endpoint_uri": ',
@@ -342,28 +344,57 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                 "(default=None, resolver=",
                 _ENDPOINT_URI_RESOLVER,
                 "(",
-                _quote(_sdk_id(service).replace(" ", "_").lower()),
+                _quote(sdk_id.replace(" ", "_").lower()),
                 ").program, skip_resolver=",
                 _IGNORES_CONFIGURED_ENDPOINT_URLS,
                 "),",
             )
-            for name, _annotation, _docs, spec in fields:
-                writer.line(_quote(name), ": ", _FIELD_SPEC, "(", *spec, "),")
+            writer.line(
+                '"endpoint_resolver": ',
+                _FIELD_SPEC,
+                "(default_factory=lambda: ",
+                *endpoints.default_resolver(config.bdd),
+                "),",
+            )
+            writer.line(
+                '"protocol": ',
+                _FIELD_SPEC,
+                "(default_factory=lambda: ",
+                mode.protocol,
+                f"({settings}), converter=lambda p: p({settings}) "
+                "if isinstance(p, type) else p),",
+            )
+            if has_auth:
+                writer.line(
+                    '"auth_schemes": ',
+                    _FIELD_SPEC,
+                    "(default_factory=lambda: ",
+                    *_default_auth_schemes(config),
+                    "),",
+                )
+                writer.line(
+                    '"auth_scheme_resolver": ',
+                    _FIELD_SPEC,
+                    "(default_factory=",
+                    auth_scheme_resolver(config),
+                    "),",
+                )
             writer.line(
                 '"transport": ',
                 _FIELD_SPEC,
-                "(default_factory=lambda: ",
+                "(default_from=lambda config: ",
                 mode.transport,
-                "()),",
+                "(client_config=",
+                _HTTP_CLIENT_CONFIG,
+                "(config))),",
             )
         writer.line("}")
         # Identity resolvers added by auth schemes hold caches and locks, so a
         # deep copy of the config must share them like the base resolvers.
         shared = sorted(
-            field.name
-            for field in auth_fields
-            if field.name.endswith("_identity_resolver")
-            and field.name not in _BASE_FIELDS
+            name
+            for name in properties
+            if name.endswith("_identity_resolver") and name not in _BASE_FIELDS
         )
         if shared:
             writer.line()
@@ -373,13 +404,17 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                 for name in shared:
                     writer.line(_quote(name), ",")
             writer.line(")")
-        if config.auth_schemes:
+        if has_auth:
             writer.line()
             writer.line(
                 "def set_auth_scheme(self, scheme: ", mode.auth_scheme, ") -> None:"
             )
             with writer.indent():
-                writer.line(_quote("Set an auth scheme under its scheme ID."))
+                _docstring(
+                    writer,
+                    "Set an auth scheme implementation using its scheme ID.\n\n"
+                    ":param scheme: The auth scheme to add or replace.",
+                )
                 writer.line("auth_schemes = dict(self.auth_schemes or {})")
                 writer.line("auth_schemes[scheme.scheme_id] = scheme")
                 writer.line("self.auth_schemes = auth_schemes")
@@ -394,15 +429,69 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
             writer.line("**overrides: ", _UNPACK, "[", overrides, "],")
         writer.line(") -> ", _SELF, ":")
         with writer.indent():
-            writer.line(
-                _quote(
-                    "Resolve the config from overrides, the environment, and "
-                    "config files."
-                )
+            _docstring(
+                writer,
+                "Resolve config from environment, config files, defaults, and "
+                "explicit overrides.",
             )
             writer.line(
                 "return ", "" if sync else "await ", "cls._resolve(overrides=overrides)"
             )
+
+
+def _sigv4_fields(
+    sync: bool,
+) -> tuple[tuple[str, tuple[Part, ...], str, tuple[Part, ...]], ...]:
+    """The SigV4 fields, which redeclare the base config's."""
+    resolver = (
+        _core("IdentityResolver", "interfaces.identity")
+        if sync
+        else _core("AsyncIdentityResolver", "aio.interfaces.identity")
+    )
+    return (
+        (
+            "aws_credentials_identity_resolver",
+            (
+                resolver,
+                "[",
+                _aws("AWSCredentialsIdentity", "identity.components"),
+                ", ",
+                _aws("AWSIdentityProperties", "identity.components"),
+                "] | None",
+            ),
+            "Resolves AWS Credentials. Required for operations that use Sigv4 Auth.",
+            ("default=None",),
+        ),
+        (
+            "region",
+            ("str | None",),
+            "The AWS region to connect to. The configured region is used to "
+            "determine the service endpoint.",
+            ("default=None",),
+        ),
+        (
+            "aws_access_key_id",
+            ("str | None",),
+            "The identifier for a secret access key.",
+            ("default=None",),
+        ),
+        (
+            "aws_secret_access_key",
+            ("str | None",),
+            "A secret access key that can be used to sign requests.",
+            ("default=None",),
+        ),
+        (
+            "aws_session_token",
+            ("str | None",),
+            "The session token used with temporary AWS credentials.",
+            ("default=None",),
+        ),
+    )
+
+
+def _docstring(writer: PythonWriter, value: str) -> None:
+    _models._write_docstring(writer, value)  # pyright: ignore[reportPrivateUsage]
 
 
 def _builtin_field(
@@ -465,6 +554,7 @@ def _join(references: tuple[TypeReference, ...]) -> tuple[Part, ...]:
 
 
 _SERVICE: Final = _model.ShapeId("aws.api", "service")
+_SIGV4: Final = _model.ShapeId("aws.auth", "sigv4")
 # The fields AwsConfig and AsyncAwsConfig declare, and those every generated AWS
 # config adds.
 _BASE_FIELDS: Final = frozenset(
@@ -495,6 +585,7 @@ _UNPACK: Final = TypeReference("Unpack", "typing")
 _DATACLASS: Final = TypeReference("dataclass", "dataclasses")
 _FIELD: Final = TypeReference("field", "dataclasses")
 _FIELD_SPEC: Final = _aws("FieldSpec", "config.types")
+_HTTP_CLIENT_CONFIG: Final = _aws("http_client_config", "config.aws_config")
 _ENDPOINT_URI_RESOLVER: Final = _aws("EndpointUriResolver", "config.resolvers")
 _IGNORES_CONFIGURED_ENDPOINT_URLS: Final = _aws(
     "ignores_configured_endpoint_urls", "config.resolvers"
@@ -504,7 +595,6 @@ _HOST_PREFIX_RESOLVER: Final = _aws(
 )
 _SHAPE_ID: Final = _core("ShapeID", "shapes")
 _AUTH_SCHEME_RESOLVER: Final = _core("AuthSchemeResolver", "interfaces.auth")
-_DEFAULT_AUTH_RESOLVER: Final = _core("DefaultAuthResolver", "auth")
 
 
 _VENDOR_PARAMS_SHAPES: Final = frozenset(

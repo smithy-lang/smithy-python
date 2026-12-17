@@ -1,10 +1,11 @@
 # Python Codegen Snapshots
 
 The Java and Python generators run in the same Smithy build on the same
-projections. `codegen-output` holds the Java output. `codegen-output-py` holds a
-unified diff for each file of the Python output that differs from the file at
-the same path in `codegen-output`. A file without a difference has no diff. The
-full Python output is copied to `codegen-output-python`, which git ignores.
+projections. `codegen-output` holds the Java output. `codegen-output-py` holds,
+at `<path>.diff`, the unified diff hunks from the `codegen-output` file at the
+same path to the Python output file, without the `---`/`+++` header. A file
+without a difference has no diff. The full Python output is copied to
+`codegen-output-python`, which git ignores.
 
 ## Models
 

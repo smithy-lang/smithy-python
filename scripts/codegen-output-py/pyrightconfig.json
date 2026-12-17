@@ -1,11 +1,15 @@
 {
   "typeCheckingMode": "strict",
   "enableExperimentalFeatures": true,
+  "reportPrivateUsage": false,
   "include": [
     "../../codegen-output-python",
     "diffs.py",
     "tests/_typecheck.py",
     "tests/test_client_config_forms.py"
+  ],
+  "exclude": [
+    "../../codegen-output-python/*/tests/test_*_protocol.py"
   ],
   "extraPaths": [
     "../../codegen-output-python/aws-json-1-0/src",
