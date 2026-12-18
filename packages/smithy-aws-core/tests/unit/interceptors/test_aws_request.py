@@ -1,7 +1,9 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
+import uuid
 from copy import copy
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
 
@@ -19,6 +21,7 @@ from smithy_core.auth import RESOLVED_IDENTITY
 from smithy_core.endpoints import STATIC_ENDPOINT_CONFIG
 from smithy_core.interceptors import InputContext, RequestContext
 from smithy_core.retries import (
+    RETRY_ATTEMPT,
     RETRY_STRATEGY,
     AdaptiveRetryStrategy,
     SimpleRetryStrategy,
@@ -33,6 +36,8 @@ from smithy_http.interceptors.user_agent import (
 from smithy_http.interfaces import HTTPRequest as HTTPRequestInterface
 from smithy_http.user_agent import UserAgent, UserAgentComponent
 
+_INVOCATION_ID_HEADER = "amz-sdk-invocation-id"
+_RETRY_INFO_HEADER = "amz-sdk-request"
 _TRACE_ID_HEADER = "X-Amzn-Trace-Id"
 _TRACE_ID = (
     "Root=1-5759e988-bd862e3fe1be46a994272793;Parent=53995c3f42cd8ad8;"
@@ -60,7 +65,7 @@ def _interceptor() -> AwsRequestInterceptor:
 
 def _sign(request: HTTPRequest) -> HTTPRequestInterface:
     context = RequestContext[Any, HTTPRequest](
-        request=Mock(), transport_request=request, properties=Mock()
+        request=Mock(), transport_request=request, properties=TypedProperties()
     )
     return _interceptor().modify_before_signing(context)
 
@@ -154,7 +159,7 @@ def test_reads_environment_on_every_request(monkeypatch: pytest.MonkeyPatch) -> 
         monkeypatch.setenv("_X_AMZN_TRACE_ID", trace_id)
         request = _request()
         context = RequestContext[Any, HTTPRequest](
-            request=Mock(), transport_request=request, properties=Mock()
+            request=Mock(), transport_request=request, properties=TypedProperties()
         )
         headers.append(_trace_header(interceptor.modify_before_signing(context)))
 
@@ -190,6 +195,102 @@ def test_leaves_other_fields_alone(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert result.fields["User-Agent"].values == ["aws-sdk-python/1.0.0"]
     assert len(list(result.fields)) == 2
+
+
+def _attempt(
+    properties: TypedProperties,
+    attempt: int = 1,
+    request: HTTPRequest | None = None,
+    interceptor: AwsRequestInterceptor | None = None,
+) -> HTTPRequestInterface:
+    properties[RETRY_ATTEMPT] = attempt
+    context = RequestContext[Any, HTTPRequest](
+        request=Mock(),
+        transport_request=request if request is not None else _request(),
+        properties=properties,
+    )
+    return (interceptor or _interceptor()).modify_before_signing(context)
+
+
+def _invocation_id(request: HTTPRequestInterface) -> str:
+    return request.fields[_INVOCATION_ID_HEADER].as_string()
+
+
+def test_invocation_id_is_a_version_4_uuid() -> None:
+    assert uuid.UUID(_invocation_id(_attempt(TypedProperties()))).version == 4
+
+
+def test_invocation_id_is_the_same_on_every_attempt() -> None:
+    properties = TypedProperties()
+
+    ids = {_invocation_id(_attempt(properties, attempt)) for attempt in (1, 2, 3)}
+
+    assert len(ids) == 1
+
+
+def test_invocation_id_differs_between_calls() -> None:
+    # One client keeps one interceptor for all of its calls.
+    interceptor = _interceptor()
+
+    first = _invocation_id(_attempt(TypedProperties(), interceptor=interceptor))
+    second = _invocation_id(_attempt(TypedProperties(), interceptor=interceptor))
+
+    assert first != second
+
+
+def test_retry_headers_replace_a_callers_values() -> None:
+    fields = Fields(
+        [
+            Field(name=_INVOCATION_ID_HEADER, values=["caller"]),
+            Field(name=_RETRY_INFO_HEADER, values=["caller"]),
+        ]
+    )
+
+    result = _attempt(TypedProperties(), request=_request(fields))
+
+    assert uuid.UUID(_invocation_id(result)).version == 4
+    assert result.fields[_RETRY_INFO_HEADER].as_string() == "attempt=1"
+
+
+def test_omits_retry_headers_without_an_attempt_number() -> None:
+    # A smithy-core release that predates RETRY_ATTEMPT doesn't number the attempts.
+    result = _sign(_request())
+
+    assert _INVOCATION_ID_HEADER not in result.fields
+    assert _RETRY_INFO_HEADER not in result.fields
+
+
+_NO_STRATEGY = object()
+
+
+def _retry_info(strategy: Any, attempt: int = 1) -> str:
+    properties = TypedProperties()
+    if strategy is not _NO_STRATEGY:
+        properties[RETRY_STRATEGY] = strategy
+    return _attempt(properties, attempt).fields[_RETRY_INFO_HEADER].as_string()
+
+
+@pytest.mark.parametrize(
+    "strategy",
+    [
+        _NO_STRATEGY,
+        SimpleNamespace(),
+        SimpleNamespace(max_attempts=None),
+        SimpleNamespace(max_attempts=0),
+        SimpleNamespace(max_attempts=True),
+    ],
+    ids=["no strategy", "no attribute", "None", "0", "True"],
+)
+def test_retry_info_omits_unknown_max(strategy: Any) -> None:
+    assert _retry_info(strategy) == "attempt=1"
+
+
+def test_retry_info_sends_the_attempt_and_max_attempts() -> None:
+    assert _retry_info(SimpleNamespace(max_attempts=3), 2) == "attempt=2; max=3"
+
+
+def test_retry_info_sends_a_max_of_1() -> None:
+    assert _retry_info(SimpleNamespace(max_attempts=1)) == "attempt=1; max=1"
 
 
 def _user_agent_string() -> str:
