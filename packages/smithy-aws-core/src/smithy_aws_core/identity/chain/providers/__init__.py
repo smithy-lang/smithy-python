@@ -1,17 +1,17 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-from .environment import EnvironmentCredentialsProvider
+from .environment import EnvironmentProvider
 from .process import ProfileCredentialProcessProvider
 from .profile import (
-    ProfileSessionCredentialsProvider,
-    ProfileStaticCredentialsProvider,
+    ProfileSessionKeysProvider,
+    ProfileStaticKeysProvider,
 )
 from .shared_config import SharedConfigProvider
 
 __all__ = [
-    "EnvironmentCredentialsProvider",
+    "EnvironmentProvider",
     "ProfileCredentialProcessProvider",
-    "ProfileSessionCredentialsProvider",
-    "ProfileStaticCredentialsProvider",
+    "ProfileSessionKeysProvider",
+    "ProfileStaticKeysProvider",
     "SharedConfigProvider",
 ]

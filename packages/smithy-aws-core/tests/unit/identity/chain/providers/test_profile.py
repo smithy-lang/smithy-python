@@ -8,8 +8,8 @@ from smithy_aws_core.aio.identity.chain.provider import AsyncChainSetup
 from smithy_aws_core.config.merged_config import MergedConfig
 from smithy_aws_core.identity import AWSCredentialsIdentity
 from smithy_aws_core.identity.chain.providers.profile import (
-    ProfileSessionCredentialsProvider,
-    ProfileStaticCredentialsProvider,
+    ProfileSessionKeysProvider,
+    ProfileStaticKeysProvider,
 )
 
 from .conftest import OtherIdentity
@@ -17,7 +17,7 @@ from .conftest import OtherIdentity
 
 @pytest.mark.parametrize(
     "provider",
-    [ProfileSessionCredentialsProvider(), ProfileStaticCredentialsProvider()],
+    [ProfileSessionKeysProvider(), ProfileStaticKeysProvider()],
 )
 async def test_ignores_non_aws_identity_type(
     provider: Any,
@@ -31,7 +31,7 @@ async def test_ignores_non_aws_identity_type(
 
 @pytest.mark.parametrize(
     "provider",
-    [ProfileSessionCredentialsProvider(), ProfileStaticCredentialsProvider()],
+    [ProfileSessionKeysProvider(), ProfileStaticKeysProvider()],
 )
 async def test_requires_active_profile(
     provider: Any,
@@ -45,7 +45,7 @@ async def test_requires_active_profile(
 
 @pytest.mark.parametrize(
     "provider",
-    [ProfileSessionCredentialsProvider(), ProfileStaticCredentialsProvider()],
+    [ProfileSessionKeysProvider(), ProfileStaticKeysProvider()],
 )
 async def test_missing_profile_does_not_register(
     provider: Any,
@@ -66,7 +66,7 @@ async def test_missing_profile_does_not_register(
     "provider, profile, expected",
     [
         (
-            ProfileSessionCredentialsProvider(),
+            ProfileSessionKeysProvider(),
             {
                 "aws_access_key_id": "akid",
                 "aws_secret_access_key": "secret",
@@ -81,7 +81,7 @@ async def test_missing_profile_does_not_register(
             ),
         ),
         (
-            ProfileStaticCredentialsProvider(),
+            ProfileStaticKeysProvider(),
             {
                 "aws_access_key_id": "akid",
                 "aws_secret_access_key": "secret",
@@ -116,7 +116,7 @@ async def test_registers_terminal_resolver_for_complete_profile(
 
 @pytest.mark.parametrize(
     "provider",
-    [ProfileSessionCredentialsProvider(), ProfileStaticCredentialsProvider()],
+    [ProfileSessionKeysProvider(), ProfileStaticKeysProvider()],
 )
 async def test_defers_when_selected_profile_declares_assume_role(
     provider: Any,
@@ -147,12 +147,12 @@ async def test_defers_when_selected_profile_declares_assume_role(
     "provider, properties",
     [
         (
-            ProfileSessionCredentialsProvider(),
+            ProfileSessionKeysProvider(),
             {"aws_access_key_id": "akid", "aws_secret_access_key": "secret"},
         ),
-        (ProfileStaticCredentialsProvider(), {"aws_access_key_id": "akid"}),
+        (ProfileStaticKeysProvider(), {"aws_access_key_id": "akid"}),
         (
-            ProfileStaticCredentialsProvider(),
+            ProfileStaticKeysProvider(),
             {
                 "aws_access_key_id": {"nested": "value"},
                 "aws_secret_access_key": "secret",
