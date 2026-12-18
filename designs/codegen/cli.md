@@ -25,7 +25,8 @@ the following process options:
 `client` and `types` both require `--package NAME` and
 `--package-version VERSION`, and accept `--package-description TEXT`. `client`
 also accepts `--protocol SHAPE_ID`, which selects one protocol trait when the
-service has more than one. See [Python Client Generation](client.md#protocols).
+service has more than one, instead of the first by shape ID. See
+[Python Client Generation](client.md#protocols).
 `types` also accepts `--selector SELECTOR` and `--include-operation-io`.
 
 ### Service Selection
