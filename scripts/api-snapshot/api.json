@@ -92,17 +92,8 @@
     "AsyncChainSetup": "class[async]",
     "AsyncNamedResolver": "class[async]"
   },
-  "smithy_aws_core.aio.identity.container": {
-    "AsyncContainerCredentialsResolver": "class[async]",
-    "AsyncContainerMetadataClient": "class[async]"
-  },
   "smithy_aws_core.aio.identity.environment": {
     "AsyncEnvironmentCredentialsResolver": "class[async]"
-  },
-  "smithy_aws_core.aio.identity.imds": {
-    "AsyncEC2Metadata": "class[async]",
-    "AsyncIMDSCredentialsResolver": "class[async]",
-    "AsyncTokenCache": "class[async]"
   },
   "smithy_aws_core.aio.identity.process": {
     "AsyncProcessCredentialsResolver": "class[async]"
@@ -276,15 +267,8 @@
     "AWSIdentityConfig": "protocol",
     "AWSIdentityProperties": "class"
   },
-  "smithy_aws_core.identity.container": {
-    "ContainerCredentialsConfig": "class"
-  },
   "smithy_aws_core.identity.environment": {
     "EnvironmentCredentialsResolver": "class"
-  },
-  "smithy_aws_core.identity.imds": {
-    "Config": "class",
-    "Token": "class"
   },
   "smithy_aws_core.identity.process": {
     "ProcessCredentialsResolver": "class"
