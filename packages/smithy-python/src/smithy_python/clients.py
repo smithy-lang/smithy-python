@@ -143,17 +143,23 @@ class ClientPlan:
         *,
         service_id: str | None = None,
         protocols: Collection[_model.ShapeId] = _protocols.DEFAULT_PROTOCOLS,
+        integrations: Sequence[_integrations.CodegenIntegration] = (),
     ) -> ClientPlan:
         """Resolve a service, normalize its I/O, and plan in deterministic order.
 
         :param protocols: The IDs of the protocols the client may use, whose
             traits the service schema keeps.
+        :param integrations: Integrations whose ``preprocess_model`` applies first.
         """
         selection = _selection.select_shapes(
             model, service_id=service_id, require_service=True
         )
         service = selection.service
         assert service is not None  # noqa: S101 - required service invariant
+        for integration in integrations:
+            if integration.matches(service):
+                model = integration.preprocess_model(model, service)
+                service = model.expect_shape(service.id, _model.ServiceShape)
         model = normalize_client_model(model, service, package=settings.import_name)
         selection = _selection.select_shapes(
             model, service_id=str(service.id), require_service=True

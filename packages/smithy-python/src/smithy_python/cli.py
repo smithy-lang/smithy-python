@@ -284,16 +284,19 @@ def _generate_client(
         package_description=args.package_description,
         protocol=args.protocol,
     )
+    integrations = (*_aws.AWS_INTEGRATIONS, *_integrations.load_integrations())
     try:
         plan = _clients.ClientPlan.from_model(
-            model, settings, service_id=args.service, protocols=_aws.AWS_PROTOCOLS
+            model,
+            settings,
+            service_id=args.service,
+            protocols=_aws.AWS_PROTOCOLS,
+            integrations=integrations,
         )
     except ValueError as error:
         raise InvalidInvocationError(str(error)) from error
     generator = _clients.ClientGenerator(
-        plan,
-        protocols=_aws.AWS_PROTOCOLS,
-        integrations=(*_aws.AWS_INTEGRATIONS, *_integrations.load_integrations()),
+        plan, protocols=_aws.AWS_PROTOCOLS, integrations=integrations
     )
     context = generator.context()
     generator.generate(context)

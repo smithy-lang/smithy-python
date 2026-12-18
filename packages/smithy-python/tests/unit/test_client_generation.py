@@ -10,7 +10,7 @@ import struct
 import subprocess
 import sys
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -29,7 +29,9 @@ from smithy_python.clients import ClientGenerator, ClientPlan
 from smithy_python.dependencies import PYTEST_ASYNCIO, SMITHY_HTTP, SMITHY_TEST
 from smithy_python.exceptions import CodegenError
 from smithy_python.generation import ClientSettings
+from smithy_python.integrations import CodegenIntegration
 from smithy_python.model import ShapeId, load_model
+from smithy_python.protocols import select_protocol
 from smithy_test.aio import mock_async
 
 _CBOR = "smithy.protocols#rpcv2Cbor"
@@ -89,10 +91,15 @@ def _shapes() -> dict[str, Any]:
     }
 
 
-def _plan(shapes: dict[str, Any], package: str = "greeter") -> ClientPlan:
+def _plan(
+    shapes: dict[str, Any],
+    package: str = "greeter",
+    integrations: Sequence[CodegenIntegration] = (),
+) -> ClientPlan:
     return ClientPlan.from_model(
         load_model({"smithy": "2.0", "shapes": shapes}),
         ClientSettings(package, "1.0.0", None),
+        integrations=integrations,
     )
 
 
@@ -578,12 +585,13 @@ def test_rpcv2_json_service_sends_json_and_requires_the_json_extra(
     assert json.loads(_body(request)) == {"name": "Ana"}
 
 
-def test_a_service_with_both_protocols_needs_a_protocol_selection() -> None:
+def test_a_service_with_both_protocols_uses_the_first_by_shape_id() -> None:
     shapes = _shapes()
     shapes["example#Greeter"]["traits"]["smithy.protocols#rpcv2Json"] = {}
-    with pytest.raises(CodegenError, match="more than one supported protocol"):
-        generator = ClientGenerator(_plan(shapes))
-        generator.generate(generator.context())
+    plan = _plan(shapes)
+    assert plan.selection.service is not None
+    selected = select_protocol(plan.selection.service, None)
+    assert selected.protocol_id == ShapeId("smithy.protocols", "rpcv2Cbor")
     settings = ClientSettings(
         "greeter", "1.0.0", None, protocol=ShapeId("smithy.protocols", "rpcv2Json")
     )
@@ -1747,7 +1755,8 @@ def test_api_key_auth_trait_must_name_a_location(tmp_path: Path) -> None:
 
 def _aws_generate(output: Path, package: str, shapes: dict[str, Any]) -> None:
     generator = ClientGenerator(
-        _plan(shapes, package), integrations=_aws.AWS_INTEGRATIONS
+        _plan(shapes, package, _aws.AWS_INTEGRATIONS),
+        integrations=_aws.AWS_INTEGRATIONS,
     )
     context = generator.context()
     generator.generate(context)

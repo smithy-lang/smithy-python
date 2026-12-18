@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added a preprocess_model integration hook, which changes the model a client is generated from."
+}

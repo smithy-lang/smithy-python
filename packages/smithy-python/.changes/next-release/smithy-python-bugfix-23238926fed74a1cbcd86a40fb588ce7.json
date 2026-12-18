@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "EC2 client schemas keep the ec2QueryName trait, so ec2Query serializes those members under their EC2 names."
+}

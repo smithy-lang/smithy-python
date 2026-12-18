@@ -120,6 +120,17 @@ class CodegenIntegration:
         del service
         return False
 
+    def preprocess_model(
+        self, model: _model.Model, service: _model.ServiceShape
+    ) -> _model.Model:
+        """The model to generate the service's clients from.
+
+        Integrations apply in order, each given the model so far, before the
+        client is planned.
+        """
+        del service
+        return model
+
     def client_names(
         self, service: _model.ServiceShape, names: ClientNames
     ) -> ClientNames:
