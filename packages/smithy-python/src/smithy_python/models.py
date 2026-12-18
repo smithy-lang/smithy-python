@@ -4,20 +4,26 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import replace
 from json import dumps
 from textwrap import wrap
 from typing import TYPE_CHECKING, Final
 
-from . import _docs
+from . import _docs, _graphs
 from . import dependencies as _dependencies
 from . import exceptions as _exceptions
 from . import model as _model
 from . import symbols as _symbols
 
 if TYPE_CHECKING:
-    from .generation import GenerationContext, ModelArtifactSettings, ModelPlan
+    from .generation import (
+        GenerationContext,
+        ModelArtifactSettings,
+        ModelPlan,
+        OperationModel,
+    )
     from .writer import PythonWriter
 
 __all__ = ["ModelGenerator"]
@@ -31,15 +37,18 @@ class ModelGenerator:
         _validate_member_names(context)
         import_name = context.settings.import_name
         directory = import_name.replace(".", "/")
+        context.dependencies.add(_dependencies.SMITHY_CORE)
         _write_runtime(
             context.files.python_module(
-                f"src/{directory}/models.py", f"{import_name}.models"
+                f"src/{directory}/models.py",
+                f"{import_name}.models",
             ),
-            context.plan.models,
+            context,
         )
         facade = _StubEmitter(
             context.files.python_module(
-                f"src/{directory}/models.pyi", f"{import_name}.models"
+                f"src/{directory}/models.pyi",
+                f"{import_name}.models",
             ),
             context,
         )
@@ -62,7 +71,7 @@ class ModelGenerator:
                     f"{import_name}._private.{module}",
                 ),
                 context,
-                external_bases=True,
+                partition=f"{import_name}._private.{module}",
             ).write_partition(shapes)
 
 
@@ -72,7 +81,6 @@ def _core_reference(name: str, module: str) -> _symbols.TypeReference:
     )
 
 
-_MODEL_REGISTRY: Final = _core_reference("ModelRegistry", "_dynamic_models")
 _API_OPERATION: Final = _core_reference("APIOperation", "schemas")
 _MODELED_ERROR: Final = _core_reference("ModeledError", "exceptions")
 _SHAPE_SERIALIZER: Final = _core_reference("ShapeSerializer", "serializers")
@@ -84,20 +92,29 @@ _STREAMING_BLOB: Final = _core_reference("StreamingBlob", "aio.interfaces")
 _SYNC_STREAMING_BLOB: Final = _core_reference("StreamingBlob", "interfaces")
 _ERROR_RESPONSE_METADATA: Final = _core_reference("ErrorResponseMetadata", "response")
 _DATACLASS: Final = _symbols.TypeReference("dataclass", "dataclasses")
+_STR: Final = _symbols.TypeReference("str", "builtins")
+_LIST: Final = _symbols.TypeReference("list", "builtins")
+_DICT: Final = _symbols.TypeReference("dict", "builtins")
+_JSON_STRING: Final = _core_reference("JsonString", "types")
+_UNION: Final = _symbols.TypeReference("Union", "typing")
 _SELF: Final = _symbols.TypeReference("Self", "typing")
 _STR_ENUM: Final = _symbols.TypeReference("StrEnum", "enum")
 _INT_ENUM: Final = _symbols.TypeReference("IntEnum", "enum")
-_SCHEMAS: Final = _symbols.TypeReference("schemas", "._private")
 _TYPED_DICT: Final = _symbols.TypeReference("TypedDict", "typing")
 _REQUIRED: Final = _symbols.TypeReference("Required", "typing")
 _SEQUENCE: Final = _symbols.TypeReference("Sequence", "collections.abc")
 _MAPPING: Final = _symbols.TypeReference("Mapping", "collections.abc")
-_UNIT_ID: Final = _model.ShapeId("smithy.api", "Unit")
 
 type _SourcePart = str | _symbols.TypeReference
 
 _ERROR_MESSAGE_NAMES: Final = frozenset({"errormessage", "error_message", "message"})
 _DOCSTRING_WIDTH: Final = 72
+_PANDOC_ESCAPED: Final = frozenset("'\"*`<>[]$|~^\\")
+_TAG: Final = re.compile(r"</?[A-Za-z][^>]*>")
+_NOT_PARAGRAPH: Final = re.compile(
+    r"[ \t]|[-+*](?:\s|$)|\(?(?:\d+|[A-Za-z]|#)[.)](?:\s|$)|#{1,6}(?:\s|$)|[>|:]"
+    r"|```|~~~|\[[^\]]*\]:|<"
+)
 _MODEL_MEMBER_NAMES: Final = frozenset(
     {
         "bool",
@@ -140,8 +157,8 @@ _ERROR_RESPONSE_METADATA_DOC: Final = (
 )
 _SERVICE_ERROR_DOC: Final = (
     "Base error for all errors in the service.\n\n"
-    "Some exceptions do not extend from this class, including synthetic, implicit, "
-    "and shared exception types."
+    "Some exceptions do not extend from this class, including\n"
+    "synthetic, implicit, and shared exception types."
 )
 _UNKNOWN_UNION_DOC: Final = (
     "Represents an unknown variant.\n\n"
@@ -151,82 +168,112 @@ _UNKNOWN_UNION_DOC: Final = (
 )
 
 
-def _write_runtime(writer: PythonWriter, plan: ModelPlan) -> None:
-    exports = _model_exports(plan)
-    writer.line("class ServiceError(", _MODELED_ERROR, "):")
+def _write_runtime(
+    writer: PythonWriter, context: GenerationContext[ModelArtifactSettings]
+) -> None:
+    plan = context.plan.models
+    writer.line("from ._private import schemas as _schemas")
+    writer.line("from smithy_core._dynamic_models import ModelRegistry")
+    writer.line("from smithy_core.exceptions import ModeledError")
+    writer.line()
+    writer.line()
+    writer.line("class ServiceError(ModeledError):")
     with writer.indent():
         _write_docstring(writer, _SERVICE_ERROR_DOC)
     writer.line()
     writer.line()
-    _write_mapping(writer, "_MODEL_INDEX", plan.registry_index)
-    writer.line()
-    _write_mapping(writer, "_RENAMES", plan.renames)
-    writer.line()
-    _write_mapping(writer, "_TARGET_NAMES", plan.target_names)
-    writer.line()
-    if plan.operations:
-        _write_operations(writer, plan)
-        writer.line()
-    additional = exports[len(plan.registry_index) + 1 :]
-    if additional:
-        writer.line(
-            "_MODEL_NAMES = (*tuple(_MODEL_INDEX), ",
-            ", ".join(map(_quote, additional)),
-            ")",
-        )
-    else:
-        writer.line("_MODEL_NAMES = tuple(_MODEL_INDEX)")
-    writer.line(
-        "__all__ = (",
-        _quote(exports[0]),
-        ", *_MODEL_NAMES",
-        ", *_OPERATIONS" if plan.operations else "",
-        ")  # pyright: ignore[reportUnsupportedDunderAll]",
-    )
-    writer.line()
-    writer.line()
-    writer.line("_registry = ", _MODEL_REGISTRY, "(")
+    writer.line("_registry = ModelRegistry(")
     with writer.indent():
-        writer.line(_SCHEMAS, ",")
-        writer.line("renames=_RENAMES,")
-        writer.line("index=_MODEL_INDEX,")
-        writer.line("target_names=_TARGET_NAMES,")
+        writer.line("_schemas,")
+        _write_dictionary(writer, "renames", plan.renames)
+        _write_dictionary(writer, "index", plan.registry_index)
+        if plan.target_names:
+            _write_dictionary(writer, "target_names", plan.target_names)
         _write_string_set(writer, "shape_names", plan.shape_names, suffix=",")
         writer.line('service_error="ServiceError",')
     writer.line(")")
-    writer.line("del ", _SCHEMAS, ", ", _MODEL_REGISTRY, ", ", _MODELED_ERROR)
+    writer.line("del _schemas, ModelRegistry, ModeledError")
+    writer.line()
+    # The annotation keeps strict type checkers able to read the lazy exports.
+    writer.line(
+        "_operation_data: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {}"
+    )
+    writer.line("_operation_names = (")
+    with writer.indent():
+        for operation in _sorted_operations(plan):
+            writer.line(_quote(operation.name), ",")
+    writer.line(")")
+    writer.line()
+    # Pyright infers no element type for a tuple literal of over 256 items.
+    writer.line("_model_names: tuple[str, ...] = (")
+    with writer.indent():
+        for name in _model_exports(plan):
+            writer.line(_quote(name), ",")
+    writer.line(")")
+    writer.line()
+    # The names are built on first access, which a type checker can't see.
+    writer.line(
+        "__all__ = [*_model_names, *_operation_names]"
+        "  # pyright: ignore[reportUnsupportedDunderAll]"
+    )
     writer.line()
     writer.line()
     writer.line("def __getattr__(name: str):")
     with writer.indent():
-        if plan.operations:
-            writer.line("if (data := _OPERATIONS.get(name)) is not None:")
-            with writer.indent():
-                writer.line(
-                    "return globals().setdefault(",
-                    "name, _registry.build_operation(name, *data))",
-                )
+        writer.line("if (data := _operation_data.get(name)) is not None:")
+        with writer.indent():
+            writer.line(
+                "return globals().setdefault(name, _registry.build_operation(*data))"
+            )
         writer.line("value = _registry.build(name)")
         writer.line("globals()[name] = value")
         writer.line("return value")
     writer.line()
     writer.line()
-    writer.line("def __dir__() -> list[str]:")
+    writer.line("def __dir__():")
     with writer.indent():
         writer.line("return sorted({*globals(), *__all__})")
+    writer.line()
+    for operation in _operation_data_order(context):
+        writer.line("_operation_data[", _quote(operation.name), "] = (")
+        with writer.indent():
+            writer.line(_quote(operation.name), ",")
+            for ids in (operation.error_ids, operation.auth_scheme_ids):
+                writer.line("(")
+                with writer.indent():
+                    for shape_id in ids:
+                        writer.line(_quote(str(shape_id)), ",")
+                writer.line("),")
+        writer.line(")")
+        writer.line()
 
 
-def _write_operations(writer: PythonWriter, plan: ModelPlan) -> None:
-    writer.line("_OPERATIONS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {")
-    with writer.indent():
-        for operation in plan.operations:
-            writer.line(_quote(operation.name), ": (")
-            with writer.indent():
-                for ids in (operation.error_ids, operation.auth_scheme_ids):
-                    values = ", ".join(_quote(str(shape_id)) for shape_id in ids)
-                    writer.line("(", values, "," if len(ids) == 1 else "", "),")
-            writer.line("),")
-    writer.line("}")
+def _operation_data_order(
+    context: GenerationContext[ModelArtifactSettings],
+) -> tuple[OperationModel, ...]:
+    """Order operations with the ones that reach a recursive shape last."""
+    model = context.model
+    graph: dict[_model.ShapeId, list[_model.ShapeId]] = {}
+    for shape in model.iter_shapes():
+        if shape.type is not _model.ShapeType.MEMBER:
+            graph[shape.id] = [member.target for member in shape.members.values()]
+    cyclic = _graphs.cyclic_nodes(graph)
+    ordered: list[OperationModel] = []
+    trailing: list[OperationModel] = []
+    for operation in _sorted_operations(context.plan.models):
+        shape = model.expect_shape(operation.id, _model.OperationShape)
+        pending = [shape.input, shape.output, *shape.errors]
+        seen: set[_model.ShapeId] = set()
+        reaches = False
+        while pending and not reaches:
+            current = pending.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            reaches = current in cyclic
+            pending.extend(graph.get(current, ()))
+        (trailing if reaches else ordered).append(operation)
+    return (*ordered, *trailing)
 
 
 class _StubEmitter:
@@ -235,19 +282,29 @@ class _StubEmitter:
         writer: PythonWriter,
         context: GenerationContext[ModelArtifactSettings],
         *,
-        external_bases: bool = False,
+        partition: str | None = None,
     ) -> None:
         self.writer = writer
         self.model = context.model
         self.plan = context.plan.models
         self.symbols = context.symbols
         self.module = f"{context.settings.import_name}.models"
-        self.external_bases = external_bases
+        self.partition = partition
+        self.local_names: frozenset[str] = frozenset()
         self.html = _docs.documentation_is_html(context.selection.service)
-        self.serde_shape = "_SerdeShape"
+        self.serde_shape: str | _symbols.TypeReference = (
+            _symbols.TypeReference("_SerdeShape", "..models")
+            if partition is not None
+            else "_SerdeShape"
+        )
+        writer.alias(
+            _SYNC_STREAMING_BLOB.module or "",
+            _SYNC_STREAMING_BLOB.name,
+            "SyncStreamingBlob",
+        )
         self.service_error: str | _symbols.TypeReference = (
             _symbols.TypeReference("ServiceError", "..models")
-            if external_bases
+            if partition is not None
             else "ServiceError"
         )
         operations = tuple(context.model.iter_shapes(_model.OperationShape))
@@ -262,7 +319,6 @@ class _StubEmitter:
         """Write the complete unpartitioned public stub."""
         self._write_preamble()
         self._write_shapes(self.plan.shapes)
-        self._write_unit()
         self._write_operations()
 
     def write_facade(self, partitions: tuple[tuple[_model.Shape, ...], ...]) -> None:
@@ -274,54 +330,22 @@ class _StubEmitter:
             with writer.indent():
                 for shape in shapes:
                     for name in _stub_shape_names(self.plan, shape):
-                        if name.startswith("_"):
-                            writer.line(
-                                name, ",  # pyright: ignore[reportPrivateUsage]"
-                            )
-                        else:
-                            writer.line(name, ",")
+                        writer.line(name, " as ", name, ",")
             writer.line(")")
             writer.line()
-        # A stub re-exports only what __all__ names, so the dictionary forms and
-        # union deserializers the clients read from the facade are added.
-        exported = set(_model_exports(self.plan))
-        self._write_preamble(
-            tuple(
-                name
-                for shapes in partitions
-                for shape in shapes
-                for name in _stub_shape_names(self.plan, shape)
-                if name not in exported
-            )
-        )
-        self._write_unit()
+        self._write_preamble()
         self._write_operations()
 
     def write_partition(self, shapes: tuple[_model.Shape, ...]) -> None:
         """Write declarations assigned to one private stub partition."""
-        if any(
-            shape.type in (_model.ShapeType.STRUCTURE, _model.ShapeType.UNION)
-            for shape in shapes
-        ):
-            self.writer.line(
-                "from ..models import _SerdeShape  # pyright: ignore[reportPrivateUsage]"
-            )
-            self.writer.line()
+        self.local_names = frozenset(
+            name for shape in shapes for name in _stub_shape_names(self.plan, shape)
+        )
         self._write_shapes(shapes)
 
-    def _write_preamble(self, reexports: tuple[str, ...] = ()) -> None:
+    def _write_preamble(self) -> None:
         writer = self.writer
-        writer.line("__all__ = [")
-        with writer.indent():
-            for name in sorted(
-                (
-                    *_model_exports(self.plan),
-                    *(o.name for o in self.plan.operations),
-                    *reexports,
-                )
-            ):
-                writer.line(_quote(name), ",")
-        writer.line("]")
+        _write_all(writer, self.plan)
         writer.line()
         writer.line("class _SerdeShape:")
         with writer.indent():
@@ -424,7 +448,7 @@ class _StubEmitter:
                     parts = (*parts, " | None")
                 writer.line(self.symbols.member_name(member.id), ": ", *parts)
                 if docs := _member_documentation(
-                    member, shape.id in self.inputs, self.html
+                    self.model, member, shape.id in self.inputs, self.html
                 ):
                     _write_docstring(writer, docs)
 
@@ -447,10 +471,10 @@ class _StubEmitter:
                     ": ",
                     *self._dict_type(member.target),
                 )
-                if docs := _documentation(member, self.html):
+                if docs := _documentation(member, self.html, self.model):
                     _write_docstring(writer, docs)
         writer.line()
-        writer.line(name, " = ", *_join_types(variants))
+        writer.line(name, " = ", _UNION, "[", *_join_types(variants), "]")
         _write_docstring(
             writer,
             f"Dictionary form of `{self.plan.declaration_names[shape.id]}`, "
@@ -475,7 +499,7 @@ class _StubEmitter:
                 " | ",
                 self._public_reference(name),
             )
-        return (self._type_reference(target.id),)
+        return self._value_type(target.id)
 
     def _must_be_set(self, shape: _model.Shape, member: _model.MemberShape) -> bool:
         # Keyword inputs enforce @required, unlike input models. A defaulted or
@@ -490,24 +514,10 @@ class _StubEmitter:
             return False
         return not (member.has_trait("idempotencyToken") and shape.id in self.inputs)
 
-    def _write_unit(self) -> None:
-        writer = self.writer
-        if self.plan.includes_unit:
-            writer.line()
-            writer.line("@", _DATACLASS, "(kw_only=True)")
-            writer.line("class Unit(", self.serde_shape, "):")
-            with writer.indent():
-                writer.line("pass")
-        if (name := self.plan.input_dict_names.get(_UNIT_ID)) is not None:
-            writer.line()
-            writer.line("class ", name, "(", _TYPED_DICT, ", total=False):")
-            with writer.indent():
-                writer.line(_quote("Dictionary form of `Unit`."))
-
     def _write_operations(self) -> None:
         if self.plan.operations:
             self.writer.line()
-        for operation in self.plan.operations:
+        for operation in _sorted_operations(self.plan):
             self.writer.line(
                 operation.name,
                 ": ",
@@ -555,7 +565,7 @@ class _StubEmitter:
             if members or carries_metadata:
                 writer.line()
             for member in members:
-                reference = self._type_reference(member.target)
+                parts = self._value_type(member.target)
                 has_default = member.has_trait("default") or self.model.get_target(
                     member
                 ).has_trait("default")
@@ -567,24 +577,28 @@ class _StubEmitter:
                     and not member.has_trait("clientOptional")
                     and not has_default
                 )
-                if not mandatory and not data_stream:
-                    reference = replace(reference, nullable=True)
+                nullable = not mandatory and not data_stream
                 writer.line(
                     self.symbols.member_name(member.id),
                     ": ",
-                    reference,
+                    *parts,
+                    " | None" if nullable else "",
                     "" if mandatory else " = ...",
                 )
                 if docs := _member_documentation(
-                    member, shape.id in self.inputs, self.html
+                    self.model, member, shape.id in self.inputs, self.html
                 ):
                     _write_docstring(writer, docs)
             if error:
                 writer.line("response_metadata: ", _ERROR_RESPONSE_METADATA, " = ...")
-                _write_docstring(writer, _ERROR_RESPONSE_METADATA_DOC)
+                _write_docstring(
+                    writer, _reflow(_ERROR_RESPONSE_METADATA_DOC, joined=self.html)
+                )
             elif carries_metadata:
                 writer.line("response_metadata: ", _RESPONSE_METADATA, " = ...")
-                _write_docstring(writer, _RESPONSE_METADATA_DOC)
+                _write_docstring(
+                    writer, _reflow(_RESPONSE_METADATA_DOC, joined=self.html)
+                )
 
     def _write_union(self, shape: _model.Shape) -> None:
         writer = self.writer
@@ -595,10 +609,10 @@ class _StubEmitter:
             writer.line("@", _DATACLASS)
             writer.line("class ", name, "(", self.serde_shape, "):")
             with writer.indent():
-                if docs := _documentation(member, self.html):
+                if docs := _documentation(member, self.html, self.model):
                     _write_docstring(writer, docs)
                     writer.line()
-                writer.line("value: ", self._type_reference(member.target))
+                writer.line("value: ", *self._value_type(member.target))
             writer.line()
 
         unknown = self.plan.union_unknown_names[shape.id]
@@ -606,13 +620,13 @@ class _StubEmitter:
         writer.line("@", _DATACLASS)
         writer.line("class ", unknown, "(", self.serde_shape, "):")
         with writer.indent():
-            _write_docstring(writer, _UNKNOWN_UNION_DOC)
+            _write_docstring(writer, _reflow(_UNKNOWN_UNION_DOC, joined=self.html))
             writer.line()
             writer.line("tag: str")
         writer.line()
 
         name = self.plan.declaration_names[shape.id]
-        writer.line(name, " = ", *_join_types(variants))
+        writer.line(name, " = ", _UNION, "[", *_join_types(variants), "]")
         if docs := _documentation(shape, self.html):
             _write_docstring(writer, docs)
         writer.line()
@@ -644,31 +658,59 @@ class _StubEmitter:
                     " = ",
                     _literal(member.name if value is None else value),
                 )
-                if docs := _documentation(member, self.html):
+                if docs := _documentation(member, self.html, self.model):
                     _write_docstring(writer, docs)
             if not docs and not shape.members:
                 writer.line("pass")
+
+    def _value_type(self, shape_id: _model.ShapeId) -> tuple[_SourcePart, ...]:
+        target = self.model.get_shape(shape_id)
+        if not _has_json_string(self.model, target):
+            return (self._type_reference(shape_id),)
+        if _is_json_string(target):
+            return (_STR, " | ", _JSON_STRING)
+        if isinstance(target, _model.ListShape):
+            parts = self._value_type(target.member.target)
+            if target.has_trait("sparse"):
+                parts = (*parts, " | None")
+            return (_LIST, "[", *parts, "]")
+        if isinstance(target, _model.MapShape):
+            parts = self._value_type(target.value.target)
+            if target.has_trait("sparse"):
+                parts = (*parts, " | None")
+            key = self._value_type(target.key.target)
+            return (_DICT, "[", *key, ", ", *parts, "]")
+        return (self._type_reference(shape_id),)
 
     def _type_reference(self, shape_id: _model.ShapeId) -> _symbols.TypeReference:
         return self._partition_reference(self.symbols.type_reference(shape_id))
 
     def _public_reference(self, name: str) -> _symbols.TypeReference:
-        return _symbols.TypeReference(
-            name, "..models" if self.external_bases else self.module
-        )
+        return _symbols.TypeReference(name, self._module_of(name))
+
+    def _module_of(self, name: str) -> str:
+        if self.partition is None:
+            return self.module
+        return self.partition if name in self.local_names else "..models"
 
     def _partition_reference(
         self, reference: _symbols.TypeReference
     ) -> _symbols.TypeReference:
         arguments = tuple(map(self._partition_reference, reference.arguments))
         module = (
-            "..models"
-            if self.external_bases and reference.module == self.module
+            self._module_of(reference.name)
+            if self.partition is not None and reference.module == self.module
             else reference.module
         )
         if module == reference.module and arguments == reference.arguments:
             return reference
         return replace(reference, module=module, arguments=arguments)
+
+
+def _sorted_operations(plan: ModelPlan) -> list[OperationModel]:
+    return sorted(
+        plan.operations, key=lambda item: (str(item.id).lower(), str(item.id))
+    )
 
 
 def _model_exports(plan: ModelPlan) -> tuple[str, ...]:
@@ -698,15 +740,25 @@ def _stub_shape_names(plan: ModelPlan, shape: _model.Shape) -> tuple[str, ...]:
     )
 
 
-def _write_mapping(writer: PythonWriter, name: str, values: Mapping[str, str]) -> None:
+def _write_all(writer: PythonWriter, plan: ModelPlan) -> None:
+    writer.line("__all__ = [")
+    with writer.indent():
+        for name in sorted((*_model_exports(plan), *(o.name for o in plan.operations))):
+            writer.line(_quote(name), ",")
+    writer.line("]")
+
+
+def _write_dictionary(
+    writer: PythonWriter, keyword: str, values: Mapping[str, str]
+) -> None:
     if not values:
-        writer.line(name, ": dict[str, str] = {}")
+        writer.line(keyword, "={},")
         return
-    writer.line(name, " = {")
+    writer.line(keyword, "={")
     with writer.indent():
         for key, value in values.items():
             writer.line(_quote(key), ": ", _quote(value), ",")
-    writer.line("}")
+    writer.line("},")
 
 
 def _write_string_set(
@@ -729,27 +781,44 @@ def _write_string_set(
     writer.line(")", suffix)
 
 
-def _write_docstring(writer: PythonWriter, value: str) -> None:
-    lines = [
-        wrapped
-        for line in value.split("\n")
-        for wrapped in (
-            wrap(
-                line,
-                width=_DOCSTRING_WIDTH,
-                break_long_words=False,
-                break_on_hyphens=False,
+def _write_docstring(
+    writer: PythonWriter,
+    value: str,
+    *,
+    rewrap: bool = True,
+    escape_quotes: bool = False,
+) -> None:
+    lines = (
+        [
+            wrapped
+            for line in value.split("\n")
+            for wrapped in (
+                wrap(
+                    line,
+                    width=_DOCSTRING_WIDTH,
+                    break_long_words=False,
+                    break_on_hyphens=False,
+                )
+                or [""]
             )
-            or [""]
-        )
+        ]
+        if rewrap
+        else value.split("\n")
+    )
+    escaped = [
+        line.replace("\\", "\\\\").replace('"', '\\"')
+        if escape_quotes
+        else line.replace("\\", "\\\\").replace('"""', '\\"""')
+        for line in lines
     ]
-    if len(lines) > 1:
+    if len(escaped) > 1:
         writer.line('"""')
-        for line in lines:
-            writer.line(line.replace("\\", "\\\\").replace('"""', '\\"""'))
+        for line in escaped:
+            writer.line(line)
         writer.line('"""')
         return
-    writer.line(_quote(lines[0]))
+    text = escaped[0]
+    writer.line('"""', text[:-1] + '\\"' if text.endswith('"') else text, '"""')
 
 
 def _literal(value: object) -> str:
@@ -771,15 +840,56 @@ def _join_types(
     return tuple(parts)
 
 
-def _documentation(shape: _model.Shape, html: bool = False) -> str | None:
+def _documentation(
+    shape: _model.Shape, html: bool = False, model: _model.Model | None = None
+) -> str | None:
     """A shape's documentation as Markdown.
 
     :param html: Whether the documentation is HTML, as AWS services' is.
+    :param model: Given for a member, which takes its target's documentation
+        when it has none of its own.
     """
     value = shape.get_trait("documentation")
+    if not isinstance(value, str) and model is not None:
+        if isinstance(shape, _model.MemberShape):
+            value = model.get_target(shape).get_trait("documentation")
     if not isinstance(value, str):
         return None
-    return (_docs.html_to_markdown(value) or None) if html else value
+    if _TAG.search(value) is None or not html:
+        return _reflow(value, joined=html) or None
+    return _docs.html_to_markdown(value) or None
+
+
+def _reflow(text: str, *, joined: bool) -> str:
+    """Wrap plain paragraphs as Pandoc does, leaving other blocks alone."""
+    # HTML collapses blank lines, so its text is one paragraph.
+    if joined:
+        blocks = [" ".join(text.split())]
+    else:
+        blocks = re.split(r"\n[ \t]*\n", text.strip())
+    return "\n\n".join(
+        (
+            block
+            if any(_NOT_PARAGRAPH.match(line) for line in block.split("\n"))
+            else _pandoc_wrap(block.split())
+        )
+        for block in blocks
+    )
+
+
+def _pandoc_wrap(words: list[str]) -> str:
+    lines: list[str] = []
+    length = 0
+    for word in words:
+        # Pandoc measures the backslashes it adds for Markdown, then drops them.
+        weight = len(word) + sum(character in _PANDOC_ESCAPED for character in word)
+        if lines and length + 1 + weight <= _DOCSTRING_WIDTH:
+            lines[-1] += " " + word
+            length += 1 + weight
+        else:
+            lines.append(word)
+            length = weight
+    return "\n".join(lines)
 
 
 # Matches CodegenUtils.IDEMPOTENCY_TOKEN_DOCS in the Java generator, and botocore.
@@ -787,13 +897,37 @@ _AUTOPOPULATED_NOTE = "This field is autopopulated if not provided."
 
 
 def _member_documentation(
-    member: _model.MemberShape, in_input: bool, html: bool = False
+    model: _model.Model,
+    member: _model.MemberShape,
+    in_input: bool,
+    html: bool = False,
 ) -> str | None:
     """A member's docs, noting that the client fills an unset idempotency token."""
-    docs = _documentation(member, html)
+    docs = _documentation(member, html, model)
     if not (in_input and member.has_trait("idempotencyToken")):
         return docs
     return f"{docs}\n\n{_AUTOPOPULATED_NOTE}" if docs else _AUTOPOPULATED_NOTE
+
+
+def _is_json_string(shape: _model.Shape) -> bool:
+    media_type = shape.get_trait("mediaType")
+    return (
+        shape.type is _model.ShapeType.STRING
+        and isinstance(media_type, str)
+        and (
+            media_type.lower() == "application/json"
+            or media_type.lower().endswith("+json")
+        )
+    )
+
+
+def _has_json_string(model: _model.Model, shape: _model.Shape) -> bool:
+    if isinstance(shape, _model.ListShape | _model.MapShape):
+        return any(
+            _has_json_string(model, model.get_target(member))
+            for member in shape.members.values()
+        )
+    return _is_json_string(shape)
 
 
 def _is_event_stream_member(model: _model.Model, member: _model.MemberShape) -> bool:

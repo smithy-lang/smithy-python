@@ -73,7 +73,20 @@ class ClientGenerator:
         _schemas.SchemaGenerator().generate(context)
         _models.ModelGenerator().generate(context)
         _client_emitter.write_client(
-            context, plan, protocol, endpoints, paginators, waiters, integrations
+            context,
+            plan,
+            protocol,
+            endpoints,
+            paginators,
+            waiters,
+            integrations,
+            # Any protocol the service supports may be selected at runtime.
+            protocol_fields=frozenset(
+                field
+                for trait_id, contribution in self._protocols.items()
+                if service.has_trait(trait_id)
+                for field in contribution.settings
+            ),
         )
 
     def context(
@@ -166,6 +179,7 @@ class ClientPlan:
         operation_models = tuple(
             _generation.OperationModel(
                 name=symbols.schema_name(operation.id),
+                id=operation.id,
                 input_name=symbols.declaration_name(operation.input),
                 output_name=symbols.declaration_name(operation.output),
                 error_ids=operation.errors,
@@ -235,8 +249,18 @@ def normalize_client_model(
             if reusable:
                 target = source.id
             if not reusable:
+
+                def taken(shape_id: _model.ShapeId) -> bool:
+                    return shape_id in shapes or shape_id.name.casefold() in names
+
+                # Smithy's dedicated input and output names, as the Java generator
+                # sees them: {Operation}Operation{Input|Output} on a conflict.
+                kind = "Input" if marker == _INPUT else "Output"
+                if taken(target):
+                    preferred = f"{preferred.removesuffix(kind)}Operation{kind}"
+                    target = _model.ShapeId(operation.id.namespace, preferred)
                 suffix = 2
-                while target in shapes or target.name.casefold() in names:
+                while taken(target):
                     target = _model.ShapeId(
                         operation.id.namespace, f"{preferred}{suffix}"
                     )
@@ -244,13 +268,16 @@ def normalize_client_model(
             traits = {
                 trait_id: value
                 for trait_id, value in source.traits.items()
-                if trait_id not in (_INPUT, _OUTPUT)
+                if trait_id not in (_INPUT, _OUTPUT, _ORIGINAL)
             }
-            traits[_ORIGINAL] = (
+            original = (
                 source.get_trait(_ORIGINAL)
                 if source.has_trait(_ORIGINAL)
                 else str(source.id)
             )
+            # Unit detection and XML root names read the original only when it differs.
+            if original != str(target):
+                traits[_ORIGINAL] = original
             traits[marker] = _EMPTY_TRAIT
             shapes[target] = replace(
                 source,

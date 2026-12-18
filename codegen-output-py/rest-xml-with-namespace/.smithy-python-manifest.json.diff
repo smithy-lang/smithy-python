@@ -1,22 +1,25 @@
---- /dev/null
-+++ b/rest-xml-with-namespace/.smithy-python-manifest.json
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,24 @@
 +{
 +  "files": {
-+    "README.md": "1cca6ec8897d890a487d3caebb7ac409cf5d59a6106a7789f3334b0d495f941b",
-+    "pyproject.toml": "0e0d2981c1ec6b7c9e09e4f9a20706b355cf643b9294f01514f344f8da51a78a",
-+    "src/restxmlwithnamespace/__init__.py": "7f7be7937412a3d5b3f99518b19b98770b41b48b0c26702d6b0494a25ac124e2",
-+    "src/restxmlwithnamespace/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-+    "src/restxmlwithnamespace/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
-+    "src/restxmlwithnamespace/_private/schemas.py": "7bfa9c42d705fe705a03b9b40094575501f75ff3aa93cddaf325cbb68a6864ec",
-+    "src/restxmlwithnamespace/aio/__init__.py": "2ef02b99763581e615f9ca0c2cb6267a6650045824456e01a1f7c7ec6b33fd5d",
-+    "src/restxmlwithnamespace/aio/client.py": "d29333569b3437a4dec7d45bf8e554bab73becb48c1f6ee6ec330c223808668c",
-+    "src/restxmlwithnamespace/aio/config.py": "75d9140096cefec7264db52a5d85bcb094cb5ab3f49af246951783abdbdd75f5",
-+    "src/restxmlwithnamespace/client.py": "db7c0d7d300de2b41f3868c1aec88cdc5ed4f41c41f6cf3b87849d47b9da8674",
-+    "src/restxmlwithnamespace/config.py": "fe08593bbd8480c8a60a4c46a99dd4823f72c2d0c71dd4b58278f5a6e17d2fe3",
-+    "src/restxmlwithnamespace/models.py": "2d6bbbc600f6ba1972d222bf6152655e8ae2107f0e1318c9cd1cd1fd80085d58",
-+    "src/restxmlwithnamespace/models.pyi": "4780f0a32976398fe678578e1f7c6451a5b58344f73b830f52c77df89bb228b5",
-+    "src/restxmlwithnamespace/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    "README.md": "1dabda1e4f667e9222082e593b30b72b0080228f3bd92dab5fc3858d6a418270",
++    "pyproject.toml": "b5e067c9574edb706d12bd7c1c8f314a8188064735f9afddeda5cffc2ae6b557",
++    "src/restxmlwithnamespace/__init__.py": "4378f2484c6962eb25e3bdd23d7985120bc1184eaa019639b01ccee8e72e51f9",
++    "src/restxmlwithnamespace/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "src/restxmlwithnamespace/_private/endpoints.py": "2a01c9ac46163213c111ef730a7ce105e5ba1255beb5b9d3bff6d4a797dbec32",
++    "src/restxmlwithnamespace/_private/schemas.py": "cc37fd6126307605b5e0ad290f5ec8229baedfd658b33b4f457bef11154b1955",
++    "src/restxmlwithnamespace/aio/__init__.py": "520ae51cc9bf5930ba2caf1524712f0d597e41dedf5a8da9b998f0f07d1ff095",
++    "src/restxmlwithnamespace/aio/client.py": "507918bfc3b3d2c4a6ee57753a9387b6094082ba1b40fcff306dff063cb75f93",
++    "src/restxmlwithnamespace/aio/config.py": "dcb3b31621791fed0a7dd873a5d799ace4b121d005d4ae5a0984bbcbf3909e5f",
++    "src/restxmlwithnamespace/auth.py": "ce14d15c202544401770c3d96fad8c4aa0ce4c4e868713bc5c1b1b489697c243",
++    "src/restxmlwithnamespace/client.py": "32c837a508c570e98e36c52ab0538c358f84be5d2ed1208d53ae779e553877c6",
++    "src/restxmlwithnamespace/config.py": "5dc4f5e413698ad387da77006c184f2d66f0c575239473e108467bb89a47390d",
++    "src/restxmlwithnamespace/models.py": "f18baf16209fa4fe856a5473d904aba83b9a6f2f707f8bb228d04cb52bc57c32",
++    "src/restxmlwithnamespace/models.pyi": "bea18b51ff20b77c9af490be73fc1923f5a56cd95efa581e89d3cd056140ef0b",
++    "src/restxmlwithnamespace/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "tests/_typecheck.py": "1e4675eb662fe2073294f25ca082095929ccbac36bb0ed652c7a734726bc47cd",
++    "tests/test_model_conformance.py": "275d2480e910252797bdb8572c316c040182f2bf7b90fcf1246b2f1f7b4b45b7",
++    "tests/test_restxml_protocol.py": "109c078588c68d26872108cbf35a552c06e1487680379ff0ab8d56d9bedbf52a"
 +  },
 +  "version": 1
 +}

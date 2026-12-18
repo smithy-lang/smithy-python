@@ -1,27 +1,29 @@
---- /dev/null
-+++ b/partitioned/.smithy-python-manifest.json
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,28 @@
 +{
 +  "files": {
-+    "README.md": "9faa0a6796265260b64ffb329ceb504c71afecf6e7959e103eb6591430730397",
-+    "pyproject.toml": "cb583286b86c88aef898577d2013645ec4ea141a10e6ba9bb010b6515438bd2a",
-+    "src/partitioned/__init__.py": "78c8daa0d49eecfc80549a6f2a1cd98c51f922da5050efea51f9a1115a3821a4",
-+    "src/partitioned/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-+    "src/partitioned/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
-+    "src/partitioned/_private/models_0.pyi": "8bcc7a8b4ad8020966c53b0bdf5e16bac446296a16ec889d6e2ab23846b7777e",
-+    "src/partitioned/_private/models_1.pyi": "46238ec0923da317546fdd370d24171d59a291884dc32d85a9a87c7e5310d6d3",
-+    "src/partitioned/_private/schemas.py": "77fa31deddd07d013a5371788fdb89fcd8dfb222148ef59fdbf5158bb2f86b00",
-+    "src/partitioned/_private/schemas_0.py": "cfc9b456717c3c8f067a6e56b3cb2beca65d8e7858f4ba650d6a2b8e550ee477",
-+    "src/partitioned/_private/schemas_1.py": "bcc04b009438ed66ca4caa5b52a11660edb9f128719dffb5c3f8f7de901414cd",
-+    "src/partitioned/_private/schemas_2.py": "f8bd0f0f1b2127a89dabbdaac2d11b5aaf8293881c333e058169beefb22d544e",
-+    "src/partitioned/aio/__init__.py": "efbde6efc0ab57786f5cb685a0367d5b9c58ea41d49a21e56e9759e52f877ff9",
-+    "src/partitioned/aio/client.py": "56027d791e1a959d881d7d67052658964379821ef5f48dfe90cad426b013ad3b",
-+    "src/partitioned/aio/config.py": "35e9cd06496d8c3c4bdc6853d46392b3b627563f6f27db8ee6992b80798ce046",
-+    "src/partitioned/client.py": "4fec6208f1d6f6cdf4d71aeef4dd3c47d84c5ffdaaf0c194fbb0ec6eb3039006",
-+    "src/partitioned/config.py": "d368c1fc8521bf0cd4d0a31eecf40ab89252d2929b0119ff9735ea228ddb360a",
-+    "src/partitioned/models.py": "5bcc3d77ac9c501d473674f456648ee35e342d3a93df54d53962ae7832609a8c",
-+    "src/partitioned/models.pyi": "a71bc99ac8302e349712974cc9936cd42d43ed70dd09b753d3c173a815a83e73",
-+    "src/partitioned/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
++    "README.md": "8d89b62a001b9fcfe439b61fb795b6798ddeb86fa6ae48ed3870b6952bd9bd30",
++    "pyproject.toml": "8323d695cc93e8ac891bd8126ccadda9e2adf99d67dfbac399da86bc91988371",
++    "src/partitioned/__init__.py": "df7dcebf241d2bf72f17ba5527841de2b105bfe206682aa10af2832403159583",
++    "src/partitioned/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "src/partitioned/_private/endpoints.py": "5f12e110b3f34c31a7a7dc1d0a56bbf866107b282eac688e61eb78620cc69309",
++    "src/partitioned/_private/models_0.pyi": "6138ae0b6777ff6c5c1042456fe464892354c3f1c3966874d9ff4f5f6eadbd18",
++    "src/partitioned/_private/models_1.pyi": "aebb776bfcdec7baa03bc72a255641251195a40fcde47bc5d4fb3f26c56123f5",
++    "src/partitioned/_private/schemas.py": "ecd0641a151aec733e1c25541da5666e00d124b4dff79059b04373e54edab119",
++    "src/partitioned/_private/schemas_0.py": "881f53f5b2ce4c1c15117a5d14647bcca7369dca8872002f50dd4d06c8d1e5df",
++    "src/partitioned/_private/schemas_1.py": "8d7e651a9a7abbec98020a44cdfc299c2840595177884b9f99fa138aec1e7f1a",
++    "src/partitioned/_private/schemas_2.py": "c769491be2a6bfd9e643a9d9b9dcc4cf07bc464f99e7ea79c7e2e336dc3ab4aa",
++    "src/partitioned/aio/__init__.py": "ef4651d9f110210996d92c9f0245ca2fe71b65287312850801f564fc3db7ebf8",
++    "src/partitioned/aio/client.py": "0243d9c9e55740730f09e0beeab623ecb01a59d24dccf2c2befc29ad5a0947a2",
++    "src/partitioned/aio/config.py": "1721a4636d3ee2e9b3da5327d31fcfb80056602921d3facfdabe867658675314",
++    "src/partitioned/client.py": "277159c1ffeb51467f79b7286049e7884f66c39d795f5da9f52e919da190b475",
++    "src/partitioned/config.py": "7ea302fc7b5929b92f10993e70dc9100ac4e19c378229f5bb255307cb76afe66",
++    "src/partitioned/models.py": "3f5c3ee0aa9e7a3e7c3d9fe9f3a2e8fea51ada42524d4bc0650581414eb58054",
++    "src/partitioned/models.pyi": "df45a8e5d11c4db2ff19bb1632785bcd2c6daac34b6f9c2697e96922eb1a4ee8",
++    "src/partitioned/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "tests/_typecheck.py": "4074212ecf7706e65abc731f1df1f767ce684ed52424b7a2822f519ed54dd484",
++    "tests/test_model_conformance.py": "16f226e164f28b0db09caa1431167300e30209baf0892238a03675644db7875f",
++    "tests/test_rpcv2cbor_protocol.py": "eff4a4388dff05949e6fef503d9050e528e90259f377b51b179820391f2eccfb"
 +  },
 +  "version": 1
 +}

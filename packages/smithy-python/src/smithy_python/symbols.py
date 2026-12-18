@@ -35,8 +35,9 @@ class TypeReference:
 
     ``module=None`` denotes the None literal. ``nullable`` permits None in
     addition to this reference, and is used only for sparse collection entries.
-    Dependencies are recorded when a writer consumes the reference. No imports
-    or annotation rendering are performed here.
+    ``type_checking`` imports the name only under ``if TYPE_CHECKING:``, for a
+    reference used in annotations alone. Dependencies are recorded when a writer
+    consumes the reference. No imports or annotation rendering are performed here.
     """
 
     name: str
@@ -44,6 +45,7 @@ class TypeReference:
     arguments: tuple[TypeReference, ...] = ()
     nullable: bool = False
     dependencies: tuple[_dependencies.Dependency, ...] = ()
+    type_checking: bool = False
 
 
 class SymbolProvider:

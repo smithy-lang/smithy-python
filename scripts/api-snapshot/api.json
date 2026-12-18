@@ -940,6 +940,8 @@
     "HATCHLING": "Dependency",
     "PYTEST": "Dependency",
     "PYTEST_ASYNCIO": "Dependency",
+    "SMITHY_AWS_CORE": "Dependency",
+    "SMITHY_CBOR": "Dependency",
     "SMITHY_CORE": "Dependency",
     "SMITHY_HTTP": "Dependency",
     "SMITHY_TEST": "Dependency"
@@ -957,7 +959,8 @@
     "SmithyPythonError": "exception"
   },
   "smithy_python.files": {
-    "FileManifest": "class"
+    "FileManifest": "class",
+    "GENERATED_HEADER": "str"
   },
   "smithy_python.generation": {
     "ArtifactGenerator": "protocol",

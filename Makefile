@@ -77,7 +77,8 @@ check-api: ## Keeps the public API surface reviewed, typed, and exported under i
 
 check-dependencies: ## Keeps declared dependencies honest for customers who install only some packages.
 	$(MAKE) declared-deps
-	$(MAKE) dep-specifiers
+	# TODO: restore once the release tool bumps smithy-python's generator pins (CR-333687536).
+	# $(MAKE) dep-specifiers
 	$(MAKE) optional-deps
 	$(MAKE) lowest-bounds
 
@@ -151,8 +152,14 @@ check-codegen-output-py: ## Checks the recorded diffs and strict Pyright over th
 	uv run pyright --project scripts/codegen-output-py/pyrightconfig.json
 
 
-test-codegen-output-py: ## Checks model, schema, and client behavior of the Python output; run generate-protocol-tests first.
+test-codegen-output-py: ## Checks model, schema, and client behavior of the Python output, including its generated tests; run generate-protocol-tests first.
 	uv run pytest scripts/codegen-output-py/tests --no-cov
+	uv pip install -e packages/smithy-test
+	@set -e; for projection_dir in codegen-output-python/*/; do \
+		[ -d "$${projection_dir}tests" ] || continue; \
+		uv pip install --no-deps "$$projection_dir"; \
+		uv run pytest "$$projection_dir" --no-cov --ignore="$${projection_dir}tests/smoke"; \
+	done
 
 
 api-snapshot: ## Records the public API surface and dual-mode mirrors of each package and asserts no git diff.

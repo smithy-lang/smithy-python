@@ -61,9 +61,11 @@ def write_smoke_tests(
     context.dependencies.add(_dependencies.PYTEST_ASYNCIO)
     service = plan.selection.service
     assert service is not None  # noqa: S101 - ClientPlan requires a service
+    context.files.python_module("tests/smoke/__init__.py", "tests.smoke")
     writer = context.files.python_module(
         "tests/smoke/test_smoke.py", "tests.smoke.test_smoke"
     )
+    writer.first_party(plan.settings.import_name)
     writer.line(f"# Smoke tests from the smokeTests traits of {service.id}.")
     writer.line()
     writer.line(
@@ -208,7 +210,7 @@ def _value(
     member: _model.MemberShape | None,
     value: _model.Node,
 ) -> list[_Part]:
-    """A value in its dictionary form, with members by their generated names."""
+    """A value as a model, with members by their generated names."""
     if value is None:
         return ["None"]
     if isinstance(shape, _model.ListShape) and isinstance(value, tuple):
@@ -233,11 +235,21 @@ def _value(
                 )
             entries.append(
                 [
-                    f"{_endpoints.literal(plan.symbols.member_name(target.id))}: ",
+                    f"{plan.symbols.member_name(target.id)}=",
                     *_member_value(plan, target, item),
                 ]
             )
-        return ["{", *_join(entries), "}"]
+        models = f"{plan.settings.import_name}.models"
+        if shape.type is _model.ShapeType.UNION:
+            ((_, *rest),) = entries
+            name = plan.symbols.union_variant_name(shape.members[next(iter(value))].id)
+            return [TypeReference(name, models), "(value=", *rest, ")"]
+        return [
+            TypeReference(plan.symbols.declaration_name(shape.id), models),
+            "(",
+            *_join(entries),
+            ")",
+        ]
     return _scalar(shape, member, value)
 
 

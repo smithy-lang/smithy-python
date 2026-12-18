@@ -84,8 +84,9 @@ def test_partition_filenames_sort_numerically_and_facades_resolve_them(
         name.startswith(f"{package}._private.schemas_") for name in sys.modules
     )
     assert str(hydrate(facade.SHAPE0).id) == "example#Shape0"
-    last = f"SHAPE{shape_count - 1}"
-    assert str(hydrate(getattr(facade, last)).id) == f"example#Shape{shape_count - 1}"
+    last_index = max(range(shape_count), key=lambda index: f"shape{index}")
+    last = f"SHAPE{last_index}"
+    assert str(hydrate(getattr(facade, last)).id) == f"example#Shape{last_index}"
     assert f"{package}._private.schemas_{shape_count - 1:0{width}d}" in sys.modules
     models = importlib.import_module(f"{package}.models")
     assert models.Shape0().__class__.__name__ == "Shape0"

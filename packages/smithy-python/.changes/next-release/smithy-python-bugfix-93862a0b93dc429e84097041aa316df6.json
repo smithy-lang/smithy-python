@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Generated packages require the current minor versions of smithy-core, smithy-http, smithy-aws-core and smithy-test."
+}

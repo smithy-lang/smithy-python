@@ -95,6 +95,9 @@ class ConfigPlan:
     protocol_settings: str
     """The name of the module-level ``ProtocolSettings`` constant."""
 
+    protocol_fields: frozenset[str] = frozenset()
+    """The optional ``ProtocolSettings`` fields the service's protocols read."""
+
     host_prefix: bool = False
     """Whether an operation has an endpoint host prefix, so the config has
     ``disable_host_prefix_injection``."""

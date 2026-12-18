@@ -6,14 +6,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from ..dependencies import Dependency
+from .. import dependencies as _dependencies
 
-SMITHY_AWS_CORE: Final = Dependency(
-    package="smithy-aws-core",
-    specifier="~=0.17.0",
-    group="runtime",
-)
-"""Compatible smithy-aws-core runtime for generated AWS clients.
-
-CAUTION: Keep the specifier at the package's current minor version.
-"""
+SMITHY_AWS_CORE: Final = _dependencies.SMITHY_AWS_CORE
+"""Compatible smithy-aws-core runtime for generated AWS clients."""
