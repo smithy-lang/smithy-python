@@ -38,6 +38,8 @@ class AwsFeatureId(StrEnum):
     features this SDK tracks are listed.
     """
 
+    WAITER = "B"
+    PAGINATOR = "C"
     RETRY_MODE_STANDARD = "E"
     RETRY_MODE_ADAPTIVE = "F"
     ENDPOINT_OVERRIDE = "N"

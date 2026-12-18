@@ -12,6 +12,8 @@ from types import MappingProxyType
 from typing import Any, Final, Literal, Protocol, TypeGuard
 
 from . import _jmespath
+from ._callers import caller_plugin
+from .callers import Caller
 from .exceptions import CallError, WaiterFailureError, WaiterTimeoutError
 from .schemas import APIOperation, Schema, SchemaExtension
 from .traits import WaitableTrait
@@ -105,10 +107,11 @@ class WaiterState:
         self._attempts = 0
         self._final = False
 
-    def next_call(self) -> tuple[Any, list[Any] | None]:
+    def next_call(self) -> tuple[Any, list[Any]]:
         """Return the next attempt's request and plugins."""
         # Copies, so interceptors can't change later attempts or what matchers read.
-        plugins = None if self._plugins is None else list(self._plugins)
+        # Each call records that a waiter made it, after the caller's own plugins.
+        plugins = [*(self._plugins or ()), caller_plugin(Caller.WAITER)]
         return copy(self._request), plugins
 
     def accept(self, output: object, error: Exception | None) -> float | None:

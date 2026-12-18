@@ -38,7 +38,8 @@ class AsyncPaginator[Page](AsyncIterator[Page]):
         :param operation: Sends one request. It is called with a request and the
             keyword argument ``plugins``.
         :param plugins: Passed to every call of ``operation``, each time as a new
-            list.
+            list that ends with a client plugin recording that a paginator made the
+            call.
         :param input_token: The request member that takes the next token.
         :param output_token: The member names from a page to its next token.
         :param stop_on_same_token: Whether to end pagination after a page whose
@@ -100,7 +101,8 @@ class AsyncItemPaginator[Page, Item](AsyncPaginator[Page]):
         :param operation: Sends one request. It is called with a request and the
             keyword argument ``plugins``.
         :param plugins: Passed to every call of ``operation``, each time as a new
-            list.
+            list that ends with a client plugin recording that a paginator made the
+            call.
         :param input_token: The request member that takes the next token.
         :param output_token: The member names from a page to its next token.
         :param items: The member names from a page to its items.

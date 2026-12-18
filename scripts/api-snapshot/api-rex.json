@@ -494,6 +494,8 @@
   "smithy_aws_core.interceptors.aws_request": {
     "AdaptiveRetryStrategy": "rex-class",
     "AwsFeatureId": "rex-class",
+    "CALLER": "rex-PropertyKey",
+    "Caller": "rex-class",
     "FEATURE_IDS": "rex-PropertyKey",
     "Field": "rex-class",
     "HTTPRequest": "rex-protocol",
@@ -694,6 +696,7 @@
     "SmithyError": "rex-exception",
     "aio": "rex-module",
     "auth": "rex-module",
+    "callers": "rex-module",
     "client": "rex-module",
     "codecs": "rex-module",
     "deserializers": "rex-module",
@@ -826,6 +829,9 @@
     "SerializeableShape": "rex-protocol",
     "ShapeID": "rex-class",
     "TypedProperties": "rex-class"
+  },
+  "smithy_core.callers": {
+    "PropertyKey": "rex-class"
   },
   "smithy_core.client": {
     "APIOperation": "rex-class",

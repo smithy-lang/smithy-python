@@ -39,7 +39,8 @@ async def wait_async[I: SerializeableShape, O: DeserializeableShape](
     :param operation: The operation whose waitable trait defines the waiter.
     :param poll: Sends one request through the client.
     :param waiter: The waiter's name in the model.
-    :param plugins: Plugins for each attempt.
+    :param plugins: Plugins for each attempt. Each attempt's list ends with a
+        client plugin recording that a waiter made the call.
     :param max_wait_time: Maximum seconds to wait, including requests.
     :param min_delay: Minimum seconds between attempts. Defaults to the waiter's.
     :param max_delay: Maximum seconds between attempts. Defaults to the waiter's.

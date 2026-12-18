@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 import smithy_core
 from smithy_core.auth import RESOLVED_IDENTITY
+from smithy_core.callers import CALLER, Caller
 from smithy_core.endpoints import STATIC_ENDPOINT_CONFIG
 from smithy_core.interceptors import Interceptor, RequestContext
 from smithy_core.interfaces import TypedProperties
@@ -37,6 +38,11 @@ _TRACE_ID_HEADER = "X-Amzn-Trace-Id"
 _LAMBDA_FUNCTION_NAME_ENV = "AWS_LAMBDA_FUNCTION_NAME"
 _TRACE_ID_ENV = "_X_AMZN_TRACE_ID"
 _SAFE_CHARS = "-=;:+&[]{}\"',"
+
+_CALLER_FEATURE_IDS = {
+    Caller.PAGINATOR: AwsFeatureId.PAGINATOR,
+    Caller.WAITER: AwsFeatureId.WAITER,
+}
 
 
 class AwsRequestInterceptor(Interceptor[Any, Any, Any, Any]):
@@ -94,6 +100,7 @@ class AwsRequestInterceptor(Interceptor[Any, Any, Any, Any]):
 
         self._register_retry_mode(context.properties)
         self._register_endpoint_override(context.properties)
+        self._register_caller(context.properties)
 
     def modify_before_signing(
         self, context: RequestContext[Any, HTTPRequest]
@@ -146,6 +153,12 @@ class AwsRequestInterceptor(Interceptor[Any, Any, Any, Any]):
         config = properties.get(STATIC_ENDPOINT_CONFIG)
         if config is not None and config.endpoint_uri is not None:
             register_feature_id(properties, AwsFeatureId.ENDPOINT_OVERRIDE)
+
+    def _register_caller(self, properties: TypedProperties) -> None:
+        # Set by smithy-core on calls a paginator or waiter makes for the user.
+        caller = properties.get(CALLER)
+        if caller is not None and (feature_id := _CALLER_FEATURE_IDS.get(caller)):
+            register_feature_id(properties, feature_id)
 
     def _register_resolved_account_id(self, properties: TypedProperties) -> None:
         identity = properties.get(RESOLVED_IDENTITY)
