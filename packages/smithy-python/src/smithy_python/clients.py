@@ -52,9 +52,7 @@ class ClientGenerator:
             _model.ShapeId | None, _protocols.ProtocolContribution
         ] = {}
         self._features: _client_features.ServiceFeatures | None = None
-        self._clients: dict[
-            tuple[_protocols.ProtocolContribution, str], _client_features.ResolvedClient
-        ] = {}
+        self._clients: dict[tuple[int, str], _client_features.ResolvedClient] = {}
 
     @classmethod
     def from_model(
@@ -146,10 +144,10 @@ class ClientGenerator:
             self._features = _client_features.ServiceFeatures.from_plan(
                 self._plan, service, self._integrations, self._protocols
             )
-        # A supplied context can select another protocol. Implicit and explicit
-        # selections of the same protocol share the same two client plans.
         protocol = self._selected[settings.protocol]
-        key = protocol, settings.import_name
+        # Custom contributions can be unhashable or compare equal to each other.
+        # The registry keeps them alive, so their identities are stable here.
+        key = id(protocol), settings.import_name
         if key not in self._clients:
             self._clients[key] = self._features.resolve(protocol, settings.import_name)
         return self._clients[key]

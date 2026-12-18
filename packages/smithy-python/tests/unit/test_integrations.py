@@ -4,11 +4,12 @@
 import json
 import sys
 from collections import Counter
+from collections.abc import Mapping
 from copy import deepcopy
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from importlib.metadata import EntryPoint
 from pathlib import Path
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 from typing import Any
 from unittest.mock import Mock
 
@@ -426,6 +427,65 @@ def test_generator_copies_protocol_registry_before_resolution() -> None:
     assert generator.resolve() is protocols.RPCV2_CBOR
     with pytest.raises(CodegenError, match="no supported protocol"):
         ClientGenerator(plan, protocols=registry).resolve()
+
+
+def test_generator_accepts_protocol_with_unhashable_metadata() -> None:
+    @dataclass(frozen=True, slots=True)
+    class CustomProtocol(protocols.ProtocolContribution):
+        metadata: Mapping[str, str] = field(kw_only=True)
+
+    cbor = protocols.RPCV2_CBOR
+    custom = CustomProtocol(
+        cbor.protocol_id,
+        cbor.protocol,
+        cbor.async_protocol,
+        cbor.transport,
+        cbor.async_transport,
+        metadata=MappingProxyType({"codec": "cbor"}),
+    )
+    generator = ClientGenerator.from_model(
+        load_model(_MODEL),
+        ClientSettings("example", "1", None),
+        protocols={custom.protocol_id: custom},
+    )
+
+    assert generator.resolve() is custom
+    assert "def ping(" in generator.render()["src/example/client.py"]
+
+
+def test_equal_protocol_contributions_keep_distinct_client_plans() -> None:
+    @dataclass(frozen=True, slots=True)
+    class SharedCodec(protocols.ProtocolContribution):
+        protocol_id: ShapeId = field(compare=False)
+
+    cbor = protocols.RPCV2_CBOR
+    first = SharedCodec(
+        ShapeId("example", "first"),
+        cbor.protocol,
+        cbor.async_protocol,
+        cbor.transport,
+        cbor.async_transport,
+    )
+    second = replace(first, protocol_id=ShapeId("example", "second"))
+    assert first == second
+    model = deepcopy(_MODEL)
+    model["shapes"]["example#Service"]["traits"] = {
+        str(first.protocol_id): {},
+        str(second.protocol_id): {},
+    }
+    settings = ClientSettings("example", "1", None)
+    generator = ClientGenerator.from_model(
+        load_model(model),
+        settings,
+        protocols={first.protocol_id: first, second.protocol_id: second},
+    )
+
+    # Explicitly selecting the second protocol must not change the default.
+    context = replace(
+        generator.context(), settings=replace(settings, protocol=second.protocol_id)
+    )
+    generator.generate(context)
+    assert generator.resolve() is first
 
 
 def test_endpoint_parameters_cannot_shadow_auth_fields() -> None:
