@@ -382,6 +382,9 @@ _INCLUDED_TRAITS: Final = frozenset(
             # awsJson1_0 and rpcv2 read these at runtime for query compatibility.
             "aws.protocols#awsQueryCompatible",
             "aws.protocols#awsQueryError",
+            # ec2Query reads this at runtime. Java includes it from the protocol's
+            # definition, which service models don't carry.
+            "aws.protocols#ec2QueryName",
             # The flexible checksums interceptor reads this from operations.
             "aws.protocols#httpChecksum",
             # restXml reads this to take an output from its root element's text.

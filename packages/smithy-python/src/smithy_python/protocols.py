@@ -107,10 +107,10 @@ def select_protocol(
     """Choose the protocol a client uses.
 
     A selected protocol must be a trait on the service and in the registry.
-    Without one, the service must have exactly one protocol trait in the
-    registry. Candidates are ordered by shape ID, never by discovery order.
+    Without one, the first supported protocol trait by shape ID is chosen, as
+    the Java generator does.
 
-    :raises CodegenError: If no protocol, or more than one, can be chosen.
+    :raises CodegenError: If no protocol can be chosen.
     """
     supported = sorted(
         (trait_id for trait_id in service.traits if trait_id in registry), key=str
@@ -126,13 +126,8 @@ def select_protocol(
                 f"{_names(registry)}"
             )
         return registry[selected]
-    if len(supported) == 1:
-        return registry[supported[0]]
     if supported:
-        raise _exceptions.CodegenError(
-            f"Service {service.id} has more than one supported protocol: "
-            f"{', '.join(map(str, supported))}. Select one with --protocol"
-        )
+        return registry[supported[0]]
     raise _exceptions.CodegenError(
         f"Service {service.id} has no supported protocol. Supported protocols: "
         f"{_names(registry)}"

@@ -3,6 +3,7 @@
 
 import json
 import sys
+from dataclasses import replace
 from importlib.metadata import EntryPoint
 from pathlib import Path
 from types import ModuleType
@@ -15,7 +16,7 @@ from smithy_python.clients import ClientGenerator, ClientPlan, OperationPlan
 from smithy_python.exceptions import CodegenError
 from smithy_python.generation import ClientSettings, GenerationContext
 from smithy_python.integrations import ClientMode, CodegenIntegration, load_integrations
-from smithy_python.model import ServiceShape, load_model
+from smithy_python.model import Model, ServiceShape, ShapeId, load_model
 from smithy_python.symbols import TypeReference
 
 _MODEL: dict[str, Any] = {
@@ -32,6 +33,9 @@ _MODEL: dict[str, Any] = {
         "example#Ping": {"type": "operation"},
     },
 }
+
+
+_DOCUMENTATION = ShapeId("smithy.api", "documentation")
 
 
 class _ReadmeIntegration(CodegenIntegration):
@@ -202,6 +206,41 @@ def test_readme_integrations_apply_in_order(tmp_path: Path) -> None:
         "\nsuffix\n"
     )
     assert (tmp_path / "LICENSE").read_text() == "license text\n"
+
+
+class _DocumentPing(CodegenIntegration):
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    def matches(self, service: ServiceShape) -> bool:
+        return True
+
+    def preprocess_model(self, model: Model, service: ServiceShape) -> Model:
+        ping = model.get_shape("example#Ping")
+        previous = ping.get_trait("smithy.api#documentation") or ""
+        traits = {**ping.traits, _DOCUMENTATION: f"{previous}{self._text}"}
+        return Model(
+            smithy_version=model.smithy_version,
+            metadata=model.metadata,
+            shapes={**model.shapes, ping.id: replace(ping, traits=traits)},
+        )
+
+
+class _UnmatchedPreprocess(CodegenIntegration):
+    def preprocess_model(self, model: Model, service: ServiceShape) -> Model:
+        raise AssertionError("an integration that doesn't match must not run")
+
+
+def test_preprocess_model_applies_in_order_before_planning() -> None:
+    plan = ClientPlan.from_model(
+        load_model(_MODEL),
+        ClientSettings("example_client", "1.0.0", None),
+        integrations=(_DocumentPing("a"), _UnmatchedPreprocess(), _DocumentPing("b")),
+    )
+    ping = plan.model.get_shape("example#Ping")
+    assert ping.get_trait(_DOCUMENTATION) == "ab"
+    (operation,) = plan.operations
+    assert operation.operation is ping
 
 
 def test_operation_plugins_apply_to_their_operations(tmp_path: Path) -> None:

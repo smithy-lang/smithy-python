@@ -334,6 +334,7 @@ hook defaults to no change:
 
 | Hook | Changes |
 | --- | --- |
+| `preprocess_model` | The model the client is planned from |
 | `client_names` | The client and config class names |
 | `auth_schemes` | Auth schemes added to the core ones |
 | `config_fields` | Config fields a client context field must not take |
