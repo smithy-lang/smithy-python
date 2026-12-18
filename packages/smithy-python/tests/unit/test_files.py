@@ -61,6 +61,7 @@ def test_file_manifest_reuses_python_writer_and_records_dependencies(
     (
         "",
         "/models.py",
+        "bad\0path",
         "example//models.py",
         "./models.py",
         "../models.py",
@@ -85,6 +86,8 @@ def test_file_manifest_rejects_conflicting_claims(tmp_path: Path) -> None:
         files.text_file("models.py", "")
     with pytest.raises(CodegenError, match="reserved"):
         files.text_file(_OWNERSHIP_MANIFEST, "")
+    with pytest.raises(CodegenError, match="reserved"):
+        files.text_file(f"{_OWNERSHIP_MANIFEST}/nested", "")
 
     files.text_file("package", "")
     files.text_file("package/models.py", "")
@@ -252,3 +255,35 @@ def test_invalid_previous_manifest_prevents_publication(tmp_path: Path) -> None:
         files.commit(output)
 
     assert not output.joinpath("generated.txt").exists()
+
+
+def test_snapshot_publishes_the_inspected_files(tmp_path: Path) -> None:
+    manifest = FileManifest()
+    writer = manifest.python_module("demo/model.py", "demo.model")
+    writer.line("value = 1")
+    manifest.text_file("NOTICE", "Café\n")
+    files = manifest.render()
+
+    assert not list(tmp_path.iterdir())
+    assert list(files) == ["NOTICE", "demo/model.py"]
+    assert files["demo/model.py"] == f"{GENERATED_HEADER}\n\nvalue = 1\n"
+    writer.line("value = 2")
+    manifest.text_file("new.txt", "")
+    assert manifest.render()["demo/model.py"] != files["demo/model.py"]
+
+    for name in ("first", "second"):
+        output = tmp_path / name
+        files.write_to(output)
+        assert not (output / "new.txt").exists()
+        assert (output / _OWNERSHIP_MANIFEST).is_file()
+        for path, content in files.items():
+            assert (output / path).read_bytes() == content.encode()
+
+
+def test_snapshot_preserves_opaque_text_and_rejects_null_bytes() -> None:
+    files = FileManifest()
+    files.text_file("template.py", "if")
+    assert files.render()["template.py"] == "if"
+    files.text_file("bad.txt", "x\0y")
+    with pytest.raises(CodegenError, match="null byte"):
+        files.render()

@@ -10,9 +10,11 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from smithy_python import _auth, protocols
 from smithy_python import integrations as _integrations
 from smithy_python.cli import main
 from smithy_python.clients import ClientGenerator, ClientPlan, OperationPlan
+from smithy_python.dependencies import DependencySet
 from smithy_python.exceptions import CodegenError
 from smithy_python.generation import ClientSettings, GenerationContext
 from smithy_python.integrations import ClientMode, CodegenIntegration, load_integrations
@@ -309,3 +311,150 @@ def test_cli_reports_bad_integrations(
     assert main((*args, "--output", str(tmp_path / "output")), environ={}) == 1
 
     assert "Could not load integration 'bad'" in capsys.readouterr().err
+
+
+def test_same_providers_for_preprocessing_planning_and_rendering() -> None:
+    custom = replace(protocols.RPCV2_CBOR, protocol_id=ShapeId("example", "customRpc"))
+    service: dict[str, Any] = {
+        **_MODEL["shapes"]["example#Service"],
+        "traits": {str(custom.protocol_id): {}},
+    }
+    shapes = {**_MODEL["shapes"], "example#Service": service}
+    generator = ClientGenerator.from_model(
+        load_model({"smithy": "2.0", "shapes": shapes}),
+        ClientSettings("example", "1", None),
+        protocols={custom.protocol_id: custom},
+        integrations=(_DocumentPing("Ping documentation"), _ReadmeIntegration()),
+    )
+
+    assert generator.resolve() is custom
+    files = generator.render()
+    assert "example#customRpc" in files["src/example/_private/schemas.py"]
+    assert "Ping documentation" in files["src/example/client.py"]
+    assert files["LICENSE"] == "license text\n"
+    assert files == generator.render()
+
+
+def test_generator_copies_protocol_registry_before_resolution() -> None:
+    plan = ClientPlan.from_model(
+        load_model(_MODEL), ClientSettings("example", "1", None)
+    )
+    registry = dict(protocols.DEFAULT_PROTOCOLS)
+    generator = ClientGenerator(plan, protocols=registry)
+    registry.clear()
+
+    assert generator.resolve() is protocols.RPCV2_CBOR
+    with pytest.raises(CodegenError, match="no supported protocol"):
+        ClientGenerator(plan, protocols=registry).resolve()
+
+
+def test_endpoint_parameters_cannot_shadow_auth_fields() -> None:
+    service: dict[str, Any] = {
+        "type": "service",
+        "traits": {
+            "smithy.protocols#rpcv2Cbor": {},
+            "smithy.api#httpBearerAuth": {},
+            "smithy.rules#clientContextParams": {"Token": {"type": "string"}},
+        },
+    }
+    model = load_model({"smithy": "2.0", "shapes": {"example#Service": service}})
+    generator = ClientGenerator.from_model(model, ClientSettings("example", "1", None))
+    with pytest.raises(CodegenError, match="config field token"):
+        generator.resolve()
+
+
+class _CountingIntegration(_ReadmeIntegration):
+    match_calls = 0
+    auth_calls = 0
+    config_calls = 0
+    rules_calls = 0
+    readme_calls = 0
+
+    def matches(self, service: ServiceShape) -> bool:
+        self.match_calls += 1
+        return True
+
+    def auth_schemes(
+        self, service: ServiceShape
+    ) -> dict[ShapeId, _auth.AuthContribution]:
+        self.auth_calls += 1
+        return {}
+
+    def config_fields(self, service: ServiceShape) -> tuple[str, ...]:
+        self.config_calls += 1
+        return ()
+
+    def rules_extensions(
+        self, service: ServiceShape
+    ) -> tuple[_integrations.RulesExtension, ...]:
+        self.rules_calls += 1
+        return ()
+
+    def readme(self, plan: ClientPlan, readme: str) -> str:
+        self.readme_calls += 1
+        return super().readme(plan, readme)
+
+
+def test_resolve_once_and_generate_twice(tmp_path: Path) -> None:
+    integration = _CountingIntegration()
+    plan = ClientPlan.from_model(
+        load_model(_MODEL), ClientSettings("example", "1", None)
+    )
+    generator = ClientGenerator(plan, integrations=[integration])
+    assert generator.resolve() is protocols.RPCV2_CBOR
+    assert integration.match_calls == integration.auth_calls == 1
+
+    dependencies = DependencySet()
+    first, second = generator.context(dependencies), generator.context()
+    assert first.dependencies is dependencies
+    generator.generate(first)
+    assert dependencies and not second.dependencies
+    generator.generate(second)
+    assert integration.match_calls == integration.auth_calls == 1
+    assert integration.config_calls == integration.rules_calls == 1
+    assert integration.readme_calls == 2
+    first.files.commit(tmp_path / "first")
+    second.files.commit(tmp_path / "second")
+    assert (tmp_path / "first/LICENSE").read_text() == "license text\n"
+    manifest = ".smithy-python-manifest.json"
+    assert (tmp_path / "first" / manifest).read_bytes() == (
+        tmp_path / "second" / manifest
+    ).read_bytes()
+
+
+def test_context_can_select_another_supported_protocol(tmp_path: Path) -> None:
+    service: dict[str, Any] = {
+        "type": "service",
+        "version": "2025-01-01",
+        "traits": {"smithy.protocols#rpcv2Cbor": {}, "smithy.protocols#rpcv2Json": {}},
+    }
+    model = load_model({"smithy": "2.0", "shapes": {"example#Service": service}})
+    settings = ClientSettings(
+        "example", "1", None, protocol=protocols.RPCV2_CBOR.protocol_id
+    )
+    plan = ClientPlan.from_model(model, settings)
+    registry = {
+        protocols.RPCV2_CBOR.protocol_id: protocols.RPCV2_CBOR,
+        protocols.RPCV2_JSON.protocol_id: replace(
+            protocols.RPCV2_JSON, settings=frozenset({"version"})
+        ),
+    }
+    integration = _CountingIntegration()
+    generator = ClientGenerator(plan, protocols=registry, integrations=[integration])
+    assert generator.resolve() is protocols.RPCV2_CBOR
+    for name, protocol in (
+        ("json", protocols.RPCV2_JSON),
+        ("cbor", protocols.RPCV2_CBOR),
+    ):
+        context = replace(
+            generator.context(),
+            settings=replace(settings, protocol=protocol.protocol_id),
+        )
+        generator.generate(context)
+        context.files.commit(tmp_path / name)
+        source = (tmp_path / name / "src/example/config.py").read_text()
+        assert protocol.protocol.name in source
+        # The client can switch protocols at runtime, so both need the version.
+        assert "2025-01-01" in source
+    assert integration.match_calls == integration.auth_calls == 1
+    assert integration.config_calls == integration.rules_calls == 1
