@@ -15,11 +15,11 @@ from .._client_emitter import (
     AUTH_SCHEME_RESOLVER_DOCS,
     AUTH_SCHEMES_DOCS,
     ENDPOINT_RESOLVER_DOCS,
-    HOST_PREFIX_FIELD,
     INTERCEPTORS_DOCS,
     auth_scheme_resolver,
     protocol_docs,
 )
+from .._client_features import HOST_PREFIX_FIELD, REQUEST_COMPRESSION_FIELDS
 from ..integrations import ClientMode, ClientNames, CodegenIntegration, ConfigPlan
 from ..symbols import TypeReference
 from ._checksums import checksum_fields
@@ -62,7 +62,7 @@ class AwsConfigIntegration(CodegenIntegration):
     def config_fields(self, service: _model.ServiceShape) -> Collection[str]:
         return (
             _BASE_FIELDS
-            | {"disable_request_compression", "request_min_compression_size_bytes"}
+            | {name for name, *_ in REQUEST_COMPRESSION_FIELDS}
             | {field.name for _, field in builtin_fields(service)}
         )
 
@@ -197,12 +197,6 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
     auth_schemes = ("dict[", _SHAPE_ID, ", ", mode.auth_scheme, "]")
     has_auth = bool(config.auth_schemes)
     auth_fields = [field for scheme in config.auth_schemes for field in scheme.fields]
-    compression = any(
-        operation.operation.has_trait(
-            _model.ShapeId("smithy.api", "requestCompression")
-        )
-        for operation in config.plan.operations
-    )
     # The fields of the integrations, in the Java generator's order:
     # (name, annotation, documentation, FieldSpec).
     properties: dict[str, tuple[tuple[Part, ...], str, tuple[Part, ...]]] = {}
@@ -239,22 +233,8 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                     _aws(f"validate_{name}", "config.validators"),
                 ),
             )
-            for name, kind, default, docs in (
-                (
-                    "disable_request_compression",
-                    "bool",
-                    "False",
-                    "Disable compression on operations that advertise support.",
-                ),
-                (
-                    "request_min_compression_size_bytes",
-                    "int",
-                    "10240",
-                    "Minimum buffered request size for automatic compression; "
-                    "zero compresses all.",
-                ),
-            )
-            if compression
+            for name, kind, default, docs in REQUEST_COMPRESSION_FIELDS
+            if config.request_compression
         ),
         *(
             (
