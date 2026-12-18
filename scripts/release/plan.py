@@ -26,7 +26,6 @@ BUMP_ORDER = ("none", "patch", "minor", "major")
 GENERATOR_PACKAGE = "smithy-python"
 GENERATOR_PIN_FILES = (
     "packages/smithy-python/src/smithy_python/dependencies.py",
-    "packages/smithy-python/src/smithy_python/aws/_dependencies.py",
     "codegen/core/src/main/java/software/amazon/smithy/python/codegen/SmithyPythonDependency.java",
     "codegen/aws/core/src/main/java/software/amazon/smithy/python/aws/codegen/AwsPythonDependency.java",
 )
