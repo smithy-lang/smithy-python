@@ -216,6 +216,38 @@ async def test_reports_endpoint_override_from_environment(
     await _call_mocked(sync, tmp_path, "m/E,N,e")
 
 
+@pytest.mark.parametrize(
+    "min_size,metrics",
+    [
+        pytest.param(0, "m/E,L,e", id="compressed"),
+        pytest.param(10240, "m/E,e", id="below-minimum-size"),
+    ],
+)
+async def test_reports_gzip_request_compression(
+    sync: bool, tmp_path: Path, min_size: int, metrics: str
+) -> None:
+    transport = _transport(sync)
+    missing = str(tmp_path / "missing")
+    config: dict[str, Any] = {
+        "config_file_path": missing,
+        "credentials_file_path": missing,
+        "region": "us-west-2",
+        "aws_access_key_id": "AKID",
+        "aws_secret_access_key": "secret",
+        "transport": transport,
+        "request_min_compression_size_bytes": min_size,
+    }
+    if sync:
+        client = JSONRPC10Client(config=JSONRPC10Config.resolve(**config))
+        client.put_with_content_encoding(data="hello")
+    else:
+        async_client = AsyncJSONRPC10Client(
+            config=await AsyncJSONRPC10Config.resolve(**config)
+        )
+        await async_client.put_with_content_encoding(data="hello")
+    assert [_business_metrics(ua) for ua in transport.user_agents] == [[metrics]]
+
+
 async def test_reports_paginator_on_every_page(sync: bool, tmp_path: Path) -> None:
     # The first page's greeting is the next page's token; the second page has none.
     transport = _transport(sync, b'{"greeting":"page-2"}')

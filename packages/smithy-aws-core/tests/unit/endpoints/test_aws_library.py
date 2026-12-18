@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from smithy_aws_core.business_metrics import FEATURE_IDS, AwsFeatureId
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_aws_core.identity import AWSCredentialsIdentity
 from smithy_aws_core.traits import SigV4Trait
@@ -172,6 +173,14 @@ def _bound(
     config: Any, identity: Any = None, scheme_id: ShapeID | None = SigV4Trait.id
 ) -> dict[str, Any]:
     """The parameter values a call binds, by name."""
+    endpoint, _ = _resolve(config, identity, scheme_id)
+    return dict(endpoint.properties.items())
+
+
+def _resolve(
+    config: Any, identity: Any = None, scheme_id: ShapeID | None = SigV4Trait.id
+) -> tuple[Any, TypedProperties]:
+    """Resolve a call's endpoint, returning it and the call's context."""
     context = TypedProperties({"config": config})
     if scheme_id is not None:
         context[AUTH_SCHEME] = cast(
@@ -183,7 +192,7 @@ def _bound(
     endpoint = resolver.resolve_endpoint(
         EndpointResolverParams(operation=OPERATION, input=None, context=context)
     )
-    return dict(endpoint.properties.items())
+    return endpoint, context
 
 
 def test_builtins_read_their_sources() -> None:
@@ -282,3 +291,22 @@ def test_auth_schemes_give_their_signer_properties(
 ) -> None:
     scheme = AWS_RULES_EXTENSION.auth_schemes[entry["name"]](entry)
     assert (str(scheme.scheme_id), dict(scheme.properties)) == (scheme_id, properties)
+
+
+@pytest.mark.parametrize(
+    "mode, expected",
+    [
+        ("preferred", AwsFeatureId.ACCOUNT_ID_MODE_PREFERRED),
+        ("disabled", AwsFeatureId.ACCOUNT_ID_MODE_DISABLED),
+        ("required", AwsFeatureId.ACCOUNT_ID_MODE_REQUIRED),
+        # Unset takes the rules' default, preferred.
+        (None, AwsFeatureId.ACCOUNT_ID_MODE_PREFERRED),
+    ],
+)
+@pytest.mark.parametrize("scheme_id", [SigV4Trait.id, ShapeID("smithy.api#noAuth")])
+def test_registers_account_id_endpoint_mode(
+    mode: str | None, expected: AwsFeatureId, scheme_id: ShapeID
+) -> None:
+    config = SimpleNamespace(endpoint_uri=None, account_id_endpoint_mode=mode)
+    _, context = _resolve(config, scheme_id=scheme_id)
+    assert list(context[FEATURE_IDS]) == [expected]

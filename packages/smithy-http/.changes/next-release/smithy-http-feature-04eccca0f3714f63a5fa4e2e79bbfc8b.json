@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `REQUEST_COMPRESSION_ENCODING` to `smithy_http.compression`, which records the encoding a request body was compressed with."
+}
