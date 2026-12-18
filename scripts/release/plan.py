@@ -19,6 +19,18 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 PACKAGES_DIR = ROOT / "packages"
 COMPATIBLE_OPERATOR = "~="
 BUMPS_PROPAGATED_TO_DEPENDENTS = ("minor", "major")
+BUMP_ORDER = ("none", "patch", "minor", "major")
+
+# The generator package declares no dependency on the packages it emits into generated
+# clients, so it learns of them from the files that hold those pins.
+GENERATOR_PACKAGE = "smithy-python"
+GENERATOR_PIN_FILES = (
+    "packages/smithy-python/src/smithy_python/dependencies.py",
+    "packages/smithy-python/src/smithy_python/aws/_dependencies.py",
+    "codegen/core/src/main/java/software/amazon/smithy/python/codegen/SmithyPythonDependency.java",
+    "codegen/aws/core/src/main/java/software/amazon/smithy/python/aws/codegen/AwsPythonDependency.java",
+)
+_EMITTED_PIN = re.compile(r'package="([^"]+)"|new PythonDependency\(\s*"([^"]+)"')
 
 
 class PlanError(Exception):
@@ -87,6 +99,10 @@ def plan_release(packages_dir: Path = PACKAGES_DIR) -> VersionPlan:
     package_dirs = _discover_packages(packages_dir)
     _forbid_exact_pins(package_dirs)
     graph = _dependency_graph(package_dirs)
+    emitted = _emitted_dependencies(packages_dir.parent, package_dirs)
+    if emitted:
+        # Orders only; the generator takes no dependency on them.
+        graph[GENERATOR_PACKAGE] = sorted({*graph[GENERATOR_PACKAGE], *emitted})
     try:
         order = list(TopologicalSorter(graph).static_order())
     except CycleError as e:
@@ -113,6 +129,11 @@ def plan_release(packages_dir: Path = PACKAGES_DIR) -> VersionPlan:
                     new_version = _apply_bump(current, "minor")
                     reasons.append(f"depends on {dep} ({dep_plan.change_type} bump)")
                 break
+
+        if name == GENERATOR_PACKAGE:
+            change_type, new_version = _raise_for_emitted(
+                emitted, planned, current, change_type, new_version, reasons
+            )
 
         planned[name] = PackageVersionPlan(
             name=name,
@@ -196,6 +217,52 @@ def _dependency_graph(package_dirs: dict[str, Path]) -> dict[str, list[str]]:
         deps = {_requirement_name(r) for r in _requirements(package_dir)}
         graph[name] = sorted((deps & package_dirs.keys()) - {name})
     return graph
+
+
+def _emitted_dependencies(root: Path, package_dirs: dict[str, Path]) -> set[str]:
+    """The in-repo packages that generated clients depend on, as the generator pins them."""
+    if GENERATOR_PACKAGE not in package_dirs:
+        return set()
+    names: set[str] = set()
+    for pin_file in GENERATOR_PIN_FILES:
+        path = root / pin_file
+        if path.exists():
+            names.update(
+                _normalize(python or java)
+                for python, java in _EMITTED_PIN.findall(path.read_text())
+            )
+    return (names & package_dirs.keys()) - {GENERATOR_PACKAGE}
+
+
+def _raise_for_emitted(
+    emitted: set[str],
+    planned: dict[str, PackageVersionPlan],
+    current: str,
+    change_type: str,
+    new_version: str,
+    reasons: list[str],
+) -> tuple[str, str]:
+    """Raises the generator's bump to the largest minor or major bump of a package it emits.
+
+    Patch bumps of emitted packages release the generator only with changes of its own.
+    """
+    bumps = {
+        dep: planned[dep].change_type
+        for dep in sorted(emitted)
+        if dep in planned and planned[dep].change_type in BUMPS_PROPAGATED_TO_DEPENDENTS
+    }
+    if not bumps:
+        return change_type, new_version
+    reasons.append(
+        "emits " + ", ".join(f"{dep} ({bump} bump)" for dep, bump in bumps.items())
+    )
+    largest = max(bumps.values(), key=BUMP_ORDER.index)
+    # A major bump of a 0.x generator is a minor one, as for its own breaking changes.
+    if largest == "major" and int(current.split(".")[0]) < 1:
+        largest = "minor"
+    if BUMP_ORDER.index(largest) > BUMP_ORDER.index(change_type):
+        return largest, _apply_bump(current, largest)
+    return change_type, new_version
 
 
 def _constrained_dependencies(package_dir: Path) -> set[str]:

@@ -182,11 +182,11 @@ changelog-check: ## Asserts the latest commit's package source changes carry cha
 	uv run python scripts/changelog/check-fragments.py
 
 
-what-will-release: ## Catches malformed changelog fragments and unreadable package metadata before a release, and shows what would publish.
+what-will-release: ## Plans the release that tooling publishes, including the bump of the generator when a package it emits has a minor or major bump, and fails on malformed changelog fragments and unreadable package metadata.
 	uv run --no-project python scripts/release/plan.py $(WWR_ARGS)
 
 
-wwr: ## Catches malformed changelog fragments and unreadable package metadata before a release, and shows what would publish.
+wwr: ## Plans the release that tooling publishes, including the bump of the generator when a package it emits has a minor or major bump, and fails on malformed changelog fragments and unreadable package metadata.
 	$(MAKE) what-will-release
 
 wwr-json: ## Gives release tooling the release plan as JSON on stdout, with no table or make echo to strip.

@@ -11,8 +11,9 @@ diverging from each other means different parts of the repo are tested against
 different assumptions. In-repo dependencies of shipped packages must also be
 bounded and satisfied by the sibling's current version, or a release can float
 onto a sibling version that lacks the code it needs. The Python generator's
-pins must sit at each sibling's current minor version, or generated packages
-require a runtime the repo no longer has.
+pins must name a version of each sibling's current minor that the sibling has
+reached, or generated packages require a runtime the repo no longer has. They
+trail the sibling's patch version until the generator next releases.
 """
 
 import ast
@@ -24,6 +25,7 @@ from _common import ROOT, Finding, main, package_by_dist, packages, run
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
+from packaging.version import Version
 
 _GENERATOR = ROOT / "packages/smithy-python/src/smithy_python"
 
@@ -86,16 +88,27 @@ def _generator_pins() -> list[Finding]:
         if sibling is None or sibling.current_version is None:
             continue
         version = sibling.current_version
-        expected = f"~={version.major}.{version.minor}.0"
-        if str(req.specifier) != expected:
+        pins = list(req.specifier)
+        if len(pins) != 1 or not _tracks(pins[0].operator, pins[0].version, version):
             findings.append(
                 Finding(
-                    f"generator pin {req.name}{req.specifier} must be {expected}, "
-                    f"the current minor version of {sibling.dist} {version}",
+                    f"generator pin {req.name}{req.specifier} must be "
+                    f"~={version.major}.{version.minor}.<patch up to {version.micro}>, "
+                    f"a version of the current minor of {sibling.dist} {version}",
                     path,
                 )
             )
     return findings
+
+
+def _tracks(operator: str, pinned: str, current: Version) -> bool:
+    pin = Version(pinned)
+    return (
+        operator == "~="
+        and len(pin.release) == 3
+        and pin.release[:2] == current.release[:2]
+        and pin <= current
+    )
 
 
 def _generator_declarations() -> Iterator[tuple[Path, str, Requirement]]:
@@ -126,10 +139,6 @@ def _declarations() -> Iterator[tuple[Path, str, Requirement]]:
     """Every requirement in every tracked pyproject.toml, with where it is declared."""
     tracked = run(["git", "ls-files", "*pyproject.toml"]).stdout.split()
     for rel in tracked:
-        # TODO: Check codegen-output-py once release tooling bumps smithy-python's
-        # generated runtime pins along with the package versions.
-        if rel.startswith("codegen-output-py/"):
-            continue
         pyproject = ROOT / rel
         data = tomllib.loads(pyproject.read_text())
         project = data.get("project", {})
