@@ -9,7 +9,7 @@ request signature, so a user event must never precede or outrank it.
 
 from collections.abc import Mapping
 from io import BytesIO
-from typing import Any
+from typing import Any, TypeAlias
 
 import pytest
 from smithy_aws_event_stream._private.serializers import EventSerializer
@@ -26,10 +26,10 @@ from .._private import (
     MessageEvent,
 )
 
-type _Properties = Mapping[str, Any]
+_Properties: TypeAlias = Mapping[str, Any]
 
 # The signing config shape an async publisher accepts.
-type _AsyncSigningConfig = SigningConfig[
+_AsyncSigningConfig: TypeAlias = SigningConfig[
     Identity, _Properties, _Properties, AsyncIdentityResolver[Identity, _Properties]
 ]
 

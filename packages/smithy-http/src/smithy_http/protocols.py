@@ -4,7 +4,7 @@ import json
 import os
 from collections.abc import Callable, Mapping, Sequence
 from io import BytesIO
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from smithy_core import URI as _URI
 from smithy_core.codecs import Codec
@@ -77,6 +77,12 @@ __all__ = [
     "RpcV2CborClientProtocol",
     "RpcV2JsonClientProtocol",
 ]
+
+_OperationInput = TypeVar("_OperationInput", bound=SerializeableShape)
+_OperationOutput = TypeVar("_OperationOutput", bound=DeserializeableShape)
+_OE = TypeVar("_OE", bound=DeserializeableShape)
+_CallErrorT = TypeVar("_CallErrorT", bound=CallError)
+
 
 _EVENT_STREAM_CONTENT_TYPE = "application/vnd.amazon.eventstream"
 
@@ -212,18 +218,14 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
         """
         return ResponseMetadata(http_status_code=response.status)
 
-    def create_event_receiver[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-        Event: DeserializeableShape,
-    ](
+    def create_event_receiver(
         self,
         *,
-        operation: "APIOperation[OperationInput, OperationOutput]",
+        operation: "APIOperation[_OperationInput, _OperationOutput]",
         request: HTTPRequest,
         response: HTTPResponse,
-        event_type: "TypeForm[Event]",
-        event_deserializer: Callable[[ShapeDeserializer], Event],
+        event_type: "TypeForm[_OE]",
+        event_deserializer: Callable[[ShapeDeserializer], _OE],
         context: TypedProperties,
     ) -> Any:
         """Creates a receiver for an output event stream of a sync client.
@@ -253,16 +255,16 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
         except DiscriminatorError:
             return None
 
-    def _finalize_error[E: CallError](
-        self, error: E, response: HTTPResponse, code: str | None
-    ) -> E:
+    def _finalize_error(
+        self, error: _CallErrorT, response: HTTPResponse, code: str | None
+    ) -> _CallErrorT:
         """Attach the error code to the error and classify it for retries."""
         error.response_metadata = ErrorResponseMetadata(error_code=code)
         return self._classify_error_for_retry(error, response, code)
 
-    def _classify_error_for_retry[E: CallError](
-        self, error: E, response: HTTPResponse, code: str | None
-    ) -> E:
+    def _classify_error_for_retry(
+        self, error: _CallErrorT, response: HTTPResponse, code: str | None
+    ) -> _CallErrorT:
         """Mark the error as retryable if it's a throttling, timeout or transient error."""
         if error.is_retry_safe is False:
             return error
@@ -278,9 +280,9 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
             error.is_retry_safe = True
         return error
 
-    def _new_event_receiver[Event: DeserializeableShape](
-        self, source: BytesReader, deserializer: Callable[[ShapeDeserializer], Event]
-    ) -> EventReceiver[Event]:
+    def _new_event_receiver(
+        self, source: BytesReader, deserializer: Callable[[ShapeDeserializer], _OE]
+    ) -> EventReceiver[_OE]:
         try:
             from smithy_aws_event_stream import AWSEventReceiver
         except ImportError as e:
@@ -336,14 +338,11 @@ class HttpBindingClientProtocol(HttpClientProtocol):
         response information."""
         raise NotImplementedError()
 
-    def serialize_request[
-        OperationInput: "SerializeableShape",
-        OperationOutput: "DeserializeableShape",
-    ](
+    def serialize_request(
         self,
         *,
-        operation: APIOperation[OperationInput, OperationOutput],
-        input: OperationInput,
+        operation: APIOperation[_OperationInput, _OperationOutput],
+        input: _OperationInput,
         endpoint: URI,
         context: TypedProperties,
     ) -> HTTPRequest:
@@ -382,19 +381,16 @@ class HttpBindingClientProtocol(HttpClientProtocol):
             )
         return serializer.result
 
-    def deserialize_response_program[
-        OperationInput: "SerializeableShape",
-        OperationOutput: "DeserializeableShape",
-    ](
+    def deserialize_response_program(
         self,
         *,
-        operation: APIOperation[OperationInput, OperationOutput],
+        operation: APIOperation[_OperationInput, _OperationOutput],
         request: HTTPRequest,
         response: HTTPResponse,
         error_registry: TypeRegistry,
         context: TypedProperties,
         read_body: Callable[[AnyStreamingBlob], Any],
-    ) -> Program[OperationOutput]:
+    ) -> Program[_OperationOutput]:
         if not self._is_success(operation, context, response):
             body = yield lambda: read_body(response.body)
             raise self._create_error(
@@ -426,15 +422,12 @@ class HttpBindingClientProtocol(HttpClientProtocol):
         ).response
         return response_metadata.streaming_member is not None
 
-    def _deserialize_output[
-        OperationInput: "SerializeableShape",
-        OperationOutput: "DeserializeableShape",
-    ](
+    def _deserialize_output(
         self,
-        operation: APIOperation[OperationInput, OperationOutput],
+        operation: APIOperation[_OperationInput, _OperationOutput],
         response: HTTPResponse,
         body: SyncStreamingBlob | None,
-    ) -> OperationOutput:
+    ) -> _OperationOutput:
         deserializer = HTTPResponseDeserializer(
             payload_codec=self.payload_codec,
             response=response,
@@ -563,19 +556,16 @@ class RpcClientProtocol(HttpClientProtocol):
     # Whether the service carries @awsQueryCompatible.
     _query_compatible: bool = False
 
-    def deserialize_response_program[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-    ](
+    def deserialize_response_program(
         self,
         *,
-        operation: APIOperation[OperationInput, OperationOutput],
+        operation: APIOperation[_OperationInput, _OperationOutput],
         request: HTTPRequest,
         response: HTTPResponse,
         error_registry: TypeRegistry,
         context: TypedProperties,
         read_body: Callable[[AnyStreamingBlob], Any],
-    ) -> Program[OperationOutput]:
+    ) -> Program[_OperationOutput]:
         if (
             self._is_event_stream_member(operation.output_stream_member)
             and response.status == 200
@@ -594,18 +584,14 @@ class RpcClientProtocol(HttpClientProtocol):
             context=context,
         )
 
-    def create_event_receiver[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-        Event: DeserializeableShape,
-    ](
+    def create_event_receiver(
         self,
         *,
-        operation: "APIOperation[OperationInput, OperationOutput]",
+        operation: "APIOperation[_OperationInput, _OperationOutput]",
         request: HTTPRequest,
         response: HTTPResponse,
-        event_type: "TypeForm[Event]",
-        event_deserializer: Callable[[ShapeDeserializer], Event],
+        event_type: "TypeForm[_OE]",
+        event_deserializer: Callable[[ShapeDeserializer], _OE],
         context: TypedProperties,
     ) -> Any:
         # Continue from the reader that already consumed the initial-response frame in
@@ -620,30 +606,24 @@ class RpcClientProtocol(HttpClientProtocol):
             source = _PrependedEventStream(cast("_Event", prefetched), source)
         return self._new_event_receiver(source, event_deserializer)
 
-    def _deserialize_body[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-    ](
+    def _deserialize_body(
         self,
         *,
-        operation: APIOperation[OperationInput, OperationOutput],
+        operation: APIOperation[_OperationInput, _OperationOutput],
         response: HTTPResponse,
         body: bytes,
         error_registry: TypeRegistry,
         context: TypedProperties,
-    ) -> OperationOutput:
+    ) -> _OperationOutput:
         raise NotImplementedError
 
-    def _deserialize_event_stream_response[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-    ](
+    def _deserialize_event_stream_response(
         self,
         *,
-        operation: APIOperation[OperationInput, OperationOutput],
+        operation: APIOperation[_OperationInput, _OperationOutput],
         response: HTTPResponse,
         context: TypedProperties,
-    ) -> Program[OperationOutput]:
+    ) -> Program[_OperationOutput]:
         # initial-response is optional: the spec omits it when every non-stream output
         # member is optional. Peek the first frame's :event-type -- consume it as the
         # output only when it IS the initial-response; otherwise synthesize the default
@@ -667,12 +647,9 @@ class RpcClientProtocol(HttpClientProtocol):
             context[_PREFETCHED_EVENT] = event
         return self._default_output(operation)
 
-    def _default_output[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-    ](
-        self, operation: APIOperation[OperationInput, OperationOutput]
-    ) -> OperationOutput:
+    def _default_output(
+        self, operation: APIOperation[_OperationInput, _OperationOutput]
+    ) -> _OperationOutput:
         """Build the output when no ``initial-response`` precedes the event stream.
 
         :raises MissingInitialResponse: when the output has a required member without
@@ -838,14 +815,11 @@ class _RpcV2ProtocolBase(RpcClientProtocol):
     def content_type(self) -> str:
         return self._content_type
 
-    def serialize_request[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-    ](
+    def serialize_request(
         self,
         *,
-        operation: APIOperation[OperationInput, OperationOutput],
-        input: OperationInput,
+        operation: APIOperation[_OperationInput, _OperationOutput],
+        input: _OperationInput,
         endpoint: URI,
         context: TypedProperties,
     ) -> HTTPRequest:
@@ -907,19 +881,16 @@ class _RpcV2ProtocolBase(RpcClientProtocol):
             http2_required=http2_required,
         )
 
-    def deserialize_response_program[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-    ](
+    def deserialize_response_program(
         self,
         *,
-        operation: APIOperation[OperationInput, OperationOutput],
+        operation: APIOperation[_OperationInput, _OperationOutput],
         request: HTTPRequest,
         response: HTTPResponse,
         error_registry: TypeRegistry,
         context: TypedProperties,
         read_body: Callable[[AnyStreamingBlob], Any],
-    ) -> Program[OperationOutput]:
+    ) -> Program[_OperationOutput]:
         # A response whose Smithy-Protocol header differs from the request's is
         # malformed: the spec requires handling it on the status code alone, without
         # interpreting the body or other headers. Checked first, for every status
@@ -975,18 +946,15 @@ class _RpcV2ProtocolBase(RpcClientProtocol):
         """
         raise NotImplementedError
 
-    def _deserialize_body[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-    ](
+    def _deserialize_body(
         self,
         *,
-        operation: APIOperation[OperationInput, OperationOutput],
+        operation: APIOperation[_OperationInput, _OperationOutput],
         response: HTTPResponse,
         body: bytes,
         error_registry: TypeRegistry,
         context: TypedProperties,
-    ) -> OperationOutput:
+    ) -> _OperationOutput:
         if response.status != 200:
             raise self._create_error(
                 operation=operation,

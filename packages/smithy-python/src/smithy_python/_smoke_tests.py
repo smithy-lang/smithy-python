@@ -9,6 +9,7 @@ an async client, so the harness decides how clients are built and closed.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -23,19 +24,27 @@ from .symbols import (
     _name,  # pyright: ignore[reportPrivateUsage]
 )
 
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
+
 if TYPE_CHECKING:
     from .clients import ClientPlan, OperationPlan
     from .generation import ClientSettings, GenerationContext
     from .writer import PythonWriter
 
-type _Part = str | TypeReference
+_Part = TypeAliasType("_Part", str | TypeReference)
 
-type SmokeTestConfig = tuple[Mapping[str, _model.Node], tuple[str, ...]]
+SmokeTestConfig = TypeAliasType(
+    "SmokeTestConfig", tuple[Mapping[str, _model.Node], tuple[str, ...]]
+)
 """The config fields a case's vendor params set, and the reasons it can't run."""
 
-type SmokeTestConfigFinder = Callable[
-    [Mapping[str, _model.Node]], SmokeTestConfig | None
-]
+SmokeTestConfigFinder = TypeAliasType(
+    "SmokeTestConfigFinder",
+    Callable[[Mapping[str, _model.Node]], SmokeTestConfig | None],
+)
 """Finds the config a case's vendor params set, or None if nothing reads them."""
 
 
@@ -67,7 +76,15 @@ def write_smoke_tests(
     writer.line(f"# Smoke tests from the smokeTests traits of {service.id}.")
     writer.line()
     writer.line(
-        "type SmokeClient = ", _CALLABLE, "[..., ", _AWAITABLE, "[", client, "]]"
+        "SmokeClient: ",
+        _TYPE_ALIAS,
+        " = ",
+        _CALLABLE,
+        "[..., ",
+        _AWAITABLE,
+        "[",
+        client,
+        "]]",
     )
     for operation, cases in operations:
         for case in cases:
@@ -93,6 +110,7 @@ _DECIMAL: Final = TypeReference("Decimal", "decimal")
 _EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 _AWAITABLE: Final = TypeReference("Awaitable", "collections.abc")
 _CALLABLE: Final = TypeReference("Callable", "collections.abc")
+_TYPE_ALIAS: Final = TypeReference("TypeAlias", "typing")
 
 
 def _cases(operation: OperationPlan) -> tuple[Mapping[str, _model.Node], ...]:

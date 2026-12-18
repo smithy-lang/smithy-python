@@ -15,7 +15,7 @@
      "Intended Audience :: Developers",
      "Intended Audience :: System Administrators",
      "Natural Language :: English",
-@@ -20,42 +20,41 @@
+@@ -21,42 +21,41 @@
      "Programming Language :: Python :: 3.12",
      "Programming Language :: Python :: 3.13",
      "Programming Language :: Python :: 3.14",
@@ -72,4 +72,4 @@
 -exclude = ["**/models.py"]
  
  [tool.ruff]
- target-version = "py312"
+ target-version = "py311"

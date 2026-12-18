@@ -45,7 +45,7 @@ import sys
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TypeAlias
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 PACKAGES_DIR = ROOT / "packages"
@@ -67,7 +67,7 @@ _NO_TWIN_NAMES = frozenset(
     }
 )
 
-type _Def = ast.FunctionDef | ast.AsyncFunctionDef
+_Def: TypeAlias = ast.FunctionDef | ast.AsyncFunctionDef
 
 
 @dataclass(frozen=True)

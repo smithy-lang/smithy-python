@@ -4,7 +4,7 @@
 +{
 +  "files": {
 +    "README.md": "d6fc84d324413a1bff98f84183852985d06e6114eabb5fe887c8e6e7d8696f72",
-+    "pyproject.toml": "7935e75da44635e91f98d3b27ef690b9ac064061a4981a9dfc9f062ef3bd3bc9",
++    "pyproject.toml": "910f1e63687a9aa1b6577da1fd1b021a5f9e8a4f014e6bf1e97db533dea5b099",
 +    "src/ec2query/__init__.py": "7162937aa7e32a3b93b62aa0c86aefef12f04009511f5c6c361231e6237042ec",
 +    "src/ec2query/_private/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 +    "src/ec2query/_private/endpoints.py": "cdf1fd233bad0397bcb109619316c17d96511dfa354a7227efbcc47fa99f886a",
@@ -13,9 +13,9 @@
 +    "src/ec2query/_private/schemas_1.py": "23095c45f0b77a2782edfd724910604dc7cd8b3dab8e1aa09da266ead83b255a",
 +    "src/ec2query/aio/__init__.py": "c8135e1f8ace470d6f24e5fc99a90d7c269106255e49527c8e2cf6204caf1d7b",
 +    "src/ec2query/aio/client.py": "4e1539cad5027f9a5aa3f99a22b65c6935e4250164e66f5cb561340ab5414f29",
-+    "src/ec2query/aio/config.py": "2e009def52c94f715d1e3daedbc03898df35df570bb0daabd3bdfd684220c9d9",
++    "src/ec2query/aio/config.py": "10227a72f294bbb94cce32bd73ced5110298a5ae2bc9c97c73e0df6279f55e5d",
 +    "src/ec2query/client.py": "8b9c7c329d0d0bc5c7beb0dd46478268121afe898857434cc488f26319fe1787",
-+    "src/ec2query/config.py": "77b466df98a31b0540abaf8521b1ca54d750b503918f6836ecb6710d16052656",
++    "src/ec2query/config.py": "245c320b4c758311aabe0a5d5d5eea116447fc98644bea07b918809350cfbb0b",
 +    "src/ec2query/models.py": "e25aafe4feff6edc557cddde0cbe6c50a0ed8128f3203e97810e879dafbe94cb",
 +    "src/ec2query/models.pyi": "77ef59c80098b83c419c416227185f75a30c0bafdccac214c23806cb2b0960ca",
 +    "src/ec2query/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

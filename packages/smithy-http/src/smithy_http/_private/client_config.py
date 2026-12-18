@@ -1,13 +1,14 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 from dataclasses import fields
+from typing import TypeVar
 
 from ..interfaces import HTTPClientConfiguration
 
+_C = TypeVar("_C", bound=HTTPClientConfiguration)
 
-def specialize[C: HTTPClientConfiguration](
-    config: HTTPClientConfiguration | None, cls: type[C]
-) -> C:
+
+def specialize(config: HTTPClientConfiguration | None, cls: type[_C]) -> _C:
     """Convert a base client configuration to a client's own configuration type."""
     if config is None:
         return cls()

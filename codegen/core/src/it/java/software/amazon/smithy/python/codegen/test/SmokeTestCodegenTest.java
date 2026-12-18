@@ -114,7 +114,7 @@ public class SmokeTestCodegenTest {
     public void generatesSmokeTests(@TempDir Path tempDir) throws Exception {
         generate(loadModel(), tempDir);
         var tests = Files.readString(tempDir.resolve("tests/smoke/test_smoke.py"));
-        assertTrue(tests.contains("type SmokeClient = Callable[..., Awaitable[AsyncSmoke]]")
+        assertTrue(tests.contains("SmokeClient: TypeAlias = Callable[..., Awaitable[AsyncSmoke]]")
                 && tests.contains("async def test_list_things_success(smoke_client: SmokeClient) -> None:")
                 && tests.contains("    await client.list_things()\n")
                 && tests.contains("@mark.skip(reason=")

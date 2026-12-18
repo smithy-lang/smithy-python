@@ -7,14 +7,17 @@ twins are in ``smithy_core.aio.pagination``.
 """
 
 from collections.abc import Callable, Iterator, Sequence
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 from ._pagination import PaginationState, read_items
 
 __all__ = ["ItemPaginator", "Paginator"]
 
+_Page_co = TypeVar("_Page_co", covariant=True)
+_Item_co = TypeVar("_Item_co", covariant=True)
 
-class Paginator[Page](Iterator[Page]):
+
+class Paginator(Iterator[_Page_co]):
     """A single-use iterator over the complete outputs of a paginated operation.
 
     Each advance sends one request. Nothing is sent before the first advance, and
@@ -25,7 +28,7 @@ class Paginator[Page](Iterator[Page]):
     def __init__(
         self,
         request: object,
-        operation: Callable[..., Page],
+        operation: Callable[..., _Page_co],
         plugins: Sequence[Any] | None = None,
         *,
         input_token: str,
@@ -54,7 +57,7 @@ class Paginator[Page](Iterator[Page]):
             stop_on_same_token=stop_on_same_token,
         )
 
-    def __next__(self) -> Page:
+    def __next__(self) -> _Page_co:
         """Request and return the next page."""
         call = self._state.next_call()
         if call is None:
@@ -69,13 +72,13 @@ class Paginator[Page](Iterator[Page]):
         return page
 
 
-class ItemPaginator[Page, Item](Paginator[Page]):
+class ItemPaginator(Paginator[_Page_co], Generic[_Page_co, _Item_co]):
     """A paginator whose pages hold items, which it can also iterate."""
 
     def __init__(
         self,
         request: object,
-        operation: Callable[..., Page],
+        operation: Callable[..., _Page_co],
         plugins: Sequence[Any] | None = None,
         *,
         input_token: str,
@@ -107,7 +110,7 @@ class ItemPaginator[Page, Item](Paginator[Page]):
         )
         self._items = tuple(items)
 
-    def items(self) -> Iterator[Item]:
+    def items(self) -> Iterator[_Item_co]:
         """Iterate the items of the remaining pages.
 
         A list's items are its elements, and a map's are ``(key, value)`` tuples.

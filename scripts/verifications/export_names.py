@@ -24,6 +24,12 @@ from _common import (
     runtime_modules,
 )
 
+# Packages use typing_extensions' TypeAliasType before 3.12.
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
+
 
 def check() -> list[Finding]:
     for package in packages():
@@ -67,7 +73,7 @@ def _is_named(obj: object) -> bool:
     return (
         inspect.isclass(obj)
         or inspect.isfunction(obj)
-        or isinstance(obj, typing.TypeAliasType | typing.TypeVar)
+        or isinstance(obj, TypeAliasType | typing.TypeVar)
     )
 
 

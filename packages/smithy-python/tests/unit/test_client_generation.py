@@ -794,11 +794,11 @@ def test_paginators_type_check_with_their_page_and_item_types(
     (tmp_path / "src" / "consumer.py").write_text(
         # An ignore comment that hides no error is itself an error.
         "# pyright: reportUnnecessaryTypeIgnoreComment=true\n"
-        "from typing import assert_type\n\n"
+        "from typing import TypeAlias, assert_type\n\n"
         "from smithy_core.aio.pagination import AsyncItemPaginator, AsyncPaginator\n"
         "from smithy_core.pagination import ItemPaginator, Paginator\n\n"
         "from greeter_pages_typing import AsyncGreeter, Config, Greeter, models\n\n"
-        "type Entry = tuple[str, models.Thing | None]\n"
+        "Entry: TypeAlias = tuple[str, models.Thing | None]\n"
         "client = Greeter(Config(endpoint_uri='https://example.com'))\n"
         "assert_type(client.paginate_list_things(), models.PaginateListThingsOutput)\n"
         "assert_type(\n"
@@ -807,6 +807,7 @@ def test_paginators_type_check_with_their_page_and_item_types(
         ")\n"
         "scan = client.paginate_scan_items({'from_': {'k': {'s': 'v'}}})\n"
         "assert_type(scan, ItemPaginator[models.ScanItemsOutput, Entry])\n"
+        "pages: ItemPaginator[object, object] = scan\n"
         "for page in scan:\n"
         "    assert_type(page, models.ScanItemsOutput)\n"
         "for entry in client.paginate_scan_items(models.ScanItemsInput()).items():\n"

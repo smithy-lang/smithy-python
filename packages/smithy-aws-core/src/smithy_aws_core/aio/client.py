@@ -1,6 +1,6 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeVar
 
 from smithy_http.aio.client import AsyncHttpClient
 
@@ -10,8 +10,10 @@ from .._private.aws_client import (
 
 __all__ = ["AsyncAwsClient"]
 
+_C = TypeVar("_C")
 
-class AsyncAwsClient[C](AsyncHttpClient[C]):
+
+class AsyncAwsClient(AsyncHttpClient[_C]):
     """The base of generated async AWS clients.
 
     It adds the AWS request plugin before the client's other plugins. The Smithy HTTP

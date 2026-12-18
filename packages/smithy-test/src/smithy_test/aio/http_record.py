@@ -4,7 +4,7 @@
 from collections.abc import Iterable
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Self
+from typing import Any, Self, TypeVar
 
 from smithy_core.aio.client import AsyncClient
 from smithy_core.aio.types import AsyncBytesProvider, AsyncBytesReader
@@ -27,9 +27,11 @@ from .http_mock import AsyncHTTPMockController, mock_async
 
 __all__ = ["AsyncHTTPRecorder", "instrument_async"]
 
+_C = TypeVar("_C")
 
-async def instrument_async[C](
-    client: AsyncClient[C],
+
+async def instrument_async(
+    client: AsyncClient[_C],
     *,
     path: str | Path | None = None,
     mode: RecordMode | None = None,
@@ -102,8 +104,8 @@ class AsyncHTTPRecorder:
         self._log.write(path)
 
 
-def _start[C](
-    client: AsyncClient[C],
+def _start(
+    client: AsyncClient[_C],
     path: str | Path | None,
     scrubbers: Iterable[TextScrubber],
     redact: Iterable[str],

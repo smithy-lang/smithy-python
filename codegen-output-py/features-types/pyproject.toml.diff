@@ -10,7 +10,7 @@
 -description = "Python types for FieldNotes"
 +description = "features_types types package"
  readme = "README.md"
- requires-python = ">=3.12"
+ requires-python = ">=3.11"
  keywords = ["smithy", "features_types"]
  license = {text = "Apache-2.0"}
  classifiers = [
@@ -19,7 +19,7 @@
      "Intended Audience :: Developers",
      "Intended Audience :: System Administrators",
      "Natural Language :: English",
-@@ -20,28 +20,27 @@
+@@ -21,28 +21,27 @@
      "Programming Language :: Python :: 3.12",
      "Programming Language :: Python :: 3.13",
      "Programming Language :: Python :: 3.14",
@@ -58,4 +58,4 @@
 -exclude = ["**/models.py"]
  
  [tool.ruff]
- target-version = "py312"
+ target-version = "py311"

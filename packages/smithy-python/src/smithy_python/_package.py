@@ -21,7 +21,7 @@ typeCheckingMode = "strict"
 enableExperimentalFeatures = true
 
 [tool.ruff]
-target-version = "py312"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
@@ -43,6 +43,7 @@ _CLASSIFIERS = (
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -122,7 +123,7 @@ name = {_toml_string(settings.package)}
 version = {_toml_string(settings.package_version)}
 description = {_toml_string(description)}
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 keywords = ["smithy", {_toml_string(settings.package)}]
 license = {{text = "Apache-2.0"}}
 classifiers = {_toml_array(_CLASSIFIERS)}

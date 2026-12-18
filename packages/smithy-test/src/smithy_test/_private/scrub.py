@@ -1,11 +1,17 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 import re
+import sys
 from collections.abc import Callable, Iterable
 
 from .errors import HTTPRecordError
 
-type TextScrubber = Callable[[str], str]
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+else:
+    from typing_extensions import TypeAliasType
+
+TextScrubber = TypeAliasType("TextScrubber", Callable[[str], str])
 
 # The fictitious account IDs of AWSSharedContent, which the AWS documentation
 # standards approve for examples.

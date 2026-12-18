@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from collections.abc import Callable
 from inspect import iscoroutinefunction
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from smithy_core.aio.interfaces import (
     AsyncByteStream,
@@ -47,6 +47,12 @@ __all__ = [
     "AsyncRpcV2CborClientProtocol",
     "AsyncRpcV2JsonClientProtocol",
 ]
+
+_IE = TypeVar("_IE", bound=SerializeableShape)
+_OE = TypeVar("_OE", bound=DeserializeableShape)
+_OperationInput = TypeVar("_OperationInput", bound=SerializeableShape)
+_OperationOutput = TypeVar("_OperationOutput", bound=DeserializeableShape)
+
 
 try:
     from smithy_aws_event_stream._private.serializers import (
@@ -101,19 +107,15 @@ class AsyncHttpEventStreamMixin(
     ``class AsyncRestJson(AsyncHttpEventStreamMixin, RestJsonClientProtocol)``.
     """
 
-    async def create_event_publisher[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-        Event: SerializeableShape,
-    ](
+    async def create_event_publisher(
         self,
         *,
-        operation: "APIOperation[OperationInput, OperationOutput]",
+        operation: "APIOperation[_OperationInput, _OperationOutput]",
         request: HTTPRequest,
-        event_type: "TypeForm[Event]",
+        event_type: "TypeForm[_IE]",
         context: TypedProperties,
         auth_scheme: AsyncAuthScheme[Any, Any, Any, Any] | None = None,
-    ) -> AsyncEventPublisher[Event]:
+    ) -> AsyncEventPublisher[_IE]:
         _assert_event_stream()
         signing_config: SigningConfig[Any, Any, Any, Any] | None = None
         if auth_scheme is not None:
@@ -140,7 +142,7 @@ class AsyncHttpEventStreamMixin(
         initial_message = cast(
             "_EventMessage | None", context.get(_INITIAL_REQUEST_EVENT)
         )
-        publisher = AsyncAWSEventPublisher[Event](
+        publisher = AsyncAWSEventPublisher[_IE](
             payload_codec=self.payload_codec,
             async_writer=body,
             signing_config=signing_config,
@@ -151,20 +153,16 @@ class AsyncHttpEventStreamMixin(
         await publisher.prepare()
         return publisher
 
-    def create_event_receiver[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-        Event: DeserializeableShape,
-    ](
+    def create_event_receiver(
         self,
         *,
-        operation: "APIOperation[OperationInput, OperationOutput]",
+        operation: "APIOperation[_OperationInput, _OperationOutput]",
         request: HTTPRequest,
         response: HTTPResponse,
-        event_type: "TypeForm[Event]",
-        event_deserializer: Callable[[ShapeDeserializer], Event],
+        event_type: "TypeForm[_OE]",
+        event_deserializer: Callable[[ShapeDeserializer], _OE],
         context: TypedProperties,
-    ) -> AsyncEventReceiver[Event]:
+    ) -> AsyncEventReceiver[_OE]:
         _assert_event_stream()
         return AsyncAWSEventReceiver(
             payload_codec=self.payload_codec,
@@ -194,20 +192,16 @@ class AsyncRpcEventStreamMixin(AsyncHttpEventStreamMixin, RpcClientProtocol):
     and ``initial-response`` events at the head of the stream.
     """
 
-    def create_event_receiver[
-        OperationInput: SerializeableShape,
-        OperationOutput: DeserializeableShape,
-        Event: DeserializeableShape,
-    ](
+    def create_event_receiver(
         self,
         *,
-        operation: "APIOperation[OperationInput, OperationOutput]",
+        operation: "APIOperation[_OperationInput, _OperationOutput]",
         request: HTTPRequest,
         response: HTTPResponse,
-        event_type: "TypeForm[Event]",
-        event_deserializer: Callable[[ShapeDeserializer], Event],
+        event_type: "TypeForm[_OE]",
+        event_deserializer: Callable[[ShapeDeserializer], _OE],
         context: TypedProperties,
-    ) -> AsyncEventReceiver[Event]:
+    ) -> AsyncEventReceiver[_OE]:
         _assert_event_stream()
         # Continue from the reader that already consumed the initial-response frame in
         # deserialization, so subsequent events stay in order.

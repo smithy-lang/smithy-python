@@ -6,7 +6,7 @@ help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 
-# CI runs this target on 3.12 only; see typecheck-protocols.
+# CI runs this target only on 3.11, the oldest supported Python; see typecheck-protocols.
 static-analysis: ## Catches defects CI can find without running the code's tests.
 	$(MAKE) check-py
 	$(MAKE) aio-check
@@ -366,7 +366,7 @@ test-protocols: ## Runs the generated protocol-test clients in ./codegen-output;
 
 
 # pyright's wrapper imports typing_extensions, which fails to import on 3.15
-# (removed typing.no_type_check_decorator); run the stub type-check on 3.12 only.
+# (removed typing.no_type_check_decorator); run the stub type-check on 3.11 only.
 typecheck-protocols: ## Type-checks the generated protocol-test stub fixtures in ./codegen-output with pyright.
 	@set -e; for projection_dir in codegen-output/*/; do \
 		[ -f "$${projection_dir}tests/_typecheck.py" ] || continue; \
