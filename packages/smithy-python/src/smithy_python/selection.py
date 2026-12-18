@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from . import _graphs
 from ._selector import Selector
 from .exceptions import InvalidInvocationError, InvalidShapeIdError, ModelError
 from .model import (
@@ -114,7 +115,7 @@ def contained_operations(
                 for operation in model.iter_shapes(OperationShape)
                 if operation.id in operations and not operation.is_mixin
             ),
-            key=lambda operation: (str(operation.id).lower(), str(operation.id)),
+            key=lambda operation: _graphs.id_order(operation.id),
         )
     )
 

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Protocol
 
+from . import _graphs
 from . import dependencies as _dependencies
 from . import files as _files
 from . import model as _model
@@ -156,7 +157,7 @@ class ModelPlan:
             for shape in shapes
         )
         candidates = (*shapes, _UNIT_SHAPE) if includes_unit else shapes
-        for shape in sorted(candidates, key=_id_order):
+        for shape in sorted(candidates, key=lambda shape: _graphs.id_order(shape.id)):
             if shape.type not in _model.DECLARATION_TYPES:
                 continue
             model_shapes.append(shape)
@@ -248,8 +249,3 @@ class ArtifactGenerator[SettingsT: ArtifactSettings](Protocol):
     def generate(self, context: GenerationContext[SettingsT]) -> None:
         """Register every generated file and dependency."""
         ...
-
-
-def _id_order(item: _model.Shape) -> tuple[str, str]:
-    text = str(item.id)
-    return text.lower(), text

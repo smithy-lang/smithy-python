@@ -11,7 +11,7 @@ from json import dumps
 from textwrap import wrap
 from typing import TYPE_CHECKING, Final
 
-from . import _docs
+from . import _docs, _graphs
 from . import dependencies as _dependencies
 from . import exceptions as _exceptions
 from . import model as _model
@@ -257,7 +257,7 @@ def _operation_data_order(
     for shape in model.iter_shapes():
         if shape.type is not _model.ShapeType.MEMBER:
             graph[shape.id] = [member.target for member in shape.members.values()]
-    cyclic = _cyclic_shapes(graph)
+    cyclic = _graphs.cyclic_nodes(graph)
     ordered: list[OperationModel] = []
     trailing: list[OperationModel] = []
     for operation in _sorted_operations(context.plan.models):
@@ -274,61 +274,6 @@ def _operation_data_order(
             pending.extend(graph.get(current, ()))
         (trailing if reaches else ordered).append(operation)
     return (*ordered, *trailing)
-
-
-def _cyclic_shapes(
-    graph: Mapping[_model.ShapeId, list[_model.ShapeId]],
-) -> set[_model.ShapeId]:
-    """Return shapes that can reach themselves, by iterative Tarjan SCC."""
-    index: dict[_model.ShapeId, int] = {}
-    low: dict[_model.ShapeId, int] = {}
-    on_stack: set[_model.ShapeId] = set()
-    stack: list[_model.ShapeId] = []
-    cyclic: set[_model.ShapeId] = set()
-    counter = 0
-    for root in graph:
-        if root in index:
-            continue
-        work = [(root, iter(graph[root]))]
-        index[root] = low[root] = counter
-        counter += 1
-        stack.append(root)
-        on_stack.add(root)
-        while work:
-            node, targets = work[-1]
-            advanced = False
-            for target in targets:
-                if target not in graph:
-                    continue
-                if target == node:
-                    cyclic.add(node)
-                if target not in index:
-                    index[target] = low[target] = counter
-                    counter += 1
-                    stack.append(target)
-                    on_stack.add(target)
-                    work.append((target, iter(graph[target])))
-                    advanced = True
-                    break
-                if target in on_stack:
-                    low[node] = min(low[node], index[target])
-            if advanced:
-                continue
-            work.pop()
-            if work:
-                parent = work[-1][0]
-                low[parent] = min(low[parent], low[node])
-            if low[node] == index[node]:
-                component: list[_model.ShapeId] = []
-                while True:
-                    member = stack.pop()
-                    on_stack.discard(member)
-                    component.append(member)
-                    if member == node:
-                        break
-                if len(component) > 1:
-                    cyclic.update(component)
-    return cyclic
 
 
 class _StubEmitter:

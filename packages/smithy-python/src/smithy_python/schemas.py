@@ -13,6 +13,7 @@ from math import ceil, isfinite, sqrt
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
+from . import _graphs
 from . import dependencies as _dependencies
 from . import exceptions as _exceptions
 from . import model as _model
@@ -645,41 +646,35 @@ def _topological_order(
             if target not in reachable:
                 reachable.add(target)
                 pending.append(target)
-    order = sorted(reachable, key=_id_order)
+    order = sorted(reachable, key=_graphs.id_order)
 
-    state: dict[_model.ShapeId, int] = {}
-    recursive: set[_model.ShapeId] = set()
+    recursive = _graphs.reaching_cycles(targets)
+    visited: set[_model.ShapeId] = set()
     finished: list[_model.ShapeId] = []
     for root in order:
-        if root in state:
+        if root in visited:
             continue
-        state[root] = _ON_STACK
+        visited.add(root)
         stack = [_Frame(root)]
         while stack:
             frame = stack[-1]
-            node_id = frame.node
-            node_targets = targets[node_id]
+            node_targets = targets[frame.node]
             if frame.next < len(node_targets):
                 target = node_targets[frame.next]
                 frame.next += 1
-                if target not in state:
-                    state[target] = _ON_STACK
+                if target not in visited:
+                    visited.add(target)
                     stack.append(_Frame(target))
-                elif state[target] == _ON_STACK or target in recursive:
-                    recursive.add(node_id)
                 continue
             stack.pop()
-            state[node_id] = _DONE
-            if node_id not in recursive:
-                finished.append(node_id)
-            elif stack:
-                recursive.add(stack[-1].node)
+            if frame.node not in recursive:
+                finished.append(frame.node)
 
     ordered = (*finished, *_recursive_order(order, targets, recursive))
     missing = selected.keys() - set(ordered)
     if missing:
         raise _exceptions.CodegenError(
-            f"Schema shape {min(missing, key=_id_order)} is not in the model"
+            f"Schema shape {min(missing, key=_graphs.id_order)} is not in the model"
         )
     return tuple(selected[shape_id] for shape_id in ordered if shape_id in selected)
 
@@ -690,16 +685,9 @@ class _Frame:
     next: int = 0
 
 
-_ON_STACK: Final = 1
-_DONE: Final = 2
 _MAX_CLOSURE_EDGES: Final = 1_000_000
 _OBJECT_TRAIT_VALUE_WEIGHT: Final = 53
 _ARRAY_TRAIT_VALUE_WEIGHT: Final = 52
-
-
-def _id_order(shape_id: _model.ShapeId) -> tuple[str, str]:
-    text = str(shape_id)
-    return text.lower(), text
 
 
 def _neighbors(
@@ -737,7 +725,7 @@ def _neighbors(
     return tuple(
         sorted(
             {target for target in candidates if target != node.id and target in nodes},
-            key=_id_order,
+            key=_graphs.id_order,
         )
     )
 
