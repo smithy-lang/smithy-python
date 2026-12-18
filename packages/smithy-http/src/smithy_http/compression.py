@@ -5,7 +5,7 @@
 import gzip
 import zlib
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Any
 
@@ -18,12 +18,18 @@ from smithy_core.interfaces import (
 from smithy_core.schemas import APIOperation
 from smithy_core.shapes import ShapeType
 from smithy_core.traits import RequestCompressionTrait, RequiresLengthTrait
+from smithy_core.types import PropertyKey
 from smithy_core.utils import read_streaming_blob
 
 from . import Field
 from .interfaces import Fields
 
-__all__ = ["RequestCompression"]
+__all__ = ["REQUEST_COMPRESSION_ENCODING", "RequestCompression"]
+
+REQUEST_COMPRESSION_ENCODING = PropertyKey(
+    key="request_compression_encoding", value_type=str
+)
+"""The encoding the request body was compressed with, set only when it was compressed."""
 
 # zlib's balanced default, used for both buffered and streamed bodies.
 _COMPRESS_LEVEL = 6
@@ -41,6 +47,8 @@ class RequestCompression:
     Async clients supply this, since only async code may handle async streams.
     Without it, async streams are sent uncompressed.
     """
+    context: TypedProperties | None = field(default=None, repr=False, compare=False)
+    """The call context, where the encoding is recorded when the body is compressed."""
 
     @classmethod
     def from_operation(
@@ -90,6 +98,7 @@ class RequestCompression:
             encoding="gzip",
             minimum_size=minimum_size,
             compress_async_stream=compress_async_stream,
+            context=context,
         )
 
     def compress(
@@ -128,6 +137,8 @@ class RequestCompression:
         existing_encoding = previous.as_string() if previous is not None else ""
         encoding = f"{existing_encoding}, gzip" if existing_encoding else "gzip"
         fields.set_field(Field(name="content-encoding", values=[encoding]))
+        if self.context is not None:
+            self.context[REQUEST_COMPRESSION_ENCODING] = self.encoding
         return result
 
 

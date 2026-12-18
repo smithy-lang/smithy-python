@@ -3,6 +3,7 @@
 
 import gzip
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from io import BytesIO
 from types import SimpleNamespace
 from typing import Any, cast
@@ -23,7 +24,7 @@ from smithy_http import Field, Fields
 from smithy_http.aio.compression import (
     _gzip_stream,  # pyright: ignore[reportPrivateUsage]
 )
-from smithy_http.compression import RequestCompression
+from smithy_http.compression import REQUEST_COMPRESSION_ENCODING, RequestCompression
 
 
 def make_policy(
@@ -193,3 +194,39 @@ def test_compress_never_returns_raw_bytes(encoding: str | None) -> None:
     )
     assert isinstance(body, BytesIO)
     assert body.read() == b"small"
+
+
+def test_records_encoding_when_compressed() -> None:
+    context = TypedProperties()
+    policy = replace(make_policy(threshold=0), context=context)
+    policy.compress(b"hello", Fields())
+    assert context[REQUEST_COMPRESSION_ENCODING] == "gzip"
+
+
+def test_records_encoding_when_stream_is_compressed() -> None:
+    context = TypedProperties()
+    policy = replace(make_policy(), context=context)
+    policy.compress(BytesIO(b"hello"), Fields(), streaming=True)
+    assert context[REQUEST_COMPRESSION_ENCODING] == "gzip"
+
+
+def test_from_operation_records_in_the_call_context() -> None:
+    policy = make_policy(threshold=0)
+    policy.compress(b"hello", Fields())
+    assert policy.context is not None
+    assert policy.context[REQUEST_COMPRESSION_ENCODING] == "gzip"
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param({"threshold": 10}, id="below-threshold"),
+        pytest.param({"disabled": True}, id="disabled"),
+        pytest.param({"modeled": False}, id="not-modeled"),
+    ],
+)
+def test_does_not_record_encoding_when_not_compressed(kwargs: dict[str, Any]) -> None:
+    context = TypedProperties()
+    policy = replace(make_policy(**kwargs), context=context)
+    policy.compress(b"hello", Fields())
+    assert REQUEST_COMPRESSION_ENCODING not in context
