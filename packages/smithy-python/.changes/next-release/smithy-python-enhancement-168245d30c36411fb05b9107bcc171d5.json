@@ -1,4 +1,4 @@
 {
   "type": "enhancement",
-  "description": "Use ClientGenerator.resolve() to validate a client plan before generating files. Repeated builds can reuse planning decisions with independent writers and dependencies."
+  "description": "Use `ClientGenerator.resolve()` to validate a client plan before generating files. Repeated builds can reuse planning decisions with independent writers and dependencies."
 }
