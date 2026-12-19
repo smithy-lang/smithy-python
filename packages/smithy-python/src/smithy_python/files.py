@@ -37,12 +37,14 @@ class FileManifest:
 
         Each render reads the current set. Sharing it across manifests
         combines their requirements, including requests for the same paths.
+        Use separate sets to edit requirements for paths shared by manifests.
         """
         self._dependencies = (
             dependencies if dependencies is not None else _dependencies.DependencySet()
         )
         self._files: dict[str, _GeneratedFile] = {}
         self._edited: dict[str, str] = {}
+        self._wheel_package: str | None = None
 
     @property
     def dependencies(self) -> _dependencies.DependencySet:
@@ -82,7 +84,7 @@ class FileManifest:
             future_annotations=future_annotations,
             header=header,
         )
-        self._files[path] = _PythonFile(module, writer)
+        self._register(path, _PythonFile(module, writer))
         return writer
 
     def text_file(
@@ -109,7 +111,9 @@ class FileManifest:
                 for path, file in self._files.items()
                 if file.links is not None
             }
-            _references.check(snapshot, modules, self._edited)
+            _references.check(
+                snapshot, modules, self._edited, package=self._wheel_package
+            )
         return snapshot
 
     def commit(self, output: str | Path) -> None:
@@ -125,28 +129,38 @@ class FileManifest:
         path: str,
         content: str,
         *,
-        dependencies: Iterable[_dependencies.Dependency] = (),
+        dependencies: Iterable[_dependencies.Dependency] | None = None,
     ) -> None:
-        """Replace the entire file, including its previous requirements."""
+        """Replace a file and its requirements.
+
+        Omitted requirements survive formatting and comment changes to Python
+        modules. A rewrite releases them. Pass an empty iterable to clear them
+        even when the code is unchanged.
+        """
         self._edit(path, content, dependencies)
 
     def _edit(
         self,
         path: str,
         content: str | None,
-        dependencies: Iterable[_dependencies.Dependency],
+        dependencies: Iterable[_dependencies.Dependency] | None,
     ) -> None:
         path = _public_path(path)
         previous = self._files.get(path)
         if previous is None:
             raise _exceptions.CodegenError(f"No generated file at {path!r}")
         links = previous.links
+        unchanged = False
         if links is not None and content is not None:
-            links = links.replaced(previous.render, content)
-        self._dependencies._replace_source(path, dependencies)  # pyright: ignore[reportPrivateUsage]
+            links, unchanged = links.replaced(previous.render, content)
+        if dependencies is not None or not unchanged:
+            self._dependencies._replace_source(  # pyright: ignore[reportPrivateUsage]
+                path,
+                () if dependencies is None else dependencies,
+                remove=content is None,
+            )
         if isinstance(previous, _PythonFile):
-            # A retained writer must not add requirements to its successor.
-            previous.writer._dependencies = None  # pyright: ignore[reportPrivateUsage]
+            previous.writer._detach()  # pyright: ignore[reportPrivateUsage]
         if links is not None:
             self._edited[path] = links.name
         if content is None:
@@ -171,8 +185,16 @@ class FileManifest:
             path.startswith(("src/", "tests/")) and path.endswith((".py", ".pyi"))
         ):
             name = self._edited.get(path) or _references.module_name(path)
-            links = _references.Module(name, type_only=path.endswith(".pyi"))
-        self._files[path] = _TextFile(content, links)
+            links = _references.Module(
+                name, type_only=path.endswith(".pyi"), rewritten=path in self._edited
+            )
+        self._register(path, _TextFile(content, links))
+
+    def _register(self, path: str, file: _GeneratedFile) -> None:
+        self._dependencies._claim_source(path)  # pyright: ignore[reportPrivateUsage]
+        self._files[path] = file
+        if self._edited and file.links is not None:
+            self._edited[path] = file.links.name
 
 
 class GeneratedFiles(Mapping[str, str]):

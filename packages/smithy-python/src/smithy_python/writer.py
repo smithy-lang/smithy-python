@@ -17,8 +17,8 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 from unicodedata import normalize
 
-from . import _references
 from . import dependencies as _dependencies
+from ._references import Module as _Module
 from .exceptions import CodegenError
 from .symbols import TypeReference
 
@@ -77,6 +77,7 @@ class PythonWriter:
         self._header = header
         self._module = _binding(module)
         self._dependencies = dependencies
+        self._detached = False
         self._source = source
         self._stub = stub
         # Postponed annotations let a module annotate with lazy model attributes,
@@ -91,7 +92,7 @@ class PythonWriter:
         self._final_lines: list[tuple[str | TypeReference, ...]] = []
         self._module_imports: set[str] = set()
         # Generated references that cannot be recovered from import statements.
-        self._links = _references.Module(self._module, type_only=stub)
+        self._module_links = _Module(self._module, type_only=stub)
 
     def line(self, *parts: str | TypeReference) -> None:
         """Append one line, concatenating its parts without separators."""
@@ -100,11 +101,13 @@ class PythonWriter:
 
     def add_dependency(self, dependency: _dependencies.Dependency) -> None:
         """If collecting dependencies, record a requirement without an import."""
+        self._ensure_writable()
         if self._dependencies is not None:
             self._dependencies.add_all((dependency,), source=self._source)
 
     def import_module(self, module: str) -> str:
         """Import a standard library module by its name and return that name."""
+        self._ensure_writable()
         _validate_module(module, relative=False)
         self._module_imports.add(module)
         return module
@@ -116,25 +119,30 @@ class PythonWriter:
 
     def module_docstring(self, text: str) -> None:
         """Set the module docstring, written after the header and before the imports."""
+        self._ensure_writable()
         self._docstring = text
 
     def lines_after_imports(self, count: int) -> None:
         """Set the number of blank lines between the imports and the body."""
+        self._ensure_writable()
         self._lines_after_imports = count
 
     def first_party(self, package: str) -> None:
         """Import a package outside this module's own as the module's own imports."""
+        self._ensure_writable()
         _validate_module(package, relative=False)
         self._first_party = _module_root(package)
 
     def alias(self, module: str, name: str, alias: str) -> None:
         """Import ``name`` from ``module`` under ``alias`` when it is referenced."""
+        self._ensure_writable()
         _validate_identifier(alias, "import alias")
         self._aliases[(module, name)] = alias
 
     @contextmanager
     def indent(self) -> Generator[None]:
         """Indent by four spaces for the duration of the block."""
+        self._ensure_writable()
         self._depth += 1
         try:
             yield
@@ -160,7 +168,24 @@ class PythonWriter:
             + ((separator if header else "") + "\n".join(body) + "\n" if body else "")
         )
 
+    @property
+    def _links(self) -> _Module:
+        self._ensure_writable()
+        return self._module_links
+
+    def _detach(self) -> None:
+        """Reject further writes once the manifest removes or replaces this file."""
+        self._detached = True
+        self._dependencies = None
+
+    def _ensure_writable(self) -> None:
+        if self._detached:
+            raise CodegenError(
+                f"Cannot write to {self._source!r} after removal or replacement"
+            )
+
     def _record_dependencies(self, parts: tuple[str | TypeReference, ...]) -> None:
+        self._ensure_writable()
         if self._dependencies is None:
             return
         pending = [part for part in parts if isinstance(part, TypeReference)]
