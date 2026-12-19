@@ -23,10 +23,10 @@ class Module:
     provides: set[str] = field(default_factory=set[str])
     rewritten: bool = False
 
-    def replaced(
-        self, original: Callable[[], str], content: str
-    ) -> tuple[Module, bool]:
+    def replaced(self, original: Callable[[], str], content: str) -> Module:
         """Detach writer state and distinguish formatting from a rewrite."""
+        if not (self.required or self.provides or self.lazy_exports):
+            return Module(self.name, type_only=self.type_only, rewritten=True)
         try:
             before = original()
             same = content == before or ast.dump(ast.parse(before)) == ast.dump(
@@ -36,13 +36,13 @@ class Module:
             # Rendering reports invalid replacement syntax with the file path.
             same = False
         if not same:
-            return Module(self.name, type_only=self.type_only, rewritten=True), False
+            return Module(self.name, type_only=self.type_only, rewritten=True)
         return replace(
             self,
             lazy_exports=self.lazy_exports.copy(),
             required=self.required.copy(),
             provides=self.provides.copy(),
-        ), True
+        )
 
 
 def module_name(path: str) -> str:
@@ -57,16 +57,20 @@ def check(
     edited: Mapping[str, str],
     *,
     package: str | None = None,
+    wheel_package: str | None = None,
 ) -> None:
     """Check consumers of changed targets and local imports in edited modules."""
     targets = set(edited.values())
     paths = {(m.name, path.endswith(".pyi")): path for path, m in modules.items()}
     names = {m.name for m in modules.values()}
     # Hatch includes src/<first component> even for a dotted import name.
-    wheel = f"src/{package.partition('.')[0]}/" if package else None
+    wheel = f"src/{wheel_package.partition('.')[0]}/" if wheel_package else None
     packages = {m.name for path, m in modules.items() if path.endswith("/__init__.py")}
+    # A standalone namespace package can lack both an initializer and a wheel.
     if package:
         packages.add(package)
+    if wheel_package:
+        packages.add(wheel_package)
     prefixes = tuple(f"{root}." for root in packages)
     facts = {
         path: _read(path, files[path], module, edited=path in edited)
@@ -90,7 +94,7 @@ def check(
             try:
                 target = resolve_name(ref.module, parent)
             except (ImportError, ValueError) as error:
-                if path not in edited:
+                if path not in edited or ref.optional:
                     continue
                 raise CodegenError(
                     f"Invalid relative import {ref.module!r} in {path}"
@@ -103,10 +107,21 @@ def check(
             ):
                 # Standalone manifests may have no __init__ or package metadata.
                 names.add(target)
-            if ref.star and (provider := find(path, target, ref.typing)):
-                facts[path].stars.add(provider)
+            if ref.star:
                 reexports.setdefault(target, set()).add(module.name)
-            consumers.append((path, replace(ref, module=target)))
+                for scope in ref.star:
+                    typing = scope is facts[path].typed
+                    if provider := find(path, target, typing):
+                        scope.stars.add(provider)
+                    elif (
+                        target not in names
+                        and target not in targets
+                        and not target.startswith(prefixes)
+                    ):
+                        # The exports of an external distribution are unknown.
+                        scope.external_star = True
+            if not ref.optional:
+                consumers.append((path, replace(ref, module=target)))
 
     # A star import can forward a changed name through an untouched module.
     pending = list(targets)
@@ -120,7 +135,12 @@ def check(
     for source, ref in consumers:
         child = f"{ref.module}.{ref.name}" if ref.name else ref.module
         # Relative and absolute spellings can both refer to sibling distributions.
-        local = ref.module in names or child in names or ref.module.startswith(prefixes)
+        local = (
+            ref.module in names
+            or child in names
+            or ref.module.startswith(prefixes)
+            or (ref.name is not None and ref.module in packages)
+        )
         if (
             ref.module not in targets
             and child not in targets
@@ -131,20 +151,23 @@ def check(
         label = ref.module
         if ref.name:
             label = f"{label}.{ref.name}"
-            if target and target != source and _provides(facts, target, ref.name):
+            # Generated dispatch and lazy lookups need evidence. Only direct
+            # imports can fall back to submodules or unknown dynamic exports.
+            direct = not ref.declared and not ref.lazy
+            if (
+                target
+                and target != source
+                and _provides(
+                    facts,
+                    target,
+                    ref.name,
+                    typing=ref.typing,
+                    allow_dynamic=direct and label not in targets,
+                )
+            ):
                 continue
-            # Only a direct import can fall back to a submodule or an unknown
-            # dynamic export. Generated dispatch and lazy lookups need evidence.
-            if not ref.declared and not ref.lazy:
-                if find(source, label, ref.typing):
-                    continue
-                if (
-                    target
-                    and label not in targets
-                    and not facts[target].facade
-                    and "__getattr__" in facts[target].bindings
-                ):
-                    continue
+            if direct and find(source, label, ref.typing):
+                continue
         elif target:
             continue
         kind = "lazy export" if ref.lazy else "import"
@@ -167,51 +190,136 @@ class _Reference:
     typing: bool
     lazy: bool = False
     declared: bool = False
-    star: bool = False
+    star: tuple[_Scope, ...] = ()
+    optional: bool = False
+
+
+@dataclass(slots=True)
+class _Scope:
+    """One view of a module, at runtime or during type checking."""
+
+    bindings: set[str] = field(default_factory=set[str])
+    stars: set[str] = field(default_factory=set[str])
+    external_star: bool = False
+    exports: set[str] | None = None
+
+    def record(self, node: ast.stmt, *, typing: bool, conditional: bool) -> None:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                self.assign(target, node.value)
+        elif isinstance(node, ast.AnnAssign):
+            if typing or node.value is not None:
+                self.assign(node.target, node.value)
+        elif isinstance(node, ast.TypeAlias):
+            self.bindings.add(node.name.id)
+        elif isinstance(node, ast.Delete):
+            for target in node.targets:
+                self.bindings.difference_update(_names(target))
+        elif isinstance(node, (ast.AugAssign, ast.Expr)):
+            self.update_exports(node, conditional=conditional)
+
+    def exported(self, name: str, *, allow_dynamic: bool) -> bool:
+        if "__all__" not in self.bindings:
+            return not name.startswith("_")
+        return allow_dynamic if self.exports is None else name in self.exports
+
+    def assign(self, target: ast.expr, value: ast.expr | None) -> None:
+        self.bindings.update(_names(target))
+        if isinstance(target, ast.Name) and target.id == "__all__":
+            self.exports = _literal_exports(value)
+
+    def update_exports(self, node: ast.stmt, *, conditional: bool) -> None:
+        """Track simple changes to a literal __all__ without executing code."""
+        match node:
+            case ast.AugAssign(
+                target=ast.Name(id="__all__"), op=ast.Add(), value=value
+            ):
+                method, args = "extend", [value]
+            case ast.Expr(
+                value=ast.Call(
+                    func=ast.Attribute(value=ast.Name(id="__all__"), attr=method),
+                    args=args,
+                )
+            ):
+                pass
+            case _:
+                return
+        if self.exports is None:
+            return
+        match method, args:
+            # A conditional removal can leave the name available on another path.
+            case (("clear" | "remove"), _) if conditional:
+                return
+            case (("sort" | "reverse"), _):
+                return
+            case "clear", []:
+                self.exports.clear()
+            case "remove", [ast.Constant(value=str(name))]:
+                self.exports.discard(name)
+            case "append", [ast.Constant(value=str(name))]:
+                self.exports.add(name)
+            case "extend", [values] if (names := _literal_exports(values)) is not None:
+                self.exports.update(names)
+            case _:
+                self.exports = None
 
 
 class _Facts:
     """Collect import statements and module bindings, skipping expression trees."""
 
     def __init__(self, *, stub: bool) -> None:
-        self.stub = stub
-        self.bindings: set[str] = set()
+        self.runtime = _Scope()
+        self.typed = self.runtime if stub else _Scope()
         self.references: list[_Reference] = []
         self._guards = {"TYPE_CHECKING"}
         self.facade = False
-        self.stars: set[str] = set()
-        self.exports: set[str] | None = None
 
-    def collect(
-        self, body: Iterable[ast.stmt], *, typing: bool, top: bool = True
+    def collect(self, body: Iterable[ast.stmt], *, typing: bool) -> None:
+        # Walk the tree once. Ordinary statements update both views, even
+        # after a TYPE_CHECKING branch has made their exports differ.
+        self._collect(body, (self.typed,) if typing else (self.runtime, self.typed))
+
+    def _collect(
+        self,
+        body: Iterable[ast.stmt],
+        views: tuple[_Scope, ...],
+        *,
+        top: bool = True,
+        conditional: bool = False,
     ) -> None:
+        if not views:
+            return
+        typing = views[0] is self.typed
+        scopes = views if top else ()
         for node in body:
-            bind = top and (self.stub or not typing)
             if isinstance(node, ast.ImportFrom):
                 module = "." * node.level + (node.module or "")
                 for alias in node.names:
                     name = None if alias.name == "*" else alias.name
                     self.references.append(
-                        _Reference(module, name, typing, star=bind and name is None)
+                        _Reference(
+                            module, name, typing, star=scopes if name is None else ()
+                        )
                     )
                     if name == "TYPE_CHECKING" and module in (
                         "typing",
                         "typing_extensions",
                     ):
                         self._guards.add(alias.asname or name)
-                    if bind and name:
-                        self.bindings.add(alias.asname or name)
+                    if name:
+                        for scope in scopes:
+                            scope.bindings.add(alias.asname or name)
             elif isinstance(node, ast.Import):
                 for alias in node.names:
                     self.references.append(_Reference(alias.name, None, typing))
-                    if bind:
-                        self.bindings.add(alias.asname or alias.name.partition(".")[0])
+                    for scope in scopes:
+                        scope.bindings.add(alias.asname or alias.name.partition(".")[0])
             elif isinstance(
                 node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
             ):
-                if bind:
-                    self.bindings.add(node.name)
-                self.collect(node.body, typing=typing, top=False)
+                for scope in scopes:
+                    scope.bindings.add(node.name)
+                self._collect(node.body, views, top=False)
             elif isinstance(node, ast.If):
                 guard = node.test
                 negated = isinstance(guard, ast.UnaryOp) and isinstance(
@@ -224,46 +332,72 @@ class _Facts:
                 ) or (
                     isinstance(guard, ast.Attribute) and guard.attr == "TYPE_CHECKING"
                 )
-                self.collect(
-                    node.body, typing=typing or (checking and not negated), top=top
-                )
-                self.collect(
-                    node.orelse, typing=typing or (checking and negated), top=top
-                )
+                if checking:
+                    yes, no = (
+                        (node.orelse, node.body)
+                        if negated
+                        else (node.body, node.orelse)
+                    )
+                    for view in views:
+                        self._collect(
+                            yes if view is self.typed else no,
+                            (view,),
+                            top=top,
+                            conditional=conditional,
+                        )
+                else:
+                    self._collect(node.body, views, top=top, conditional=True)
+                    self._collect(node.orelse, views, top=top, conditional=True)
             elif isinstance(node, (ast.Try, ast.TryStar)):
-                if not any(_optional(handler.type) for handler in node.handlers):
-                    self.collect(node.body, typing=typing, top=top)
+                start = len(self.references)
+                self._collect(node.body, views, top=top, conditional=True)
+                if any(_optional(handler.type) for handler in node.handlers):
+                    # The module can export names from a successful import even
+                    # when the import itself is optional.
+                    self.references[start:] = [
+                        replace(ref, optional=True)
+                        for ref in self.references[start:]
+                        if ref.star
+                    ]
                 for handler in node.handlers:
-                    self.collect(handler.body, typing=typing, top=top)
-                self.collect(node.orelse, typing=typing, top=top)
-                self.collect(node.finalbody, typing=typing, top=top)
+                    self._collect(handler.body, views, top=top, conditional=True)
+                self._collect(node.orelse, views, top=top, conditional=True)
+                self._collect(node.finalbody, views, top=top, conditional=conditional)
             elif isinstance(node, ast.Match):
                 for case in node.cases:
-                    self.collect(case.body, typing=typing, top=top)
+                    self._collect(case.body, views, top=top, conditional=True)
             elif isinstance(
                 node, (ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith)
             ):
-                self.collect(node.body, typing=typing, top=top)
+                self._collect(node.body, views, top=top, conditional=True)
                 if not isinstance(node, (ast.With, ast.AsyncWith)):
-                    self.collect(node.orelse, typing=typing, top=top)
-            elif bind and isinstance(node, ast.Assign):
-                for target in node.targets:
-                    self.bindings.update(_names(target))
-                    if isinstance(target, ast.Name) and target.id == "__all__":
-                        if isinstance(node.value, (ast.List, ast.Tuple)):
-                            self.exports = _strings(node.value.elts)
-            elif bind and isinstance(node, ast.AnnAssign):
-                if self.stub or node.value is not None:
-                    self.bindings.update(_names(node.target))
-            elif bind and isinstance(node, ast.TypeAlias):
-                self.bindings.add(node.name.id)
-            elif bind and isinstance(node, ast.Delete):
-                for target in node.targets:
-                    self.bindings.difference_update(_names(target))
+                    self._collect(node.orelse, views, top=top, conditional=True)
+            else:
+                for scope in scopes:
+                    scope.record(
+                        node, typing=scope is self.typed, conditional=conditional
+                    )
 
 
-def _provides(facts: Mapping[str, _Facts], path: str, name: str) -> bool:
-    """Follow local star re-exports with literal __all__ or public names."""
+def _literal_exports(value: ast.expr | None) -> set[str] | None:
+    """A computed __all__ can export more names than its literal entries."""
+    if isinstance(value, (ast.List, ast.Tuple)) and all(
+        isinstance(item, ast.Constant) and isinstance(item.value, str)
+        for item in value.elts
+    ):
+        return _strings(value.elts)
+    return None
+
+
+def _provides(
+    facts: Mapping[str, _Facts],
+    path: str,
+    name: str,
+    *,
+    typing: bool,
+    allow_dynamic: bool,
+) -> bool:
+    """Follow star re-exports, respecting literal __all__ and public names."""
     pending = [path]
     seen: set[str] = set()
     while pending:
@@ -271,12 +405,22 @@ def _provides(facts: Mapping[str, _Facts], path: str, name: str) -> bool:
         if current in seen:
             continue
         seen.add(current)
-        if name in facts[current].bindings:
+        info = facts[current]
+        scope = info.typed if typing else info.runtime
+        if name in scope.bindings:
             return True
-        for provider in facts[current].stars:
-            exports = facts[provider].exports
-            public = not name.startswith("_") if exports is None else name in exports
-            if public:
+        if allow_dynamic:
+            if scope.external_star:
+                return True
+            if (
+                not info.facade
+                and "__getattr__" in scope.bindings
+                and (current == path or "__all__" in scope.bindings)
+            ):
+                return True
+        for provider in scope.stars:
+            source = facts[provider].typed if typing else facts[provider].runtime
+            if source.exported(name, allow_dynamic=allow_dynamic):
                 pending.append(provider)
     return False
 
@@ -304,13 +448,13 @@ def _read(path: str, content: str, module: Module, *, edited: bool) -> _Facts:
     facts.collect(tree.body, typing=module.type_only)
     if module.rewritten:
         # Do not mutate the manifest while validating a snapshot.
-        module = _rebuild(module.name, tree, facts.bindings)
+        module = _rebuild(module.name, tree, facts.runtime.bindings)
     facts.facade = bool(module.lazy_exports)
-    facts.bindings.update(module.provides)
+    for scope in (facts.runtime, facts.typed):
+        scope.bindings.update(module.provides, module.lazy_exports)
     for target, name in module.required:
         facts.references.append(_Reference(target, name, False, declared=True))
     for name, target in module.lazy_exports.items():
-        facts.bindings.add(name)
         facts.references.append(_Reference(target, name, False, lazy=True))
     return facts
 

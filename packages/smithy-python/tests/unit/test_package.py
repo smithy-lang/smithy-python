@@ -209,12 +209,13 @@ def client_files() -> FileManifest:
     ("path", "extra"),
     [("src/example/config.py", "urllib3"), ("src/example/aio/config.py", "aiohttp")],
 )
-def test_config_header_preserves_transport_extras(
-    client_files: FileManifest, path: str, extra: str
+@pytest.mark.parametrize("edit", ["# Copyright\n{}", "{}\nBUILD_TAG = 'prod'\n"])
+def test_config_text_edit_preserves_transport_extras(
+    client_files: FileManifest, path: str, extra: str, edit: str
 ) -> None:
     before = client_files.render()
     assert extra in before["pyproject.toml"]
-    client_files._replace_text(path, "# Copyright\n" + before[path])  # pyright: ignore[reportPrivateUsage]
+    client_files._replace_text(path, edit.format(before[path]))  # pyright: ignore[reportPrivateUsage]
     assert client_files.render()["pyproject.toml"] == before["pyproject.toml"]
 
 
@@ -290,6 +291,29 @@ def test_restoring_generated_text_keeps_dispatch_and_lazy_exports(
     files._remove("src/example/client.py")  # pyright: ignore[reportPrivateUsage]
     files.text_file("src/example/client.pyi", "class Demo: ...")
     with pytest.raises(CodegenError, match=r"__init__\.py.*lazy export.*Demo"):
+        files.render()
+
+
+@pytest.mark.parametrize("module", ["models", "client"])
+def test_restoring_a_module_with_a_writer_preserves_dispatch_checks(
+    operation_files: FileManifest, module: str
+) -> None:
+    files = operation_files
+    original = files.render()
+    path = f"src/example/{module}.py"
+    requirements = files.dependencies.for_source(path)
+    files._remove(path)
+    writer = files.python_module(path, f"example.{module}", header=None)
+    for requirement in requirements:
+        writer.add_dependency(requirement)
+    for line in original[path].splitlines():
+        writer.line(line)
+    assert files.render() == original
+
+    files._replace_text("src/example/models.py", "class ServiceError(Exception): ...")
+    with pytest.raises(
+        CodegenError, match=r"src/example/client\.py.*example\.models\.PING"
+    ):
         files.render()
 
 
@@ -589,3 +613,16 @@ def test_render_keeps_ordinary_nested_and_inline_references_separate() -> None:
     assert writer._inline_imports() == [load]
     assert writer._references()[0].arguments == (widget,)
     assert files.dependencies.for_source(path) == (provider.dependency,)
+
+
+def test_lazy_facade_can_also_reexport_external_names(
+    operation_files: FileManifest,
+) -> None:
+    path = "src/example/__init__.py"
+    original = operation_files.render()[path]
+    operation_files.text_file("tests/test_helper.py", "from example import helper")
+    operation_files._replace_text(path, original + "\nfrom acme_helpers import *\n")
+    assert path in operation_files.render()
+    operation_files._replace_text(path, original)
+    with pytest.raises(CodegenError, match=r"example\.helper"):
+        operation_files.render()

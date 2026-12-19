@@ -40,7 +40,7 @@ def test_replacement_updates_the_file_and_its_requirements_together() -> None:
     assert "x = 1" in before[path]
 
 
-def test_format_only_edits_keep_requirements_unless_explicitly_reset() -> None:
+def test_text_edits_keep_requirements_unless_explicitly_reset() -> None:
     files = FileManifest()
     path = "src/demo/plugin.py"
     writer = files.python_module(path, "demo.plugin")
@@ -53,7 +53,66 @@ def test_format_only_edits_keep_requirements_unless_explicitly_reset() -> None:
 
     files._replace_text(path, "x = 1", dependencies=[SMITHY_CORE])
     files._replace_text(path, "y = 2")
+    assert files.dependencies.for_source(path) == (SMITHY_CORE,)
+    files._replace_text(path, "z = 3", dependencies=())
     assert files.dependencies.for_source(path) == ()
+
+
+def test_edits_respect_the_declared_package_without_an_initializer() -> None:
+    files = FileManifest(package="acme.books")
+    path = "src/acme/books/reader.py"
+    shared = Dependency("acme-shared", ">=1")
+    writer = files.python_module(path, "acme.books.reader")
+    writer.line("book = ", TypeReference("Book", "..shared", dependencies=(shared,)))
+
+    source = "# Header\n" + files.render()[path]
+    files._replace_text(path, source)
+    assert files.render()[path] == source
+    assert files.dependencies.for_source(path) == (shared,)
+
+    files._replace_text(path, "from acme.books.missing import Book")
+    with pytest.raises(CodegenError, match=r"acme\.books\.missing\.Book"):
+        files.render()
+
+
+def test_standalone_manifest_has_no_wheel_boundary() -> None:
+    files = FileManifest(package="books")
+    path = "src/books/reader.py"
+    files.text_file("tests/util.py", "X = 1")
+    files.text_file(path, "")
+    source = "from tests.util import X"
+    files._replace_text(path, source)
+    assert files.render()[path] == source
+
+    files._remove("tests/util.py")
+    with pytest.raises(CodegenError, match=r"tests\.util\.X"):
+        files.render()
+
+
+def test_replacing_deferred_module_never_calls_original() -> None:
+    def original() -> str:
+        raise AssertionError("Replaced content should never be rendered")
+
+    files = FileManifest(package="books")
+    path = "src/books/models.py"
+    files.text_file(path, original)
+    files.text_file("src/books/reader.py", "from .models import Book")
+    files._replace_text(path, "Book = 1")
+    assert files.render()[path] == "Book = 1"
+
+
+def test_checks_use_the_rendered_text_of_deferred_modules() -> None:
+    files = FileManifest(package="books")
+    contents = iter(["Book = 1", "Other = 2"])
+    path = "src/books/models.py"
+    files.text_file(path, lambda: next(contents))
+    files.text_file("src/books/reader.py", "")
+    files._replace_text("src/books/reader.py", "from .models import Book")
+
+    first = files.render()
+    with pytest.raises(CodegenError, match=r"books\.models\.Book"):
+        files.render()
+    assert first[path] == "Book = 1"
 
 
 def test_replaced_writer_cannot_modify_retained_references() -> None:
@@ -83,6 +142,10 @@ def test_removed_writer_stays_detached_after_path_reuse() -> None:
         writer.add_dependency(SMITHY_CORE)
     with pytest.raises(CodegenError, match=path):
         writer.final_line("x = 2")
+    with pytest.raises(CodegenError, match=path):
+        writer.inline_import(SMITHY_CORE.module("smithy_core.schemas").symbol("Schema"))
+    with pytest.raises(CodegenError, match=path):
+        writer.inline_import(TypeReference("Invalid"))
     assert not files.dependencies
     files._remove(path)
     assert not files.render()
@@ -100,7 +163,7 @@ def test_shared_set_rejects_edits_only_for_paths_in_both_manifests() -> None:
     with pytest.raises(CodegenError, match="separate DependencySet"):
         first._remove(path)
     with pytest.raises(CodegenError, match="separate DependencySet"):
-        second._replace_text(path, "x = 2")
+        second._replace_text(path, "x = 2", dependencies=())
     writer.line("x = 3")
     assert "x = 3" in first.render()[path]
     assert second.render() == before

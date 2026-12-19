@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+import ast
 import asyncio
 import base64
 import importlib
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tomllib
 from collections.abc import Callable, Sequence
+from importlib.util import resolve_name
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -24,6 +26,7 @@ from smithy_core.interceptors import Interceptor as SmithyInterceptor
 from smithy_core.retries import SimpleRetryStrategy
 from smithy_http import HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import HTTPRequest, HTTPRequestConfiguration
+from smithy_python import _references
 from smithy_python import aws as _aws
 from smithy_python.clients import ClientGenerator, ClientPlan
 from smithy_python.dependencies import PYTEST_ASYNCIO, SMITHY_HTTP, SMITHY_TEST
@@ -484,8 +487,15 @@ def test_event_stream_dependency_belongs_to_the_clients_that_use_it(side: str) -
             "eventstream" in dep.extras for dep in context.dependencies.for_source(path)
         )
 
-    assert uses_codec("src/greeter/aio/client.py")
+    path = "src/greeter/aio/client.py"
+    assert uses_codec(path)
     assert uses_codec("src/greeter/client.py") == (side == "Output")
+
+    files = context.files
+    before = files.render()
+    files._replace_text(path, before[path] + "\nBUILD_TAG = 'prod'\n")  # pyright: ignore[reportPrivateUsage]
+    assert uses_codec(path)
+    assert files.render()["pyproject.toml"] == before["pyproject.toml"]
 
 
 def test_output_event_stream_operations_are_generated_on_both_clients(
@@ -2484,6 +2494,47 @@ def _waiter_shapes() -> dict[str, Any]:
         "target": "smithy.api#Integer"
     }
     return shapes
+
+
+@pytest.mark.parametrize(
+    "shapes",
+    [_scan_shapes(), _waiter_shapes(), _event_stream_shapes("Output"), _s3_shapes()],
+    ids=["paginators", "waiters", "output-stream", "aws-integration"],
+)
+def test_rebuilt_links_match_generated_modules(shapes: dict[str, Any]) -> None:
+    generator = ClientGenerator.from_model(
+        load_model({"smithy": "2.0", "shapes": shapes}),
+        ClientSettings(
+            "greeter", "1", None, schema_partition_size=2, stub_partition_size=2
+        ),
+        integrations=_aws.AWS_INTEGRATIONS,
+    )
+    context = generator.context()
+    generator.generate(context)
+    files = context.files.render()
+    assert any("/_private/schemas_" in path for path in files)
+    assert any("/_private/models_" in path for path in files)
+
+    for path, file in context.files._files.items():  # pyright: ignore[reportPrivateUsage]
+        links = file.links
+        if links is None:
+            continue
+        tree = ast.parse(files[path])
+        facts = _references._Facts(stub=path.endswith(".pyi"))  # pyright: ignore[reportPrivateUsage]
+        facts.collect(tree.body, typing=links.type_only)
+        rebuilt = _references._rebuild(links.name, tree, facts.runtime.bindings)  # pyright: ignore[reportPrivateUsage]
+
+        # Emitters may use absolute names where the client imports relatively.
+        package = (
+            links.name
+            if path.endswith("/__init__.py")
+            else links.name.rpartition(".")[0]
+        )
+        assert rebuilt.provides == links.provides, path
+        assert rebuilt.lazy_exports == links.lazy_exports, path
+        assert {
+            (resolve_name(target, package), name) for target, name in rebuilt.required
+        } == links.required, path
 
 
 def test_waiters_are_named_documented_and_type_check(tmp_path: Path) -> None:

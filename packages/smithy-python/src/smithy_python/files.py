@@ -106,10 +106,10 @@ class FileManifest:
         """Register text or a zero-argument function that returns text.
 
         The path and explicit dependencies are registered immediately.
-        Imports in text files are not parsed. Each render calls the function
-        once for this file. Reading or writing a snapshot reuses the result.
-        The function should only read state and must not render the manifest
-        recursively.
+        Imports in text files do not declare dependencies. Each render calls
+        the function once for this file. Reading or writing a snapshot reuses
+        the result. The function should only read state and must not render
+        the manifest recursively.
         """
         if not isinstance(content, str) and not callable(content):
             raise _exceptions.CodegenError(
@@ -127,9 +127,7 @@ class FileManifest:
             path.startswith(("src/", "tests/")) and path.endswith((".py", ".pyi"))
         ):
             name = self._edited.get(path) or _references.module_name(path)
-            links = _references.Module(
-                name, type_only=path.endswith(".pyi"), rewritten=path in self._edited
-            )
+            links = _references.Module(name, type_only=path.endswith(".pyi"))
         self._register(path, _TextFile(content, links))
 
     def render(self) -> GeneratedFiles:
@@ -147,7 +145,11 @@ class FileManifest:
                 if file.links is not None
             }
             _references.check(
-                snapshot, modules, self._edited, package=self._wheel_package
+                snapshot,
+                modules,
+                self._edited,
+                package=self._package,
+                wheel_package=self._wheel_package,
             )
         return snapshot
 
@@ -166,11 +168,10 @@ class FileManifest:
         *,
         dependencies: Iterable[_dependencies.Dependency] | None = None,
     ) -> None:
-        """Replace a file and its requirements.
+        """Replace text while retaining the file's requirements by default.
 
-        Omitted requirements survive formatting and comment changes to Python
-        modules. A rewrite releases them. Pass an empty iterable to clear them
-        even when the code is unchanged.
+        Pass a new set of requirements to replace them, or an empty iterable
+        to clear them. An edit cannot infer distribution names from imports.
         """
         self._edit(path, content, dependencies)
 
@@ -185,13 +186,12 @@ class FileManifest:
         if previous is None:
             raise _exceptions.CodegenError(f"No generated file at {path!r}")
         links = previous.links
-        unchanged = False
         if links is not None and content is not None:
-            links, unchanged = links.replaced(previous.render, content)
-        if dependencies is not None or not unchanged:
+            links = links.replaced(previous.render, content)
+        if dependencies is not None:
             self._dependencies._replace_source(  # pyright: ignore[reportPrivateUsage]
                 path,
-                () if dependencies is None else dependencies,
+                dependencies,
                 remove=content is None,
             )
         if isinstance(previous, _PythonFile):
@@ -206,8 +206,10 @@ class FileManifest:
     def _register(self, path: str, file: _GeneratedFile) -> None:
         self._dependencies._claim_source(path)  # pyright: ignore[reportPrivateUsage]
         self._files[path] = file
-        if self._edited and file.links is not None:
-            self._edited[path] = file.links.name
+        if self._edited and (links := file.links) is not None:
+            # Restoring a removed path loses the original writer's implicit references.
+            links.rewritten = path in self._edited
+            self._edited[path] = links.name
 
 
 class GeneratedFiles(Mapping[str, str]):

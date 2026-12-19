@@ -276,7 +276,9 @@ planners.
 
 `text_file()` accepts a string or a zero-argument callable that returns a
 string. The manifest reserves the path and records explicit dependencies
-immediately. It does not parse imports in text files.
+immediately. Imports in text files do not declare dependencies. After a
+module is removed or replaced, the generator checks local references in the
+rendered Python files before writing the package.
 
 For example, a file can list the runtime dependencies collected by the time
 the package is rendered, including requirements added after registration.

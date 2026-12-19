@@ -172,6 +172,7 @@ class PythonWriter:
 
     def line(self, *parts: str | TypeReference) -> None:
         """Append one line, concatenating its parts without separators."""
+        self._ensure_writable()
         self._record_dependencies(parts)
         self._lines.append((self._depth, parts))
 
@@ -201,6 +202,7 @@ class PythonWriter:
         The writer records its requirements and emits the import at the
         current indentation. Use the returned name within that scope.
         """
+        self._ensure_writable()
         module = reference.module
         if (
             not module
@@ -221,6 +223,7 @@ class PythonWriter:
 
     def final_line(self, *parts: str | TypeReference) -> None:
         """Append one module-level line that renders after the lines of ``line``."""
+        self._ensure_writable()
         self._record_dependencies(parts)
         self._final_lines.append(parts)
 
@@ -292,7 +295,6 @@ class PythonWriter:
             )
 
     def _record_dependencies(self, parts: tuple[str | TypeReference, ...]) -> None:
-        self._ensure_writable()
         if self._dependencies is None and self._source is None:
             return
         pending = [part for part in parts if isinstance(part, TypeReference)]
