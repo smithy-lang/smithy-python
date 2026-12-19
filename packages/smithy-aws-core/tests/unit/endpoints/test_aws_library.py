@@ -299,14 +299,24 @@ def test_auth_schemes_give_their_signer_properties(
         ("preferred", AwsFeatureId.ACCOUNT_ID_MODE_PREFERRED),
         ("disabled", AwsFeatureId.ACCOUNT_ID_MODE_DISABLED),
         ("required", AwsFeatureId.ACCOUNT_ID_MODE_REQUIRED),
-        # Unset takes the rules' default, preferred.
-        (None, AwsFeatureId.ACCOUNT_ID_MODE_PREFERRED),
     ],
 )
-@pytest.mark.parametrize("scheme_id", [SigV4Trait.id, ShapeID("smithy.api#noAuth")])
-def test_registers_account_id_endpoint_mode(
-    mode: str | None, expected: AwsFeatureId, scheme_id: ShapeID
-) -> None:
+def test_registers_account_id_endpoint_mode(mode: str, expected: AwsFeatureId) -> None:
     config = SimpleNamespace(endpoint_uri=None, account_id_endpoint_mode=mode)
-    _, context = _resolve(config, scheme_id=scheme_id)
+    _, context = _resolve(config)
     assert list(context[FEATURE_IDS]) == [expected]
+
+
+@pytest.mark.parametrize("scheme_id", [ShapeID("smithy.api#noAuth"), None])
+def test_unsigned_requests_register_disabled_account_id_endpoint_mode(
+    scheme_id: ShapeID | None,
+) -> None:
+    config = SimpleNamespace(endpoint_uri=None, account_id_endpoint_mode="required")
+    _, context = _resolve(config, scheme_id=scheme_id)
+    assert list(context[FEATURE_IDS]) == [AwsFeatureId.ACCOUNT_ID_MODE_DISABLED]
+
+
+def test_does_not_register_unset_account_id_endpoint_mode() -> None:
+    config = SimpleNamespace(endpoint_uri=None, account_id_endpoint_mode=None)
+    _, context = _resolve(config)
+    assert FEATURE_IDS not in context

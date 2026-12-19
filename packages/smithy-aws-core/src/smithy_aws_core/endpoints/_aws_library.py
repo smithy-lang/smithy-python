@@ -149,15 +149,17 @@ def _account_id_endpoint_mode(config: Any, context: _TypedProperties) -> str | N
     """``AWS::Auth::AccountIdEndpointMode``: the configured mode, or ``disabled`` when
     the request is unsigned.
 
-    Records the configured mode's business metric. An unset mode is reported as
-    ``preferred``, the rules' default.
+    Records the mode's business metric, so unsigned requests report ``disabled``.
+    Generated clients default the mode to ``preferred``, so it's only unset when a
+    config doesn't define it.
     """
-    mode = getattr(config, "account_id_endpoint_mode", None)
-    if feature_id := _ACCOUNT_ID_MODE_FEATURE_IDS.get(mode or "preferred"):
-        register_feature_id(context, feature_id)
     scheme = context.get(AUTH_SCHEME)
     if scheme is None or scheme.scheme_id == _NO_AUTH:
-        return "disabled"
+        mode = "disabled"
+    else:
+        mode = getattr(config, "account_id_endpoint_mode", None)
+    if mode is not None and (feature_id := _ACCOUNT_ID_MODE_FEATURE_IDS.get(mode)):
+        register_feature_id(context, feature_id)
     return mode
 
 
