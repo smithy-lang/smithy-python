@@ -50,11 +50,11 @@ def write_protocol_tests(
         return
     service = plan.selection.service
     assert service is not None  # noqa: S101 - ClientPlan requires a service
-    context.dependencies.add(_dependencies.PYTEST)
-    context.dependencies.add(_dependencies.PYTEST_ASYNCIO)
     writer = context.files.python_module(
         f"tests/{protocol.test_module}.py", f"tests.{protocol.test_module}"
     )
+    writer.add_dependency(_dependencies.PYTEST)
+    writer.add_dependency(_dependencies.PYTEST_ASYNCIO)
     writer.first_party(plan.settings.import_name)
     writer.alias("smithy_http", "HTTPResponse", "_smithy_http_HTTPResponse")
     writer.alias(
@@ -62,7 +62,7 @@ def write_protocol_tests(
         "HTTPResponse",
         "_smithy_http_interfaces_HTTPResponse",
     )
-    tests = _TestWriter(context, plan, service, protocol, writer, client, new_config)
+    tests = _TestWriter(plan, service, protocol, writer, client, new_config)
     for operation in plan.operations:
         tests.write_operation(operation)
     tests.write_stubs()
@@ -76,7 +76,6 @@ def snake_case(value: str) -> str:
 class _TestWriter:
     def __init__(
         self,
-        context: GenerationContext[ClientSettings],
         plan: ClientPlan,
         service: _model.ServiceShape,
         protocol: ProtocolContribution,
@@ -84,7 +83,6 @@ class _TestWriter:
         client: TypeReference,
         new_config: tuple[_Part, ...],
     ) -> None:
-        self.context = context
         self.plan = plan
         self.model = plan.model
         self.service = service
@@ -590,9 +588,9 @@ class _TestWriter:
             writer.line()
             return
         if content_type == "application/cbor":
-            self.context.dependencies.add(_dependencies.SMITHY_CBOR)
-            self.context.dependencies.add(_dependencies.SMITHY_TEST)
-            loads = TypeReference("loads", "smithy_cbor")
+            loads = TypeReference(
+                "loads", "smithy_cbor", dependencies=(_dependencies.SMITHY_CBOR,)
+            )
             self.writer.alias("smithy_cbor", "loads", "_cbor_loads")
             writer.line("actual_body: ", _ANY, " = (")
             with writer.indent():
@@ -610,10 +608,13 @@ class _TestWriter:
             writer.line()
             return
         if content_type == "application/xml" or content_type.endswith("+xml"):
-            self.context.dependencies.add(_dependencies.SMITHY_TEST)
             writer.line(
                 "assert ",
-                TypeReference("xml_equal", "smithy_test"),
+                TypeReference(
+                    "xml_equal",
+                    "smithy_test",
+                    dependencies=(_dependencies.SMITHY_TEST,),
+                ),
                 "(actual_body_content, expected_body_content)",
             )
             writer.line()

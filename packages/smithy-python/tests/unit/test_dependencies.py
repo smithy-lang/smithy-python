@@ -70,3 +70,25 @@ def test_build_and_test_dependencies() -> None:
     assert HATCHLING == Dependency("hatchling", "", "build")
     assert PYTEST == Dependency("pytest", ">=9.0.3,<10.0.0", "test")
     assert PYTEST_ASYNCIO == Dependency("pytest-asyncio", ">=1.3.0,<2.0.0", "test")
+
+
+def test_conflict_within_a_single_file_is_atomic() -> None:
+    dependencies = DependencySet()
+    with pytest.raises(CodegenError, match=r"==1.*module\.py.*==2.*module\.py"):
+        dependencies.add_all(
+            (Dependency("lib", "==1", "runtime"), Dependency("lib", "==2", "runtime")),
+            source="module.py",
+        )
+    assert not dependencies
+
+
+def test_package_and_file_requests_stay_independent_across_groups() -> None:
+    runtime = Dependency("lib", "==1", "runtime")
+    test = Dependency("lib", "==2", "test")
+    dependencies = DependencySet([runtime])
+    dependencies.add_all((test, runtime), source="example.py")
+    assert dependencies.for_source("example.py") == (runtime, test)
+    assert dependencies.for_source(None) == (runtime,)
+    with pytest.raises(CodegenError, match=r"package request.*other\.py"):
+        dependencies.add_all((Dependency("lib", "==2", "runtime"),), source="other.py")
+    assert tuple(dependencies) == (runtime, test)

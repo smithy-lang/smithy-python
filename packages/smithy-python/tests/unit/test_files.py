@@ -7,12 +7,51 @@ import json
 from pathlib import Path
 
 import pytest
-from smithy_python.dependencies import SMITHY_CORE, DependencySet
+from smithy_python.dependencies import SMITHY_CORE, Dependency, DependencySet
 from smithy_python.exceptions import CodegenError
 from smithy_python.files import GENERATED_HEADER, FileManifest
 from smithy_python.symbols import TypeReference
 
 _OWNERSHIP_MANIFEST = ".smithy-python-manifest.json"
+
+
+def test_file_dependencies_keep_their_own_extras_and_package_requests() -> None:
+    shared = Dependency("shared", ">=1", "runtime", ("json",))
+    sync = Dependency("shared", ">=1", "runtime", ("sync",))
+    stub = Dependency("shared", ">=1", "runtime", ("types",))
+    files = FileManifest(DependencySet([shared]))
+    module = files.python_module("lib.py", "lib")
+    module.line("x: ", TypeReference("X", "shared", dependencies=(sync, shared)))
+    files.python_module("lib.pyi", "lib").add_dependency(stub)
+    files.text_file("other.py", "import shared\n", dependencies=(sync,))
+
+    dependencies = files.dependencies
+    assert dependencies.for_source(None) == (shared,)
+    assert dependencies.for_source("lib.py") == (
+        Dependency("shared", ">=1", "runtime", ("json", "sync")),
+    )
+    assert dependencies.for_source("lib.pyi") == (stub,)
+    assert dependencies.for_source("other.py") == (sync,)
+    assert tuple(dependencies) == (
+        Dependency("shared", ">=1", "runtime", ("json", "sync", "types")),
+    )
+
+
+def test_rejected_file_and_line_do_not_leave_dependencies() -> None:
+    files = FileManifest()
+    first = Dependency("shared", "==1", "runtime")
+    conflict = Dependency("shared", "==2", "runtime")
+    files.text_file("first.py", "", dependencies=(first,))
+    with pytest.raises(CodegenError, match=r"first\.py.*second\.py"):
+        files.text_file("second.py", "", dependencies=(SMITHY_CORE, conflict))
+    writer = files.python_module("second.py", "second")
+    with pytest.raises(CodegenError, match=r"first\.py.*second\.py"):
+        writer.line(
+            "x = ", TypeReference("x", "shared", dependencies=(SMITHY_CORE, conflict))
+        )
+    assert tuple(files.dependencies) == (first,)
+    assert files.dependencies.for_source("second.py") == ()
+    assert "import" not in files.render()["second.py"]
 
 
 def test_file_manifest_reuses_python_writer_and_records_dependencies(

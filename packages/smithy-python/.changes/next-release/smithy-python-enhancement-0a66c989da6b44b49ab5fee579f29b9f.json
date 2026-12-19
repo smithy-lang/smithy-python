@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Finalize `pyproject.toml` when rendering a client or types package, including dependencies added after generation and through `PythonWriter.final_line()`. Use `DependencySet.for_source()` to inspect which requirements and extras each file requests."
+}
