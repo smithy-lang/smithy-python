@@ -174,11 +174,14 @@ def _write_schema_facade(
     width = len(str(len(partitions) - 1))
     writer.line("_PARTITION_NAMES: tuple[tuple[str, ...], ...] = (")
     with writer.indent():
-        for shapes in partitions:
+        for index, shapes in enumerate(partitions):
+            module = f".schemas_{index:0{width}d}"
             writer.line("(")
             with writer.indent():
                 for shape in shapes:
-                    writer.line(repr(plan.names[shape.id]), ",")
+                    name = plan.names[shape.id]
+                    writer._links.lazy_exports[name] = module  # pyright: ignore[reportPrivateUsage]
+                    writer.line(repr(name), ",")
             writer.line("),")
     writer.line(")")
     writer.line("_PARTITIONS = {")

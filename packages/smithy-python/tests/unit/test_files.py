@@ -1,5 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+# pyright: reportPrivateUsage=false
 
 from __future__ import annotations
 
@@ -13,6 +14,188 @@ from smithy_python.files import GENERATED_HEADER, FileManifest
 from smithy_python.symbols import TypeReference
 
 _OWNERSHIP_MANIFEST = ".smithy-python-manifest.json"
+
+
+def test_replacement_updates_the_file_and_its_requirements_together() -> None:
+    files = FileManifest(DependencySet([SMITHY_CORE]))
+    path = "src/demo/plugin.py"
+    writer = files.python_module(path, "demo.plugin")
+    writer.line("x = 1")
+    before = files.render()
+    conflict = Dependency("smithy-core", "==0", "runtime")
+    with pytest.raises(CodegenError, match="Conflicting"):
+        files._replace_text(path, "x = 2", dependencies=[conflict])
+    assert files.render() == before
+    writer.add_dependency(SMITHY_CORE)
+    assert files.dependencies.for_source(path) == (SMITHY_CORE,)
+
+    new = Dependency("other", ">=1", "runtime")
+    files._replace_text(path, "x = 3", dependencies=[new])
+    with pytest.raises(CodegenError, match=path):
+        writer.line("x = ", TypeReference("Old", "old", dependencies=(SMITHY_CORE,)))
+    assert files.dependencies.for_source(path) == (new,)
+    assert files.render()[path] == "x = 3"
+    assert "x = 1" in before[path]
+
+
+def test_text_edits_keep_requirements_unless_explicitly_reset() -> None:
+    files = FileManifest()
+    path = "src/demo/plugin.py"
+    writer = files.python_module(path, "demo.plugin")
+    writer.line("x = 1")
+    writer.add_dependency(SMITHY_CORE)
+    files._replace_text(path, "# reformatted\nx=1\n")
+    assert files.dependencies.for_source(path) == (SMITHY_CORE,)
+    files._replace_text(path, "x = 1", dependencies=())
+    assert files.dependencies.for_source(path) == ()
+
+    files._replace_text(path, "x = 1", dependencies=[SMITHY_CORE])
+    files._replace_text(path, "y = 2")
+    assert files.dependencies.for_source(path) == (SMITHY_CORE,)
+    files._replace_text(path, "z = 3", dependencies=())
+    assert files.dependencies.for_source(path) == ()
+
+
+def test_replaced_writer_cannot_modify_retained_references() -> None:
+    files = FileManifest()
+    path = "src/demo/__init__.py"
+    writer = files.python_module(path, "demo")
+    links = writer._links
+    links.lazy_exports["Config"] = ".config"
+    files.text_file("src/demo/config.py", "class Config: ...")
+    files._replace_text(path, "# New header\n" + files.render()[path])
+
+    with pytest.raises(CodegenError, match=path):
+        writer.line("LATE = True")
+    with pytest.raises(CodegenError, match=path):
+        writer._links.lazy_exports["Late"] = ".late"
+    links.lazy_exports["Late"] = ".late"
+    assert path in files.render()
+
+
+def test_removed_writer_stays_detached_after_path_reuse() -> None:
+    files = FileManifest()
+    path = "src/demo/plugin.py"
+    writer = files.python_module(path, "demo.plugin")
+    files._remove(path)
+    files.text_file(path, "x = 1")
+    with pytest.raises(CodegenError, match=path):
+        writer.add_dependency(SMITHY_CORE)
+    with pytest.raises(CodegenError, match=path):
+        writer.final_line("x = 2")
+    assert not files.dependencies
+    files._remove(path)
+    assert not files.render()
+
+
+def test_shared_set_rejects_edits_only_for_paths_in_both_manifests() -> None:
+    shared = DependencySet()
+    first, second = FileManifest(shared), FileManifest(shared)
+    path = "src/demo/config.py"
+    writer = first.python_module(path, "demo.config")
+    writer.add_dependency(SMITHY_CORE)
+    transport = Dependency("http", "==1", "runtime", ("aiohttp",))
+    second.text_file(path, "x = 1", dependencies=[transport])
+    before = second.render()
+    with pytest.raises(CodegenError, match="separate DependencySet"):
+        first._remove(path)
+    with pytest.raises(CodegenError, match="separate DependencySet"):
+        second._replace_text(path, "x = 2", dependencies=())
+    writer.line("x = 3")
+    assert "x = 3" in first.render()[path]
+    assert second.render() == before
+    assert shared.for_source(path) == (transport, SMITHY_CORE)
+
+    first.text_file("other.py", "y = 1", dependencies=[SMITHY_CORE])
+    first._remove("other.py")
+    assert not shared.for_source("other.py")
+
+
+def test_new_modules_are_checked_after_an_edit() -> None:
+    files = FileManifest()
+    files.text_file("src/demo/__init__.py", "")
+    files.text_file("src/demo/old.py", "")
+    files._remove("src/demo/old.py")
+    writer = files.python_module("src/demo/plugin.py", "demo.plugin")
+    writer.line("from .missing import Config")
+    with pytest.raises(CodegenError, match=r"demo\.missing\.Config"):
+        files.render()
+    files.text_file("src/demo/missing.py", "class Config: ...")
+    assert "src/demo/plugin.py" in files.render()
+    files.text_file("src/demo/added.py", "return 42")
+    with pytest.raises(CodegenError, match=r"added\.py"):
+        files.render()
+
+
+def test_edits_can_redirect_all_consumers_before_rendering() -> None:
+    files = FileManifest()
+    path = "src/example/plugin.py"
+    files.text_file(path, "class Hook: ...")
+    module = files.python_module("src/example/aio/client.py", "example.aio.client")
+    module.alias("example.plugin", "Hook", "custom_hook")
+    module.final_line("hook = ", TypeReference("Hook", "example.plugin"))
+    files.text_file("tests/test_client.py", "from example import plugin")
+    files._remove(path)
+    with pytest.raises(CodegenError) as error:
+        files.render()
+    assert "src/example/aio/client.py" in str(error.value)
+    assert "example.plugin.Hook" in str(error.value)
+    assert "tests/test_client.py" in str(error.value)
+
+    files._replace_text("src/example/aio/client.py", "from .new import Hook")
+    files._remove("tests/test_client.py")
+    with pytest.raises(CodegenError, match=r"example\.aio\.new\.Hook"):
+        files.render()
+    files.text_file("src/example/aio/new.py", "class Hook: ...")
+    assert path not in files.render()
+
+
+def test_an_optional_import_can_survive_removal() -> None:
+    files = FileManifest()
+    files.text_file("src/demo/plugin.py", "def plugin(): ...")
+    files.text_file(
+        "src/demo/client.py",
+        "try:\n    from .plugin import plugin\nexcept ImportError:\n    plugin = None",
+    )
+    files._remove("src/demo/plugin.py")
+    assert "src/demo/client.py" in files.render()
+
+
+def test_another_distribution_can_share_a_namespace() -> None:
+    files = FileManifest()
+    files.text_file("src/team/books/__init__.py", "")
+    path = "src/team/books/client.py"
+    files.text_file(path, "")
+    files._replace_text(path, "from team.common import Config")
+    assert path in files.render()
+    files._replace_text(path, "from team.books.missing import Config")
+    with pytest.raises(CodegenError, match=r"team\.books\.missing\.Config"):
+        files.render()
+
+
+def test_type_checking_imports_can_use_stubs_and_runtime_imports_cannot() -> None:
+    files = FileManifest()
+    files.text_file("src/demo/types.pyi", "class Value: ...")
+    files.text_file("src/demo/types.py", "class Value: ...")
+    files.text_file(
+        "src/demo/client.py",
+        "from typing import TYPE_CHECKING as TC\nif TC:\n    from .types import Value",
+    )
+    files._remove("src/demo/types.py")
+    assert "src/demo/types.pyi" in files.render()
+    files._replace_text("src/demo/client.py", "from .types import Value")
+    with pytest.raises(CodegenError, match=r"demo\.types\.Value"):
+        files.render()
+
+
+def test_invalid_module_replacement_cannot_be_published(tmp_path: Path) -> None:
+    files = FileManifest()
+    path = "src/demo/plugin.py"
+    files.text_file(path, "x = 1")
+    files._replace_text(path, "return 42")
+    with pytest.raises(CodegenError, match=r"plugin\.py"):
+        files.commit(tmp_path)
+    assert not list(tmp_path.iterdir())
 
 
 def test_file_dependencies_keep_their_own_extras_and_package_requests() -> None:

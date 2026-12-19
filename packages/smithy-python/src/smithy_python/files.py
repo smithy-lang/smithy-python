@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final, cast
 
+from . import _references
 from . import dependencies as _dependencies
 from . import exceptions as _exceptions
 from . import writer as _writer
@@ -36,11 +37,14 @@ class FileManifest:
 
         Each render reads the current set. Sharing it across manifests
         combines their requirements, including requests for the same paths.
+        Use separate sets to edit requirements for paths shared by manifests.
         """
         self._dependencies = (
             dependencies if dependencies is not None else _dependencies.DependencySet()
         )
         self._files: dict[str, _GeneratedFile] = {}
+        self._edited: dict[str, str] = {}
+        self._wheel_package: str | None = None
 
     @property
     def dependencies(self) -> _dependencies.DependencySet:
@@ -80,7 +84,7 @@ class FileManifest:
             future_annotations=future_annotations,
             header=header,
         )
-        self._files[path] = _PythonFile(module, writer)
+        self._register(path, _PythonFile(module, writer))
         return writer
 
     def text_file(
@@ -90,7 +94,7 @@ class FileManifest:
         *,
         dependencies: Iterable[_dependencies.Dependency] = (),
     ) -> None:
-        """Register text with explicit requirements. Imports in text are not parsed."""
+        """Register text with explicit requirements, including any imported packages."""
         self._register_text(path, content, tuple(dependencies))
 
     def render(self) -> GeneratedFiles:
@@ -99,11 +103,68 @@ class FileManifest:
         For clients and types packages this finalizes ``pyproject.toml`` with
         dependencies added since generation. Earlier snapshots stay unchanged.
         """
-        return _Snapshot(self._files)
+        snapshot = _Snapshot(self._files)
+        if self._edited:
+            # Consumers can be redirected in any order before this snapshot.
+            modules = {
+                path: file.links
+                for path, file in self._files.items()
+                if file.links is not None
+            }
+            _references.check(
+                snapshot, modules, self._edited, package=self._wheel_package
+            )
+        return snapshot
 
     def commit(self, output: str | Path) -> None:
         """Render and publish the current files."""
         self.render().write_to(output)
+
+    def _remove(self, path: str) -> None:
+        """Drop a file and its requirements, checking consumers at render time."""
+        self._edit(path, None, ())
+
+    def _replace_text(
+        self,
+        path: str,
+        content: str,
+        *,
+        dependencies: Iterable[_dependencies.Dependency] | None = None,
+    ) -> None:
+        """Replace text while retaining the file's requirements by default.
+
+        Pass a new set of requirements to replace them, or an empty iterable
+        to clear them. An edit cannot infer distribution names from imports.
+        """
+        self._edit(path, content, dependencies)
+
+    def _edit(
+        self,
+        path: str,
+        content: str | None,
+        dependencies: Iterable[_dependencies.Dependency] | None,
+    ) -> None:
+        path = _public_path(path)
+        previous = self._files.get(path)
+        if previous is None:
+            raise _exceptions.CodegenError(f"No generated file at {path!r}")
+        links = previous.links
+        if links is not None and content is not None:
+            links = links.replaced(previous.render, content)
+        if dependencies is not None:
+            self._dependencies._replace_source(  # pyright: ignore[reportPrivateUsage]
+                path,
+                dependencies,
+                remove=content is None,
+            )
+        if isinstance(previous, _PythonFile):
+            previous.writer._detach()  # pyright: ignore[reportPrivateUsage]
+        if links is not None:
+            self._edited[path] = links.name
+        if content is None:
+            del self._files[path]
+        else:
+            self._files[path] = _TextFile(content, links)
 
     def _register_text(
         self,
@@ -117,7 +178,21 @@ class FileManifest:
                 f"Generated path {path!r} is already claimed"
             )
         self._dependencies.add_all(dependencies, source=path)
-        self._files[path] = _TextFile(content)
+        links = None
+        if path in self._edited or (
+            path.startswith(("src/", "tests/")) and path.endswith((".py", ".pyi"))
+        ):
+            name = self._edited.get(path) or _references.module_name(path)
+            links = _references.Module(
+                name, type_only=path.endswith(".pyi"), rewritten=path in self._edited
+            )
+        self._register(path, _TextFile(content, links))
+
+    def _register(self, path: str, file: _GeneratedFile) -> None:
+        self._dependencies._claim_source(path)  # pyright: ignore[reportPrivateUsage]
+        self._files[path] = file
+        if self._edited and file.links is not None:
+            self._edited[path] = file.links.name
 
 
 class GeneratedFiles(Mapping[str, str]):
@@ -339,6 +414,10 @@ class _PythonFile:
     module: str
     writer: _writer.PythonWriter
 
+    @property
+    def links(self) -> _references.Module:
+        return self.writer._links  # pyright: ignore[reportPrivateUsage]
+
     def render(self) -> str:
         return self.writer.render()
 
@@ -346,6 +425,7 @@ class _PythonFile:
 @dataclass(frozen=True, slots=True)
 class _TextFile:
     content: str | Callable[[], str]
+    links: _references.Module | None
 
     def render(self) -> str:
         return self.content if isinstance(self.content, str) else self.content()

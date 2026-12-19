@@ -70,6 +70,7 @@ class DependencySet(Collection[Dependency]):
 
     def __init__(self, dependencies: Iterable[Dependency] = ()) -> None:
         self._requests: dict[_Key, _Requests] = {}
+        self._claims: dict[str, int] = {}
         for dependency in dependencies:
             self.add(dependency)
 
@@ -139,6 +140,40 @@ class DependencySet(Collection[Dependency]):
             if source in requests
         )
         return tuple(sorted(values, key=_order))
+
+    def _claim_source(self, source: str) -> None:
+        """Count manifests that contribute to a path in this set."""
+        self._claims[source] = self._claims.get(source, 0) + 1
+
+    def _replace_source(
+        self, source: str, dependencies: Iterable[Dependency], *, remove: bool = False
+    ) -> None:
+        """Replace one file's requests atomically, dropping any it no longer needs."""
+        # add_all merges requests by path. We cannot split a shared path's
+        # requests back into the individual contributions of each manifest.
+        if self._claims.get(source, 0) > 1:
+            raise _exceptions.CodegenError(
+                f"Cannot edit {source!r} in a DependencySet shared by multiple "
+                "manifests. Use a separate DependencySet for each package."
+            )
+        batch = tuple(dependencies)
+        previous = self._requests
+        remaining: dict[_Key, _Requests] = {}
+        for key, requests in previous.items():
+            others = requests.copy()
+            others.pop(source, None)
+            if others:
+                remaining[key] = others
+
+        # An override may reject the batch even after calling super().add_all().
+        self._requests = remaining
+        try:
+            self.add_all(batch, source=source)
+        except BaseException:
+            self._requests = previous
+            raise
+        if remove:
+            self._claims.pop(source, None)
 
 
 def _order(dependency: Dependency) -> tuple[int, str]:
