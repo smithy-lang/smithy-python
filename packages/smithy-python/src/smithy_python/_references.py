@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib.util import resolve_name
 
 from .exceptions import CodegenError
@@ -20,20 +20,29 @@ class Module:
     type_only: bool = False
     lazy_exports: dict[str, str] = field(default_factory=dict[str, str])
     required: set[tuple[str, str]] = field(default_factory=set[tuple[str, str]])
+    provides: set[str] = field(default_factory=set[str])
+    rewritten: bool = False
 
-    def replaced(self, original: Callable[[], str], content: str) -> Module:
-        """Keep implicit uses across formatting changes, never across rewrites."""
-        if self.lazy_exports or self.required:
-            try:
-                before = original()
-                if content == before or ast.dump(ast.parse(before)) == ast.dump(
-                    ast.parse(content)
-                ):
-                    return self
-            except (SyntaxError, ValueError):
-                # Rendering reports invalid replacement syntax with the file path.
-                pass
-        return Module(self.name, type_only=self.type_only)
+    def replaced(
+        self, original: Callable[[], str], content: str
+    ) -> tuple[Module, bool]:
+        """Detach writer state and distinguish formatting from a rewrite."""
+        try:
+            before = original()
+            same = content == before or ast.dump(ast.parse(before)) == ast.dump(
+                ast.parse(content)
+            )
+        except (CodegenError, SyntaxError, ValueError):
+            # Rendering reports invalid replacement syntax with the file path.
+            same = False
+        if not same:
+            return Module(self.name, type_only=self.type_only, rewritten=True), False
+        return replace(
+            self,
+            lazy_exports=self.lazy_exports.copy(),
+            required=self.required.copy(),
+            provides=self.provides.copy(),
+        ), True
 
 
 def module_name(path: str) -> str:
@@ -46,71 +55,96 @@ def check(
     files: Mapping[str, str],
     modules: Mapping[str, Module],
     edited: Mapping[str, str],
+    *,
+    package: str | None = None,
 ) -> None:
-    """Check only targets affected by edits, including modules restored later.
-
-    Existing packages may import names provided dynamically or by other
-    distributions. An unrelated edit must not make those imports errors.
-    """
+    """Check consumers of changed targets and local imports in edited modules."""
     targets = set(edited.values())
     paths = {(m.name, path.endswith(".pyi")): path for path, m in modules.items()}
+    names = {m.name for m in modules.values()}
+    # Hatch includes src/<first component> even for a dotted import name.
+    wheel = f"src/{package.partition('.')[0]}/" if package else None
     packages = {m.name for path, m in modules.items() if path.endswith("/__init__.py")}
+    if package:
+        packages.add(package)
     prefixes = tuple(f"{root}." for root in packages)
-    bindings: dict[str, set[str]] = {}
+    facts = {
+        path: _read(path, files[path], module, edited=path in edited)
+        for path, module in modules.items()
+    }
+
+    def find(source: str, name: str, typing: bool) -> str | None:
+        # Tests see the source tree. Installed runtime modules see only the wheel.
+        path = paths.get((name, typing)) or paths.get((name, False))
+        if path and wheel and source.startswith(wheel) and not path.startswith(wheel):
+            return None
+        return path
+
     consumers: list[tuple[str, _Reference]] = []
+    reexports: dict[str, set[str]] = {}
     for path, module in modules.items():
-        package = module.name
+        parent = module.name
         if not path.endswith(("/__init__.py", "/__init__.pyi")):
-            package = package.rpartition(".")[0]
-        facts = _read(path, files[path], module, edited=path in edited)
-        bindings[path] = facts.bindings
-        for ref in facts.references:
+            parent = parent.rpartition(".")[0]
+        for ref in facts[path].references:
             try:
-                target = resolve_name(ref.module, package)
+                target = resolve_name(ref.module, parent)
             except (ImportError, ValueError) as error:
+                if path not in edited:
+                    continue
                 raise CodegenError(
                     f"Invalid relative import {ref.module!r} in {path}"
                 ) from error
-            # Include new local imports introduced by a replacement, while
-            # allowing a namespace sibling to come from another distribution.
-            local = path in edited and (
-                ref.module.startswith(".")
-                or target in packages
-                or target.startswith(prefixes)
-            )
             if (
-                local
-                or target in targets
-                or (ref.name and f"{target}.{ref.name}" in targets)
+                path in edited
+                and ref.module.startswith(".")
+                and parent not in packages
+                and not parent.startswith(prefixes)
             ):
-                consumers.append(
-                    (path, _Reference(target, ref.name, ref.typing, ref.lazy))
-                )
+                # Standalone manifests may have no __init__ or package metadata.
+                names.add(target)
+            if ref.star and (provider := find(path, target, ref.typing)):
+                facts[path].stars.add(provider)
+                reexports.setdefault(target, set()).add(module.name)
+            consumers.append((path, replace(ref, module=target)))
 
-    def find(module: str, typing: bool) -> str | None:
-        # A stub may answer a type query, never a runtime import.
-        return paths.get((module, typing)) or paths.get((module, False))
+    # A star import can forward a changed name through an untouched module.
+    pending = list(targets)
+    while pending:
+        for name in reexports.get(pending.pop(), ()):
+            if name not in targets:
+                targets.add(name)
+                pending.append(name)
 
     errors: dict[tuple[str, str], set[str]] = {}
     for source, ref in consumers:
-        target = find(ref.module, ref.typing)
+        child = f"{ref.module}.{ref.name}" if ref.name else ref.module
+        # Relative and absolute spellings can both refer to sibling distributions.
+        local = ref.module in names or child in names or ref.module.startswith(prefixes)
+        if (
+            ref.module not in targets
+            and child not in targets
+            and not (source in edited and local)
+        ):
+            continue
+        target = find(source, ref.module, ref.typing)
         label = ref.module
         if ref.name:
             label = f"{label}.{ref.name}"
-            if target and target != source and ref.name in bindings[target]:
+            if target and target != source and _provides(facts, target, ref.name):
                 continue
-            # "from pkg import child" can also import the child module.
-            if not ref.lazy and find(label, ref.typing):
-                continue
-            # Dynamic model names are resolved at runtime. A generated facade
-            # has an explicit export list and cannot supply arbitrary children.
-            if (
-                target
-                and label not in targets
-                and not modules[target].lazy_exports
-                and "__getattr__" in bindings[target]
-            ):
-                continue
+            # Only a direct import can fall back to a submodule or an unknown
+            # dynamic export. Generated dispatch and lazy lookups need evidence.
+            if not ref.declared and not ref.lazy:
+                if find(source, label, ref.typing):
+                    continue
+                if (
+                    target
+                    and label not in targets
+                    and not facts[target].facade
+                    and "__getattr__" in facts[target].bindings
+                ):
+                    continue
         elif target:
             continue
         kind = "lazy export" if ref.lazy else "import"
@@ -132,6 +166,8 @@ class _Reference:
     name: str | None
     typing: bool
     lazy: bool = False
+    declared: bool = False
+    star: bool = False
 
 
 class _Facts:
@@ -142,6 +178,9 @@ class _Facts:
         self.bindings: set[str] = set()
         self.references: list[_Reference] = []
         self._guards = {"TYPE_CHECKING"}
+        self.facade = False
+        self.stars: set[str] = set()
+        self.exports: set[str] | None = None
 
     def collect(
         self, body: Iterable[ast.stmt], *, typing: bool, top: bool = True
@@ -152,7 +191,9 @@ class _Facts:
                 module = "." * node.level + (node.module or "")
                 for alias in node.names:
                     name = None if alias.name == "*" else alias.name
-                    self.references.append(_Reference(module, name, typing))
+                    self.references.append(
+                        _Reference(module, name, typing, star=bind and name is None)
+                    )
                     if name == "TYPE_CHECKING" and module in (
                         "typing",
                         "typing_extensions",
@@ -208,6 +249,9 @@ class _Facts:
             elif bind and isinstance(node, ast.Assign):
                 for target in node.targets:
                     self.bindings.update(_names(target))
+                    if isinstance(target, ast.Name) and target.id == "__all__":
+                        if isinstance(node.value, (ast.List, ast.Tuple)):
+                            self.exports = _strings(node.value.elts)
             elif bind and isinstance(node, ast.AnnAssign):
                 if self.stub or node.value is not None:
                     self.bindings.update(_names(node.target))
@@ -218,6 +262,33 @@ class _Facts:
                     self.bindings.difference_update(_names(target))
 
 
+def _provides(facts: Mapping[str, _Facts], path: str, name: str) -> bool:
+    """Follow local star re-exports with literal __all__ or public names."""
+    pending = [path]
+    seen: set[str] = set()
+    while pending:
+        current = pending.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        if name in facts[current].bindings:
+            return True
+        for provider in facts[current].stars:
+            exports = facts[provider].exports
+            public = not name.startswith("_") if exports is None else name in exports
+            if public:
+                pending.append(provider)
+    return False
+
+
+def _strings(values: Iterable[ast.expr | None]) -> set[str]:
+    return {
+        node.value
+        for node in values
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+
+
 def _read(path: str, content: str, module: Module, *, edited: bool) -> _Facts:
     """Collect direct imports and the writer's implicit references together."""
     try:
@@ -225,15 +296,135 @@ def _read(path: str, content: str, module: Module, *, edited: bool) -> _Facts:
         if edited:
             compile(tree, path, "exec", dont_inherit=True)
     except (SyntaxError, ValueError) as error:
+        if not edited:
+            # text_file also accepts templates that aren't Python on this host.
+            return _Facts(stub=path.endswith(".pyi"))
         raise CodegenError(f"Invalid Python in {path!r}: {error}") from error
     facts = _Facts(stub=path.endswith(".pyi"))
     facts.collect(tree.body, typing=module.type_only)
+    if module.rewritten:
+        # Do not mutate the manifest while validating a snapshot.
+        module = _rebuild(module.name, tree, facts.bindings)
+    facts.facade = bool(module.lazy_exports)
+    facts.bindings.update(module.provides)
     for target, name in module.required:
-        facts.references.append(_Reference(target, name, False))
+        facts.references.append(_Reference(target, name, False, declared=True))
     for name, target in module.lazy_exports.items():
         facts.bindings.add(name)
         facts.references.append(_Reference(target, name, False, lazy=True))
     return facts
+
+
+def _rebuild(name: str, tree: ast.Module, bindings: set[str]) -> Module:
+    """Recover the generator's implicit uses after a raw rewrite or restoration."""
+    links = Module(name)
+    if "__getattr__" in bindings:
+        if "_registry" in bindings:
+            _read_registry(tree, links)
+        else:
+            links.lazy_exports = _lazy_exports(tree)
+    # The client passes operation constants to dispatch by module attribute.
+    aliases: dict[str, str] = {}
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom):
+            for item in node.names:
+                if item.name == "models":
+                    prefix = "." * node.level + (
+                        f"{node.module}." if node.module else ""
+                    )
+                    aliases[item.asname or item.name] = prefix + item.name
+    if aliases:
+        for node in ast.walk(tree):
+            if not (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr
+                in {"_select_input", "_invoke", "_prepare_call", "_build_input"}
+            ):
+                continue
+            for arg in node.args[:2]:
+                if isinstance(arg, ast.Attribute) and isinstance(arg.value, ast.Name):
+                    target = aliases.get(arg.value.id)
+                    if target:
+                        links.required.add((target, arg.attr))
+    return links
+
+
+def _read_registry(tree: ast.Module, links: Module) -> None:
+    """Follow literal operation keys and schema names in the models registry."""
+    operations: dict[str, str] = {}
+    index: dict[str, str] = {}
+    renames: dict[str, str] = {}
+    for node in tree.body:
+        match node:
+            case ast.Assign(
+                targets=[
+                    ast.Subscript(
+                        value=ast.Name(id="_operation_data"),
+                        slice=ast.Constant(value=str(key)),
+                    )
+                ],
+                value=ast.Tuple(elts=[ast.Constant(value=str(schema)), *_]),
+            ):
+                operations[key] = schema
+            case ast.Delete(
+                targets=[
+                    ast.Subscript(
+                        value=ast.Name(id="_operation_data"),
+                        slice=ast.Constant(value=str(key)),
+                    )
+                ]
+            ):
+                operations.pop(key, None)
+            case ast.Assign(
+                targets=[ast.Name(id="_registry")], value=ast.Call() as call
+            ):
+                for arg in call.keywords:
+                    if arg.arg == "index":
+                        index = _string_map(arg.value)
+                    elif arg.arg == "renames":
+                        renames = _string_map(arg.value)
+            case _:
+                pass
+    links.provides.update(operations)
+    for name in (*operations.values(), *(index | renames).values()):
+        links.required.add(("._private.schemas", name))
+
+
+def _string_map(node: ast.expr) -> dict[str, str]:
+    if not isinstance(node, ast.Dict):
+        return {}
+    return {
+        key.value: value.value
+        for key, value in zip(node.keys, node.values, strict=True)
+        if isinstance(key, ast.Constant)
+        and isinstance(key.value, str)
+        and isinstance(value, ast.Constant)
+        and isinstance(value.value, str)
+    }
+
+
+def _lazy_exports(tree: ast.Module) -> dict[str, str]:
+    """Rebuild lazy links from a rewritten package or schema facade."""
+    for node in tree.body:
+        match node:
+            case ast.Assign(
+                targets=[ast.Name(id="_EXPORTS")], value=ast.Dict() as data
+            ):
+                return _string_map(data)
+            case ast.AnnAssign(
+                target=ast.Name(id="_PARTITION_NAMES"), value=ast.Tuple() as data
+            ):
+                width = len(str(len(data.elts) - 1))
+                return {
+                    name: f".schemas_{index:0{width}d}"
+                    for index, group in enumerate(data.elts)
+                    if isinstance(group, ast.Tuple)
+                    for name in _strings(group.elts)
+                }
+            case _:
+                pass
+    return {}
 
 
 def _optional(error: ast.expr | None) -> bool:

@@ -71,6 +71,7 @@ def write_package_modules(
     """Register the init modules and ``py.typed``, returning the root writer."""
     settings = context.settings
     import_name = settings.import_name
+    context.files._wheel_package = import_name  # pyright: ignore[reportPrivateUsage]
     directory = import_name.replace(".", "/")
     init = context.files.python_module(f"src/{directory}/__init__.py", import_name)
     init.final_line("__version__: str = ", repr(settings.package_version))

@@ -205,6 +205,19 @@ def client_files() -> FileManifest:
     return context.files
 
 
+@pytest.mark.parametrize(
+    ("path", "extra"),
+    [("src/example/config.py", "urllib3"), ("src/example/aio/config.py", "aiohttp")],
+)
+def test_config_header_preserves_transport_extras(
+    client_files: FileManifest, path: str, extra: str
+) -> None:
+    before = client_files.render()
+    assert extra in before["pyproject.toml"]
+    client_files._replace_text(path, "# Copyright\n" + before[path])  # pyright: ignore[reportPrivateUsage]
+    assert client_files.render()["pyproject.toml"] == before["pyproject.toml"]
+
+
 def test_removed_config_reports_importers_before_publication(
     client_files: FileManifest, tmp_path: Path
 ) -> None:
@@ -228,7 +241,8 @@ def test_renamed_config_breaks_client_import(client_files: FileManifest) -> None
         client_files.render()
 
 
-def test_operation_dispatch_needs_the_runtime_model_constant() -> None:
+@pytest.fixture
+def operation_files() -> FileManifest:
     model = load_model(
         {
             "smithy": "2.0",
@@ -245,7 +259,13 @@ def test_operation_dispatch_needs_the_runtime_model_constant() -> None:
     generator = ClientGenerator.from_model(model, ClientSettings("example", "1", None))
     context = generator.context()
     generator.generate(context)
-    files = context.files
+    return context.files
+
+
+def test_operation_dispatch_needs_the_runtime_model_constant(
+    operation_files: FileManifest,
+) -> None:
+    files = operation_files
     path = "src/example/models.py"
     original = files.render()[path]
     files._replace_text(path, "class ServiceError(Exception): ...")  # pyright: ignore[reportPrivateUsage]
@@ -256,7 +276,118 @@ def test_operation_dispatch_needs_the_runtime_model_constant() -> None:
     assert files.render()[path] == original
 
 
-def test_stub_cannot_supply_a_lazy_client_export(client_files: FileManifest) -> None:
+def test_restoring_generated_text_keeps_dispatch_and_lazy_exports(
+    operation_files: FileManifest,
+) -> None:
+    files = operation_files
+    original = files.render()
+    for path in ("src/example/models.py", "src/example/__init__.py"):
+        requirements = files.dependencies.for_source(path)
+        files._remove(path)  # pyright: ignore[reportPrivateUsage]
+        files.text_file(path, original[path], dependencies=requirements)
+    assert files.render() == original
+
+    files._remove("src/example/client.py")  # pyright: ignore[reportPrivateUsage]
+    files.text_file("src/example/client.pyi", "class Demo: ...")
+    with pytest.raises(CodegenError, match=r"__init__\.py.*lazy export.*Demo"):
+        files.render()
+
+
+def test_rewritten_client_checks_its_new_dispatch_name(
+    operation_files: FileManifest,
+) -> None:
+    path = "src/example/client.py"
+    source = operation_files.render()[path].replace("_models.PING", "_models.PONG")
+    operation_files._replace_text(path, source)  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(CodegenError, match=r"client\.py.*example\.models\.PONG"):
+        operation_files.render()
+
+
+@pytest.mark.parametrize("edit", ["delete", "rename"])
+def test_operation_dispatch_checks_registry_keys_after_client_edits(
+    operation_files: FileManifest,
+    edit: str,
+) -> None:
+    files = operation_files
+    original = files.render()
+    for path in ("src/example/client.py", "src/example/aio/client.py"):
+        files._replace_text(path, original[path] + "\nBUILD_TAG = 'prod'\n")  # pyright: ignore[reportPrivateUsage]
+    files.render()
+
+    # Keep __getattr__ and __all__ intact, but break the actual dispatch table.
+    path = "src/example/models.py"
+    key = '_operation_data["PING"]'
+    if edit == "delete":
+        source = original[path] + f"\ndel {key}\n"
+    else:
+        source = original[path].replace(key, '_operation_data["PONG"]')
+    files._replace_text(path, source)  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(CodegenError) as error:
+        files.render()
+    assert "src/example/client.py -> import example.models.PING" in str(error.value)
+    assert "src/example/aio/client.py -> import example.models.PING" in str(error.value)
+
+
+@pytest.mark.parametrize("name", ["PING", "PING_INPUT"])
+def test_models_require_operation_and_shape_schemas(
+    operation_files: FileManifest, name: str
+) -> None:
+    path = "src/example/_private/schemas.py"
+    source = operation_files.render()[path].replace(f"{name}:", "RENAMED:")
+    operation_files._replace_text(path, source)  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(
+        CodegenError, match=rf"models\.py.*example\._private\.schemas\.{name}\b"
+    ):
+        operation_files.render()
+
+
+@pytest.mark.parametrize(
+    ("entry", "schema"),
+    [('_operation_data["PING"] = (', "PING"), ('"PingInput":', "PING_INPUT")],
+)
+def test_model_lookups_can_be_redirected_with_their_schemas(
+    operation_files: FileManifest, entry: str, schema: str
+) -> None:
+    files = operation_files
+    original = files.render()
+    models = "src/example/models.py"
+    schemas = "src/example/_private/schemas.py"
+    # Change only the lookup string, keeping the model or operation name.
+    before, after = original[models].split(entry)
+    lookup = before + entry + after.replace(f'"{schema}"', '"RENAMED"', 1)
+    files._replace_text(models, lookup)  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(
+        CodegenError, match=r"models\.py.*example\._private\.schemas\.RENAMED"
+    ):
+        files.render()
+
+    redirected = re.sub(rf"\b{schema}\b", "RENAMED", original[schemas])
+    files._replace_text(schemas, redirected)  # pyright: ignore[reportPrivateUsage]
+    assert files.render()[models] == lookup
+
+
+def test_standalone_models_require_unpartitioned_schema() -> None:
+    model = load_model(
+        {"smithy": "2.0", "shapes": {"demo#Book": {"type": "structure"}}}
+    )
+    context = TypesPlan.from_model(model, TypesSettings("demo", "1", None)).context()
+    TypesGenerator().generate(context)
+    files = context.files
+    files._replace_text("src/demo/_private/schemas.py", "")  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(
+        CodegenError, match=r"models\.py.*demo\._private\.schemas\.BOOK"
+    ):
+        files.render()
+
+
+@pytest.mark.parametrize("edit_initializer", [False, True])
+def test_stub_cannot_supply_a_lazy_client_export(
+    client_files: FileManifest, edit_initializer: bool
+) -> None:
+    if edit_initializer:
+        path = "src/example/__init__.py"
+        source = client_files.render()[path] + "\nBUILD_TAG = 'prod'\n"
+        client_files._replace_text(path, source)  # pyright: ignore[reportPrivateUsage]
     client_files._remove("src/example/client.py")  # pyright: ignore[reportPrivateUsage]
     stub = client_files.python_module("src/example/client.pyi", "example.client")
     stub.line("class Demo: ...")

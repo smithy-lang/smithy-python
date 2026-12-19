@@ -170,6 +170,10 @@ def _write_runtime(
     writer: PythonWriter, context: GenerationContext[ModelArtifactSettings]
 ) -> None:
     plan = context.plan.models
+    # ModelRegistry looks up schema constants by string at runtime.
+    schemas = f"{context.settings.import_name}._private.schemas"
+    links = writer._links  # pyright: ignore[reportPrivateUsage]
+    links.required.update((schemas, name) for name in plan.registry_index.values())
     writer.line("from ._private import schemas as _schemas")
     writer.inline_import(_MODEL_REGISTRY)
     writer.inline_import(_MODELED_ERROR)
@@ -233,6 +237,8 @@ def _write_runtime(
         writer.line("return sorted({*globals(), *__all__})")
     writer.line()
     for operation in _operation_data_order(context):
+        links.provides.add(operation.name)
+        links.required.add((schemas, operation.name))
         writer.line("_operation_data[", _quote(operation.name), "] = (")
         with writer.indent():
             writer.line(_quote(operation.name), ",")
