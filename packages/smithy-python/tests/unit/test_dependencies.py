@@ -1,6 +1,7 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+from collections.abc import Iterable
 from typing import get_type_hints
 
 import pytest
@@ -129,3 +130,62 @@ def test_package_and_file_requests_stay_independent_across_groups() -> None:
     with pytest.raises(CodegenError, match=r"package request.*other\.py"):
         dependencies.add_all((Dependency("lib", "==2", "runtime"),), source="other.py")
     assert tuple(dependencies) == (runtime, test)
+
+
+def test_replace_source_recomputes_extras_and_allows_a_new_version() -> None:
+    package = Dependency("lib", "==1", "runtime", ("xml",))
+    other = Dependency("lib", "==1", "runtime", ("auth",))
+    dependencies = DependencySet([package])
+    dependencies.add_all([other], source="other.py")
+    dependencies.add_all(
+        [Dependency("lib", "==1", "runtime", ("old",)), PYTEST], source="module.py"
+    )
+
+    updated = Dependency("lib", "==1", "runtime", ("json",))
+    test = Dependency("pytest", "==9", "test")
+    dependencies._replace_source("module.py", iter([updated, test]))  # pyright: ignore[reportPrivateUsage]
+    assert dependencies.for_source("module.py") == (updated, test)
+    assert tuple(dependencies) == (
+        Dependency("lib", "==1", "runtime", ("auth", "json", "xml")),
+        test,
+    )
+
+    dependencies._replace_source("module.py", ())  # pyright: ignore[reportPrivateUsage]
+    assert dependencies.for_source("module.py") == ()
+    assert dependencies.for_source(None) == (package,)
+    assert dependencies.for_source("other.py") == (other,)
+    assert tuple(dependencies) == (
+        Dependency("lib", "==1", "runtime", ("auth", "xml")),
+    )
+
+
+def test_replace_source_rejects_conflicts_with_remaining_sources() -> None:
+    original = Dependency("lib", "==1", "runtime")
+    dependencies = DependencySet()
+    dependencies.add_all([original, PYTEST], source="module.py")
+    dependencies.add_all([original], source="other.py")
+    with pytest.raises(CodegenError, match=r"other\.py.*module\.py"):
+        dependencies._replace_source(  # pyright: ignore[reportPrivateUsage]
+            "module.py", [HATCHLING, Dependency("lib", "==2", "runtime")]
+        )
+    assert dependencies.for_source("module.py") == (original, PYTEST)
+    assert dependencies.for_source("other.py") == (original,)
+    assert tuple(dependencies) == (original, PYTEST)
+
+
+def test_replace_source_rolls_back_a_rejected_add_all_override() -> None:
+    class RuntimeOnly(DependencySet):
+        def add_all(
+            self, dependencies: Iterable[Dependency], *, source: str | None = None
+        ) -> None:
+            super().add_all(dependencies, source=source)
+            if source and any(d.group != "runtime" for d in self.for_source(source)):
+                raise CodegenError("Runtime dependencies only")
+
+    original = Dependency("lib", "==1", "runtime")
+    dependencies = RuntimeOnly([PYTEST])
+    dependencies.add_all([original], source="module.py")
+    with pytest.raises(CodegenError, match="Runtime dependencies only"):
+        dependencies._replace_source("module.py", [PYTEST])  # pyright: ignore[reportPrivateUsage]
+    assert dependencies.for_source("module.py") == (original,)
+    assert dependencies.for_source(None) == (PYTEST,)

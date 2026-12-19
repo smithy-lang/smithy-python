@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Track imports and lazy exports when the generator replaces or removes a Python module. Check references before writing files and retain the dependencies and extras that other files still need."
+}

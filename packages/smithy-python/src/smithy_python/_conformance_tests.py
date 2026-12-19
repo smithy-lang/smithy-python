@@ -81,6 +81,7 @@ class _TypecheckWriter:
         self.writer = context.files.python_module(
             "tests/_typecheck.py", "tests._typecheck"
         )
+        self.writer._links.type_only = True  # pyright: ignore[reportPrivateUsage]
         self.writer.first_party(self.package)
 
     def write(self) -> None:

@@ -4,6 +4,7 @@
 
 import ast
 import json
+import re
 import tomllib
 from collections import Counter
 from collections.abc import Iterable
@@ -190,6 +191,105 @@ def test_client_metadata_tracks_late_references_per_snapshot(tmp_path: Path) -> 
     before.write_to(tmp_path)
     assert not (tmp_path / path).exists()
     assert (tmp_path / "pyproject.toml").read_text() == before["pyproject.toml"]
+
+    files._remove(path)  # pyright: ignore[reportPrivateUsage]
+    assert dependencies.for_source(path) == ()
+    assert files.render() == before
+
+
+@pytest.fixture
+def client_files() -> FileManifest:
+    generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
+    context = generator.context()
+    generator.generate(context)
+    return context.files
+
+
+def test_removed_config_reports_importers_before_publication(
+    client_files: FileManifest, tmp_path: Path
+) -> None:
+    client_files._remove("src/example/config.py")  # pyright: ignore[reportPrivateUsage]
+
+    with pytest.raises(CodegenError) as error:
+        client_files.commit(tmp_path)
+    message = str(error.value)
+    assert "src/example/client.py" in message
+    assert "src/example/__init__.py" in message
+    assert "example.config" in message
+    assert not list(tmp_path.iterdir())
+
+
+def test_renamed_config_breaks_client_import(client_files: FileManifest) -> None:
+    path = "src/example/config.py"
+    renamed = re.sub(r"\bConfig\b", "RenamedConfig", client_files.render()[path])
+    client_files._replace_text(path, renamed)  # pyright: ignore[reportPrivateUsage]
+
+    with pytest.raises(CodegenError, match=r"src/example/client\.py.*\bConfig\b"):
+        client_files.render()
+
+
+def test_operation_dispatch_needs_the_runtime_model_constant() -> None:
+    model = load_model(
+        {
+            "smithy": "2.0",
+            "shapes": {
+                "example#Demo": {
+                    "type": "service",
+                    "traits": {"smithy.protocols#rpcv2Cbor": {}},
+                    "operations": [{"target": "example#Ping"}],
+                },
+                "example#Ping": {"type": "operation"},
+            },
+        }
+    )
+    generator = ClientGenerator.from_model(model, ClientSettings("example", "1", None))
+    context = generator.context()
+    generator.generate(context)
+    files = context.files
+    path = "src/example/models.py"
+    original = files.render()[path]
+    files._replace_text(path, "class ServiceError(Exception): ...")  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(CodegenError, match=r"client\.py.*example\.models\.PING"):
+        files.render()
+
+    files._replace_text(path, original)  # pyright: ignore[reportPrivateUsage]
+    assert files.render()[path] == original
+
+
+def test_stub_cannot_supply_a_lazy_client_export(client_files: FileManifest) -> None:
+    client_files._remove("src/example/client.py")  # pyright: ignore[reportPrivateUsage]
+    stub = client_files.python_module("src/example/client.pyi", "example.client")
+    stub.line("class Demo: ...")
+
+    with pytest.raises(
+        CodegenError, match=r"src/example/__init__\.py.*lazy export.*Demo"
+    ):
+        client_files.render()
+
+
+def test_types_package_checks_schema_and_stub_partition_references() -> None:
+    model = load_model(
+        {
+            "smithy": "2.0",
+            "shapes": {
+                f"demo#{name}": {"type": "structure"} for name in ("One", "Two")
+            },
+        }
+    )
+    settings = TypesSettings(
+        "demo", "1", None, schema_partition_size=1, stub_partition_size=1
+    )
+    context = TypesPlan.from_model(model, settings).context()
+    TypesGenerator().generate(context)
+    files = context.files
+    facade = "src/demo/_private/schemas.py"
+    files._replace_text(facade, "# Header\n" + files.render()[facade])  # pyright: ignore[reportPrivateUsage]
+    files._remove("src/demo/_private/schemas_0.py")  # pyright: ignore[reportPrivateUsage]
+    files._remove("src/demo/_private/models_0.pyi")  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(CodegenError) as error:
+        files.render()
+    assert "schemas.py -> lazy export demo._private.schemas_0.ONE" in str(error.value)
+    assert "models.pyi -> import demo._private.models_0.One" in str(error.value)
 
 
 def test_claimed_project_file_does_not_register_the_build_backend() -> None:

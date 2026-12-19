@@ -260,6 +260,7 @@ _XML_NAMESPACE: Final = _model.ShapeId("smithy.api", "xmlNamespace")
 
 def _write_exports(writer: PythonWriter, exports: dict[str, str]) -> None:
     # Importing the package builds no client: each export loads on first use.
+    writer._links.lazy_exports.update(exports)  # pyright: ignore[reportPrivateUsage]
     writer.line()
     writer.line("if ", _TYPE_CHECKING, ":")
     with writer.indent():
@@ -830,6 +831,8 @@ def _write_operation(
     input_event, output_event = method.streams
     dict_name = method.input_dict
     models_module = f"{plan.settings.import_name}.models"
+    # The import names the module, while dispatch needs the operation constant.
+    writer._links.required.add((models_module, method.constant))  # pyright: ignore[reportPrivateUsage]
 
     def model(name: str) -> TypeReference:
         return TypeReference(name, models_module)
