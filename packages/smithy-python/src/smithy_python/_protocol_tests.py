@@ -24,9 +24,9 @@ from .symbols import (
 )
 
 if TYPE_CHECKING:
-    from .clients import ClientPlan, OperationPlan
+    from ._client_features import ResolvedClient
+    from .clients import OperationPlan
     from .generation import ClientSettings, GenerationContext
-    from .protocols import ProtocolContribution
     from .writer import PythonWriter
 
 type _Part = str | TypeReference
@@ -34,22 +34,16 @@ type _Part = str | TypeReference
 
 def write_protocol_tests(
     context: GenerationContext[ClientSettings],
-    plan: ClientPlan,
-    protocol: ProtocolContribution,
-    client: TypeReference,
-    new_config: tuple[_Part, ...],
+    client: ResolvedClient,
 ) -> None:
     """Register the protocol's test module when it names one.
 
-    :param client: The async client class.
-    :param new_config: The expression, without arguments, that creates the async
-        client's config.
     :raises CodegenError: If a test case is malformed.
     """
+    protocol = client.protocol
     if protocol.test_module is None:
         return
-    service = plan.selection.service
-    assert service is not None  # noqa: S101 - ClientPlan requires a service
+    plan = client.features.plan
     writer = context.files.python_module(
         f"tests/{protocol.test_module}.py", f"tests.{protocol.test_module}"
     )
@@ -62,7 +56,7 @@ def write_protocol_tests(
         "HTTPResponse",
         "_smithy_http_interfaces_HTTPResponse",
     )
-    tests = _TestWriter(plan, service, protocol, writer, client, new_config)
+    tests = _TestWriter(client, writer)
     for operation in plan.operations:
         tests.write_operation(operation)
     tests.write_stubs()
@@ -74,23 +68,19 @@ def snake_case(value: str) -> str:
 
 
 class _TestWriter:
-    def __init__(
-        self,
-        plan: ClientPlan,
-        service: _model.ServiceShape,
-        protocol: ProtocolContribution,
-        writer: PythonWriter,
-        client: TypeReference,
-        new_config: tuple[_Part, ...],
-    ) -> None:
-        self.plan = plan
-        self.model = plan.model
-        self.service = service
-        self.protocol = protocol
+    def __init__(self, client: ResolvedClient, writer: PythonWriter) -> None:
+        self.plan = client.features.plan
+        self.model = self.plan.model
+        self.service = client.features.service
+        self.protocol = client.protocol
         self.writer = writer
-        self.client = client
-        self.new_config = new_config
-        self.models = f"{plan.settings.import_name}.models"
+        self.client = client.aio.client_ref
+        self.new_config = client.aio.factory
+        self.models = f"{self.plan.settings.import_name}.models"
+        # Optional auth can allow generation without a modeled SigV4 provider.
+        self.has_sigv4 = any(
+            scheme.scheme_id == _SIGV4 for scheme in client.features.auth_schemes
+        )
 
     def write_operation(self, operation: OperationPlan) -> None:
         shape = operation.operation
@@ -268,7 +258,7 @@ class _TestWriter:
         writer.line()
 
     def _write_sigv4_config(self) -> None:
-        if not self.service.has_trait(_SIGV4):
+        if not self.has_sigv4:
             return
         writer = self.writer
         writer.line('region="us-east-1",')

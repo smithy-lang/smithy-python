@@ -109,13 +109,7 @@ def write_client(
         ),
     )
     _conformance_tests.write_conformance_tests(context, client)
-    _protocol_tests.write_protocol_tests(
-        context,
-        plan,
-        client.protocol,
-        aio.client_ref,
-        aio.factory,
-    )
+    _protocol_tests.write_protocol_tests(context, client)
     _smoke_tests.write_smoke_tests(
         context,
         plan,
