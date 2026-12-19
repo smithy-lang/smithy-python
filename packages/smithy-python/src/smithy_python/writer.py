@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 from unicodedata import normalize
 
+from . import _references
 from . import dependencies as _dependencies
 from .exceptions import CodegenError
 from .symbols import TypeReference
@@ -89,6 +90,8 @@ class PythonWriter:
         self._lines: list[tuple[int, tuple[str | TypeReference, ...]]] = []
         self._final_lines: list[tuple[str | TypeReference, ...]] = []
         self._module_imports: set[str] = set()
+        # Generated references that cannot be recovered from import statements.
+        self._links = _references.Module(self._module, type_only=stub)
 
     def line(self, *parts: str | TypeReference) -> None:
         """Append one line, concatenating its parts without separators."""

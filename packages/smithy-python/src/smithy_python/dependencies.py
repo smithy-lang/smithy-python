@@ -140,6 +140,25 @@ class DependencySet(Collection[Dependency]):
         )
         return tuple(sorted(values, key=_order))
 
+    def _replace_source(self, source: str, dependencies: Iterable[Dependency]) -> None:
+        """Replace one file's requests atomically, dropping any it no longer needs."""
+        batch = tuple(dependencies)
+        previous = self._requests
+        remaining: dict[_Key, _Requests] = {}
+        for key, requests in previous.items():
+            others = requests.copy()
+            others.pop(source, None)
+            if others:
+                remaining[key] = others
+
+        # An override may reject the batch even after calling super().add_all().
+        self._requests = remaining
+        try:
+            self.add_all(batch, source=source)
+        except BaseException:
+            self._requests = previous
+            raise
+
 
 def _order(dependency: Dependency) -> tuple[int, str]:
     return _GROUP_ORDER[dependency.group], dependency.package
