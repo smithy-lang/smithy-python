@@ -9,7 +9,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
-from . import _auth, _client_emitter, _endpoints, _pagination, _waiters
+from . import _client_emitter, _client_features
 from . import dependencies as _dependencies
 from . import files as _files
 from . import generation as _generation
@@ -51,7 +51,8 @@ class ClientGenerator:
         self._selected: dict[
             _model.ShapeId | None, _protocols.ProtocolContribution
         ] = {}
-        self._features: _ClientFeatures | None = None
+        self._features: _client_features.ServiceFeatures | None = None
+        self._clients: dict[tuple[int, str], _client_features.ResolvedClient] = {}
 
     @classmethod
     def from_model(
@@ -85,13 +86,13 @@ class ClientGenerator:
     def resolve(self) -> _protocols.ProtocolContribution:
         """Validate the client plan without writing files and return its protocol.
 
-        Each render reuses the matching integrations, auth schemes, endpoint
-        rules, paginators and waiters for this service.
+        Each render reuses the service features and both modes' configs,
+        plugins and operation plans. The client and its generated tests
+        use the same default config factory.
 
         :raises CodegenError: If the service needs an unsupported feature.
         """
-        protocol, _ = self._resolve(self._plan.settings.protocol)
-        return protocol
+        return self._resolve(self._plan.settings).protocol
 
     def render(self) -> _files.GeneratedFiles:
         """Generate an independent snapshot of the client package in memory."""
@@ -108,20 +109,10 @@ class ClientGenerator:
             service's endpoint rules are unsupported, or the service needs another
             feature client generation does not support yet.
         """
-        protocol, features = self._resolve(context.settings.protocol)
+        client = self._resolve(context.settings)
         _schemas.SchemaGenerator().generate(context)
         _models.ModelGenerator().generate(context)
-        _client_emitter.write_client(
-            context,
-            self._plan,
-            protocol,
-            features.endpoints,
-            features.paginators,
-            features.waiters,
-            features.integrations,
-            auth_schemes=features.auth_schemes,
-            protocol_fields=features.protocol_fields,
-        )
+        _client_emitter.write_client(context, client)
 
     def context(
         self,
@@ -141,50 +132,25 @@ class ClientGenerator:
         )
 
     def _resolve(
-        self, protocol_id: _model.ShapeId | None
-    ) -> tuple[_protocols.ProtocolContribution, _ClientFeatures]:
-        # A supplied context can change the protocol, but the service is fixed.
+        self, settings: _generation.ClientSettings
+    ) -> _client_features.ResolvedClient:
         service = self._plan.selection.service
         assert service is not None  # noqa: S101 - ClientPlan requires a service
-        if protocol_id not in self._selected:
-            self._selected[protocol_id] = _protocols.select_protocol(
-                service, protocol_id, self._protocols
+        if settings.protocol not in self._selected:
+            self._selected[settings.protocol] = _protocols.select_protocol(
+                service, settings.protocol, self._protocols
             )
         if self._features is None:
-            self._features = self._plan_features(service)
-        return self._selected[protocol_id], self._features
-
-    def _plan_features(self, service: _model.ServiceShape) -> _ClientFeatures:
-        plan = self._plan
-        integrations = tuple(
-            integration
-            for integration in self._integrations
-            if integration.matches(service)
-        )
-        contributions = dict(_auth.DEFAULT_AUTH_SCHEMES)
-        for integration in integrations:
-            contributions.update(integration.auth_schemes(service))
-        auth_schemes = _auth.supported_schemes(service, contributions)
-        _client_emitter.check_supported(plan, auth_schemes=auth_schemes)
-        endpoints = _client_emitter.plan_endpoints(
-            plan, integrations, auth_schemes=auth_schemes
-        )
-        paginators = _pagination.plan_paginators(plan)
-        waiters = _waiters.plan_waiters(plan, paginators)
-        return _ClientFeatures(
-            auth_schemes=auth_schemes,
-            integrations=integrations,
-            endpoints=endpoints,
-            paginators=paginators,
-            waiters=waiters,
-            # Any protocol the service supports may be selected at runtime.
-            protocol_fields=frozenset(
-                field
-                for trait_id, contribution in self._protocols.items()
-                if service.has_trait(trait_id)
-                for field in contribution.settings
-            ),
-        )
+            self._features = _client_features.ServiceFeatures.from_plan(
+                self._plan, service, self._integrations, self._protocols
+            )
+        protocol = self._selected[settings.protocol]
+        # Custom contributions can be unhashable or compare equal to each other.
+        # The registry keeps them alive, so their identities are stable here.
+        key = id(protocol), settings.import_name
+        if key not in self._clients:
+            self._clients[key] = self._features.resolve(protocol, settings.import_name)
+        return self._clients[key]
 
 
 @dataclass(frozen=True, slots=True)
@@ -416,16 +382,6 @@ _KNOWN_AUTH_SCHEMES = frozenset(
         _model.ShapeId("aws.auth", "sigv4a"),
     )
 )
-
-
-@dataclass(frozen=True, slots=True)
-class _ClientFeatures:
-    auth_schemes: tuple[_auth.AuthContribution, ...]
-    integrations: tuple[_integrations.CodegenIntegration, ...]
-    endpoints: _endpoints.EndpointPlan
-    paginators: tuple[_pagination.PaginatorPlan | None, ...]
-    waiters: tuple[tuple[_waiters.WaiterPlan, ...], ...]
-    protocol_fields: frozenset[str]
 
 
 def _effective_auth_schemes(

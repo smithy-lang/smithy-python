@@ -22,177 +22,82 @@ from . import (
     _waiters,
 )
 from . import dependencies as _dependencies
-from . import exceptions as _exceptions
 from . import model as _model
 from . import models as _models
-from . import protocols as _protocols
-from .integrations import ClientMode, ClientNames, CodegenIntegration, ConfigPlan
+from ._client_features import HOST_PREFIX_FIELD, REQUEST_COMPRESSION_FIELDS
+from ._client_features import core as _core
+from ._client_features import generic as _generic
+from ._client_features import http as _http
+from .integrations import ClientMode, CodegenIntegration, ConfigPlan
 from .symbols import TypeReference
 
 if TYPE_CHECKING:
-    from .clients import ClientPlan, OperationPlan
+    from ._client_features import MethodPlan, ModePlan, ResolvedClient
+    from .clients import ClientPlan
     from .generation import ClientSettings, GenerationContext
     from .writer import PythonWriter
 
 
-def check_supported(
-    plan: ClientPlan, *, auth_schemes: tuple[_auth.AuthContribution, ...]
-) -> None:
-    """Reject operations with no supported auth option before writing files."""
-    supported = {_NO_AUTH} | {scheme.scheme_id for scheme in auth_schemes}
-    for operation, exports in zip(plan.operations, plan.models.operations, strict=True):
-        shape = operation.operation
-        # The runtime signs with the first scheme the config supports, so an
-        # operation needs one, or noAuth, to send a request.
-        if not supported.intersection(exports.auth_scheme_ids):
-            schemes = ", ".join(map(str, exports.auth_scheme_ids))
-            raise _exceptions.CodegenError(
-                f"Operation {shape.id} requires auth ({schemes}), which client "
-                "generation does not support yet"
-            )
-
-
-def plan_endpoints(
-    plan: ClientPlan,
-    integrations: Sequence[CodegenIntegration] = (),
-    *,
-    auth_schemes: tuple[_auth.AuthContribution, ...],
-) -> _endpoints.EndpointPlan:
-    """Lower the service's endpoint rules for its client.
-
-    :param integrations: The integrations that match the service.
-    :raises CodegenError: If the rules are unsupported, or a client context
-        parameter's config field collides with another config field.
-    """
-    service = plan.selection.service
-    assert service is not None  # noqa: S101 - ClientPlan requires a service
-    reserved = set(_CONFIG_FIELDS)
-    reserved.update(field.name for scheme in auth_schemes for field in scheme.fields)
-    for integration in integrations:
-        reserved.update(integration.config_fields(service))
-
-    def customize(
-        field: _endpoints.ClientContextField,
-    ) -> _endpoints.ClientContextField:
-        for integration in integrations:
-            field = integration.client_context_field(service, field)
-        return field
-
-    return _endpoints.plan_endpoints(
-        service,
-        reserved=reserved,
-        extensions=[
-            extension
-            for integration in integrations
-            for extension in integration.rules_extensions(service)
-        ],
-        customize=customize,
-    )
-
-
 def write_client(
     context: GenerationContext[ClientSettings],
-    plan: ClientPlan,
-    protocol: _protocols.ProtocolContribution,
-    endpoints: _endpoints.EndpointPlan,
-    paginators: tuple[_pagination.PaginatorPlan | None, ...],
-    waiters: tuple[tuple[_waiters.WaiterPlan, ...], ...],
-    integrations: Sequence[CodegenIntegration] = (),
-    *,
-    auth_schemes: tuple[_auth.AuthContribution, ...],
-    protocol_fields: frozenset[str] = frozenset(),
+    client: ResolvedClient,
 ) -> None:
-    """Register client, config, endpoints, and package modules for both modes.
-
-    :param integrations: The integrations that match the service.
-    """
+    """Render both clients, their tests and package metadata from one plan."""
+    sync, aio = client.sync, client.aio
+    features = client.features
+    integrations = features.integrations
+    plan, service = features.plan, features.service
     import_name = context.settings.import_name
     directory = import_name.replace(".", "/")
-    service = plan.selection.service
-    assert service is not None  # noqa: S101 - ClientPlan requires a service
     endpoints_module = f"{import_name}._private.endpoints"
     _endpoints.write_endpoints(
         context.files.python_module(
             f"src/{directory}/_private/endpoints.py", endpoints_module
         ),
-        endpoints,
+        features.endpoints,
         service,
     )
-    if any(_event_streams(plan, op) != (None, None) for op in plan.operations):
+    if any(streams != (None, None) for streams in features.streams):
         # The event stream codec comes with smithy-aws-core's eventstream extra.
         context.dependencies.add(
             replace(_dependencies.SMITHY_AWS_CORE, extras=("eventstream",))
         )
-    if auth_schemes:
+    if features.auth_schemes:
         _write_auth(
             context.files.python_module(
                 f"src/{directory}/auth.py", f"{import_name}.auth"
             ),
             plan,
             service,
-            auth_schemes,
+            features.auth_schemes,
         )
-    names = ClientNames(
-        client=plan.symbols.service_name,
-        config="Config",
-        async_client=plan.symbols.aio_service_name,
-        async_config="AsyncConfig",
-    )
-    for integration in integrations:
-        names = integration.client_names(service, names)
-    sync, aio = (
-        _with_client_base(mode, integrations) for mode in _modes(names, protocol)
-    )
-    for mode in (sync, aio):
-        module = f"{import_name}.{mode.directory.replace('/', '.')}"
+    for mode_plan in (sync, aio):
+        prefix = f"src/{directory}/{mode_plan.mode.directory}"
         _write_config(
             context.files.python_module(
-                f"src/{directory}/{mode.directory}config.py", f"{module}config"
+                f"{prefix}config.py", f"{mode_plan.module}.config"
             ),
-            ConfigPlan(
-                plan=plan,
-                service=service,
-                mode=mode,
-                endpoints=endpoints,
-                bdd=TypeReference("BDD", endpoints_module),
-                auth_schemes=auth_schemes,
-                protocol_settings="_PROTOCOL_SETTINGS",
-                protocol_fields=protocol_fields | protocol.settings,
-                host_prefix=any(
-                    operation.operation.has_trait(_ENDPOINT)
-                    for operation in plan.operations
-                ),
-                request_compression=any(
-                    operation.operation.has_trait(_REQUEST_COMPRESSION)
-                    for operation in plan.operations
-                ),
-            ),
+            mode_plan.config,
             integrations,
         )
         _write_client(
             context.files.python_module(
-                f"src/{directory}/{mode.directory}client.py",
-                f"{module}client",
+                f"{prefix}client.py",
+                f"{mode_plan.module}.client",
                 future_annotations=True,
             ),
-            plan,
-            mode,
-            f"{module}config",
-            service,
-            paginators,
-            waiters,
+            mode_plan,
             integrations,
         )
     for integration in integrations:
-        integration.write_files(context, plan, (sync, aio))
-    aio_config = TypeReference(aio.config, f"{import_name}.aio.config")
+        integration.write_files(context, plan, (sync.mode, aio.mode))
     _endpoint_tests.write_endpoint_tests(
         context,
         plan,
-        endpoints,
-        TypeReference(aio.client, f"{import_name}.aio.client"),
-        aio_config,
-        _new_config(aio, aio_config, integrations),
+        features.endpoints,
+        aio.client_ref,
+        aio.config_ref,
+        aio.factory,
         {
             name: value
             for integration in integrations
@@ -208,18 +113,18 @@ def write_client(
             None,
         ),
     )
-    _conformance_tests.write_conformance_tests(context, plan, sync.client, aio.client)
+    _conformance_tests.write_conformance_tests(context, client)
     _protocol_tests.write_protocol_tests(
         context,
         plan,
-        protocol,
-        TypeReference(aio.client, f"{import_name}.aio.client"),
-        _new_config(aio, aio_config, integrations),
+        client.protocol,
+        aio.client_ref,
+        aio.factory,
     )
     _smoke_tests.write_smoke_tests(
         context,
         plan,
-        TypeReference(aio.client, f"{import_name}.aio.client"),
+        aio.client_ref,
         lambda case: next(
             (
                 config
@@ -232,32 +137,24 @@ def write_client(
     aio_init = context.files.python_module(
         f"src/{directory}/aio/__init__.py", f"{import_name}.aio"
     )
-    _write_exports(aio_init, {aio.client: ".client", aio.config: ".config"})
-    title = _package.readme_title(service, context.settings.package)
-    description = (
-        context.settings.package_description or f"Python client for {service.title}"
-    )
-    readme = _package.default_readme(
-        title,
-        description,
-        _models._documentation(  # pyright: ignore[reportPrivateUsage]
-            service, _docs.documentation_is_html(service)
-        ),
-    )
-    for integration in integrations:
-        readme = integration.readme(plan, readme)
-    init = _package.write_package(
-        context, title=title, description=description, readme=readme
-    )
+    _write_exports(aio_init, {aio.mode.client: ".client", aio.mode.config: ".config"})
+    init = _package.write_package_modules(context)
     _write_exports(
         init,
         {
-            sync.client: ".client",
-            sync.config: ".config",
-            aio.client: ".aio.client",
-            aio.config: ".aio.config",
+            sync.mode.client: ".client",
+            sync.mode.config: ".config",
+            aio.mode.client: ".aio.client",
+            aio.mode.config: ".aio.config",
         },
     )
+
+    def customize_readme(readme: str) -> str:
+        for integration in integrations:
+            readme = integration.readme(plan, readme)
+        return readme
+
+    _package.write_metadata(context, service, customize_readme=customize_readme)
 
 
 def auth_scheme_resolver(config: ConfigPlan) -> TypeReference:
@@ -282,24 +179,11 @@ def protocol_docs(mode: ClientMode) -> str:
     )
 
 
-def _core(name: str, module: str) -> TypeReference:
-    return TypeReference(
-        name, f"smithy_core.{module}", dependencies=(_dependencies.SMITHY_CORE,)
-    )
-
-
-def _http(name: str, module: str) -> TypeReference:
-    return TypeReference(
-        name, f"smithy_http.{module}", dependencies=(_dependencies.SMITHY_HTTP,)
-    )
-
-
 def _typing(name: str) -> TypeReference:
     return TypeReference(name, "typing")
 
 
 _ANY: Final = _typing("Any")
-_ANY4: Final = (_ANY, _ANY, _ANY, _ANY)
 _CAST: Final = _typing("cast")
 _OVERLOAD: Final = _typing("overload")
 _UNPACK: Final = _typing("Unpack")
@@ -379,120 +263,9 @@ _SHAPE_ID: Final = _core("ShapeID", "shapes")
 type _Parts = tuple[str | TypeReference, ...]
 
 
-def _generic(reference: TypeReference, *arguments: TypeReference) -> TypeReference:
-    return TypeReference(
-        reference.name,
-        reference.module,
-        arguments=arguments,
-        dependencies=reference.dependencies,
-    )
-
-
-def _new_config(
-    mode: ClientMode,
-    config: TypeReference,
-    integrations: Sequence[CodegenIntegration],
-) -> tuple[str | TypeReference, ...]:
-    parts: tuple[str | TypeReference, ...] = (config,)
-    for integration in integrations:
-        if (changed := integration.new_config(mode, config)) is not None:
-            parts = changed
-    return parts
-
-
-def _with_client_base(
-    mode: ClientMode, integrations: Sequence[CodegenIntegration]
-) -> ClientMode:
-    for integration in integrations:
-        if (base := integration.client_base(mode)) is not None:
-            return replace(mode, client_base=base)
-    return mode
-
-
-def _modes(
-    names: ClientNames, protocol: _protocols.ProtocolContribution
-) -> tuple[ClientMode, ClientMode]:
-    endpoint_resolver = _core("EndpointResolver", "interfaces")
-    return (
-        ClientMode(
-            directory="",
-            config=names.config,
-            client=names.client,
-            client_base=_http("HttpClient", "client"),
-            protocol=protocol.protocol,
-            transport=protocol.transport,
-            transport_type=_generic(_core("ClientTransport", "interfaces"), _ANY, _ANY),
-            auth_scheme=_generic(_core("AuthScheme", "interfaces.auth"), *_ANY4),
-            endpoint_resolver=(endpoint_resolver,),
-            is_async=False,
-        ),
-        ClientMode(
-            directory="aio/",
-            config=names.async_config,
-            client=names.async_client,
-            client_base=_http("AsyncHttpClient", "aio.client"),
-            protocol=protocol.async_protocol,
-            transport=protocol.async_transport,
-            transport_type=_generic(
-                _core("AsyncClientTransport", "aio.interfaces"), _ANY, _ANY
-            ),
-            auth_scheme=_generic(
-                _core("AsyncAuthScheme", "aio.interfaces.auth"), *_ANY4
-            ),
-            endpoint_resolver=(
-                endpoint_resolver,
-                _core("AsyncEndpointResolver", "aio.interfaces"),
-            ),
-            is_async=True,
-        ),
-    )
-
-
-_NO_AUTH: Final = _model.ShapeId("smithy.api", "noAuth")
 _AUTH: Final = _model.ShapeId("smithy.api", "auth")
 _AUTH_RESOLVER_NAME: Final = "HTTPAuthSchemeResolver"
 _XML_NAMESPACE: Final = _model.ShapeId("smithy.api", "xmlNamespace")
-_ENDPOINT: Final = _model.ShapeId("smithy.api", "endpoint")
-HOST_PREFIX_FIELD: Final = (
-    "disable_host_prefix_injection",
-    "Whether to skip prepending operations' modeled host prefixes to the "
-    "endpoint host.",
-)
-"""The name and documentation of the config field that turns off host prefixes."""
-_REQUEST_COMPRESSION: Final = _model.ShapeId("smithy.api", "requestCompression")
-# The name, type, default and documentation of each request compression field. AWS
-# configs inherit them from AwsConfig, which also resolves them from the
-# environment and profile.
-REQUEST_COMPRESSION_FIELDS: Final = (
-    (
-        "disable_request_compression",
-        "bool",
-        "False",
-        "Disable compression on operations that advertise support.",
-    ),
-    (
-        "request_min_compression_size_bytes",
-        "int",
-        "10240",
-        "Minimum buffered request size for automatic compression; zero compresses all.",
-    ),
-)
-_CONFIG_FIELDS: Final = frozenset(
-    {
-        "auth_scheme_resolver",
-        "auth_schemes",
-        HOST_PREFIX_FIELD[0],
-        *(name for name, *_ in REQUEST_COMPRESSION_FIELDS),
-        "endpoint_resolver",
-        "endpoint_uri",
-        "http_request_config",
-        "interceptors",
-        "protocol",
-        "retry_strategy",
-        "transport",
-    }
-)
-"""The config fields every client has, which a client context field must not take."""
 
 
 def _write_exports(writer: PythonWriter, exports: dict[str, str]) -> None:
@@ -991,15 +764,13 @@ def _join(references: tuple[TypeReference, ...]) -> tuple[str | TypeReference, .
 
 def _write_client(
     writer: PythonWriter,
-    plan: ClientPlan,
-    mode: ClientMode,
-    config_module: str,
-    service: _model.ServiceShape,
-    paginators: tuple[_pagination.PaginatorPlan | None, ...],
-    waiters: tuple[tuple[_waiters.WaiterPlan, ...], ...],
+    client: ModePlan,
     integrations: Sequence[CodegenIntegration],
 ) -> None:
-    config = TypeReference(mode.config, config_module)
+    plan, service = client.config.plan, client.config.service
+    mode = client.mode
+    config_module = f"{client.module}.config"
+    config = client.config_ref
     plugin = TypeReference("Plugin", config_module)
     models = TypeReference("models", plan.settings.import_name)
     # The Java generator's names: a method defined in the class body shadows a
@@ -1020,15 +791,8 @@ def _write_client(
             or f"Client for {service.id.name}",
         )
         writer.line()
-        plugins = [
-            reference
-            for integration in integrations
-            for reference in integration.client_plugins(
-                plan, mode, plan.settings.import_name
-            )
-        ]
-        if plugins:
-            writer.line("_client_plugins = (", *_items(tuple(plugins)), ")")
+        if client.plugins:
+            writer.line("_client_plugins = (", *_items(client.plugins), ")")
             writer.line()
         overrides = TypeReference(f"{mode.config}Overrides", config_module)
         writer.line("def __init__(")
@@ -1040,53 +804,19 @@ def _write_client(
         writer.line(") -> None:")
         with writer.indent():
             writer.line("super().__init__(config, plugins, **inputs)")
-        for operation, export, paginator, operation_waiters in zip(
-            plan.operations, plan.models.operations, paginators, waiters, strict=True
-        ):
-            streams = _event_streams(plan, operation)
-            if streams[0] is not None and not mode.is_async:
-                # As in the Java generator, sync clients only receive event streams,
-                # so they leave out operations that send them.
-                continue
-            operation_plugins = tuple(
-                reference
-                for integration in integrations
-                for reference in integration.operation_plugins(plan, mode, operation)
-            )
-            _write_operation(
-                writer,
-                plan,
-                mode,
-                operation,
-                export.name,
-                models,
-                plugin,
-                streams,
-                operation_plugins,
-            )
-            if paginator is not None:
-                _write_paginator(
-                    writer,
-                    plan,
-                    mode,
-                    operation,
-                    export.name,
-                    models,
-                    plugin,
-                    paginator,
-                )
-            for waiter in operation_waiters:
-                _write_waiter(
-                    writer, plan, mode, operation, export.name, models, plugin, waiter
-                )
+        for method in client.methods:
+            _write_operation(writer, plan, mode, method, models, plugin)
+            if method.paginator is not None:
+                _write_paginator(writer, mode, method, models, plugin, method.paginator)
+            for waiter in method.waiters:
+                _write_waiter(writer, mode, method, models, plugin, waiter)
         writer.line()
-        create = _new_config(mode, config, integrations)
         define = "async def " if mode.is_async else "def "
         writer.line(
             define, "_new_config(self, inputs: dict[str, ", _ANY, "]) -> ", config, ":"
         )
         with writer.indent():
-            writer.line("return ", *create, "(**inputs)")
+            writer.line("return ", *client.factory, "(**inputs)")
         for integration in integrations:
             integration.write_client_methods(writer, plan, mode, config)
 
@@ -1095,21 +825,15 @@ def _write_operation(
     writer: PythonWriter,
     plan: ClientPlan,
     mode: ClientMode,
-    operation: OperationPlan,
-    constant: str,
+    method: MethodPlan,
     models: TypeReference,
     plugin: TypeReference,
-    streams: tuple[str | None, str | None] = (None, None),
-    default_plugins: tuple[TypeReference, ...] = (),
 ) -> None:
+    operation = method.operation
     name = operation.method_name
     input_name = operation.input_name
-    input_event, output_event = streams
-    dict_name = (
-        plan.models.async_input_dict_names.get(operation.operation.input)
-        if mode.is_async
-        else None
-    ) or plan.models.input_dict_names[operation.operation.input]
+    input_event, output_event = method.streams
+    dict_name = method.input_dict
     models_module = f"{plan.settings.import_name}.models"
 
     def model(name: str) -> TypeReference:
@@ -1156,7 +880,7 @@ def _write_operation(
     writer.line(define, name, "(")
     with writer.indent():
         writer.line("self,")
-        plain_dict = plan.models.input_dict_names[operation.operation.input]
+        plain_dict = method.plain_dict
         # A TypedDict's fields are invariant, so the async form doesn't accept the
         # plain form, which the async client also takes.
         plain = (" | ", models, ".", plain_dict) if plain_dict != dict_name else ()
@@ -1199,7 +923,7 @@ def _write_operation(
         writer.line("self, /, *args: object, ", *plugins, ", **kwargs: object")
     writer.line(") -> ", *output, ":")
     with writer.indent():
-        if streams == (None, None):
+        if method.streams == (None, None):
             writer.line("return ", "await " if mode.is_async else "", "self._invoke(")
         else:
             writer.line(
@@ -1209,13 +933,13 @@ def _write_operation(
             )
         with writer.indent():
             writer.line(
-                "self._select_input(", models, ".", constant, ", args, kwargs),"
+                "self._select_input(", models, ".", method.constant, ", args, kwargs),"
             )
-            writer.line(models, ".", constant, ",")
-            writer.line("[", *_list_items(default_plugins), "],")
+            writer.line(models, ".", method.constant, ",")
+            writer.line("[", *_list_items(method.plugins), "],")
             writer.line("plugins,")
         writer.line(")")
-        if streams == (None, None):
+        if method.streams == (None, None):
             return
 
         def deserializer(event: str) -> tuple[str | TypeReference, ...]:
@@ -1249,38 +973,18 @@ def _write_operation(
             writer.line(")")
 
 
-def _event_streams(
-    plan: ClientPlan, operation: OperationPlan
-) -> tuple[str | None, str | None]:
-    """The declaration names of an operation's input and output event streams."""
-    names: list[str | None] = []
-    for io in (operation.operation.input, operation.operation.output):
-        name = None
-        for member in plan.model.get_shape(io).members.values():
-            target = plan.model.get_target(member)
-            if target.type is _model.ShapeType.UNION and target.has_trait("streaming"):
-                name = plan.symbols.declaration_name(target.id)
-        names.append(name)
-    return names[0], names[1]
-
-
 def _write_paginator(
     writer: PythonWriter,
-    plan: ClientPlan,
     mode: ClientMode,
-    operation: OperationPlan,
-    constant: str,
+    method: MethodPlan,
     models: TypeReference,
     plugin: TypeReference,
     paginator: _pagination.PaginatorPlan,
 ) -> None:
     # A plain def in both modes: the async paginator is iterated, not awaited.
     name = paginator.method_name
-    dict_name = (
-        plan.models.async_input_dict_names.get(operation.operation.input)
-        if mode.is_async
-        else None
-    ) or plan.models.input_dict_names[operation.operation.input]
+    operation = method.operation
+    dict_name = method.input_dict
     page: tuple[str | TypeReference, ...] = (models, ".", operation.output_name)
     if paginator.item_type is None:
         runtime = _core(
@@ -1365,9 +1069,13 @@ def _write_paginator(
             writer.line("self._build_input(")
             with writer.indent():
                 writer.line(
-                    "self._select_input(", models, ".", constant, ", args, kwargs),"
+                    "self._select_input(",
+                    models,
+                    ".",
+                    method.constant,
+                    ", args, kwargs),",
                 )
-                writer.line(models, ".", constant, ",")
+                writer.line(models, ".", method.constant, ",")
             writer.line("),")
             writer.line("self.", operation.method_name, ",")
             writer.line("plugins,")
@@ -1385,20 +1093,15 @@ def _write_paginator(
 
 def _write_waiter(
     writer: PythonWriter,
-    plan: ClientPlan,
     mode: ClientMode,
-    operation: OperationPlan,
-    constant: str,
+    method: MethodPlan,
     models: TypeReference,
     plugin: TypeReference,
     waiter: _waiters.WaiterPlan,
 ) -> None:
     name = waiter.method_name
-    dict_name = (
-        plan.models.async_input_dict_names.get(operation.operation.input)
-        if mode.is_async
-        else None
-    ) or plan.models.input_dict_names[operation.operation.input]
+    operation = method.operation
+    dict_name = method.input_dict
     define = "async def " if mode.is_async else "def "
     runtime = (
         _core("wait_async", "aio.waiters")
@@ -1479,11 +1182,15 @@ def _write_waiter(
             writer.line("self._build_input(")
             with writer.indent():
                 writer.line(
-                    "self._select_input(", models, ".", constant, ", args, kwargs),"
+                    "self._select_input(",
+                    models,
+                    ".",
+                    method.constant,
+                    ", args, kwargs),",
                 )
-                writer.line(models, ".", constant, ",")
+                writer.line(models, ".", method.constant, ",")
             writer.line("),")
-            writer.line(models, ".", constant, ",")
+            writer.line(models, ".", method.constant, ",")
             writer.line("self.", operation.method_name, ",")
             writer.line(_models._quote(waiter.name), ",")  # pyright: ignore[reportPrivateUsage]
             writer.line("plugins,")

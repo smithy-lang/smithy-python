@@ -116,9 +116,14 @@ class CodegenIntegration:
 
     During preprocessing, ``matches`` sees the service as transformed so far.
     The generator matches again against the normalized service. It reuses
-    those matches and the results of ``auth_schemes``, ``config_fields``,
-    ``rules_extensions`` and ``client_context_field`` across renders.
-    Output hooks such as ``readme`` and ``write_files`` run on every render.
+    those matches and the results of ``client_names``, ``auth_schemes``,
+    ``config_fields``, ``rules_extensions`` and ``client_context_field`` across renders.
+
+    For each protocol and package, the generator plans ``client_base``,
+    ``client_plugins`` and ``new_config`` once per mode and ``operation_plugins``
+    once per operation in that mode. Generated tests use the same async config
+    factory as the client. Hooks that write code, files or test settings run
+    on every render.
     """
 
     def matches(self, service: _model.ServiceShape) -> bool:
@@ -187,8 +192,8 @@ class CodegenIntegration:
         """The callable that creates a default config, called with keyword fields.
 
         A client calls it with no arguments when it has no config. An async mode
-        may begin the parts with ``"await "``. None leaves the callable as the
-        config class or an earlier integration set it.
+        may begin the parts with ``"await "``. The last non-None result wins.
+        If no integration supplies a factory, the client calls the config class.
         """
         del mode, config
         return None

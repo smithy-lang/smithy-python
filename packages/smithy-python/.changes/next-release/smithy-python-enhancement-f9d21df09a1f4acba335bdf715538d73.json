@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Reuse client names, base classes, plugins, and config factories across renders that select the same `ProtocolContribution` instance. The async client and its generated endpoint and protocol tests now share the same `CodegenIntegration.new_config()` result."
+}
