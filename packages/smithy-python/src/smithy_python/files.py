@@ -131,11 +131,10 @@ class FileManifest:
         *,
         dependencies: Iterable[_dependencies.Dependency] | None = None,
     ) -> None:
-        """Replace a file and its requirements.
+        """Replace text while retaining the file's requirements by default.
 
-        Omitted requirements survive formatting and comment changes to Python
-        modules. A rewrite releases them. Pass an empty iterable to clear them
-        even when the code is unchanged.
+        Pass a new set of requirements to replace them, or an empty iterable
+        to clear them. An edit cannot infer distribution names from imports.
         """
         self._edit(path, content, dependencies)
 
@@ -150,13 +149,12 @@ class FileManifest:
         if previous is None:
             raise _exceptions.CodegenError(f"No generated file at {path!r}")
         links = previous.links
-        unchanged = False
         if links is not None and content is not None:
-            links, unchanged = links.replaced(previous.render, content)
-        if dependencies is not None or not unchanged:
+            links = links.replaced(previous.render, content)
+        if dependencies is not None:
             self._dependencies._replace_source(  # pyright: ignore[reportPrivateUsage]
                 path,
-                () if dependencies is None else dependencies,
+                dependencies,
                 remove=content is None,
             )
         if isinstance(previous, _PythonFile):

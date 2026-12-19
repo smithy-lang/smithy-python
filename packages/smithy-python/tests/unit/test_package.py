@@ -205,12 +205,13 @@ def client_files() -> FileManifest:
     ("path", "extra"),
     [("src/example/config.py", "urllib3"), ("src/example/aio/config.py", "aiohttp")],
 )
-def test_config_header_preserves_transport_extras(
-    client_files: FileManifest, path: str, extra: str
+@pytest.mark.parametrize("edit", ["# Copyright\n{}", "{}\nBUILD_TAG = 'prod'\n"])
+def test_config_text_edit_preserves_transport_extras(
+    client_files: FileManifest, path: str, extra: str, edit: str
 ) -> None:
     before = client_files.render()
     assert extra in before["pyproject.toml"]
-    client_files._replace_text(path, "# Copyright\n" + before[path])  # pyright: ignore[reportPrivateUsage]
+    client_files._replace_text(path, edit.format(before[path]))  # pyright: ignore[reportPrivateUsage]
     assert client_files.render()["pyproject.toml"] == before["pyproject.toml"]
 
 

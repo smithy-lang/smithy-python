@@ -23,10 +23,10 @@ class Module:
     provides: set[str] = field(default_factory=set[str])
     rewritten: bool = False
 
-    def replaced(
-        self, original: Callable[[], str], content: str
-    ) -> tuple[Module, bool]:
+    def replaced(self, original: Callable[[], str], content: str) -> Module:
         """Detach writer state and distinguish formatting from a rewrite."""
+        if not (self.required or self.provides or self.lazy_exports):
+            return Module(self.name, type_only=self.type_only, rewritten=True)
         try:
             before = original()
             same = content == before or ast.dump(ast.parse(before)) == ast.dump(
@@ -36,13 +36,13 @@ class Module:
             # Rendering reports invalid replacement syntax with the file path.
             same = False
         if not same:
-            return Module(self.name, type_only=self.type_only, rewritten=True), False
+            return Module(self.name, type_only=self.type_only, rewritten=True)
         return replace(
             self,
             lazy_exports=self.lazy_exports.copy(),
             required=self.required.copy(),
             provides=self.provides.copy(),
-        ), True
+        )
 
 
 def module_name(path: str) -> str:
@@ -103,9 +103,17 @@ def check(
             ):
                 # Standalone manifests may have no __init__ or package metadata.
                 names.add(target)
-            if ref.star and (provider := find(path, target, ref.typing)):
-                facts[path].stars.add(provider)
-                reexports.setdefault(target, set()).add(module.name)
+            if ref.star:
+                if provider := find(path, target, ref.typing):
+                    facts[path].stars.add(provider)
+                    reexports.setdefault(target, set()).add(module.name)
+                elif (
+                    target not in names
+                    and target not in targets
+                    and not target.startswith(prefixes)
+                ):
+                    # The exports of an external distribution are unknown.
+                    facts[path].external_star = True
             consumers.append((path, replace(ref, module=target)))
 
     # A star import can forward a changed name through an untouched module.
@@ -142,7 +150,10 @@ def check(
                     target
                     and label not in targets
                     and not facts[target].facade
-                    and "__getattr__" in facts[target].bindings
+                    and (
+                        facts[target].external_star
+                        or "__getattr__" in facts[target].bindings
+                    )
                 ):
                     continue
         elif target:
@@ -178,6 +189,7 @@ class _Facts:
         self.bindings: set[str] = set()
         self.references: list[_Reference] = []
         self._guards = {"TYPE_CHECKING"}
+        self.external_star = False
         self.facade = False
         self.stars: set[str] = set()
         self.exports: set[str] | None = None

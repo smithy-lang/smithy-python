@@ -38,7 +38,7 @@ def test_replacement_updates_the_file_and_its_requirements_together() -> None:
     assert "x = 1" in before[path]
 
 
-def test_format_only_edits_keep_requirements_unless_explicitly_reset() -> None:
+def test_text_edits_keep_requirements_unless_explicitly_reset() -> None:
     files = FileManifest()
     path = "src/demo/plugin.py"
     writer = files.python_module(path, "demo.plugin")
@@ -51,6 +51,8 @@ def test_format_only_edits_keep_requirements_unless_explicitly_reset() -> None:
 
     files._replace_text(path, "x = 1", dependencies=[SMITHY_CORE])
     files._replace_text(path, "y = 2")
+    assert files.dependencies.for_source(path) == (SMITHY_CORE,)
+    files._replace_text(path, "z = 3", dependencies=())
     assert files.dependencies.for_source(path) == ()
 
 
@@ -98,7 +100,7 @@ def test_shared_set_rejects_edits_only_for_paths_in_both_manifests() -> None:
     with pytest.raises(CodegenError, match="separate DependencySet"):
         first._remove(path)
     with pytest.raises(CodegenError, match="separate DependencySet"):
-        second._replace_text(path, "x = 2")
+        second._replace_text(path, "x = 2", dependencies=())
     writer.line("x = 3")
     assert "x = 3" in first.render()[path]
     assert second.render() == before

@@ -85,3 +85,14 @@ def test_replacement_can_repair_an_unfinished_writer() -> None:
     files.python_module(path, "demo.plugin").line("if")
     files._replace_text(path, "value = 1")
     assert files.render()[path] == "value = 1"
+
+
+@pytest.mark.parametrize("provider", ["json", "..common"])
+def test_external_star_reexports_are_opaque(provider: str) -> None:
+    files = FileManifest()
+    files.text_file("src/team/books/__init__.py", "")
+    files.text_file("src/team/books/compat.py", f"from {provider} import *")
+    path = "src/team/books/client.py"
+    files.text_file(path, "")
+    files._replace_text(path, "from .compat import loads")
+    assert path in files.render()
