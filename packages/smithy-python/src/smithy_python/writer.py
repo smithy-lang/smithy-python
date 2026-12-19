@@ -56,13 +56,18 @@ _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 
 class PythonWriter:
-    """Write trusted Python lines, retaining type references until rendering."""
+    """Write trusted Python lines, retaining type references until rendering.
+
+    When collecting dependencies, the manifest supplies the output path as
+    ``source``. A standalone writer without a source records package requests.
+    """
 
     def __init__(
         self,
         module: str,
         *,
         dependencies: _dependencies.DependencySet | None = None,
+        source: str | None = None,
         stub: bool = False,
         future_annotations: bool = False,
         header: str | None = None,
@@ -71,6 +76,7 @@ class PythonWriter:
         self._header = header
         self._module = _binding(module)
         self._dependencies = dependencies
+        self._source = source
         self._stub = stub
         # Postponed annotations let a module annotate with lazy model attributes,
         # such as ``models.Output``, without building the model at import.
@@ -86,14 +92,13 @@ class PythonWriter:
 
     def line(self, *parts: str | TypeReference) -> None:
         """Append one line, concatenating its parts without separators."""
-        if self._dependencies is not None:
-            pending = [part for part in parts if isinstance(part, TypeReference)]
-            while pending:
-                reference = pending.pop()
-                for dependency in reference.dependencies:
-                    self._dependencies.add(dependency)
-                pending.extend(reference.arguments)
+        self._record_dependencies(parts)
         self._lines.append((self._depth, parts))
+
+    def add_dependency(self, dependency: _dependencies.Dependency) -> None:
+        """If collecting dependencies, record a requirement without an import."""
+        if self._dependencies is not None:
+            self._dependencies.add_all((dependency,), source=self._source)
 
     def import_module(self, module: str) -> str:
         """Import a standard library module by its name and return that name."""
@@ -103,6 +108,7 @@ class PythonWriter:
 
     def final_line(self, *parts: str | TypeReference) -> None:
         """Append one module-level line that renders after the lines of ``line``."""
+        self._record_dependencies(parts)
         self._final_lines.append(parts)
 
     def module_docstring(self, text: str) -> None:
@@ -150,6 +156,18 @@ class PythonWriter:
             + header
             + ((separator if header else "") + "\n".join(body) + "\n" if body else "")
         )
+
+    def _record_dependencies(self, parts: tuple[str | TypeReference, ...]) -> None:
+        if self._dependencies is None:
+            return
+        pending = [part for part in parts if isinstance(part, TypeReference)]
+        dependencies: list[_dependencies.Dependency] = []
+        while pending:
+            reference = pending.pop()
+            dependencies.extend(reference.dependencies)
+            pending.extend(reference.arguments)
+        if dependencies:
+            self._dependencies.add_all(dependencies, source=self._source)
 
     def _body(self, reference: Callable[[TypeReference], str]) -> list[str]:
         body: list[str] = []

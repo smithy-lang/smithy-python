@@ -40,11 +40,13 @@ class Node:
 
 ## Writing a module
 
-`PythonWriter(module, *, dependencies=None, stub=False)` takes the destination
-module name, an optional shared `DependencySet`, and whether the module is a
-`.pyi` stub, which puts one blank line after the imports instead of two.
-`FileManifest.python_module()` sets `stub` for `.pyi` paths. `render()` finds
-the names bound by the written lines and follows Python's scoping rules.
+Create a `PythonWriter` with the destination module name and an optional
+`DependencySet`. `FileManifest.python_module()` supplies the output path as
+`source` and sets `stub` for `.pyi` paths, which puts one blank line after the
+imports instead of two.
+
+`render()` finds the names bound by the written lines and follows Python's
+scoping rules.
 Module-level names, such as classes, functions, assignments, imports and
 `global` assignments, apply to every reference. A local name, such as a field,
 parameter or local variable, applies only to references that can see it. A
@@ -129,10 +131,15 @@ import `smithy_core`.
 
 ## Dependencies
 
-When a dependency set is provided, `line()` records dependencies from each
-`TypeReference` and its nested arguments. Recording happens when the reference
-is written so package metadata can be generated before source rendering.
-Repeated dependency records are deduplicated by `DependencySet`.
+When a dependency set is provided, `line()` and `final_line()` record dependencies
+from each `TypeReference` and its nested arguments. Use `writer.add_dependency()`
+for a module requirement with no matching reference, or pass `dependencies=`
+to `FileManifest.text_file()` for handwritten files.
+
+Subclasses of `DependencySet` should override `add_all()` to observe or validate
+all requests. `add()` delegates to it, and writers call it directly so a
+conflict rejects the entire line or file. Pass the source path through to
+`super().add_all()`. Record successful requests only after that call returns.
 
 Imports and package requirements remain separate. A module name controls the
 generated import, while a dependency record controls the generated package

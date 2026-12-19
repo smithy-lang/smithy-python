@@ -87,7 +87,7 @@ def write_metadata(
     *,
     customize_readme: Callable[[str], str] | None = None,
 ) -> None:
-    """Write the README and pyproject after all writers have recorded dependencies."""
+    """Run README hooks once and reserve the project file for each snapshot."""
     settings = context.settings
     kind = "client" if isinstance(settings, _generation.ClientSettings) else "types"
     target = service.title if service is not None else settings.package
@@ -96,10 +96,11 @@ def write_metadata(
     if customize_readme is not None:
         readme = customize_readme(readme)
 
-    context.dependencies.add(_dependencies.HATCHLING)
-    context.files.text_file(
+    dependencies = context.dependencies
+    context.files._register_text(  # pyright: ignore[reportPrivateUsage]
         "pyproject.toml",
-        _render_pyproject(settings, context.dependencies, description),
+        lambda: _render_pyproject(settings, dependencies, description),
+        dependencies=(_dependencies.HATCHLING,),
     )
     context.files.text_file("README.md", f"{_GENERATED_MARKDOWN_COMMENT}\n\n{readme}")
 

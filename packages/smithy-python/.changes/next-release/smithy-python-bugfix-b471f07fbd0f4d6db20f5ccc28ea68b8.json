@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Generate SigV4 credentials in protocol tests only when the client supports SigV4. Optional-auth clients generated without AWS integrations no longer pass unsupported arguments to `AsyncConfig`."
+}

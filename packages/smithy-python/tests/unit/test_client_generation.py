@@ -473,6 +473,21 @@ def _event_stream_shapes(side: str) -> dict[str, Any]:
     return shapes
 
 
+@pytest.mark.parametrize("side", ["Input", "Output"])
+def test_event_stream_dependency_belongs_to_the_clients_that_use_it(side: str) -> None:
+    generator = ClientGenerator(_plan(_event_stream_shapes(side)))
+    context = generator.context()
+    generator.generate(context)
+
+    def uses_codec(path: str) -> bool:
+        return any(
+            "eventstream" in dep.extras for dep in context.dependencies.for_source(path)
+        )
+
+    assert uses_codec("src/greeter/aio/client.py")
+    assert uses_codec("src/greeter/client.py") == (side == "Output")
+
+
 def test_output_event_stream_operations_are_generated_on_both_clients(
     tmp_path: Path,
 ) -> None:

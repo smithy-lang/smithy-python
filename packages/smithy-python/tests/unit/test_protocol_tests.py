@@ -10,7 +10,65 @@ from smithy_python._protocol_tests import (
     _split_header,
     snake_case,
 )
+from smithy_python.aws import AWS_INTEGRATIONS
+from smithy_python.clients import ClientGenerator
+from smithy_python.dependencies import SMITHY_AWS_CORE, SMITHY_CBOR, SMITHY_TEST
+from smithy_python.generation import ClientSettings
 from smithy_python.model import load_model
+
+
+@pytest.mark.parametrize(
+    ("signed", "aws_enabled"), [(False, True), (True, True), (True, False)]
+)
+def test_protocol_test_dependencies_follow_imports(
+    signed: bool, aws_enabled: bool
+) -> None:
+    protocol = "smithy.protocols#rpcv2Cbor"
+    traits: dict[str, object] = {protocol: {}, "aws.api#service": {"sdkId": "Demo"}}
+    if signed:
+        traits["aws.auth#sigv4"] = {"name": "demo"}
+    case = {
+        "id": "Ping",
+        "protocol": protocol,
+        "method": "POST",
+        "uri": "/service/Demo/operation/Ping",
+        "body": "oA==",
+        "bodyMediaType": "application/cbor",
+    }
+    operation_traits: dict[str, object] = {"smithy.test#httpRequestTests": [case]}
+    if not aws_enabled:
+        operation_traits["smithy.api#optionalAuth"] = {}
+    shapes = {
+        "example#Demo": {
+            "type": "service",
+            "traits": traits,
+            "operations": [{"target": "example#Ping"}],
+        },
+        "example#Ping": {
+            "type": "operation",
+            "traits": operation_traits,
+        },
+    }
+    generator = ClientGenerator.from_model(
+        load_model({"smithy": "2.0", "shapes": shapes}),
+        ClientSettings("demo", "1", None),
+        integrations=AWS_INTEGRATIONS if aws_enabled else (),
+    )
+    context = generator.context()
+    generator.generate(context)
+
+    path = "tests/test_rpcv2cbor_protocol.py"
+    requirements = context.dependencies.for_source(path)
+    source = context.files.render()[path]
+    uses_resolver = signed and aws_enabled
+    assert ("AsyncStaticCredentialsResolver" in source) == uses_resolver
+    assert (SMITHY_AWS_CORE in requirements) == uses_resolver
+    if not aws_enabled:
+        assert "aws_credentials_identity_resolver" not in source
+        assert "aws_secret_access_key" not in source
+        assert all(d.package != SMITHY_AWS_CORE.package for d in context.dependencies)
+    assert SMITHY_CBOR in requirements
+    assert SMITHY_TEST in requirements
 
 
 @pytest.mark.parametrize(

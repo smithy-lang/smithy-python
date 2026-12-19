@@ -10,7 +10,7 @@ import json
 import os
 import tempfile
 from abc import abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final, cast
@@ -32,6 +32,11 @@ class FileManifest:
     """Collect, validate, publish, and track files for one generated artifact."""
 
     def __init__(self, dependencies: _dependencies.DependencySet | None = None) -> None:
+        """Use a fresh dependency set or one supplied for this package.
+
+        Each render reads the current set. Sharing it across manifests
+        combines their requirements, including requests for the same paths.
+        """
         self._dependencies = (
             dependencies if dependencies is not None else _dependencies.DependencySet()
         )
@@ -39,7 +44,7 @@ class FileManifest:
 
     @property
     def dependencies(self) -> _dependencies.DependencySet:
-        """Dependencies recorded by writers owned by this manifest."""
+        """Requirements from files and explicit package-wide requests."""
         return self._dependencies
 
     def python_module(
@@ -70,6 +75,7 @@ class FileManifest:
         writer = _writer.PythonWriter(
             module,
             dependencies=self._dependencies,
+            source=path,
             stub=path.endswith(".pyi"),
             future_annotations=future_annotations,
             header=header,
@@ -77,22 +83,41 @@ class FileManifest:
         self._files[path] = _PythonFile(module, writer)
         return writer
 
-    def text_file(self, path: str, content: str) -> None:
-        """Register one generated text file."""
-        path = _public_path(path)
-        if path in self._files:
-            raise _exceptions.CodegenError(
-                f"Generated path {path!r} is already claimed"
-            )
-        self._files[path] = _TextFile(content)
+    def text_file(
+        self,
+        path: str,
+        content: str,
+        *,
+        dependencies: Iterable[_dependencies.Dependency] = (),
+    ) -> None:
+        """Register text with explicit requirements. Imports in text are not parsed."""
+        self._register_text(path, content, tuple(dependencies))
 
     def render(self) -> GeneratedFiles:
-        """Validate and snapshot the current output without touching the filesystem."""
+        """Snapshot the current files and requirements without writing to disk.
+
+        For clients and types packages this finalizes ``pyproject.toml`` with
+        dependencies added since generation. Earlier snapshots stay unchanged.
+        """
         return _Snapshot(self._files)
 
     def commit(self, output: str | Path) -> None:
         """Render and publish the current files."""
         self.render().write_to(output)
+
+    def _register_text(
+        self,
+        path: str,
+        content: str | Callable[[], str],
+        dependencies: tuple[_dependencies.Dependency, ...],
+    ) -> None:
+        path = _public_path(path)
+        if path in self._files:
+            raise _exceptions.CodegenError(
+                f"Generated path {path!r} is already claimed"
+            )
+        self._dependencies.add_all(dependencies, source=path)
+        self._files[path] = _TextFile(content)
 
 
 class GeneratedFiles(Mapping[str, str]):
@@ -114,11 +139,7 @@ class _Snapshot(GeneratedFiles):
         self._files: dict[str, str] = {}
         for path in sorted(files):
             source = files[path]
-            content = (
-                source.writer.render()
-                if isinstance(source, _PythonFile)
-                else source.content
-            )
+            content = source.render()
             if "\0" in content:
                 raise _exceptions.CodegenError(
                     f"Generated text file {path!r} contains a null byte"
@@ -318,10 +339,16 @@ class _PythonFile:
     module: str
     writer: _writer.PythonWriter
 
+    def render(self) -> str:
+        return self.writer.render()
+
 
 @dataclass(frozen=True, slots=True)
 class _TextFile:
-    content: str
+    content: str | Callable[[], str]
+
+    def render(self) -> str:
+        return self.content if isinstance(self.content, str) else self.content()
 
 
 type _GeneratedFile = _PythonFile | _TextFile

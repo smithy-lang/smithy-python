@@ -553,8 +553,10 @@ def test_resolve_once_and_generate_twice(tmp_path: Path) -> None:
     assert integration.match_calls == integration.auth_calls == 1
     assert integration.config_calls == integration.rules_calls == 1
     assert integration.readme_calls == 2
+    assert first.files.render() == first.files.render()
     first.files.commit(tmp_path / "first")
     second.files.commit(tmp_path / "second")
+    assert integration.readme_calls == 2
     assert (tmp_path / "first/LICENSE").read_text() == "license text\n"
     manifest = ".smithy-python-manifest.json"
     assert (tmp_path / "first" / manifest).read_bytes() == (

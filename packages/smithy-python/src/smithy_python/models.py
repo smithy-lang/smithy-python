@@ -37,7 +37,6 @@ class ModelGenerator:
         _validate_member_names(context)
         import_name = context.settings.import_name
         directory = import_name.replace(".", "/")
-        context.dependencies.add(_dependencies.SMITHY_CORE)
         _write_runtime(
             context.files.python_module(
                 f"src/{directory}/models.py",
@@ -172,6 +171,7 @@ def _write_runtime(
     writer: PythonWriter, context: GenerationContext[ModelArtifactSettings]
 ) -> None:
     plan = context.plan.models
+    writer.add_dependency(_dependencies.SMITHY_CORE)
     writer.line("from ._private import schemas as _schemas")
     writer.line("from smithy_core._dynamic_models import ModelRegistry")
     writer.line("from smithy_core.exceptions import ModeledError")

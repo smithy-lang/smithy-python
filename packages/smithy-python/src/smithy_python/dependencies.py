@@ -53,58 +53,108 @@ class Dependency:
         object.__setattr__(self, "extras", tuple(sorted(set(self.extras))))
 
 
+type _Key = tuple[str, DependencyGroup]
+type _Requests = dict[str | None, Dependency]
+
+
 class DependencySet(Collection[Dependency]):
-    """Deterministic dependencies keyed by package and group."""
+    """Requirements by package and group, retaining each source's extras.
+
+    Iteration merges matching requests. A source is an output-relative file
+    path, or ``None`` for a package-wide request.
+
+    Use a fresh set for each package. To observe or validate requests from
+    both callers and writers, override ``add_all``. Writers call it directly
+    so a whole line or file can be checked before recording any changes.
+    """
 
     def __init__(self, dependencies: Iterable[Dependency] = ()) -> None:
-        self._dependencies: dict[tuple[str, DependencyGroup], Dependency] = {}
+        self._requests: dict[_Key, _Requests] = {}
         for dependency in dependencies:
             self.add(dependency)
 
     def __contains__(self, value: object) -> bool:
         if not isinstance(value, Dependency):
             return False
-        return self._dependencies.get((value.package, value.group)) == value
+        requests = self._requests.get((value.package, value.group))
+        return requests is not None and _merge(requests.values()) == value
 
     def __iter__(self) -> Iterator[Dependency]:
-        return iter(
-            sorted(
-                self._dependencies.values(),
-                key=lambda dependency: (
-                    _GROUP_ORDER[dependency.group],
-                    dependency.package,
-                ),
-            )
-        )
+        values = (_merge(requests.values()) for requests in self._requests.values())
+        return iter(sorted(values, key=_order))
 
     def __len__(self) -> int:
-        return len(self._dependencies)
+        return len(self._requests)
 
     def add(self, dependency: Dependency) -> None:
-        """Add a dependency, merging extras or rejecting version conflicts."""
-        key = (dependency.package, dependency.group)
-        previous = self._dependencies.get(key)
-        if previous is None:
-            self._dependencies[key] = dependency
-            return
-        if previous.specifier != dependency.specifier:
-            raise _exceptions.CodegenError(
-                f"Conflicting {dependency.group} dependency specifiers for "
-                f"{dependency.package!r}: {previous.specifier!r} and "
-                f"{dependency.specifier!r}"
+        """Submit a single package-wide request to ``add_all``."""
+        self.add_all((dependency,))
+
+    def add_all(
+        self, dependencies: Iterable[Dependency], *, source: str | None = None
+    ) -> None:
+        """Record one source's requirements together or reject the entire batch.
+
+        File writers supply their own path. Use ``None`` for requirements
+        that apply to the package independently of any file.
+        """
+        # A rejected line or file must not leave a partial set of requirements.
+        pending: dict[_Key, Dependency] = {}
+        for dependency in tuple(dependencies):
+            key = (dependency.package, dependency.group)
+            requests = self._requests.get(key, {})
+            # All accepted requests for this key agree on the specifier.
+            if requests:
+                origin, previous = next(iter(requests.items()))
+            else:
+                origin, previous = source, pending.get(key)
+            if previous is not None and previous.specifier != dependency.specifier:
+                raise _exceptions.CodegenError(
+                    f"Conflicting {dependency.group} dependency specifiers for "
+                    f"{dependency.package!r}: {previous.specifier!r} from "
+                    f"{origin or 'package request'} and {dependency.specifier!r} "
+                    f"from {source or 'package request'}"
+                )
+            existing = pending.get(key) or requests.get(source)
+            pending[key] = (
+                dependency if existing is None else _merge((existing, dependency))
             )
-        extras = tuple(sorted(set(previous.extras) | set(dependency.extras)))
-        if extras != previous.extras:
-            self._dependencies[key] = Dependency(
-                package=previous.package,
-                specifier=previous.specifier,
-                group=previous.group,
-                extras=extras,
-            )
+        for key, dependency in pending.items():
+            self._requests.setdefault(key, {})[source] = dependency
 
     def for_group(self, group: DependencyGroup) -> tuple[Dependency, ...]:
         """Return one dependency group in deterministic package order."""
-        return tuple(dependency for dependency in self if dependency.group == group)
+        values = (
+            _merge(requests.values())
+            for (_, scope), requests in self._requests.items()
+            if scope == group
+        )
+        return tuple(sorted(values, key=_order))
+
+    def for_source(self, source: str | None) -> tuple[Dependency, ...]:
+        """Return requests recorded for one file, or package requests for ``None``."""
+        values = (
+            requests[source]
+            for requests in self._requests.values()
+            if source in requests
+        )
+        return tuple(sorted(values, key=_order))
+
+
+def _order(dependency: Dependency) -> tuple[int, str]:
+    return _GROUP_ORDER[dependency.group], dependency.package
+
+
+def _merge(requests: Iterable[Dependency]) -> Dependency:
+    remaining = iter(requests)
+    first = next(remaining)
+    extras = set(first.extras)
+    for request in remaining:
+        extras.update(request.extras)
+    if len(extras) == len(first.extras):
+        return first
+    # A subclass may supply its own version or group through a narrower constructor.
+    return Dependency(first.package, first.specifier, first.group, tuple(extras))
 
 
 SMITHY_CORE = Dependency(
