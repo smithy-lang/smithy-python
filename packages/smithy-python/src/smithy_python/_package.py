@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import json
 import textwrap
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
+from . import _docs
 from . import dependencies as _dependencies
 from . import files as _files
 from . import generation as _generation
 from . import model as _model
+from . import models as _models
 from . import writer as _writer
 
 _GENERATED_COMMENT = _files.GENERATED_HEADER
@@ -63,35 +65,13 @@ _CLASSIFIERS = (
 )
 
 
-def write_package(
+def write_package_modules(
     context: _generation.GenerationContext[_generation.ModelArtifactSettings],
-    *,
-    title: str,
-    description: str,
-    readme: str | None = None,
 ) -> _writer.PythonWriter:
-    """Register package metadata, ``py.typed``, and package init modules.
-
-    Call this after every other file is registered, so the ``pyproject.toml``
-    lists every dependency they recorded. Returns the package ``__init__``
-    writer, which already declares ``__version__``.
-
-    :param readme: The Markdown body of ``README.md``. Defaults to
-        :func:`default_readme` of the title and description.
-    """
+    """Register the init modules and ``py.typed``, returning the root writer."""
     settings = context.settings
     import_name = settings.import_name
     directory = import_name.replace(".", "/")
-
-    context.dependencies.add(_dependencies.HATCHLING)
-    context.files.text_file(
-        "pyproject.toml",
-        _render_pyproject(settings, context.dependencies, description),
-    )
-    if readme is None:
-        readme = default_readme(title, description)
-    context.files.text_file("README.md", f"{_GENERATED_MARKDOWN_COMMENT}\n\n{readme}")
-
     init = context.files.python_module(f"src/{directory}/__init__.py", import_name)
     init.final_line("__version__: str = ", repr(settings.package_version))
     context.files.python_module(
@@ -101,10 +81,35 @@ def write_package(
     return init
 
 
-def default_readme(
-    title: str, description: str, documentation: str | None = None
+def write_metadata(
+    context: _generation.GenerationContext[_generation.ModelArtifactSettings],
+    service: _model.ServiceShape | None,
+    *,
+    customize_readme: Callable[[str], str] | None = None,
+) -> None:
+    """Write the README and pyproject after all writers have recorded dependencies."""
+    settings = context.settings
+    kind = "client" if isinstance(settings, _generation.ClientSettings) else "types"
+    target = service.title if service is not None else settings.package
+    description = settings.package_description or f"Python {kind} for {target}"
+    readme = _default_readme(service, settings.package, description)
+    if customize_readme is not None:
+        readme = customize_readme(readme)
+
+    context.dependencies.add(_dependencies.HATCHLING)
+    context.files.text_file(
+        "pyproject.toml",
+        _render_pyproject(settings, context.dependencies, description),
+    )
+    context.files.text_file("README.md", f"{_GENERATED_MARKDOWN_COMMENT}\n\n{readme}")
+
+
+def _default_readme(
+    service: _model.ServiceShape | None, package: str, description: str
 ) -> str:
-    """Build the Markdown body of a generated package's ``README.md``."""
+    title = service.get_trait("title") if service is not None else None
+    if not isinstance(title, str) or not title.strip():
+        title = package[:1].upper() + package[1:]
     wrapped = textwrap.fill(
         description,
         _README_WIDTH,
@@ -112,17 +117,13 @@ def default_readme(
         break_on_hyphens=False,
     )
     readme = f"## {title} Client\n\n{wrapped}\n"
-    if documentation:
-        readme += f"\n### Documentation\n\n{documentation}\n"
+    if service is not None:
+        documentation = _models._documentation(  # pyright: ignore[reportPrivateUsage]
+            service, _docs.documentation_is_html(service)
+        )
+        if documentation:
+            readme += f"\n### Documentation\n\n{documentation}\n"
     return readme
-
-
-def readme_title(service: _model.ServiceShape | None, package: str) -> str:
-    """The service's ``@title``, or the capitalized package name."""
-    title = service.get_trait("title") if service is not None else None
-    if isinstance(title, str) and title.strip():
-        return title
-    return package[:1].upper() + package[1:]
 
 
 def _render_pyproject(

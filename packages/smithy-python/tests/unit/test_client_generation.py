@@ -502,6 +502,11 @@ def test_input_event_stream_operations_are_async_only(tmp_path: Path) -> None:
     sync = (source / "client.py").read_text()
     assert "def greet(" not in sync
     assert "def ping(" in sync
+    fixture = (tmp_path / "tests/_typecheck.py").read_text()
+    async_calls, sync_calls = fixture.split("def check_sync_calls(")
+    assert "await client.greet(" in async_calls
+    assert "client.greet(" not in sync_calls
+    assert "client.ping(" in sync_calls
 
 
 def _runtime_dependencies(output: Path) -> list[str]:

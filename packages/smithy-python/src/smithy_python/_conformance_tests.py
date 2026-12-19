@@ -17,23 +17,21 @@ from . import model as _model
 from .symbols import TypeReference
 
 if TYPE_CHECKING:
-    from .clients import ClientPlan
+    from ._client_features import ModePlan, ResolvedClient
     from .generation import ClientSettings, GenerationContext
 
 
 def write_conformance_tests(
     context: GenerationContext[ClientSettings],
-    plan: ClientPlan,
-    client: str,
-    async_client: str,
+    client: ResolvedClient,
 ) -> None:
     """Register the package's test modules that check the generated models."""
-    package = plan.settings.import_name
+    package = client.features.plan.settings.import_name
     context.dependencies.add(_dependencies.SMITHY_TEST)
     context.dependencies.add(_dependencies.PYTEST)
     context.files.python_module("tests/__init__.py", "tests")
     _write_conformance_test(context, package)
-    _TypecheckWriter(context, plan, client, async_client).write()
+    _TypecheckWriter(context, client).write()
 
 
 def _write_conformance_test(
@@ -73,17 +71,14 @@ class _TypecheckWriter:
     def __init__(
         self,
         context: GenerationContext[ClientSettings],
-        plan: ClientPlan,
-        client: str,
-        async_client: str,
+        client: ResolvedClient,
     ) -> None:
-        self.plan = plan
-        self.model = plan.model
-        self.package = plan.settings.import_name
+        self.client = client
+        self.plan = client.features.plan
+        self.model = self.plan.model
+        self.package = self.plan.settings.import_name
         self.models = f"{self.package}.models"
-        self.client = TypeReference(client, f"{self.package}.client")
-        self.async_client = TypeReference(async_client, f"{self.package}.aio.client")
-        self.inputs = frozenset(op.operation.input for op in plan.operations)
+        self.inputs = frozenset(op.operation.input for op in self.plan.operations)
         self.writer = context.files.python_module(
             "tests/_typecheck.py", "tests._typecheck"
         )
@@ -143,35 +138,6 @@ class _TypecheckWriter:
 
     def _write_operation_calls(self) -> None:
         writer = self.writer
-        async_calls: list[tuple[str | TypeReference, ...]] = []
-        sync_calls: list[tuple[str | TypeReference, ...]] = []
-        for operation in self.plan.operations:
-            method = operation.method_name
-            input_shape = self.model.get_shape(operation.operation.input)
-            arguments = ", ".join(
-                f"{name}=_" for name in self._required_parameters(input_shape)
-            )
-            input_model = TypeReference(operation.input_name, self.models)
-            plain = TypeReference(
-                self.plan.models.input_dict_names[input_shape.id], self.models
-            )
-            calls: list[tuple[str | TypeReference, ...]] = [
-                (f"client.{method}({arguments})",),
-                (f"client.{method}(**_request(", plain, "))"),
-                (f"client.{method}(_request(", input_model, "))"),
-                (f"client.{method}(_request(", plain, "))"),
-            ]
-            async_calls.extend(("await ", *call) for call in calls)
-            if (
-                name := self.plan.models.async_input_dict_names.get(input_shape.id)
-            ) is not None:
-                form = TypeReference(name, self.models)
-                async_calls.append((f"await client.{method}(**_request(", form, "))"))
-                async_calls.append((f"await client.{method}(_request(", form, "))"))
-            if not any(
-                self._is_event_stream(member) for member in input_shape.members.values()
-            ):
-                sync_calls.extend(calls)
         writer.line()
         writer.line()
         writer.line("def _request[T](form: type[T]) -> T:")
@@ -180,19 +146,42 @@ class _TypecheckWriter:
         writer.line()
         writer.line()
         writer.line(
-            "async def check_async_calls(client: ", self.async_client, ") -> None:"
+            "async def check_async_calls(client: ",
+            TypeReference(self.client.aio.mode.client, f"{self.package}.aio.client"),
+            ") -> None:",
         )
         with writer.indent():
-            writer.line("pass")
-            for call in async_calls:
-                writer.line(*call)
+            self._write_calls(self.client.aio)
         writer.line()
         writer.line()
-        writer.line("def check_sync_calls(client: ", self.client, ") -> None:")
+        writer.line(
+            "def check_sync_calls(client: ",
+            TypeReference(self.client.sync.mode.client, f"{self.package}.client"),
+            ") -> None:",
+        )
         with writer.indent():
-            writer.line("pass")
-            for call in sync_calls:
-                writer.line(*call)
+            self._write_calls(self.client.sync)
+
+    def _write_calls(self, client: ModePlan) -> None:
+        self.writer.line("pass")
+        prefix = "await " if client.mode.is_async else ""
+        for method in client.methods:
+            operation = method.operation
+            call = f"{prefix}client.{operation.method_name}"
+            input_shape = self.model.get_shape(operation.operation.input)
+            arguments = ", ".join(
+                f"{name}=_" for name in self._required_parameters(input_shape)
+            )
+            input_model = TypeReference(operation.input_name, self.models)
+            plain = TypeReference(method.plain_dict, self.models)
+            self.writer.line(f"{call}({arguments})")
+            self.writer.line(f"{call}(**_request(", plain, "))")
+            self.writer.line(f"{call}(_request(", input_model, "))")
+            self.writer.line(f"{call}(_request(", plain, "))")
+            if method.input_dict != method.plain_dict:
+                form = TypeReference(method.input_dict, self.models)
+                self.writer.line(f"{call}(**_request(", form, "))")
+                self.writer.line(f"{call}(_request(", form, "))")
 
     def _model_reference(self, shape: _model.Shape) -> TypeReference:
         name = (

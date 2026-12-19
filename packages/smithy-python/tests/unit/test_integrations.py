@@ -3,15 +3,20 @@
 
 import json
 import sys
-from dataclasses import replace
+from collections import Counter
+from collections.abc import Mapping
+from copy import deepcopy
+from dataclasses import dataclass, field, replace
 from importlib.metadata import EntryPoint
 from pathlib import Path
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from smithy_python import _auth, protocols
 from smithy_python import integrations as _integrations
+from smithy_python._endpoints import MANUAL_ENDPOINT_BDD
 from smithy_python.cli import main
 from smithy_python.clients import ClientGenerator, ClientPlan, OperationPlan
 from smithy_python.dependencies import DependencySet
@@ -335,6 +340,82 @@ def test_same_providers_for_preprocessing_planning_and_rendering() -> None:
     assert files == generator.render()
 
 
+class _ConfigFactoryIntegration(CodegenIntegration):
+    def __init__(self) -> None:
+        self.calls: Counter[str] = Counter()
+
+    def matches(self, service: ServiceShape) -> bool:
+        return True
+
+    def new_config(
+        self, mode: ClientMode, config: TypeReference
+    ) -> tuple[_integrations.Part, ...]:
+        self.calls[mode.config] += 1
+        factory = f".create_{self.calls[mode.config]}"
+        return ("await ", config, factory) if mode.is_async else (config, factory)
+
+
+def test_client_and_generated_tests_share_one_config_factory_per_mode() -> None:
+    model = deepcopy(_MODEL)
+    traits = model["shapes"]["example#Service"]["traits"]
+    traits["smithy.rules#endpointBdd"] = MANUAL_ENDPOINT_BDD
+    traits["smithy.rules#endpointTests"] = {
+        "version": "1.0",
+        "testCases": [
+            {
+                "params": {"endpoint": "https://example.com"},
+                "expect": {"endpoint": {"url": "https://example.com"}},
+            }
+        ],
+    }
+    model["shapes"]["example#Ping"]["traits"] = {
+        "smithy.test#httpResponseTests": [
+            {"id": "Ping", "protocol": "smithy.protocols#rpcv2Cbor", "code": 200}
+        ]
+    }
+    earlier = Mock(spec=CodegenIntegration, wraps=_SuffixIntegration())
+    earlier.new_config.return_value = ("earlier_factory",)
+    integration = _ConfigFactoryIntegration()
+    generator = ClientGenerator.from_model(
+        load_model(model),
+        ClientSettings("example", "1", None),
+        integrations=(earlier, integration, _SuffixIntegration()),
+    )
+
+    files = generator.render()
+    assert "return Config.create_1(" in files["src/example/client.py"]
+    for path in (
+        "src/example/aio/client.py",
+        "tests/test_endpoints.py",
+        "tests/test_rpcv2cbor_protocol.py",
+    ):
+        assert "await AsyncConfig.create_1(" in files[path]
+    assert generator.render() == files
+    assert integration.calls == {"Config": 1, "AsyncConfig": 1}
+
+
+def test_render_reuses_client_planning_and_repeats_output_hooks() -> None:
+    integration = Mock(spec=CodegenIntegration, wraps=_ReadmeIntegration())
+    generator = ClientGenerator.from_model(
+        load_model(_MODEL),
+        ClientSettings("example", "1", None),
+        integrations=[integration],
+    )
+    for render_count in (0, 1, 2):
+        generator.resolve()
+        if render_count:
+            generator.render()
+        assert integration.client_names.call_count == 1
+        assert integration.client_base.call_count == 2
+        assert integration.new_config.call_count == 2
+        assert integration.client_plugins.call_count == 2
+        assert integration.operation_plugins.call_count == 2
+        assert integration.write_config.call_count == 2 * render_count
+        assert integration.write_client_methods.call_count == 2 * render_count
+        assert integration.write_files.call_count == render_count
+        assert integration.readme.call_count == render_count
+
+
 def test_generator_copies_protocol_registry_before_resolution() -> None:
     plan = ClientPlan.from_model(
         load_model(_MODEL), ClientSettings("example", "1", None)
@@ -346,6 +427,65 @@ def test_generator_copies_protocol_registry_before_resolution() -> None:
     assert generator.resolve() is protocols.RPCV2_CBOR
     with pytest.raises(CodegenError, match="no supported protocol"):
         ClientGenerator(plan, protocols=registry).resolve()
+
+
+def test_generator_accepts_protocol_with_unhashable_metadata() -> None:
+    @dataclass(frozen=True, slots=True)
+    class CustomProtocol(protocols.ProtocolContribution):
+        metadata: Mapping[str, str] = field(kw_only=True)
+
+    cbor = protocols.RPCV2_CBOR
+    custom = CustomProtocol(
+        cbor.protocol_id,
+        cbor.protocol,
+        cbor.async_protocol,
+        cbor.transport,
+        cbor.async_transport,
+        metadata=MappingProxyType({"codec": "cbor"}),
+    )
+    generator = ClientGenerator.from_model(
+        load_model(_MODEL),
+        ClientSettings("example", "1", None),
+        protocols={custom.protocol_id: custom},
+    )
+
+    assert generator.resolve() is custom
+    assert "def ping(" in generator.render()["src/example/client.py"]
+
+
+def test_equal_protocol_contributions_keep_distinct_client_plans() -> None:
+    @dataclass(frozen=True, slots=True)
+    class SharedCodec(protocols.ProtocolContribution):
+        protocol_id: ShapeId = field(compare=False)
+
+    cbor = protocols.RPCV2_CBOR
+    first = SharedCodec(
+        ShapeId("example", "first"),
+        cbor.protocol,
+        cbor.async_protocol,
+        cbor.transport,
+        cbor.async_transport,
+    )
+    second = replace(first, protocol_id=ShapeId("example", "second"))
+    assert first == second
+    model = deepcopy(_MODEL)
+    model["shapes"]["example#Service"]["traits"] = {
+        str(first.protocol_id): {},
+        str(second.protocol_id): {},
+    }
+    settings = ClientSettings("example", "1", None)
+    generator = ClientGenerator.from_model(
+        load_model(model),
+        settings,
+        protocols={first.protocol_id: first, second.protocol_id: second},
+    )
+
+    # Explicitly selecting the second protocol must not change the default.
+    context = replace(
+        generator.context(), settings=replace(settings, protocol=second.protocol_id)
+    )
+    generator.generate(context)
+    assert generator.resolve() is first
 
 
 def test_endpoint_parameters_cannot_shadow_auth_fields() -> None:
@@ -440,21 +580,26 @@ def test_context_can_select_another_supported_protocol(tmp_path: Path) -> None:
         ),
     }
     integration = _CountingIntegration()
-    generator = ClientGenerator(plan, protocols=registry, integrations=[integration])
+    factories = _ConfigFactoryIntegration()
+    generator = ClientGenerator(
+        plan, protocols=registry, integrations=[integration, factories]
+    )
     assert generator.resolve() is protocols.RPCV2_CBOR
-    for name, protocol in (
-        ("json", protocols.RPCV2_JSON),
-        ("cbor", protocols.RPCV2_CBOR),
+    for name, protocol_id, expected in (
+        ("json", protocols.RPCV2_JSON.protocol_id, protocols.RPCV2_JSON),
+        ("cbor", protocols.RPCV2_CBOR.protocol_id, protocols.RPCV2_CBOR),
+        ("default", None, protocols.RPCV2_CBOR),
     ):
         context = replace(
             generator.context(),
-            settings=replace(settings, protocol=protocol.protocol_id),
+            settings=replace(settings, protocol=protocol_id),
         )
         generator.generate(context)
         context.files.commit(tmp_path / name)
         source = (tmp_path / name / "src/example/config.py").read_text()
-        assert protocol.protocol.name in source
+        assert expected.protocol.name in source
         # The client can switch protocols at runtime, so both need the version.
         assert "2025-01-01" in source
     assert integration.match_calls == integration.auth_calls == 1
     assert integration.config_calls == integration.rules_calls == 1
+    assert factories.calls == {"Config": 2, "AsyncConfig": 2}
