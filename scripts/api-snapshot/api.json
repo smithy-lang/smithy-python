@@ -960,7 +960,8 @@
   },
   "smithy_python.files": {
     "FileManifest": "class",
-    "GENERATED_HEADER": "str"
+    "GENERATED_HEADER": "str",
+    "GeneratedFiles": "class"
   },
   "smithy_python.generation": {
     "ArtifactGenerator": "protocol",

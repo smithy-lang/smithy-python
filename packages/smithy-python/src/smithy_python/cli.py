@@ -12,19 +12,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Final
 
-from . import __version__
+from . import __version__, _types_plan
 from . import aws as _aws
 from . import clients as _clients
-from . import dependencies as _dependencies
 from . import exceptions as _exceptions
-from . import files as _files
 from . import generation as _generation
 from . import integrations as _integrations
 from . import model as _model
-from . import models as _models
 from . import selection as _selection
-from . import symbols as _symbols
-from . import types as _types
 from .environment import PluginEnvironment
 from .exceptions import CodegenError, InvalidInvocationError
 from .model import load_model
@@ -240,37 +235,9 @@ def _generate_types(
         selector=args.selector,
         generate_inputs_and_outputs=args.generate_inputs_and_outputs,
     )
-    selection = _selection.select_type_shapes(
-        model,
-        service_id=args.service,
-        selector=settings.selector,
-        generate_inputs_and_outputs=settings.generate_inputs_and_outputs,
-    )
-    try:
-        symbols = _symbols.SymbolProvider(
-            model,
-            selection,
-            package=settings.import_name,
-            reserved_member_names=_models._model_reserved_member_names(  # pyright: ignore[reportPrivateUsage]
-                model
-            ),
-        )
-    except ValueError as error:
-        raise InvalidInvocationError(str(error)) from error
-
-    dependencies = _dependencies.DependencySet()
-    context = _generation.GenerationContext(
-        model=model,
-        selection=selection,
-        settings=settings,
-        symbols=symbols,
-        plan=_generation.GenerationPlan.from_selection(model, selection, symbols),
-        dependencies=dependencies,
-        files=_files.FileManifest(dependencies),
-    )
-    _types.TypesGenerator().generate(context)
-    context.files.commit(output_dir)
-    return selection
+    plan = _types_plan.TypesPlan.from_model(model, settings, service_id=args.service)
+    plan.render().write_to(output_dir)
+    return plan.selection
 
 
 def _generate_client(
@@ -286,7 +253,7 @@ def _generate_client(
     )
     integrations = (*_aws.AWS_INTEGRATIONS, *_integrations.load_integrations())
     try:
-        plan = _clients.ClientPlan.from_model(
+        generator = _clients.ClientGenerator.from_model(
             model,
             settings,
             service_id=args.service,
@@ -295,12 +262,7 @@ def _generate_client(
         )
     except ValueError as error:
         raise InvalidInvocationError(str(error)) from error
-    generator = _clients.ClientGenerator(
-        plan, protocols=_aws.AWS_PROTOCOLS, integrations=integrations
-    )
-    context = generator.context()
-    generator.generate(context)
-    context.files.commit(output_dir)
+    generator.render().write_to(output_dir)
     # The excluded count describes the source model, not the normalized one.
     return select_shapes(model, service_id=args.service, require_service=True)
 

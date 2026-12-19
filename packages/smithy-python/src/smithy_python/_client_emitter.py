@@ -36,18 +36,10 @@ if TYPE_CHECKING:
 
 
 def check_supported(
-    plan: ClientPlan, integrations: Sequence[CodegenIntegration] = ()
+    plan: ClientPlan, *, auth_schemes: tuple[_auth.AuthContribution, ...]
 ) -> None:
-    """Reject models that need features generated clients do not support yet.
-
-    :param integrations: The integrations that match the service.
-    :raises CodegenError: Naming the first unsupported operation and feature.
-    """
-    service = plan.selection.service
-    assert service is not None  # noqa: S101 - ClientPlan requires a service
-    supported = {_NO_AUTH} | {
-        scheme.scheme_id for scheme in _auth_schemes(service, integrations)
-    }
+    """Reject operations with no supported auth option before writing files."""
+    supported = {_NO_AUTH} | {scheme.scheme_id for scheme in auth_schemes}
     for operation, exports in zip(plan.operations, plan.models.operations, strict=True):
         shape = operation.operation
         # The runtime signs with the first scheme the config supports, so an
@@ -61,7 +53,10 @@ def check_supported(
 
 
 def plan_endpoints(
-    plan: ClientPlan, integrations: Sequence[CodegenIntegration] = ()
+    plan: ClientPlan,
+    integrations: Sequence[CodegenIntegration] = (),
+    *,
+    auth_schemes: tuple[_auth.AuthContribution, ...],
 ) -> _endpoints.EndpointPlan:
     """Lower the service's endpoint rules for its client.
 
@@ -72,11 +67,7 @@ def plan_endpoints(
     service = plan.selection.service
     assert service is not None  # noqa: S101 - ClientPlan requires a service
     reserved = set(_CONFIG_FIELDS)
-    reserved.update(
-        field.name
-        for scheme in _auth_schemes(service, integrations)
-        for field in scheme.fields
-    )
+    reserved.update(field.name for scheme in auth_schemes for field in scheme.fields)
     for integration in integrations:
         reserved.update(integration.config_fields(service))
 
@@ -108,6 +99,7 @@ def write_client(
     waiters: tuple[tuple[_waiters.WaiterPlan, ...], ...],
     integrations: Sequence[CodegenIntegration] = (),
     *,
+    auth_schemes: tuple[_auth.AuthContribution, ...],
     protocol_fields: frozenset[str] = frozenset(),
 ) -> None:
     """Register client, config, endpoints, and package modules for both modes.
@@ -131,15 +123,14 @@ def write_client(
         context.dependencies.add(
             replace(_dependencies.SMITHY_AWS_CORE, extras=("eventstream",))
         )
-    schemes = _auth_schemes(service, integrations)
-    if schemes:
+    if auth_schemes:
         _write_auth(
             context.files.python_module(
                 f"src/{directory}/auth.py", f"{import_name}.auth"
             ),
             plan,
             service,
-            schemes,
+            auth_schemes,
         )
     names = ClientNames(
         client=plan.symbols.service_name,
@@ -164,7 +155,7 @@ def write_client(
                 mode=mode,
                 endpoints=endpoints,
                 bdd=TypeReference("BDD", endpoints_module),
-                auth_schemes=schemes,
+                auth_schemes=auth_schemes,
                 protocol_settings="_PROTOCOL_SETTINGS",
                 protocol_fields=protocol_fields | protocol.settings,
                 host_prefix=any(
@@ -395,15 +386,6 @@ def _generic(reference: TypeReference, *arguments: TypeReference) -> TypeReferen
         arguments=arguments,
         dependencies=reference.dependencies,
     )
-
-
-def _auth_schemes(
-    service: _model.ServiceShape, integrations: Sequence[CodegenIntegration]
-) -> tuple[_auth.AuthContribution, ...]:
-    contributions = dict(_auth.DEFAULT_AUTH_SCHEMES)
-    for integration in integrations:
-        contributions.update(integration.auth_schemes(service))
-    return _auth.supported_schemes(service, contributions)
 
 
 def _new_config(

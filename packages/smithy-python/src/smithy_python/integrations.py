@@ -113,6 +113,12 @@ class CodegenIntegration:
     The hooks today change generated clients, for the services ``matches``
     accepts. Every method has a default that changes nothing, so an integration
     overrides only what it needs.
+
+    During preprocessing, ``matches`` sees the service as transformed so far.
+    The generator matches again against the normalized service. It reuses
+    those matches and the results of ``auth_schemes``, ``config_fields``,
+    ``rules_extensions`` and ``client_context_field`` across renders.
+    Output hooks such as ``readme`` and ``write_files`` run on every render.
     """
 
     def matches(self, service: _model.ServiceShape) -> bool:
@@ -143,7 +149,9 @@ class CodegenIntegration:
     ) -> Mapping[_model.ShapeId, _auth.AuthContribution]:
         """Auth schemes the integration supports, by auth trait ID.
 
-        They join the core auth schemes for the services the integration matches.
+        Once per client generator, matching integrations add to the core schemes
+        in order. Later contributions replace earlier ones with the same ID.
+        Validation, endpoint planning and rendering share the result.
         """
         del service
         return {}
