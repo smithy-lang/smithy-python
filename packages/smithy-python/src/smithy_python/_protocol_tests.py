@@ -279,6 +279,7 @@ class _TestWriter:
             TypeReference(
                 "AsyncStaticCredentialsResolver",
                 "smithy_aws_core.aio.identity.static",
+                dependencies=(_dependencies.SMITHY_AWS_CORE,),
             ),
             "(),",
         )

@@ -10,7 +10,52 @@ from smithy_python._protocol_tests import (
     _split_header,
     snake_case,
 )
+from smithy_python.aws import AWS_INTEGRATIONS
+from smithy_python.clients import ClientGenerator
+from smithy_python.dependencies import SMITHY_AWS_CORE, SMITHY_CBOR, SMITHY_TEST
+from smithy_python.generation import ClientSettings
 from smithy_python.model import load_model
+
+
+@pytest.mark.parametrize("signed", [False, True])
+def test_protocol_test_dependencies_follow_imports(signed: bool) -> None:
+    protocol = "smithy.protocols#rpcv2Cbor"
+    traits: dict[str, object] = {protocol: {}, "aws.api#service": {"sdkId": "Demo"}}
+    if signed:
+        traits["aws.auth#sigv4"] = {"name": "demo"}
+    case = {
+        "id": "Ping",
+        "protocol": protocol,
+        "method": "POST",
+        "uri": "/service/Demo/operation/Ping",
+        "body": "oA==",
+        "bodyMediaType": "application/cbor",
+    }
+    shapes = {
+        "example#Demo": {
+            "type": "service",
+            "traits": traits,
+            "operations": [{"target": "example#Ping"}],
+        },
+        "example#Ping": {
+            "type": "operation",
+            "traits": {"smithy.test#httpRequestTests": [case]},
+        },
+    }
+    generator = ClientGenerator.from_model(
+        load_model({"smithy": "2.0", "shapes": shapes}),
+        ClientSettings("demo", "1", None),
+        integrations=AWS_INTEGRATIONS,
+    )
+    context = generator.context()
+    generator.generate(context)
+
+    path = "tests/test_rpcv2cbor_protocol.py"
+    requirements = context.dependencies.for_source(path)
+    assert ("AsyncStaticCredentialsResolver" in context.files.render()[path]) == signed
+    assert (SMITHY_AWS_CORE in requirements) == signed
+    assert SMITHY_CBOR in requirements
+    assert SMITHY_TEST in requirements
 
 
 @pytest.mark.parametrize(

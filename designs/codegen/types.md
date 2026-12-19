@@ -199,18 +199,22 @@ class Dependency:
 These records live in `smithy_python.dependencies` so symbols, writers, and
 package generation share one representation.
 
-`TypeReference` gains a tuple of dependencies. `PythonWriter` records
-dependencies from every reference it writes. Emitters call
-`DependencySet.add()` for requirements that have no matching Python reference,
-such as the generated package's build backend.
+Use one `DependencySet` per generated package. A manifest uses the supplied set
+directly. Each call to `FileManifest.render()` reads its current contents to
+build `pyproject.toml`. Reusing a set across packages combines their requirements
+and can merge records for identical file paths. To start from common requirements,
+create a fresh `DependencySet(seed)` for each package from the same tuple of
+dependencies.
 
-`DependencySet` keys entries by package and group. Repeated entries must use the
-same version specifier. The set merges and sorts extras, then fails on a
-specifier conflict. Package setup reads this set after all emitters finish.
-This matches the dependency flow used by the Java generator without inferring
-package versions from import names. Build dependencies render under
-`[build-system].requires`. Runtime dependencies render under
-`[project].dependencies`.
+`DependencySet.for_source(path)` returns the requirements recorded for that
+file, including its extras. For example, the build backend belongs to
+`pyproject.toml`. Use `DependencySet.add()` for package-wide requests and
+`for_source(None)` to inspect them.
+
+When two files request the same package in the same group, their specifiers
+must match. The generator merges and sorts their extras for installation.
+Build dependencies render under `[build-system].requires` and runtime
+dependencies under `[project].dependencies`.
 
 The generator owns a catalog of compatible Smithy runtime packages. The
 `smithy-core` requirement selected by that catalog must support the compact
@@ -234,7 +238,7 @@ parsing. `TypesGenerator` implements
 1. Emit schemas.
 2. Emit model declarations and serde adapters.
 3. Emit package initialization and typing metadata.
-4. Emit package metadata and documentation.
+4. Register the package metadata and documentation.
 
 Each phase records output in `FileManifest`. No phase writes directly to disk.
 After generation, the CLI asks the manifest to stage, validate, and publish the
@@ -247,8 +251,11 @@ artifact.
 ```python
 class FileManifest:
     def python_module(self, path: str, module: str) -> PythonWriter: ...
-    def text_file(self, path: str, content: str) -> None: ...
-    def commit(self, output: Path) -> None: ...
+    def text_file(
+        self, path: str, content: str, *, dependencies: Iterable[Dependency] = ()
+    ) -> None: ...
+    def render(self) -> GeneratedFiles: ...
+    def commit(self, output: str | Path) -> None: ...
 ```
 
 Paths are relative POSIX paths. Absolute paths, empty components, `.` and `..`
@@ -259,18 +266,16 @@ requested again. A second request with a different module fails. This supports
 separate emitters contributing to one module without creating separate import
 planners.
 
-Commit uses a temporary staging directory adjacent to the output directory:
+`render()` takes a read-only snapshot of the package, including the current
+requirements in `pyproject.toml`. It compiles Python modules and validates text
+files and paths before returning the snapshot. Later changes to the writers
+or dependency set affect only subsequent renders.
 
-1. Validate every registered path and create the staging directory.
-2. Render, validate, hash, and stage one file at a time.
-3. Publish current files, reconcile stale owned files, and write the artifact
-   manifest last.
-
-The rendered string is released after its staged file is written. Peak rendered
-source memory is bounded by the largest output file instead of the complete
-artifact. Validation compiles Python modules and checks text-file invariants. A
-syntax, import-planning, or staging error removes the staging directory and
-leaves the existing output untouched.
+`commit(output)` calls `render().write_to(output)`. To publish a snapshot you
+already inspected, call its `write_to(output)` method directly. Publication
+checks destination paths, then stages files and their hashes in a temporary
+directory next to the output directory. A validation or staging error leaves
+the existing output untouched.
 
 Publication uses `os.replace` to atomically update each file. Commit requires
 exclusive access to the configured output directory.
@@ -416,7 +421,8 @@ The `types` artifact contains:
 * `src/<package>/_private/schemas.py`
 * `src/<package>/py.typed`
 
-Package setup renders the dependency set collected during generation.
+The README is generated once per context. Each snapshot gets its own
+rendering of `pyproject.toml`.
 
 ## Large Models
 
@@ -438,8 +444,8 @@ thresholds, and compatibility requirements.
 | Dense serde dispatch | Preserve member order and dense member indexes. |
 
 Generation loads and selects the model once, computes graph data once, interns
-schema strings once, and renders each writer once. Staging bounds rendered
-source memory to one file.
+schema strings once, and renders each writer once per snapshot. The snapshot
+holds the complete rendered package in memory until released.
 
 Measurements record generator time and peak memory, generated bytes and file
 counts, package import cost, first schema and model access, warm serde

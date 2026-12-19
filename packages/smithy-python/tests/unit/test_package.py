@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import tomllib
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 
@@ -31,6 +32,84 @@ _MODEL = load_model(
         },
     }
 )
+
+
+class _Pinned(Dependency):
+    def __init__(self, extras: tuple[str, ...] = ()) -> None:
+        super().__init__("example-lib", "==1", "runtime", extras)
+
+
+def test_two_modules_can_share_a_dependency_with_a_custom_constructor() -> None:
+    generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
+    context = generator.context()
+    pinned = _Pinned()
+    ref = TypeReference("Value", "example_lib", dependencies=(pinned,))
+    for name in ("one", "two"):
+        writer = context.files.python_module(
+            f"src/example/{name}.py", f"example.{name}"
+        )
+        writer.line("value: ", ref)
+    generator.generate(context)
+
+    project = tomllib.loads(context.files.render()["pyproject.toml"])["project"]
+    assert project["dependencies"].count("example-lib==1") == 1
+    assert pinned in context.dependencies
+
+
+def test_custom_dependency_merges_extras_within_and_across_sources() -> None:
+    dependencies = DependencySet([_Pinned(), _Pinned(("http",))])
+    dependencies.add_all([_Pinned(("json",))], source="client.py")
+    assert dependencies.for_source(None) == (
+        Dependency("example-lib", "==1", "runtime", ("http",)),
+    )
+    assert tuple(dependencies) == (
+        Dependency("example-lib", "==1", "runtime", ("http", "json")),
+    )
+
+
+def test_add_all_observes_package_and_file_requests() -> None:
+    sources: dict[str, set[str | None]] = {}
+
+    class Observed(DependencySet):
+        def add_all(
+            self, dependencies: Iterable[Dependency], *, source: str | None = None
+        ) -> None:
+            batch = tuple(dependencies)
+            super().add_all(batch, source=source)
+            for dependency in batch:
+                sources.setdefault(dependency.package, set()).add(source)
+
+    generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
+    context = generator.context(Observed())
+    context.dependencies.add(Dependency("sphinx", ">=8", "docs"))
+    generator.generate(context)
+
+    assert sources["sphinx"] == {None}
+    assert sources["hatchling"] == {"pyproject.toml"}
+    assert "src/example/models.py" in sources["smithy-core"]
+    assert sources.keys() == {dep.package for dep in context.dependencies}
+
+
+def test_separate_dependency_sets_isolate_packages_with_the_same_paths() -> None:
+    seed = (Dependency("shared", ">=1", "runtime"),)
+    generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
+    first = generator.context(DependencySet(seed))
+    second = generator.context(DependencySet(seed))
+    generator.generate(first)
+    generator.generate(second)
+    extra = replace(SMITHY_HTTP, extras=("awscrt",))
+    path = "src/example/config.py"
+    second.files.python_module(path, "example.config").add_dependency(extra)
+
+    # Render the first package only after the second has finished registering files.
+    for context, needs_crt in ((first, False), (second, True)):
+        project = tomllib.loads(context.files.render()["pyproject.toml"])["project"]
+        assert "shared>=1" in project["dependencies"]
+        assert any("awscrt" in req for req in project["dependencies"]) == needs_crt
+        assert (
+            any("awscrt" in dep.extras for dep in context.dependencies.for_source(path))
+            == needs_crt
+        )
 
 
 def test_client_metadata_includes_dependencies_from_root_exports(

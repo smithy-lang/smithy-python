@@ -32,6 +32,11 @@ class FileManifest:
     """Collect, validate, publish, and track files for one generated artifact."""
 
     def __init__(self, dependencies: _dependencies.DependencySet | None = None) -> None:
+        """Use a fresh dependency set or one supplied for this package.
+
+        Each render reads the current set. Sharing it across manifests
+        combines their requirements, including requests for the same paths.
+        """
         self._dependencies = (
             dependencies if dependencies is not None else _dependencies.DependencySet()
         )
