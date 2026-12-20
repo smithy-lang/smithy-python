@@ -26,7 +26,7 @@ from .model import (
 )
 from .selection import Selection
 
-__all__ = ["ClientSymbolProvider", "SymbolProvider", "TypeReference"]
+__all__ = ["ClientSymbolProvider", "ExternalModule", "SymbolProvider", "TypeReference"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +48,39 @@ class TypeReference:
     type_checking: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class ExternalModule:
+    """An import path paired with the distribution that provides it.
+
+    Several modules may share a dependency. Only writing a symbol records it.
+    """
+
+    module: str
+    dependency: _dependencies.Dependency
+
+    def __post_init__(self) -> None:
+        if not _is_module(self.module):
+            raise ValueError("An external module requires an absolute import path")
+
+    def symbol(
+        self,
+        name: str,
+        *,
+        arguments: tuple[TypeReference, ...] = (),
+        nullable: bool = False,
+        type_checking: bool = False,
+    ) -> TypeReference:
+        """Return a reference that requests this module's dependency when used."""
+        return TypeReference(
+            name,
+            self.module,
+            arguments=arguments,
+            nullable=nullable,
+            dependencies=(self.dependency,),
+            type_checking=type_checking,
+        )
+
+
 class SymbolProvider:
     """Naming for selected data shapes; IDs and wire names are never modified."""
 
@@ -59,10 +92,7 @@ class SymbolProvider:
         package: str,
         reserved_member_names: Callable[[Shape], Collection[str]] | None = None,
     ) -> None:
-        if not _DISTRIBUTION_NAME.fullmatch(package) or any(
-            not part.isidentifier() or unicodedata.normalize("NFKC", part) in _KEYWORDS
-            for part in package.split(".")
-        ):
+        if not _DISTRIBUTION_NAME.fullmatch(package) or not _is_module(package):
             raise ValueError(
                 f"Invalid Python package or distribution name: {package!r}"
             )
@@ -506,6 +536,13 @@ _FIXED_TYPES = {
         "Document", "smithy_core.documents", dependencies=(_dependencies.SMITHY_CORE,)
     ),
 }
+
+
+def _is_module(name: str) -> bool:
+    return all(
+        part.isidentifier() and unicodedata.normalize("NFKC", part) not in _KEYWORDS
+        for part in name.split(".")
+    )
 
 
 def _name(

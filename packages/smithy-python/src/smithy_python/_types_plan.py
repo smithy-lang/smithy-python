@@ -53,7 +53,7 @@ class TypesPlan:
 
     def context(self) -> GenerationContext[TypesSettings]:
         """Allocate independent writers and dependencies for one render."""
-        files = FileManifest()
+        files = FileManifest(package=self.settings.import_name)
         return GenerationContext(
             model=self.model,
             selection=self.selection,

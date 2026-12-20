@@ -31,12 +31,20 @@ _MANIFEST_VERSION: Final = 1
 class FileManifest:
     """Collect, validate, publish, and track files for one generated artifact."""
 
-    def __init__(self, dependencies: _dependencies.DependencySet | None = None) -> None:
+    def __init__(
+        self,
+        dependencies: _dependencies.DependencySet | None = None,
+        *,
+        package: str | None = None,
+    ) -> None:
         """Use a fresh dependency set or one supplied for this package.
 
+        Supply the dotted import name for a package in a shared namespace.
+        Otherwise each writer treats its top-level module as the package.
         Each render reads the current set. Sharing it across manifests
         combines their requirements, including requests for the same paths.
         """
+        self._package = package
         self._dependencies = (
             dependencies if dependencies is not None else _dependencies.DependencySet()
         )
@@ -76,6 +84,7 @@ class FileManifest:
             module,
             dependencies=self._dependencies,
             source=path,
+            package=self._package,
             stub=path.endswith(".pyi"),
             future_annotations=future_annotations,
             header=header,

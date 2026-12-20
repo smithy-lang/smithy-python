@@ -177,6 +177,7 @@ _CAST: Final = _typing("cast")
 _OVERLOAD: Final = _typing("overload")
 _UNPACK: Final = _typing("Unpack")
 _TYPED_DICT: Final = _typing("TypedDict")
+_INTERCEPTOR: Final = _core("Interceptor", "interceptors")
 _INPUT_STREAM: Final = _core("AsyncInputEventStream", "aio.eventstream")
 _OUTPUT_STREAM: Final = _core("AsyncOutputEventStream", "aio.eventstream")
 _SYNC_OUTPUT_STREAM: Final = _core("OutputEventStream", "eventstream")
@@ -341,7 +342,7 @@ def _write_interceptor_type(writer: PythonWriter, config: ConfigPlan) -> None:
     )
     writer.line("if ", _TYPE_CHECKING, ":")
     with writer.indent():
-        writer.line("from smithy_core.interceptors import Interceptor")
+        writer._write_import(_INTERCEPTOR)  # pyright: ignore[reportPrivateUsage]
         if names:
             writer.line("from ", models, " import (")
             with writer.indent():

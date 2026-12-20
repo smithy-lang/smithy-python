@@ -605,3 +605,21 @@ def test_context_can_select_another_supported_protocol(tmp_path: Path) -> None:
     assert integration.match_calls == integration.auth_calls == 1
     assert integration.config_calls == integration.rules_calls == 1
     assert factories.calls == {"Config": 2, "AsyncConfig": 2}
+
+
+def test_external_plugin_requires_its_own_dependency(tmp_path: Path) -> None:
+    class Plugin(CodegenIntegration):
+        def matches(self, service: ServiceShape) -> bool:
+            return True
+
+        def client_plugins(
+            self, plan: ClientPlan, mode: ClientMode, package: str
+        ) -> tuple[TypeReference, ...]:
+            # The client already imports many symbols from this distribution.
+            return (TypeReference("customize", "smithy_core.plugins"),)
+
+    with pytest.raises(
+        CodegenError, match=r"client\.py.*smithy_core\.plugins\.customize"
+    ):
+        _generate(tmp_path, Plugin())
+    assert not list(tmp_path.iterdir())

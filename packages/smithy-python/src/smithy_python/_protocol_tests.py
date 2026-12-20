@@ -19,6 +19,7 @@ from . import exceptions as _exceptions
 from . import model as _model
 from . import models as _models
 from .symbols import (
+    ExternalModule,
     TypeReference,
     _name,  # pyright: ignore[reportPrivateUsage]
 )
@@ -321,8 +322,6 @@ class _TestWriter:
                 )
 
             self._write_client(config)
-            fail = TypeReference("fail", "pytest")
-            raises = TypeReference("raises", "pytest")
             parse_qsl = TypeReference("parse_qsl", "urllib.parse")
             writer.line("try:")
             with writer.indent():
@@ -334,7 +333,7 @@ class _TestWriter:
                     )
                 writer.line(")")
                 writer.line(
-                    fail,
+                    _PYTEST_FAIL,
                     "(",
                     _quote(f"Expected '{_TEST_ERROR}' exception to be thrown!"),
                     ")",
@@ -419,7 +418,7 @@ class _TestWriter:
                 )
                 writer.line("for forbidden_key in forbidden_headers:")
                 with writer.indent():
-                    writer.line("with ", raises, "(KeyError):")
+                    writer.line("with ", _PYTEST_RAISES, "(KeyError):")
                     with writer.indent():
                         writer.line("actual.fields[forbidden_key]")
                 writer.line()
@@ -446,7 +445,7 @@ class _TestWriter:
             writer.line("except Exception as err:")
             with writer.indent():
                 writer.line(
-                    fail,
+                    _PYTEST_FAIL,
                     f"(f\"Expected '{_TEST_ERROR}' exception to be thrown, but received "
                     '{type(err).__name__}: {err}")',
                 )
@@ -462,7 +461,6 @@ class _TestWriter:
             self._write_response_client(case)
             input_shape = self.model.get_shape(shape.input)
             output_shape = self.model.get_shape(shape.output)
-            fail = TypeReference("fail", "pytest")
             writer.line("try:")
             with writer.indent():
                 writer.line("actual = await client.", operation.method_name, "(")
@@ -472,7 +470,7 @@ class _TestWriter:
             writer.line("except Exception as err:")
             with writer.indent():
                 writer.line(
-                    fail,
+                    _PYTEST_FAIL,
                     '(f"Expected a valid response, but received: '
                     '{type(err).__name__}: {err}")',
                 )
@@ -499,7 +497,6 @@ class _TestWriter:
             self._write_docs(case)
             self._write_response_client(case)
             input_shape = self.model.get_shape(shape.input)
-            fail = TypeReference("fail", "pytest")
             name = error.id.name
             writer.line("try:")
             with writer.indent():
@@ -508,14 +505,17 @@ class _TestWriter:
                     self._write_required_arguments(input_shape)
                 writer.line(")")
                 writer.line(
-                    fail, "(", _quote(f"Expected '{name}' exception to be thrown!"), ")"
+                    _PYTEST_FAIL,
+                    "(",
+                    _quote(f"Expected '{name}' exception to be thrown!"),
+                    ")",
                 )
             writer.line("except Exception as err:")
             with writer.indent():
                 writer.line("if type(err).__name__ != ", _quote(name), ":")
                 with writer.indent():
                     writer.line(
-                        fail,
+                        _PYTEST_FAIL,
                         f"(f\"Expected '{name}' exception to be thrown, but received "
                         '{type(err).__name__}: {err}")',
                     )
@@ -651,7 +651,7 @@ class _TestWriter:
                     "assert isinstance(actual.",
                     name,
                     ", ",
-                    TypeReference("AsyncByteStream", "smithy_core.aio.interfaces"),
+                    _ASYNC_BYTE_STREAM,
                     ")",
                 )
                 writer.line(f"actual_body_content = await actual.{name}.read()")
@@ -1092,6 +1092,10 @@ _BYTES_READER: Final = TypeReference(
     "smithy_core.aio.types",
     dependencies=(_dependencies.SMITHY_CORE,),
 )
-_PYTEST_MARK: Final = TypeReference(
-    "mark", "pytest", dependencies=(_dependencies.PYTEST,)
-)
+_ASYNC_BYTE_STREAM: Final = ExternalModule(
+    "smithy_core.aio.interfaces", _dependencies.SMITHY_CORE
+).symbol("AsyncByteStream")
+_PYTEST: Final = ExternalModule("pytest", _dependencies.PYTEST)
+_PYTEST_MARK: Final = _PYTEST.symbol("mark")
+_PYTEST_FAIL: Final = _PYTEST.symbol("fail")
+_PYTEST_RAISES: Final = _PYTEST.symbol("raises")

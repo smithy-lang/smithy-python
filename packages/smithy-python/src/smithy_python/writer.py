@@ -8,12 +8,12 @@ import ast
 import itertools
 import keyword
 import re
-import sys
 import warnings
 from collections import Counter
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from importlib.util import resolve_name
 from typing import Literal
 from unicodedata import normalize
 
@@ -51,6 +51,67 @@ _BUILTINS = frozenset(
 )
 
 
+# Union of sys.stdlib_module_names from CPython 3.12 through 3.15.
+# Dependency checks and import ordering must agree across generator hosts.
+_STDLIB = frozenset(
+    "__future__ _abc _aix_support _android_support _apple_support _ast _ast_unparse "
+    "_asyncio _bisect _blake2 _bz2 _codecs _codecs_cn _codecs_hk _codecs_iso2022 "
+    "_codecs_jp _codecs_kr _codecs_tw _collections _collections_abc _colorize "
+    "_compat_pickle _compression _contextvars _crypt _csv _ctypes _curses "
+    "_curses_panel _datetime _dbm _decimal _elementtree _frozen_importlib "
+    "_frozen_importlib_external _functools _gdbm _hashlib _heapq _hmac _imp "
+    "_interpchannels _interpqueues _interpreters _io _ios_support _json _locale "
+    "_lsprof _lzma _markupbase _math_integer _md5 _msi _multibytecodec "
+    "_multiprocessing _opcode _opcode_metadata _operator _osx_support _overlapped "
+    "_pickle _posixshmem _posixsubprocess _py_abc _py_warnings _pydatetime "
+    "_pydecimal _pyio _pylong _pyrepl _queue _random _remote_debugging _scproxy "
+    "_sha1 _sha2 _sha3 _signal _sitebuiltins _socket _sqlite3 _sre _ssl _stat "
+    "_statistics _string _strptime _struct _suggestions _symtable _sysconfig _thread "
+    "_threading_local _tkinter _tokenize _tracemalloc _types _typing _uuid _warnings "
+    "_weakref _weakrefset _winapi _wmi _zoneinfo _zstd abc aifc annotationlib "
+    "antigravity argparse array ast asyncio atexit audioop base64 bdb binascii "
+    "bisect builtins bz2 cProfile calendar cgi cgitb chunk cmath cmd code codecs "
+    "codeop collections colorsys compileall compression concurrent configparser "
+    "contextlib contextvars copy copyreg crypt csv ctypes curses dataclasses "
+    "datetime dbm decimal difflib dis doctest email encodings ensurepip enum errno "
+    "faulthandler fcntl filecmp fileinput fnmatch fractions ftplib functools gc "
+    "genericpath getopt getpass gettext glob graphlib grp gzip hashlib heapq hmac "
+    "html http idlelib imaplib imghdr importlib inspect io ipaddress itertools json "
+    "keyword lib2to3 linecache locale logging lzma mailbox mailcap marshal math "
+    "mimetypes mmap modulefinder msilib msvcrt multiprocessing netrc nis nntplib nt "
+    "ntpath nturl2path numbers opcode operator optparse os ossaudiodev pathlib pdb "
+    "pickle pickletools pipes pkgutil platform plistlib poplib posix posixpath "
+    "pprint profile profiling pstats pty pwd py_compile pyclbr pydoc pydoc_data "
+    "pyexpat queue quopri random re readline reprlib resource rlcompleter runpy "
+    "sched secrets select selectors shelve shlex shutil signal site smtplib sndhdr "
+    "socket socketserver spwd sqlite3 sre_compile sre_constants sre_parse ssl stat "
+    "statistics string stringprep struct subprocess sunau symtable sys sysconfig "
+    "syslog tabnanny tarfile telnetlib tempfile termios textwrap this threading time "
+    "timeit tkinter token tokenize tomllib trace traceback tracemalloc tty turtle "
+    "turtledemo types typing unicodedata unittest urllib uu uuid venv warnings wave "
+    "weakref webbrowser winreg winsound wsgiref xdrlib xml xmlrpc zipapp zipfile "
+    "zipimport zlib zoneinfo".split()
+)
+
+
+# Sorting recognizes every supported CPython release. A bare import needs
+# a root shared by all targets. The first group is the union above minus
+# the intersection of sys.stdlib_module_names on 3.12, 3.13, 3.14 and 3.15.
+_LIMITED_STDLIB = frozenset(
+    "_android_support _apple_support _ast_unparse _colorize _compression _crypt "
+    "_hmac _interpchannels _interpqueues _interpreters _ios_support _math_integer "
+    "_msi _opcode_metadata _py_warnings _pyrepl _remote_debugging _suggestions "
+    "_sysconfig _types _zstd aifc annotationlib audioop cgi cgitb chunk compression "
+    "crypt imghdr lib2to3 mailcap msilib nis nntplib ossaudiodev pipes profiling "
+    "sndhdr spwd sre_compile sre_constants sre_parse sunau telnetlib uu xdrlib "
+    # CPython includes platform-specific and optional modules in all four lists.
+    "_aix_support _curses _curses_panel _dbm _gdbm _osx_support _overlapped "
+    "_posixshmem _posixsubprocess _scproxy _tkinter _winapi _wmi curses ensurepip "
+    "fcntl grp idlelib msvcrt nt posix pty pwd readline resource syslog termios "
+    "tkinter tty turtle turtledemo winreg winsound".split()
+)
+
+
 type _Kind = Literal["module", "class", "function", "comprehension", "annotation"]
 _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
@@ -59,7 +120,9 @@ class PythonWriter:
     """Write trusted Python lines, retaining type references until rendering.
 
     When collecting dependencies, the manifest supplies the output path as
-    ``source``. A standalone writer without a source records package requests.
+    ``source`` and the dotted import name as ``package``. Package writers require
+    a dependency on every external symbol, even without a collector. Omit
+    the source for a snippet that can render bare references.
     """
 
     def __init__(
@@ -68,13 +131,19 @@ class PythonWriter:
         *,
         dependencies: _dependencies.DependencySet | None = None,
         source: str | None = None,
+        package: str | None = None,
         stub: bool = False,
         future_annotations: bool = False,
         header: str | None = None,
     ) -> None:
         _validate_module(module, relative=False)
+        if package is not None:
+            _validate_module(package, relative=False)
         self._header = header
         self._module = _binding(module)
+        self._package = (
+            _binding(package) if package is not None else _module_root(module)
+        )
         self._dependencies = dependencies
         self._source = source
         self._stub = stub
@@ -103,6 +172,12 @@ class PythonWriter:
     def import_module(self, module: str) -> str:
         """Import a standard library module by its name and return that name."""
         _validate_module(module, relative=False)
+        if self._source is not None and not self._check_stdlib(module):
+            raise CodegenError(
+                f"{self._source}: import_module() only accepts standard library "
+                f"modules. Use TypeReference for local symbols or "
+                f"ExternalModule({module!r}, dependency).symbol(...) for external symbols."
+            )
         self._module_imports.add(module)
         return module
 
@@ -158,16 +233,82 @@ class PythonWriter:
         )
 
     def _record_dependencies(self, parts: tuple[str | TypeReference, ...]) -> None:
-        if self._dependencies is None:
+        if self._dependencies is None and self._source is None:
             return
         pending = [part for part in parts if isinstance(part, TypeReference)]
         dependencies: list[_dependencies.Dependency] = []
         while pending:
             reference = pending.pop()
+            self._check_reference(reference)
             dependencies.extend(reference.dependencies)
             pending.extend(reference.arguments)
-        if dependencies:
+        if dependencies and self._dependencies is not None:
             self._dependencies.add_all(dependencies, source=self._source)
+
+    def _write_import(self, reference: TypeReference) -> None:
+        """Keep a fixed import in place, e.g. inside a generated conditional."""
+        module = reference.module
+        if (
+            not module
+            or not reference.dependencies
+            or reference.arguments
+            or reference.nullable
+            or reference.type_checking
+        ):
+            raise CodegenError("Expected a bound external symbol for an inline import")
+        _validate_module(module, relative=False)
+        _validate_identifier(reference.name, "reference name")
+        self._record_dependencies((reference,))
+        self._lines.append((self._depth, (f"from {module} import {reference.name}",)))
+
+    def _in_package(self, module: str) -> bool:
+        return module == self._package or module.startswith(self._package + ".")
+
+    def _check_stdlib(self, module: str) -> bool:
+        """Classify an absolute import and flag target-specific modules."""
+        root = _module_root(module)
+        if root in _LIMITED_STDLIB:
+            raise CodegenError(
+                f"{self._source}: {module!r} is not in the standard library on "
+                "all supported Python targets. Use a dependency-bearing reference "
+                "for a backport or write a guarded import explicitly."
+            )
+        return root in _STDLIB
+
+    def _check_reference(self, reference: TypeReference) -> None:
+        module = reference.module
+        source = self._source
+        if module is None or source is None:
+            return
+        # Relative imports can reach a sibling distribution in a shared namespace.
+        relative = module.startswith(".")
+        if relative:
+            parent = self._module
+            if source.rpartition("/")[2] not in ("__init__.py", "__init__.pyi"):
+                parent = parent.rpartition(".")[0]
+            try:
+                module = resolve_name(module, parent)
+            except (ImportError, ValueError) as error:
+                raise CodegenError(
+                    f"{source}: invalid relative import {module!r}"
+                ) from error
+        if reference.dependencies:
+            return
+        module = _binding(module)
+        if module == self._module or self._in_package(module):
+            return
+        # "from acme import books" is local to a generated acme.books package.
+        if f"{module}.{_binding(reference.name)}" == self._package:
+            return
+        if source.startswith("tests/") and _module_root(module) == "tests":
+            return
+        if not relative and self._check_stdlib(module):
+            return
+        raise CodegenError(
+            f"{source}: {module}.{reference.name} needs a distribution requirement. "
+            f"Use ExternalModule({module!r}, dependency).symbol({reference.name!r}) "
+            "or set TypeReference.dependencies."
+        )
 
     def _body(self, reference: Callable[[TypeReference], str]) -> list[str]:
         body: list[str] = []
@@ -288,7 +429,7 @@ class PythonWriter:
                         name,
                         alias,
                         third_party=_module_root(module) in third_party_roots
-                        or _module_root(module) not in sys.stdlib_module_names,
+                        or _module_root(module) not in _STDLIB,
                     ),
                     scoped,
                 )
@@ -368,18 +509,20 @@ class PythonWriter:
     def _relative(self, module: str) -> str:
         """Relativize a module in this module's own package, as the Java generator does."""
         local = self._module
+        binding = _binding(module)
         if (
             module.startswith(".")
             or local.startswith("tests")
             or _module_root(module) != _module_root(local)
+            or not self._in_package(binding)
         ):
             return module
-        if module == local:
+        if binding == local:
             return "." + local.rsplit(".", 1)[-1]
-        if module.startswith(local + "."):
-            return "." + module[len(local) + 1 :]
         local_parts = local.split(".")
-        parts = module.split(".")
+        if binding.startswith(local + "."):
+            return "." + module.split(".", len(local_parts))[-1]
+        parts = binding.split(".")
         common = 0
         while (
             common < min(len(local_parts), len(parts))

@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Package writers now require a dependency on each external symbol. Use `ExternalModule(module, dependency).symbol(name)` or set `TypeReference.dependencies`. A separate `add_dependency()` call no longer covers a bare reference. Set `FileManifest(package=...)` for dotted packages so absolute imports of sibling distributions stay absolute. Use `PythonWriter.import_module()` for common standard library modules and guard target-specific imports explicitly."
+}

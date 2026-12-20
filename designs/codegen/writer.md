@@ -123,7 +123,8 @@ classes defined later.
 
 Imports are deduplicated by module and name, then grouped into standard-library,
 third-party and relative sections separated by blank lines. A module is
-third-party when a reference to its top-level package carries dependencies.
+third-party if its root is outside the supported Python standard library or
+a reference to that root carries dependencies.
 Within a section, imports are sorted by module, name and alias. Referenced
 packages don't have to be installed in the generator's environment.
 For example, rendering a reference to `smithy_core.documents.Document` does not
@@ -131,24 +132,67 @@ import `smithy_core`.
 
 ## Dependencies
 
-When a dependency set is provided, `line()` and `final_line()` record dependencies
-from each `TypeReference` and its nested arguments. Use `writer.add_dependency()`
-for a module requirement with no matching reference, or pass `dependencies=`
-to `FileManifest.text_file()` for handwritten files.
+A package writer records the distribution for each external symbol when
+`line()` or `final_line()` consumes it. Declare the import path and distribution
+together, since they can have different names.
+
+```python
+from smithy_python.dependencies import Dependency
+from smithy_python.files import FileManifest
+from smithy_python.symbols import ExternalModule
+
+yaml = ExternalModule("yaml", Dependency("PyYAML", ">=6", "runtime"))
+load = yaml.symbol("safe_load")
+files = FileManifest(package="books")
+writer = files.python_module("src/books/reader.py", "books.reader")
+writer.line("read = ", load)
+```
+
+The writer imports `safe_load` from `yaml` and records `PyYAML>=6` for
+`src/books/reader.py`. Creating a symbol or setting an alias has no effect
+until the writer uses it. Several modules can share one `Dependency`.
+
+For an existing integration, move the requirement onto the symbol using
+`ExternalModule` or `TypeReference(..., dependencies=(requirement,))`.
+Each external reference, including a nested argument, must supply a requirement
+even if a previous line or another file already requested it. A missing
+requirement raises `CodegenError` before the writer records any part of the line.
+
+Imports within the generated package need no requirement. Clients and types
+packages set the full dotted package name. For a standalone manifest, set
+`package="acme.books"` or the writer uses its top-level module. From
+`acme.books.reader`, `.models` is local, while `..shared` and `acme.shared`
+both require a dependency. The writer keeps an absolute import of a sibling
+package absolute. Only generated files under `tests/` treat test helpers as local
+outside the generated package.
+
+Builtins and common standard library modules need no requirement.
+`writer.import_module()` accepts standard library modules only. To keep output
+consistent across hosts, the writer sorts imports using the combined list of
+standard library roots from Python 3.12 through 3.15. It rejects bare references
+to version-specific roots such as `annotationlib` and known platform-specific
+roots such as `winreg`. Use a symbol bound to a backport or write a guarded
+import for a narrower target. The check covers module roots and cannot verify
+that a particular submodule or symbol is available.
+
+Use `writer.add_dependency()` for a requirement without a matching reference,
+such as a test runner. Handwritten imports in strings bypass symbol checks.
+Supply their requirements explicitly, for example with `dependencies=` on
+`FileManifest.text_file()`.
 
 Subclasses of `DependencySet` should override `add_all()` to observe or validate
 all requests. `add()` delegates to it, and writers call it directly so a
 conflict rejects the entire line or file. Pass the source path through to
 `super().add_all()`. Record successful requests only after that call returns.
 
-Imports and package requirements remain separate. A module name controls the
-generated import, while a dependency record controls the generated package
-metadata. Annotation-only references still contribute dependencies because
-type checking a generated package must resolve them.
+A `TYPE_CHECKING` guard changes where an import is emitted. It leaves the
+dependency group and extras unchanged.
 
 Writers created by `FileManifest.python_module()` share the generation
-context's dependency set. A standalone writer without a dependency set renders
-without recording dependencies.
+context's dependency set. A standalone `PythonWriter` with a `source` path
+validates external symbols even without a dependency set. Omit `source` for
+a snippet that can use bare references. Only writers with a dependency set
+record requirements.
 
 ## Names that collide
 

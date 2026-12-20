@@ -197,7 +197,10 @@ class Dependency:
 ```
 
 These records live in `smithy_python.dependencies` so symbols, writers, and
-package generation share one representation.
+package generation share one representation. A writer checks each external
+symbol and records its requirement for the consuming file. See the
+[writer example](writer.md#dependencies) for imports whose distribution has
+a different name.
 
 Use one `DependencySet` per generated package. A manifest uses the supplied set
 directly. Each call to `FileManifest.render()` reads its current contents to

@@ -10,7 +10,8 @@ import pytest
 from smithy_python.dependencies import SMITHY_CORE, Dependency, DependencySet
 from smithy_python.exceptions import CodegenError
 from smithy_python.files import GENERATED_HEADER, FileManifest
-from smithy_python.symbols import TypeReference
+from smithy_python.symbols import ExternalModule, TypeReference
+from smithy_python.writer import PythonWriter
 
 _OWNERSHIP_MANIFEST = ".smithy-python-manifest.json"
 
@@ -326,3 +327,179 @@ def test_snapshot_preserves_opaque_text_and_rejects_null_bytes() -> None:
     files.text_file("bad.txt", "x\0y")
     with pytest.raises(CodegenError, match="null byte"):
         files.render()
+
+
+_PYYAML = Dependency("PyYAML", ">=6", "runtime")
+_YAML = ExternalModule("yaml", _PYYAML)
+
+
+def test_each_file_owns_the_distribution_of_a_shared_import() -> None:
+    files = FileManifest()
+    load = _YAML.symbol("safe_load")
+    for module in ("a", "b"):
+        path = f"src/books/{module}.py"
+        writer = files.python_module(path, f"books.{module}")
+        writer.alias("yaml", "safe_load", "load_yaml")
+        assert files.dependencies.for_source(path) == ()
+        writer.line("read = ", load)
+        writer.final_line("again = ", load)
+        source = writer.render()
+        assert source.count("from yaml import safe_load as load_yaml") == 1
+        assert "read = load_yaml" in source
+        assert files.dependencies.for_source(path) == (_PYYAML,)
+    assert tuple(files.dependencies) == (_PYYAML,)
+
+
+@pytest.mark.parametrize("owner", ["none", "package", "other", "same", "explicit"])
+def test_no_other_declaration_can_mask_a_missing_requirement(owner: str) -> None:
+    files = FileManifest()
+    writer = files.python_module("books/b.py", "books.b")
+    if owner == "package":
+        files.dependencies.add(_PYYAML)
+    elif owner == "other":
+        files.python_module("books/a.py", "books.a").line(
+            "read = ", _YAML.symbol("safe_load")
+        )
+    elif owner == "same":
+        writer.line("read = ", _YAML.symbol("safe_load"))
+    elif owner == "explicit":
+        writer.add_dependency(_PYYAML)
+    before = writer.render()
+    with pytest.raises(
+        CodegenError, match=r"books/b\.py.*yaml\.safe_load.*ExternalModule"
+    ):
+        writer.line("read_again = ", TypeReference("safe_load", "yaml"))
+    assert writer.render() == before
+
+
+def test_check_nested_and_duplicate_symbols_before_committing_a_line() -> None:
+    files = FileManifest()
+    writer = files.python_module("books/types.pyi", "books.types")
+    bare = TypeReference("Loader", "yaml", type_checking=True)
+    bound = _YAML.symbol("Loader")
+    with pytest.raises(CodegenError, match=r"yaml\.Loader"):
+        writer.final_line("data: ", TypeReference("tuple", "builtins", (bare, bound)))
+    assert not files.dependencies
+    assert "Loader" not in writer.render()
+
+
+def test_guarded_imports_preserve_the_requested_group_and_extras() -> None:
+    files = FileManifest()
+    writer = files.python_module(
+        "books/client.py", "books.client", future_annotations=True
+    )
+    dep = Dependency("helper-lib", ">=2", "test", ("json",))
+    helper = ExternalModule("helpers.types", dep)
+    result = helper.symbol(
+        "Result",
+        arguments=(TypeReference("str", "builtins"),),
+        nullable=True,
+        type_checking=True,
+    )
+    writer.line("response: ", result)
+    assert "if TYPE_CHECKING:\n    from helpers.types import Result" in writer.render()
+    assert "response: Result[str] | None" in writer.render()
+    assert files.dependencies.for_source("books/client.py") == (dep,)
+
+
+def test_only_generated_modules_in_the_same_namespace_are_local() -> None:
+    files = FileManifest(package="acme.books")
+    writer = files.python_module("src/acme/books/a.py", "acme.books.a")
+    writer.line("item: ", TypeReference("Item", "acme.books.models"))
+    writer.line("other: ", TypeReference("Other", ".models"))
+    writer.line("name = ", writer.import_module("json"), ".__name__")
+    writer.line("path: ", TypeReference("Path", "pathlib"))
+    for module in ("acme.bookstore", "acme.shared", "tests"):
+        with pytest.raises(CodegenError, match="distribution requirement"):
+            writer.line("item: ", TypeReference("Widget", module))
+    with pytest.raises(CodegenError, match="standard library"):
+        writer.import_module("yaml")
+    assert not files.dependencies
+    helper = ExternalModule("acme.shared", Dependency("acme-utils", "", "runtime"))
+    writer.line("widget: ", helper.symbol("Widget"))
+    assert "from acme.shared import Widget" in writer.render()
+    assert files.dependencies.for_source("src/acme/books/a.py") == (helper.dependency,)
+    assert "import yaml" not in writer.render()
+    test = files.python_module("tests/test_a.py", "tests.test_a")
+    test.line("api = ", TypeReference("books", "acme"))
+    assert "from acme import books" in test.render()
+    with pytest.raises(CodegenError, match=r"acme\.shared"):
+        test.line("other = ", TypeReference("shared", "acme"))
+    test.line("item: ", TypeReference("Item", "acme.books.models"))
+    test.line("sample: ", TypeReference("Sample", "tests.helpers"))
+    assert not files.dependencies.for_source("tests/test_a.py")
+
+
+@pytest.mark.parametrize("name,module", [("Widget", "..shared"), ("shared", "..")])
+def test_relative_imports_of_a_sibling_package_require_a_dependency(
+    name: str,
+    module: str,
+) -> None:
+    files = FileManifest(package="acme.books")
+    writer = files.python_module("src/acme/books/reader.py", "acme.books.reader")
+    with pytest.raises(CodegenError, match=r"shared.*distribution requirement"):
+        writer.line("item = ", TypeReference(name, module))
+    assert "shared" not in writer.render()
+    assert not files.dependencies
+
+
+def test_relative_imports_respect_the_generated_package_boundary() -> None:
+    files = FileManifest(package="acme.books")
+    path = "src/acme/books/aio/reader.py"
+    writer = files.python_module(path, "acme.books.aio.reader")
+    writer.line("item: ", TypeReference("Item", "..models"))
+    assert "from ..models import Item" in writer.render()
+    assert not files.dependencies
+
+    dep = Dependency("acme-utils", "", "runtime")
+    writer.line("widget: ", TypeReference("Widget", "...shared", dependencies=(dep,)))
+    assert "from ...shared import Widget" in writer.render()
+    assert files.dependencies.for_source(path) == (dep,)
+
+
+@pytest.mark.parametrize("filename", ["__init__.py", "__init__.pyi"])
+def test_relative_imports_in_package_initializers(filename: str) -> None:
+    files = FileManifest(package="acme.books")
+    writer = files.python_module(f"src/acme/books/{filename}", "acme.books")
+    writer.line("item: ", TypeReference("Item", ".models"))
+    assert "from .models import Item" in writer.render()
+    with pytest.raises(CodegenError, match=r"shared.*distribution requirement"):
+        writer.line("widget: ", TypeReference("Widget", "..shared"))
+    assert not files.dependencies
+
+
+def test_relative_import_beyond_the_top_level_is_invalid() -> None:
+    files = FileManifest(package="acme.books")
+    writer = files.python_module("src/acme/books/reader.py", "acme.books.reader")
+    with pytest.raises(CodegenError, match=r"\.\.\.bad"):
+        writer.line("item: ", TypeReference("Item", "...bad"))
+
+
+def test_runtime_namespace_named_tests_requires_sibling_dependencies() -> None:
+    files = FileManifest(package="tests.books")
+    writer = files.python_module("src/tests/books/reader.py", "tests.books.reader")
+    with pytest.raises(CodegenError, match=r"tests\.shared.*distribution requirement"):
+        writer.line("widget: ", TypeReference("Widget", "tests.shared"))
+
+
+def test_source_requires_bound_symbols_even_without_a_dependency_collector() -> None:
+    bare = TypeReference("safe_load", "yaml")
+    snippet = PythonWriter("books.reader")
+    snippet.line("read = ", bare)
+    assert "from yaml import safe_load" in snippet.render()
+
+    writer = PythonWriter("books.reader", source="books/reader.py")
+    with pytest.raises(
+        CodegenError, match=r"yaml\.safe_load.*distribution requirement"
+    ):
+        writer.line("read = ", bare)
+    writer.line("read = ", _YAML.symbol("safe_load"))
+    assert writer.render() == snippet.render()
+
+
+@pytest.mark.parametrize(
+    "module", ["", ".", ".internal", "bad-name", "foo..bar", "foo.class"]
+)
+def test_external_module_requires_an_absolute_path(module: str) -> None:
+    with pytest.raises(ValueError, match="absolute import path"):
+        ExternalModule(module, _PYYAML)

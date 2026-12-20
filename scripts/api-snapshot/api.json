@@ -990,6 +990,7 @@
   },
   "smithy_python.symbols": {
     "ClientSymbolProvider": "class",
+    "ExternalModule": "class",
     "SymbolProvider": "class",
     "TypeReference": "class"
   },

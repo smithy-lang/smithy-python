@@ -126,7 +126,7 @@ class ClientGenerator:
         using the same tuple of requirements as ``seed``.
         """
         plan = self._plan
-        files = _files.FileManifest(dependencies)
+        files = _files.FileManifest(dependencies, package=plan.settings.import_name)
         return _generation.GenerationContext(
             model=plan.model,
             selection=plan.selection,

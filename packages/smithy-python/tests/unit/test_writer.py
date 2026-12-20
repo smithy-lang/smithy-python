@@ -15,7 +15,7 @@ from typing import get_type_hints
 import pytest
 from smithy_python.dependencies import SMITHY_CORE, Dependency, DependencySet
 from smithy_python.exceptions import CodegenError
-from smithy_python.symbols import TypeReference
+from smithy_python.symbols import ExternalModule, TypeReference
 from smithy_python.writer import PythonWriter
 
 
@@ -748,7 +748,7 @@ def test_generation_without_runtime_packages() -> None:
         f"sys.path.insert(0, {str(source_path)!r})\n"
         "assert importlib.util.find_spec('smithy_core') is None\n"
         "from smithy_python.writer import PythonWriter\n"
-        "from smithy_python.symbols import TypeReference\n"
+        "from smithy_python.symbols import ExternalModule, TypeReference\n"
         "writer = PythonWriter('models')\n"
         "writer.line('document: ', TypeReference('Document', 'smithy_core.documents'))\n"
         "assert 'from smithy_core.documents import Document' in writer.render()\n"
@@ -810,3 +810,47 @@ def test_imports_are_grouped_and_combined() -> None:
         "\n"
         "from ._private import Thing\n"
     )
+
+
+@pytest.mark.parametrize(
+    ("module", "name"),
+    [
+        ("cgi", "FieldStorage"),
+        ("annotationlib", "Format"),
+        ("compression.zstd", "compress"),
+        ("profiling", "sampling"),
+        ("winreg", "OpenKey"),
+    ],
+)
+def test_package_imports_must_work_across_supported_targets(
+    module: str, name: str
+) -> None:
+    requirements = DependencySet()
+    writer = PythonWriter(
+        "books.reader", source="src/books/reader.py", dependencies=requirements
+    )
+    with pytest.raises(CodegenError, match=r"reader.py.*standard library"):
+        writer.import_module(module)
+    with pytest.raises(CodegenError, match=r"reader.py.*standard library"):
+        writer.final_line("value = ", TypeReference(name, module))
+    assert not requirements
+    assert not writer.render().strip()
+
+
+def test_explicit_backport_records_its_requirement_on_every_host() -> None:
+    requirements = DependencySet()
+    source = "src/books/reader.py"
+    writer = PythonWriter("books.reader", source=source, dependencies=requirements)
+    backport = Dependency("legacy-cgi", "", "runtime")
+    writer.line("parse = ", TypeReference("loads", "json"))
+    writer.line("form = ", ExternalModule("cgi", backport).symbol("FieldStorage"))
+    assert "from json import loads\n\nfrom cgi import FieldStorage" in writer.render()
+    assert requirements.for_source(source) == (backport,)
+
+
+def test_normalized_namespace_uses_local_relative_imports() -> None:
+    writer = PythonWriter(
+        "acme.books.reader", source="src/acme/books/reader.py", package="acme.books"
+    )
+    writer.line("example: ", TypeReference("Book", "\uff41cme.books.models"))
+    assert "from .models import Book" in writer.render()

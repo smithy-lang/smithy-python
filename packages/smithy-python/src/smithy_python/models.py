@@ -75,12 +75,13 @@ class ModelGenerator:
 
 
 def _core_reference(name: str, module: str) -> _symbols.TypeReference:
-    return _symbols.TypeReference(
-        name, f"smithy_core.{module}", dependencies=(_dependencies.SMITHY_CORE,)
-    )
+    return _symbols.ExternalModule(
+        f"smithy_core.{module}", _dependencies.SMITHY_CORE
+    ).symbol(name)
 
 
 _API_OPERATION: Final = _core_reference("APIOperation", "schemas")
+_MODEL_REGISTRY: Final = _core_reference("ModelRegistry", "_dynamic_models")
 _MODELED_ERROR: Final = _core_reference("ModeledError", "exceptions")
 _SHAPE_SERIALIZER: Final = _core_reference("ShapeSerializer", "serializers")
 _SHAPE_DESERIALIZER: Final = _core_reference("ShapeDeserializer", "deserializers")
@@ -171,10 +172,9 @@ def _write_runtime(
     writer: PythonWriter, context: GenerationContext[ModelArtifactSettings]
 ) -> None:
     plan = context.plan.models
-    writer.add_dependency(_dependencies.SMITHY_CORE)
     writer.line("from ._private import schemas as _schemas")
-    writer.line("from smithy_core._dynamic_models import ModelRegistry")
-    writer.line("from smithy_core.exceptions import ModeledError")
+    writer._write_import(_MODEL_REGISTRY)  # pyright: ignore[reportPrivateUsage]
+    writer._write_import(_MODELED_ERROR)  # pyright: ignore[reportPrivateUsage]
     writer.line()
     writer.line()
     writer.line("class ServiceError(ModeledError):")
