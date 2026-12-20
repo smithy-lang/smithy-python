@@ -157,11 +157,14 @@ uses the generator's HTTP version constraint. The default group is
 `"runtime"`. Pass `group="test"` for a test tool, even when writing a test file.
 
 Pass each reference as a separate argument, as in `writer.line("read = ", load)`.
-Interpolating it directly in an f-string raises `TypeError` because a string
-would lose the import and requirement. Use `repr(load)` for debugging.
+Direct formatting, such as `f"read = {load}"` or `"{}".format(load)`, raises
+`TypeError`. Conversions such as `str(load)`, `%s`, `!s` and `!r` still work for
+logging and debugging. Never use their output as generated code. The writer
+sees only text and cannot recover the import or requirement.
 
 `dependency.module(path)` returns the same `ExternalModule` as
-`ExternalModule(path, dependency)`. Existing integrations can also supply
+`ExternalModule(path, dependency)`. The returned object's `.module` attribute
+is the import path string. Existing integrations can also supply
 `TypeReference(..., dependencies=(requirement,))`.
 Each external reference, including a nested argument, must supply a requirement
 even if a previous line or another file already requested it. A missing

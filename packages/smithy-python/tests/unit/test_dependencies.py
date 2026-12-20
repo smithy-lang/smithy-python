@@ -13,15 +13,19 @@ from smithy_python.dependencies import (
 )
 from smithy_python.exceptions import CodegenError
 from smithy_python.files import FileManifest
-from smithy_python.symbols import ExternalModule
+from smithy_python.symbols import ExternalModule, TypeReference
 
 
 def test_dependency_defaults_to_runtime() -> None:
     assert Dependency("example", ">=1") == Dependency("example", ">=1", "runtime")
 
 
-def test_dependency_module_return_type_resolves_at_runtime() -> None:
+def test_import_type_hints_resolve_at_runtime() -> None:
+    assert get_type_hints(Dependency)["package"] is str
     assert get_type_hints(Dependency.module)["return"] is ExternalModule
+    assert get_type_hints(ExternalModule)["dependency"] is Dependency
+    assert get_type_hints(ExternalModule.symbol)["return"] is TypeReference
+    assert get_type_hints(TypeReference)["dependencies"] == tuple[Dependency, ...]
 
 
 def test_dependency_module_can_be_reused_across_files() -> None:

@@ -868,8 +868,6 @@ def test_interpolation_rejects_symbols_before_the_writer_loses_the_import() -> N
     assert not writer.render()
     assert not deps
 
-    # Explicit repr remains useful when debugging a symbol.
-    assert "safe_load" in repr(load)
     writer.line("read = ", load)
     assert "from yaml import safe_load" in writer.render()
 
@@ -878,3 +876,12 @@ def test_interpolation_rejects_module_objects() -> None:
     module = ExternalModule("yaml", Dependency("PyYAML", ">=6", "runtime"))
     with pytest.raises(TypeError, match=r"yaml.*symbol"):
         PythonWriter("reader").line(f"read = {module}.safe_load")
+
+
+def test_format_rejects_references_without_breaking_diagnostics() -> None:
+    module = Dependency("PyYAML", ">=6").module("yaml")
+    for ref in (module, module.symbol("safe_load")):
+        with pytest.raises(TypeError, match=r"writer\.line"):
+            format(ref)
+        assert "yaml" in f"{ref!s}"
+        assert "yaml" in f"{ref!r}"
