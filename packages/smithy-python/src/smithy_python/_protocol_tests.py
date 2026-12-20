@@ -19,7 +19,6 @@ from . import exceptions as _exceptions
 from . import model as _model
 from . import models as _models
 from .symbols import (
-    ExternalModule,
     TypeReference,
     _name,  # pyright: ignore[reportPrivateUsage]
 )
@@ -1092,10 +1091,10 @@ _BYTES_READER: Final = TypeReference(
     "smithy_core.aio.types",
     dependencies=(_dependencies.SMITHY_CORE,),
 )
-_ASYNC_BYTE_STREAM: Final = ExternalModule(
-    "smithy_core.aio.interfaces", _dependencies.SMITHY_CORE
+_ASYNC_BYTE_STREAM: Final = _dependencies.SMITHY_CORE.module(
+    "smithy_core.aio.interfaces"
 ).symbol("AsyncByteStream")
-_PYTEST: Final = ExternalModule("pytest", _dependencies.PYTEST)
+_PYTEST: Final = _dependencies.PYTEST.module("pytest")
 _PYTEST_MARK: Final = _PYTEST.symbol("mark")
 _PYTEST_FAIL: Final = _PYTEST.symbol("fail")
 _PYTEST_RAISES: Final = _PYTEST.symbol("raises")

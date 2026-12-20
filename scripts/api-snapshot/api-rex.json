@@ -1446,6 +1446,7 @@
     "select_shapes": "rex-function"
   },
   "smithy_python.dependencies": {
+    "Dependency": "rex-class",
     "DependencyGroup": "rex-type_alias"
   },
   "smithy_python.integrations": {
@@ -1493,6 +1494,7 @@
     "ShapeType": "rex-class"
   },
   "smithy_python.symbols": {
+    "ExternalModule": "rex-class",
     "ListShape": "rex-class",
     "MapShape": "rex-class",
     "MemberShape": "rex-class",
@@ -1501,7 +1503,8 @@
     "Selection": "rex-class",
     "Shape": "rex-class",
     "ShapeId": "rex-class",
-    "ShapeType": "rex-class"
+    "ShapeType": "rex-class",
+    "TypeReference": "rex-class"
   },
   "smithy_python.writer": {
     "CodegenError": "rex-exception",

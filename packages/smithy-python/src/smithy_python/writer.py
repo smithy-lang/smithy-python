@@ -112,6 +112,7 @@ _LIMITED_STDLIB = frozenset(
 )
 
 
+type _Line = tuple[int, tuple[str | TypeReference, ...] | _InlineImport]
 type _Kind = Literal["module", "class", "function", "comprehension", "annotation"]
 _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
@@ -161,7 +162,7 @@ class PythonWriter:
         self._docstring: str | None = None
         self._lines_after_imports = 1 if stub else 2
         self._depth = 0
-        self._lines: list[tuple[int, tuple[str | TypeReference, ...]]] = []
+        self._lines: list[_Line] = []
         self._final_lines: list[tuple[str | TypeReference, ...]] = []
         self._module_imports: set[str] = set()
 
@@ -182,7 +183,7 @@ class PythonWriter:
             raise CodegenError(
                 f"{self._source}: import_module() only accepts standard library "
                 f"modules. Use TypeReference for local symbols or "
-                f"ExternalModule({module!r}, dependency).symbol(...) for external symbols."
+                f"dependency.module({module!r}).symbol(...) for external symbols."
             )
         self._module_imports.add(module)
         return module
@@ -265,7 +266,7 @@ class PythonWriter:
         _validate_module(module, relative=False)
         _validate_identifier(reference.name, "reference name")
         self._record_dependencies((reference,))
-        self._lines.append((self._depth, (f"from {module} import {reference.name}",)))
+        self._lines.append((self._depth, _InlineImport(reference)))
 
     def _in_package(self, module: str) -> bool:
         return module == self._package or module.startswith(self._package + ".")
@@ -309,29 +310,39 @@ class PythonWriter:
             return
         raise CodegenError(
             f"{source}: {module}.{reference.name} needs a distribution requirement. "
-            f"Use ExternalModule({module!r}, dependency).symbol({reference.name!r}) "
+            f"Use dependency.module({module!r}).symbol({reference.name!r}) "
             "or set TypeReference.dependencies."
         )
 
     def _body(self, reference: Callable[[TypeReference], str]) -> list[str]:
         body: list[str] = []
         for depth, parts in self._all_lines():
-            text = "".join(
-                part if isinstance(part, str) else reference(part) for part in parts
-            )
+            if isinstance(parts, _InlineImport):
+                ref = parts.reference
+                text = f"from {ref.module} import {ref.name}"
+            else:
+                text = "".join(
+                    part if isinstance(part, str) else reference(part) for part in parts
+                )
             body.append("    " * depth + text if text else "")
         return body
 
-    def _all_lines(self) -> list[tuple[int, tuple[str | TypeReference, ...]]]:
+    def _all_lines(self) -> list[_Line]:
         if not self._final_lines:
             return self._lines
-        final = [(0, parts) for parts in self._final_lines]
+        final: list[_Line] = [(0, parts) for parts in self._final_lines]
         return [*self._lines, (0, ()), (0, ()), *final] if self._lines else final
+
+    def _inline_imports(self) -> list[TypeReference]:
+        return [
+            line.reference for _, line in self._lines if isinstance(line, _InlineImport)
+        ]
 
     def _references(self) -> list[TypeReference]:
         return [
             part
             for _, parts in self._all_lines()
+            if not isinstance(parts, _InlineImport)
             for part in parts
             if isinstance(part, TypeReference)
         ]
@@ -564,6 +575,13 @@ class PythonWriter:
                         pending.append(", ")
                 pending.append("[")
         return "".join(result)
+
+
+@dataclass(frozen=True, slots=True)
+class _InlineImport:
+    """An import that must stay at its original position in the body."""
+
+    reference: TypeReference
 
 
 @dataclass(frozen=True, slots=True)

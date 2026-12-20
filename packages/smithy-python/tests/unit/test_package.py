@@ -5,7 +5,7 @@
 import ast
 import json
 import tomllib
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
@@ -16,7 +16,7 @@ from smithy_python._types_plan import TypesPlan
 from smithy_python.clients import ClientGenerator
 from smithy_python.dependencies import HATCHLING, SMITHY_HTTP, Dependency, DependencySet
 from smithy_python.exceptions import CodegenError
-from smithy_python.files import GeneratedFiles
+from smithy_python.files import FileManifest, GeneratedFiles
 from smithy_python.generation import ClientSettings, TypesSettings
 from smithy_python.model import load_model
 from smithy_python.symbols import TypeReference
@@ -291,15 +291,13 @@ def test_builtin_writers_keep_external_imports_out_of_raw_lines(
 ) -> None:
     # Only bound inline imports may appear in the body. Structured references
     # produce a separate import block, even when they use the same distribution.
-    inline: dict[PythonWriter, Counter[TypeReference]] = defaultdict(Counter)
-    write_import = PythonWriter._write_import
     render = PythonWriter.render
 
-    def record_import(writer: PythonWriter, ref: TypeReference) -> None:
-        write_import(writer, ref)
-        inline[writer][TypeReference(ref.name, ref.module)] += 1
-
     def check_imports(writer: PythonWriter) -> str:
+        source = render(writer)
+        inline = Counter(
+            TypeReference(ref.name, ref.module) for ref in writer._inline_imports()
+        )
         # Parse line() and final_line() together, including indented and split imports.
         body = "\n".join(writer._body(lambda _: "_"))
         imports = Counter[TypeReference]()
@@ -310,12 +308,11 @@ def test_builtin_writers_keep_external_imports_out_of_raw_lines(
                 module = "." * node.level + (node.module or "")
                 imports.update(TypeReference(a.name, module) for a in node.names)
         # Every remaining import must be legal without a dependency of its own.
-        for ref in imports - inline[writer]:
+        for ref in imports - inline:
             assert ref.module and writer._source
             writer._check_reference(ref)
-        return render(writer)
+        return source
 
-    monkeypatch.setattr(PythonWriter, "_write_import", record_import)
     monkeypatch.setattr(PythonWriter, "render", check_imports)
     generated = _render_import_fixture(kind)
     models = generated["src/acme/mini/models.py"]
@@ -340,3 +337,24 @@ def test_builtin_writers_keep_external_imports_out_of_raw_lines(
             "from smithy_cbor import loads"
             in generated["tests/test_rpcv2cbor_protocol.py"]
         )
+
+
+def test_render_keeps_ordinary_nested_and_inline_references_separate() -> None:
+    files = FileManifest(package="books")
+    path = "src/books/reader.py"
+    writer = files.python_module(path, "books.reader")
+    provider = Dependency("widget-kit", ">=1").module("acme.widgets")
+    widget = provider.symbol("Widget")
+    load = provider.symbol("load")
+    writer.line("if enabled:")
+    with writer.indent():
+        writer._write_import(load)
+    writer.final_line("items: ", TypeReference("list", "builtins", (widget,)))
+
+    source = files.render()[path]
+    assert source == files.render()[path]
+    assert source.count("from acme.widgets import load") == 1
+    assert "if enabled:\n    from acme.widgets import load" in source
+    assert writer._inline_imports() == [load]
+    assert writer._references()[0].arguments == (widget,)
+    assert files.dependencies.for_source(path) == (provider.dependency,)

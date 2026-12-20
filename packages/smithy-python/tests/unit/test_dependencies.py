@@ -1,6 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+from typing import get_type_hints
+
 import pytest
 from smithy_python.dependencies import (
     HATCHLING,
@@ -10,6 +12,37 @@ from smithy_python.dependencies import (
     DependencySet,
 )
 from smithy_python.exceptions import CodegenError
+from smithy_python.files import FileManifest
+from smithy_python.symbols import ExternalModule
+
+
+def test_dependency_defaults_to_runtime() -> None:
+    assert Dependency("example", ">=1") == Dependency("example", ">=1", "runtime")
+
+
+def test_dependency_module_return_type_resolves_at_runtime() -> None:
+    assert get_type_hints(Dependency.module)["return"] is ExternalModule
+
+
+def test_dependency_module_can_be_reused_across_files() -> None:
+    dependency = Dependency("widget-kit", ">=1", group="test", extras=("json",))
+    widgets = dependency.module("acme.widgets")
+    assert widgets == ExternalModule("acme.widgets", dependency)
+
+    files = FileManifest()
+    for path in ("books/client.py", "books/client.pyi"):
+        writer = files.python_module(path, "books.client")
+        writer.line("item: ", widgets.symbol("Widget"))
+        assert "from acme.widgets import Widget" in writer.render()
+        assert files.dependencies.for_source(path) == (dependency,)
+    assert tuple(files.dependencies) == (
+        Dependency("widget-kit", ">=1", "test", ("json",)),
+    )
+
+
+def test_dependency_module_requires_an_absolute_path() -> None:
+    with pytest.raises(ValueError, match="absolute import path"):
+        PYTEST.module(".helpers")
 
 
 def test_dependency_normalizes_extras() -> None:

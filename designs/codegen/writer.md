@@ -139,9 +139,8 @@ together, since they can have different names.
 ```python
 from smithy_python.dependencies import Dependency
 from smithy_python.files import FileManifest
-from smithy_python.symbols import ExternalModule
 
-yaml = ExternalModule("yaml", Dependency("PyYAML", ">=6", "runtime"))
+yaml = Dependency("PyYAML", ">=6").module("yaml")
 load = yaml.symbol("safe_load")
 files = FileManifest(package="books")
 writer = files.python_module("src/books/reader.py", "books.reader")
@@ -152,11 +151,26 @@ The writer imports `safe_load` from `yaml` and records `PyYAML>=6` for
 `src/books/reader.py`. Creating a symbol or setting an alias has no effect
 until the writer uses it. Several modules can share one `Dependency`.
 
-For an existing integration, move the requirement onto the symbol using
-`ExternalModule` or `TypeReference(..., dependencies=(requirement,))`.
+Reuse an existing requirement the same way. For example,
+`SMITHY_HTTP.module("smithy_http.interfaces").symbol("HTTPRequest")`
+uses the generator's HTTP version constraint. The default group is
+`"runtime"`. Pass `group="test"` for a test tool, even when writing a test file.
+
+Pass each reference as a separate argument, as in `writer.line("read = ", load)`.
+Interpolating it directly in an f-string raises `TypeError` because a string
+would lose the import and requirement. Use `repr(load)` for debugging.
+
+`dependency.module(path)` returns the same `ExternalModule` as
+`ExternalModule(path, dependency)`. Existing integrations can also supply
+`TypeReference(..., dependencies=(requirement,))`.
 Each external reference, including a nested argument, must supply a requirement
 even if a previous line or another file already requested it. A missing
 requirement raises `CodegenError` before the writer records any part of the line.
+
+A reference declares which distribution provides an import. The writer checks
+the declaration and tracks the requirement for the file. It does not load the
+distribution or verify that the module or symbol exists. Test the generated
+package in a clean environment with its declared dependencies.
 
 Imports within the generated package need no requirement. Clients and types
 packages set the full dotted package name. For a standalone manifest, set

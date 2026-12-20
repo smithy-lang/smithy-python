@@ -748,9 +748,10 @@ def test_generation_without_runtime_packages() -> None:
         f"sys.path.insert(0, {str(source_path)!r})\n"
         "assert importlib.util.find_spec('smithy_core') is None\n"
         "from smithy_python.writer import PythonWriter\n"
-        "from smithy_python.symbols import ExternalModule, TypeReference\n"
-        "writer = PythonWriter('models')\n"
-        "writer.line('document: ', TypeReference('Document', 'smithy_core.documents'))\n"
+        "from smithy_python.dependencies import SMITHY_CORE\n"
+        "docs = SMITHY_CORE.module('smithy_core.documents')\n"
+        "writer = PythonWriter('models', source='models.py')\n"
+        "writer.line('document: ', docs.symbol('Document'))\n"
         "assert 'from smithy_core.documents import Document' in writer.render()\n"
         "assert 'smithy_core' not in sys.modules\n"
     )
@@ -854,3 +855,26 @@ def test_normalized_namespace_uses_local_relative_imports() -> None:
     )
     writer.line("example: ", TypeReference("Book", "\uff41cme.books.models"))
     assert "from .models import Book" in writer.render()
+
+
+def test_interpolation_rejects_symbols_before_the_writer_loses_the_import() -> None:
+    deps = DependencySet()
+    writer = PythonWriter("books.reader", source="reader.py", dependencies=deps)
+    load = ExternalModule("yaml", Dependency("PyYAML", ">=6", "runtime")).symbol(
+        "safe_load"
+    )
+    with pytest.raises(TypeError, match=r"safe_load.*writer.line"):
+        writer.line(f"read = {load}")
+    assert not writer.render()
+    assert not deps
+
+    # Explicit repr remains useful when debugging a symbol.
+    assert "safe_load" in repr(load)
+    writer.line("read = ", load)
+    assert "from yaml import safe_load" in writer.render()
+
+
+def test_interpolation_rejects_module_objects() -> None:
+    module = ExternalModule("yaml", Dependency("PyYAML", ">=6", "runtime"))
+    with pytest.raises(TypeError, match=r"yaml.*symbol"):
+        PythonWriter("reader").line(f"read = {module}.safe_load")

@@ -366,7 +366,7 @@ def test_no_other_declaration_can_mask_a_missing_requirement(owner: str) -> None
         writer.add_dependency(_PYYAML)
     before = writer.render()
     with pytest.raises(
-        CodegenError, match=r"books/b\.py.*yaml\.safe_load.*ExternalModule"
+        CodegenError, match=r"books/b\.py.*yaml\.safe_load.*dependency\.module"
     ):
         writer.line("read_again = ", TypeReference("safe_load", "yaml"))
     assert writer.render() == before

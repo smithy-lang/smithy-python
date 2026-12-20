@@ -192,13 +192,14 @@ Generated imports and package requirements use the same dependency record:
 class Dependency:
     package: str
     specifier: str
-    group: Literal["runtime", "build", "test", "docs"]
+    group: Literal["runtime", "build", "test", "docs"] = "runtime"
     extras: tuple[str, ...] = ()
 ```
 
-These records live in `smithy_python.dependencies` so symbols, writers, and
-package generation share one representation. A writer checks each external
-symbol and records its requirement for the consuming file. See the
+Import `Dependency` from `smithy_python.dependencies`. Symbols, writers and
+package generation share these records. Use `dependency.module(path).symbol(name)`
+to associate a reference with its requirement. The writer records the
+requirement for the consuming file. See the
 [writer example](writer.md#dependencies) for imports whose distribution has
 a different name.
 

@@ -5,10 +5,10 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Iterator
-from dataclasses import dataclass
-from typing import Literal
 
+from . import _imports
 from . import exceptions as _exceptions
+from ._imports import Dependency, DependencyGroup
 
 __all__ = [
     "HATCHLING",
@@ -23,35 +23,6 @@ __all__ = [
     "DependencyGroup",
     "DependencySet",
 ]
-
-type DependencyGroup = Literal["runtime", "build", "test", "docs"]
-
-_GROUP_ORDER: dict[DependencyGroup, int] = {
-    "runtime": 0,
-    "build": 1,
-    "test": 2,
-    "docs": 3,
-}
-
-
-@dataclass(frozen=True, slots=True)
-class Dependency:
-    """A generated package requirement and the group that owns it."""
-
-    package: str
-    specifier: str
-    group: DependencyGroup
-    extras: tuple[str, ...] = ()
-
-    def __post_init__(self) -> None:
-        if not self.package or self.package.strip() != self.package:
-            raise ValueError("Dependency package must be a non-empty trimmed string")
-        if self.group not in _GROUP_ORDER:
-            raise ValueError(f"Unknown dependency group: {self.group!r}")
-        if any(not extra or extra.strip() != extra for extra in self.extras):
-            raise ValueError("Dependency extras must be non-empty trimmed strings")
-        object.__setattr__(self, "extras", tuple(sorted(set(self.extras))))
-
 
 type _Key = tuple[str, DependencyGroup]
 type _Requests = dict[str | None, Dependency]
@@ -142,7 +113,7 @@ class DependencySet(Collection[Dependency]):
 
 
 def _order(dependency: Dependency) -> tuple[int, str]:
-    return _GROUP_ORDER[dependency.group], dependency.package
+    return _imports.GROUP_ORDER[dependency.group], dependency.package
 
 
 def _merge(requests: Iterable[Dependency]) -> Dependency:

@@ -75,9 +75,7 @@ class ModelGenerator:
 
 
 def _core_reference(name: str, module: str) -> _symbols.TypeReference:
-    return _symbols.ExternalModule(
-        f"smithy_core.{module}", _dependencies.SMITHY_CORE
-    ).symbol(name)
+    return _dependencies.SMITHY_CORE.module(f"smithy_core.{module}").symbol(name)
 
 
 _API_OPERATION: Final = _core_reference("APIOperation", "schemas")
