@@ -256,7 +256,11 @@ artifact.
 class FileManifest:
     def python_module(self, path: str, module: str) -> PythonWriter: ...
     def text_file(
-        self, path: str, content: str, *, dependencies: Iterable[Dependency] = ()
+        self,
+        path: str,
+        content: str | Callable[[], str],
+        *,
+        dependencies: Iterable[Dependency] = (),
     ) -> None: ...
     def render(self) -> GeneratedFiles: ...
     def commit(self, output: str | Path) -> None: ...
@@ -269,6 +273,28 @@ are rejected. Two generators cannot claim the same normalized path.
 requested again. A second request with a different module fails. This supports
 separate emitters contributing to one module without creating separate import
 planners.
+
+`text_file()` accepts a string or a zero-argument callable that returns a
+string. The manifest reserves the path and records explicit dependencies
+immediately. It does not parse imports in text files.
+
+For example, a file can list the runtime dependencies collected by the time
+the package is rendered, including requirements added after registration.
+
+```python
+dependencies = files.dependencies
+files.text_file(
+    "runtime-packages.txt",
+    lambda: "".join(f"{dep.package}\n" for dep in dependencies.for_group("runtime")),
+)
+```
+
+Each `render()` calls the function once for that file. It should only read
+state. Do not add files, change requirements or recursively render the
+manifest from the function. If it raises, rendering stops before publication.
+The original exception includes a note identifying the file. A non-string
+result raises `CodegenError`. Reading a snapshot or calling its `write_to()`
+reuses the captured string. Calling `commit()` starts a new render.
 
 `render()` takes a read-only snapshot of the package, including the current
 requirements in `pyproject.toml`. It compiles Python modules and validates text

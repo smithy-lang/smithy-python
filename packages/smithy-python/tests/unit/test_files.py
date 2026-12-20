@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import cast
 
 import pytest
 from smithy_python.dependencies import SMITHY_CORE, Dependency, DependencySet
@@ -318,6 +319,70 @@ def test_snapshot_publishes_the_inspected_files(tmp_path: Path) -> None:
         assert (output / _OWNERSHIP_MANIFEST).is_file()
         for path, content in files.items():
             assert (output / path).read_bytes() == content.encode()
+
+
+def test_deferred_text_runs_once_per_snapshot(tmp_path: Path) -> None:
+    files = FileManifest()
+    calls: list[str] = []
+    label = "first"
+
+    def content() -> str:
+        calls.append(label)
+        return label
+
+    files.text_file("version.txt", content, dependencies=(SMITHY_CORE,))
+    with pytest.raises(CodegenError, match="already claimed"):
+        files.text_file("version.txt", content)
+    assert files.dependencies.for_source("version.txt") == (SMITHY_CORE,)
+    assert not calls
+
+    first = files.render()
+    label = "second"
+    second = files.render()
+    assert second["version.txt"] == "second"
+    assert first["version.txt"] == "first"
+    first.write_to(tmp_path)
+    assert (tmp_path / "version.txt").read_text() == "first"
+    assert calls == ["first", "second"]
+
+    label = "third"
+    files.commit(tmp_path)
+    assert (tmp_path / "version.txt").read_text() == "third"
+    assert calls == ["first", "second", "third"]
+
+
+def test_deferred_text_failure_leaves_output_untouched(tmp_path: Path) -> None:
+    files = FileManifest()
+    files.text_file("version.txt", "original")
+    files.commit(tmp_path)
+
+    def fail() -> str:
+        raise ValueError("missing version")
+
+    updated = FileManifest()
+    updated.text_file("version.txt", fail)
+    with pytest.raises(ValueError, match="missing version") as exc:
+        updated.commit(tmp_path)
+    assert exc.value.__notes__ == ["While rendering 'version.txt'"]
+    assert (tmp_path / "version.txt").read_text() == "original"
+
+
+def test_invalid_text_content_does_not_claim_the_path_or_dependencies() -> None:
+    files = FileManifest()
+    with pytest.raises(CodegenError, match=r"bad\.txt.*bytes"):
+        files.text_file("bad.txt", cast(str, b"bytes"), dependencies=(SMITHY_CORE,))
+    assert not files.dependencies
+    files.text_file("bad.txt", "valid")
+
+
+def test_deferred_text_requires_a_string_result() -> None:
+    files = FileManifest()
+    result = cast(str, None)
+    files.text_file("bad.txt", lambda: result)
+    with pytest.raises(CodegenError, match=r"bad\.txt.*str.*NoneType"):
+        files.render()
+    result = "valid"
+    assert files.render()["bad.txt"] == "valid"
 
 
 def test_snapshot_preserves_opaque_text_and_rejects_null_bytes() -> None:

@@ -97,7 +97,7 @@ def write_metadata(
         readme = customize_readme(readme)
 
     dependencies = context.dependencies
-    context.files._register_text(  # pyright: ignore[reportPrivateUsage]
+    context.files.text_file(
         "pyproject.toml",
         lambda: _render_pyproject(settings, dependencies, description),
         dependencies=(_dependencies.HATCHLING,),

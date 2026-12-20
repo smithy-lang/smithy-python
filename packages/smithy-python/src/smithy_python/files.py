@@ -95,12 +95,30 @@ class FileManifest:
     def text_file(
         self,
         path: str,
-        content: str,
+        content: str | Callable[[], str],
         *,
         dependencies: Iterable[_dependencies.Dependency] = (),
     ) -> None:
-        """Register text with explicit requirements. Imports in text are not parsed."""
-        self._register_text(path, content, tuple(dependencies))
+        """Register text or a zero-argument function that returns text.
+
+        The path and explicit dependencies are registered immediately.
+        Imports in text files are not parsed. Each render calls the function
+        once for this file. Reading or writing a snapshot reuses the result.
+        The function should only read state and must not render the manifest
+        recursively.
+        """
+        if not isinstance(content, str) and not callable(content):
+            raise _exceptions.CodegenError(
+                f"Expected str or callable for {path!r}, got {type(content).__name__}"
+            )
+        requirements = tuple(dependencies)
+        path = _public_path(path)
+        if path in self._files:
+            raise _exceptions.CodegenError(
+                f"Generated path {path!r} is already claimed"
+            )
+        self._dependencies.add_all(requirements, source=path)
+        self._files[path] = _TextFile(content)
 
     def render(self) -> GeneratedFiles:
         """Snapshot the current files and requirements without writing to disk.
@@ -113,20 +131,6 @@ class FileManifest:
     def commit(self, output: str | Path) -> None:
         """Render and publish the current files."""
         self.render().write_to(output)
-
-    def _register_text(
-        self,
-        path: str,
-        content: str | Callable[[], str],
-        dependencies: tuple[_dependencies.Dependency, ...],
-    ) -> None:
-        path = _public_path(path)
-        if path in self._files:
-            raise _exceptions.CodegenError(
-                f"Generated path {path!r} is already claimed"
-            )
-        self._dependencies.add_all(dependencies, source=path)
-        self._files[path] = _TextFile(content)
 
 
 class GeneratedFiles(Mapping[str, str]):
@@ -148,11 +152,12 @@ class _Snapshot(GeneratedFiles):
         self._files: dict[str, str] = {}
         for path in sorted(files):
             source = files[path]
-            content = source.render()
-            if "\0" in content:
-                raise _exceptions.CodegenError(
-                    f"Generated text file {path!r} contains a null byte"
-                )
+            try:
+                content = source.render()
+            except Exception as error:
+                error.add_note(f"While rendering {path!r}")
+                raise
+            _validate_text(path, content)
             if isinstance(source, _PythonFile):
                 try:
                     compile(content, path, "exec", dont_inherit=True)
@@ -361,6 +366,17 @@ class _TextFile:
 
 
 type _GeneratedFile = _PythonFile | _TextFile
+
+
+def _validate_text(path: str, content: object) -> None:
+    if not isinstance(content, str):
+        raise _exceptions.CodegenError(
+            f"Generated text file {path!r} expected str, got {type(content).__name__}"
+        )
+    if "\0" in content:
+        raise _exceptions.CodegenError(
+            f"Generated text file {path!r} contains a null byte"
+        )
 
 
 def _public_path(path: str) -> str:
