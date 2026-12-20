@@ -503,3 +503,21 @@ def test_source_requires_bound_symbols_even_without_a_dependency_collector() -> 
 def test_external_module_requires_an_absolute_path(module: str) -> None:
     with pytest.raises(ValueError, match="absolute import path"):
         ExternalModule(module, _PYYAML)
+
+
+@pytest.mark.parametrize("filename", ["__init__.py", "__init__.pyi"])
+@pytest.mark.parametrize("nested", [False, True])
+def test_absolute_imports_from_package_initializers(
+    filename: str, nested: bool
+) -> None:
+    files = FileManifest(package="acme.books")
+    module = "acme.books.aio" if nested else "acme.books"
+    path = f"src/{module.replace('.', '/')}/{filename}"
+    writer = files.python_module(path, module)
+    writer.line("item: ", TypeReference("Book", "acme.books.models"))
+    writer.line("helper: ", TypeReference("Helper", f"{module}.helpers"))
+    source = writer.render()
+    expected = "..models" if nested else ".models"
+    assert f"from {expected} import Book" in source
+    assert "from .helpers import Helper" in source
+    assert not files.dependencies

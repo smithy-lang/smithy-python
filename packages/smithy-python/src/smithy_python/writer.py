@@ -146,6 +146,12 @@ class PythonWriter:
         )
         self._dependencies = dependencies
         self._source = source
+        # Relative imports start in the directory that contains the file.
+        self._import_package = (
+            self._module
+            if source and source.rpartition("/")[2] in ("__init__.py", "__init__.pyi")
+            else self._module.rpartition(".")[0]
+        )
         self._stub = stub
         # Postponed annotations let a module annotate with lazy model attributes,
         # such as ``models.Output``, without building the model at import.
@@ -283,11 +289,8 @@ class PythonWriter:
         # Relative imports can reach a sibling distribution in a shared namespace.
         relative = module.startswith(".")
         if relative:
-            parent = self._module
-            if source.rpartition("/")[2] not in ("__init__.py", "__init__.pyi"):
-                parent = parent.rpartition(".")[0]
             try:
-                module = resolve_name(module, parent)
+                module = resolve_name(module, self._import_package)
             except (ImportError, ValueError) as error:
                 raise CodegenError(
                     f"{source}: invalid relative import {module!r}"
@@ -519,9 +522,9 @@ class PythonWriter:
             return module
         if binding == local:
             return "." + local.rsplit(".", 1)[-1]
-        local_parts = local.split(".")
         if binding.startswith(local + "."):
-            return "." + module.split(".", len(local_parts))[-1]
+            return "." + module.split(".", local.count(".") + 1)[-1]
+        local_parts = self._import_package.split(".")
         parts = binding.split(".")
         common = 0
         while (
@@ -529,7 +532,7 @@ class PythonWriter:
             and parts[common] == local_parts[common]
         ):
             common += 1
-        prefix = "." * (len(local_parts) - common)
+        prefix = "." * (1 + len(local_parts) - common)
         segments = module.split(".", common)
         if common >= len(segments):
             return prefix or "."

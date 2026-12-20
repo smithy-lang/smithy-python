@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Fix relative imports that `PythonWriter` generates for parent and sibling modules in nested `__init__.py` and `__init__.pyi` files."
+}
