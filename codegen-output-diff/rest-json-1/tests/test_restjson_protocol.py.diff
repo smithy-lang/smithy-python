@@ -1,0 +1,74 @@
+@@ -2191,36 +2191,6 @@
+         assert deep_equal(actual, expected)
+ 
+ 
+-async def test_rest_json_invalid_greeting_error_error_greeting_with_errors() -> None:
+-    """Parses simple JSON errors"""
+-    client = AsyncRestJsonProtocolClient(
+-        config=await AsyncRestJsonProtocolConfig.resolve(
+-            endpoint_uri="https://example.com",
+-            transport=ResponseTestHTTPClient(
+-                status=400,
+-                headers=[
+-                    ("Content-Type", "application/json"),
+-                    ("X-Amzn-Errortype", "InvalidGreeting"),
+-                ],
+-                body=b'{\n    "Message": "Hi"\n}',
+-            ),
+-            region="us-east-1",
+-            aws_access_key_id="test-access-key-id",
+-            aws_secret_access_key="test-secret-access-key",
+-            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
+-        )
+-    )
+-
+-    try:
+-        await client.greeting_with_errors()
+-        fail("Expected 'InvalidGreeting' exception to be thrown!")
+-    except Exception as err:
+-        if type(err).__name__ != "InvalidGreeting":
+-            fail(
+-                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
+-            )
+-
+-
+ async def test_rest_json_complex_error_with_no_message_error_greeting_with_errors() -> (
+     None
+ ):
+@@ -2658,6 +2628,36 @@
+         if type(err).__name__ != "FooError":
+             fail(
+                 f"Expected 'FooError' exception to be thrown, but received {type(err).__name__}: {err}"
++            )
++
++
++async def test_rest_json_invalid_greeting_error_error_greeting_with_errors() -> None:
++    """Parses simple JSON errors"""
++    client = AsyncRestJsonProtocolClient(
++        config=await AsyncRestJsonProtocolConfig.resolve(
++            endpoint_uri="https://example.com",
++            transport=ResponseTestHTTPClient(
++                status=400,
++                headers=[
++                    ("Content-Type", "application/json"),
++                    ("X-Amzn-Errortype", "InvalidGreeting"),
++                ],
++                body=b'{\n    "Message": "Hi"\n}',
++            ),
++            region="us-east-1",
++            aws_access_key_id="test-access-key-id",
++            aws_secret_access_key="test-secret-access-key",
++            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
++        )
++    )
++
++    try:
++        await client.greeting_with_errors()
++        fail("Expected 'InvalidGreeting' exception to be thrown!")
++    except Exception as err:
++        if type(err).__name__ != "InvalidGreeting":
++            fail(
++                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
+             )
+ 
+ 

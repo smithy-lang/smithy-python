@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.13.0
+
+### Features
+* Added `REQUEST_COMPRESSION_ENCODING` to `smithy_http.compression`, which records the encoding a request body was compressed with.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.15.0` to `~=0.16.0`.
+* Bump `smithy-cbor` from `~=0.7.0` to `~=0.8.0`.
+* Bump `smithy-json` from `~=0.9.0` to `~=0.10.0`.
+* Bump `smithy-aws-event-stream` from `~=0.9.0` to `~=0.10.0`.
+
 ## v0.12.0
 
 ### Features

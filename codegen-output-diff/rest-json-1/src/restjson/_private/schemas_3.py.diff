@@ -1,0 +1,72 @@
+@@ -32,8 +32,8 @@
+ _smit = "smithy.api#default"
+ _sH = "smithy.api#httpHeader"
+ _TLo = "TopLevel"
++_sL = "smithy.api#httpLabel"
+ _smithy = "smithy.api#required"
+-_sL = "smithy.api#httpLabel"
+ _sF = "smithy.api#timestampFormat"
+ _dt = "date-time"
+ _dS = "defaultString"
+@@ -67,7 +67,6 @@
+ _zL = "zeroLong"
+ _zF = "zeroFloat"
+ _zD = "zeroDouble"
+-_sPm = "smithy.api#httpPayload"
+ _st = "stream"
+ _iRMn = "initialResponseMember"
+ _irm_ = "initial-response-member"
+@@ -352,7 +351,7 @@
+     _MTHDTI,
+     {_s: None},
+     (_ti,),
+-    ((4, {_sF: _dt, _sH: _ti, _smithy: None}),),
++    ((4, {_sH: _ti, _sF: _dt, _smithy: None}),),
+ )
+ 
+ MALFORMED_TIMESTAMP_HEADER_DATE_TIME_OUTPUT: StaticSchema = (
+@@ -412,7 +411,7 @@
+     _MTHEI,
+     {_s: None},
+     (_ti,),
+-    ((4, {_sF: _es, _sH: _ti, _smithy: None}),),
++    ((4, {_sH: _ti, _sF: _es, _smithy: None}),),
+ )
+ 
+ MALFORMED_TIMESTAMP_HEADER_EPOCH_OUTPUT: StaticSchema = (
+@@ -472,7 +471,7 @@
+     _MTPEI,
+     {_s: None},
+     (_ti,),
+-    ((4, {_sF: _es, _smithy: None, _sL: None}),),
++    ((4, {_sF: _es, _sL: None, _smithy: None}),),
+ )
+ 
+ MALFORMED_TIMESTAMP_PATH_EPOCH_OUTPUT: StaticSchema = (
+@@ -502,7 +501,7 @@
+     _MTPHDI,
+     {_s: None},
+     (_ti,),
+-    ((4, {_sF: _hd, _smithy: None, _sL: None}),),
++    ((4, {_sF: _hd, _sL: None, _smithy: None}),),
+ )
+ 
+ MALFORMED_TIMESTAMP_PATH_HTTP_DATE_OUTPUT: StaticSchema = (
+@@ -562,7 +561,7 @@
+     _MTQEI,
+     {_s: None},
+     (_ti,),
+-    ((4, {_sF: _es, _sQ: _ti, _smithy: None}),),
++    ((4, {_sQ: _ti, _sF: _es, _smithy: None}),),
+ )
+ 
+ MALFORMED_TIMESTAMP_QUERY_EPOCH_OUTPUT: StaticSchema = (
+@@ -592,7 +591,7 @@
+     _MTQHDI,
+     {_s: None},
+     (_ti,),
+-    ((4, {_sF: _hd, _sQ: _ti, _smithy: None}),),
++    ((4, {_sQ: _ti, _sF: _hd, _smithy: None}),),
+ )
+ 
+ MALFORMED_TIMESTAMP_QUERY_HTTP_DATE_OUTPUT: StaticSchema = (

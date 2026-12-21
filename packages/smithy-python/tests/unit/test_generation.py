@@ -121,12 +121,12 @@ def test_generation_plan_orders_schemas_and_plans_names() -> None:
 
     assert tuple(map(str, (shape.id for shape in plan.schemas.shapes))) == (
         "example#Leaf",
-        "example#Root",
         "example#Choice",
         "example#ChoiceFoo",
         "example#ChoiceUnknown",
-        "example#CycleB",
+        "example#Root",
         "example#CycleA",
+        "example#CycleB",
     )
     assert plan.schemas.names[model.get_shape("example#Choice").id] == "CHOICE"
     assert (

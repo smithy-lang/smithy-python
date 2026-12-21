@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 from .. import model as _model
-from .. import models as _models
 from ..dependencies import Dependency
 from ..integrations import ClientMode, CodegenIntegration
 from ..symbols import TypeReference
@@ -59,9 +58,11 @@ _REQUEST: Final = ChecksumField(
         "smithy_aws_core.config.types",
         dependencies=(SMITHY_AWS_CORE,),
     ),
-    "When to calculate request checksums: `when_supported` (the default) or "
-    "`when_required`, only when the operation requires one or the request sets an "
-    "algorithm.",
+    "When to calculate checksums of request payloads: ``when_supported`` (the "
+    "default) calculates them for every operation that supports request "
+    "checksums, and ``when_required`` only when the operation requires one or "
+    "an algorithm is set on the request, such as with ``checksum_algorithm``. "
+    "A checksum set on the request is sent as is.",
 )
 _RESPONSE: Final = ChecksumField(
     "response_checksum_validation",
@@ -70,8 +71,11 @@ _RESPONSE: Final = ChecksumField(
         "smithy_aws_core.config.types",
         dependencies=(SMITHY_AWS_CORE,),
     ),
-    "When to validate response checksums: `when_supported` (the default) or "
-    "`when_required`, only when the request enables validation.",
+    "When to validate the checksums of response payloads: ``when_supported`` "
+    "(the default) validates them for every operation that models response "
+    "checksums, and ``when_required`` only when validation is enabled on the "
+    "request, such as with ``checksum_mode``. A payload is validated when it's "
+    "read to the end, and a mismatch raises ``ChecksumMismatchError``.",
 )
 
 
@@ -117,9 +121,6 @@ class AwsChecksumsIntegration(CodegenIntegration):
             )
             writer.line("def ", _PLUGIN, "(config: ", config, ") -> None:")
             with writer.indent():
-                writer.line(
-                    _quote("Add and validate the checksums the operations model.")
-                )
                 writer.line("config.interceptors.append(", interceptor, "())")
 
 
@@ -173,7 +174,3 @@ def _checksums(name: str, module: str) -> TypeReference:
             ),
         ),
     )
-
-
-def _quote(value: str) -> str:
-    return _models._quote(value)  # pyright: ignore[reportPrivateUsage]

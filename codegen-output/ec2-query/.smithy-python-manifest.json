@@ -1,0 +1,26 @@
+{
+  "files": {
+    "README.md": "70fbca55971facd5793689129d20a7b5e74671e506a6e5d9646f192a70d9b42c",
+    "pyproject.toml": "6d5ee2740c043b577ce45794f3a19f1f840f082f342587394a8a7604a6204be9",
+    "src/ec2query/__init__.py": "09f4ca41df370a86e1a2f721ca54b831c692b0e0d4a1811a2dde3efba94f6711",
+    "src/ec2query/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "src/ec2query/_private/endpoints.py": "956f8f2d8a6619a11a0c738271e8efdb84f2b0eff224fa367d57cd19f3389fd1",
+    "src/ec2query/_private/schemas.py": "85ef0241efe8e8899550dae2d5f8c7687991f2fa08f9c0e95d07a26c14dcd9f1",
+    "src/ec2query/_private/schemas_0.py": "7482caac0c41094593b36063a2e7f498456c5fe338ff3ed8fff889221ef4eccb",
+    "src/ec2query/_private/schemas_1.py": "6129a0c3340649008d6510c0b29ce356d3e7bc7e00236028ad8029096acfc1c1",
+    "src/ec2query/aio/__init__.py": "f47d66eeda89d04680ca44c20a25eb43dd4bd756fe478a2de664276d1daceac7",
+    "src/ec2query/aio/client.py": "6b7c6f7da6856251eb72a86e1cf3817f8bf7ba23ade27e34e8b450f50fcef4d5",
+    "src/ec2query/aio/config.py": "9c99e50b5caabdea21402e49ae672114c3a933dd5eb7048a8d544a944659f62b",
+    "src/ec2query/auth.py": "ce14d15c202544401770c3d96fad8c4aa0ce4c4e868713bc5c1b1b489697c243",
+    "src/ec2query/client.py": "fe7bf7cc71e8ab9cc54dea50963b12e4334dd6bd96b43afae50d29847a149488",
+    "src/ec2query/config.py": "834255b69cf5d96670aea7dafeb170520008d422392cb6dbcdfce5e3c495ee48",
+    "src/ec2query/models.py": "da15fba2a7b5c059eeaaed133c5584e9b7b1630951a6aae2a599831f4065c1d9",
+    "src/ec2query/models.pyi": "bc20c530e8c7c0125a61f8a47acf2e15c082e878798c2158b2b55ca41f47f520",
+    "src/ec2query/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "tests/_typecheck.py": "1a3fd32abc9a0c42e0a264e0ed5a59338bf6924752d813596f7c227d4178dda3",
+    "tests/test_ec2query_protocol.py": "2553a7d1bc02538ff104b68afa0d5197763db1fa19edb8419154991df4dd0475",
+    "tests/test_model_conformance.py": "70d279781806bc0ec263e9ca205a667ebd67ddf7db1fa1ea870f644c17e92a0c"
+  },
+  "version": 1
+}

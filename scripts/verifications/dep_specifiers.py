@@ -10,9 +10,13 @@ uninstallable together. Dev groups, build requirements and generated clients
 diverging from each other means different parts of the repo are tested against
 different assumptions. In-repo dependencies of shipped packages must also be
 bounded and satisfied by the sibling's current version, or a release can float
-onto a sibling version that lacks the code it needs.
+onto a sibling version that lacks the code it needs. The Python generator's
+pins must name a version of each sibling's current minor that the sibling has
+reached, or generated packages require a runtime the repo no longer has. They
+trail the sibling's patch version until the generator next releases.
 """
 
+import ast
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
@@ -21,12 +25,15 @@ from _common import ROOT, Finding, main, package_by_dist, packages, run
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
+from packaging.version import Version
+
+_GENERATOR = ROOT / "packages/smithy-python/src/smithy_python"
 
 
 def check() -> list[Finding]:
-    findings = _in_repo_bounds()
+    findings = _in_repo_bounds() + _generator_pins()
     specs: dict[str, dict[str, list[str]]] = {}
-    for pyproject, where, req in _declarations():
+    for pyproject, where, req in [*_declarations(), *_generator_declarations()]:
         specs.setdefault(canonicalize_name(req.name), {}).setdefault(
             str(req.specifier) or "(any)", []
         ).append(f"{pyproject.parent.relative_to(ROOT).as_posix() or '.'} {where}")
@@ -73,14 +80,65 @@ def _in_repo_bounds() -> list[Finding]:
     return findings
 
 
+def _generator_pins() -> list[Finding]:
+    findings: list[Finding] = []
+    siblings = package_by_dist()
+    for path, _, req in _generator_declarations():
+        sibling = siblings.get(canonicalize_name(req.name))
+        if sibling is None or sibling.current_version is None:
+            continue
+        version = sibling.current_version
+        pins = list(req.specifier)
+        if len(pins) != 1 or not _tracks(pins[0].operator, pins[0].version, version):
+            findings.append(
+                Finding(
+                    f"generator pin {req.name}{req.specifier} must be "
+                    f"~={version.major}.{version.minor}.<patch up to {version.micro}>, "
+                    f"a version of the current minor of {sibling.dist} {version}",
+                    path,
+                )
+            )
+    return findings
+
+
+def _tracks(operator: str, pinned: str, current: Version) -> bool:
+    pin = Version(pinned)
+    return (
+        operator == "~="
+        and len(pin.release) == 3
+        and pin.release[:2] == current.release[:2]
+        and pin <= current
+    )
+
+
+def _generator_declarations() -> Iterator[tuple[Path, str, Requirement]]:
+    """The Dependency(package=..., specifier=...) literals of the Python generator."""
+    for path in sorted(_GENERATOR.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "Dependency"
+            ):
+                continue
+            literals = {
+                keyword.arg: keyword.value.value
+                for keyword in node.keywords
+                if isinstance(keyword.value, ast.Constant)
+                and isinstance(keyword.value.value, str)
+            }
+            if "package" in literals and "specifier" in literals:
+                yield (
+                    path,
+                    "generator pin",
+                    Requirement(literals["package"] + literals["specifier"]),
+                )
+
+
 def _declarations() -> Iterator[tuple[Path, str, Requirement]]:
     """Every requirement in every tracked pyproject.toml, with where it is declared."""
     tracked = run(["git", "ls-files", "*pyproject.toml"]).stdout.split()
     for rel in tracked:
-        # TODO: Check codegen-output-py once release tooling bumps smithy-python's
-        # generated runtime pins along with the package versions.
-        if rel.startswith("codegen-output-py/"):
-            continue
         pyproject = ROOT / rel
         data = tomllib.loads(pyproject.read_text())
         project = data.get("project", {})

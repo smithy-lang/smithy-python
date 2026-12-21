@@ -26,6 +26,7 @@ The Java generator and its generated Python packages are behavioral references.
 ```text
 JSON AST
   -> loaded model and resolved service
+  -> integration model preprocessing
   -> operation discovery and dedicated I/O normalization
   -> client data selection and symbol allocation
   -> ClientPlan: shared model/schema plans + operation/protocol plans
@@ -178,8 +179,9 @@ registry. The plan keeps the registry's protocol traits in the service schema,
 even when the model omits their definitions.
 
 An explicit protocol selection must be modeled on the service and present in
-the registry. Without one, the generator selects the sole supported modeled
-protocol. Ambiguous or unsupported selections fail before publication.
+the registry. Without one, the generator selects the first supported modeled
+protocol by shape ID, as the Java generator does. Unsupported selections fail
+before publication.
 Selection is independent of hash and discovery order.
 
 The contributions use these runtime protocols:
@@ -329,11 +331,13 @@ Generation fails for an operation whose effective schemes include neither
 
 [Integrations](index.md#integrations) describes what an integration is. For
 clients, a `CodegenIntegration` changes the clients of the services it matches.
-The generator takes integrations in order and applies those that match. Each
-hook defaults to no change:
+Matching integrations apply in order. `ClientPlan.from_model`
+applies `preprocess_model` before it plans, and the generator applies the other
+hooks. Each hook defaults to no change:
 
 | Hook | Changes |
 | --- | --- |
+| `preprocess_model` | The model the client is planned from |
 | `client_names` | The client and config class names |
 | `auth_schemes` | Auth schemes added to the core ones |
 | `config_fields` | Config fields a client context field must not take |
@@ -353,7 +357,7 @@ A hook gets a `ClientMode` for the sync or async variant and, for configs, a
 `ConfigPlan` with the endpoint plan, the `BDD` constant, and the supported auth
 schemes. The core generator imports no integration. The CLI passes
 `smithy_python.aws.AWS_INTEGRATIONS`, followed by the integrations that installed
-packages register.
+packages register, to both the plan and the generator.
 
 The generated HTTP clients extend `HttpClient` and `AsyncHttpClient` from
 `smithy-http`. Those base classes install `smithy_request_plugin`, which adds
@@ -554,9 +558,9 @@ a static context parameter.
 
 Lowering tests port the Java generator's tests.
 
-The `features-client` snapshot covers every client feature in one AWS service.
-`models/features.smithy` is its source, and `models/features.json` is that
-model assembled by Smithy with its ruleset compiled by `CompileBdd`:
+The `features` client covers every client feature in one AWS service.
+`codegen/protocol-test/model/features.smithy` is its source. The protocol-test
+build compiles its ruleset with `CompileBdd`:
 
 | Feature | Fixture |
 | --- | --- |
@@ -575,16 +579,13 @@ profile, check the AWS user agent, check that unknown fields and direct
 construction fail, and check SigV4 signing with configured credentials and with
 credentials from the default chain. They check that a configured token is sent
 as a bearer token and that, without one, the token provider chain is consulted.
-The core config is covered by the `rpcv2-cbor-client` and `rpcv2-json-client`
-snapshots and by unit tests.
+The core config is covered by the `rpcv2-cbor` and `rpcv2-json` clients and by
+unit tests.
 
-Client snapshots sit alongside the types snapshots and cover the
-provider-neutral RPCv2 CBOR and RPCv2 JSON projections. Checks cover deterministic
+Client snapshots cover the provider-neutral RPCv2 CBOR and RPCv2 JSON
+projections. Checks cover deterministic
 regeneration, Ruff, strict Pyright consumer usage, lazy imports,
 plugins/interceptors, retries, response metadata, and transport lifecycle.
 
-The Python AST fixtures omit HTTP request/response test traits. Protocol-vector
-coverage reads them from a separate checked-in file per client projection, with
-its provenance hash, and runs each vector against the client snapshot. Tests read
-only checked-in inputs and never depend on Java
-output.
+Protocol-vector coverage reads the HTTP request and response test traits of
+each client projection's model and runs each vector against the client.

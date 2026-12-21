@@ -27,9 +27,15 @@ from ._private.schemas import MY_HANDWRITTEN_JSON_MODEL
 
 if TYPE_CHECKING:
     from smithy_core.interceptors import Interceptor
-    from .models import TradeEventStreamInput, TradeEventStreamOutput
+    from .models import (
+        GetAttributesInput,
+        GetAttributesOutput,
+        TradeEventStreamInput,
+        TradeEventStreamOutput,
+    )
 
     _ServiceInterceptor = Union[
+        Interceptor[GetAttributesInput, GetAttributesOutput, Any, Any],
         Interceptor[TradeEventStreamInput, TradeEventStreamOutput, Any, Any],
     ]
 else:
@@ -54,7 +60,6 @@ class ConfigOverrides(TypedDict, total=False):
     protocol: (
         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
     )
-    region: str | None
     retry_strategy: RetryStrategy | RetryStrategyOptions | None
     transport: ClientTransport[Any, Any] | None
 
@@ -90,17 +95,11 @@ class Config:
     execution of a request.
     """
 
-    protocol: ClientProtocol[Any, Any] | None
+    protocol: ClientProtocol[Any, Any]
     """
-    Pass a protocol class reference from smithy_aws_core.aio.protocols to
-    select the protocol, e.g. protocol=AsyncAwsJson10ClientProtocol. For
-    custom protocols a protocol instance may also be passed.
-    """
-
-    region: str | None
-    """
-    The AWS region to connect to. The configured region is used to determine
-    the service endpoint.
+    Pass a protocol class reference from smithy_aws_core.protocols to select
+    the protocol, e.g. protocol=AwsJson10ClientProtocol. For custom
+    protocols a protocol instance may also be passed.
     """
 
     retry_strategy: RetryStrategy | RetryStrategyOptions | None
@@ -109,7 +108,7 @@ class Config:
     either a configured RetryStrategy or RetryStrategyOptions to create one.
     """
 
-    transport: ClientTransport[Any, Any] | None
+    transport: ClientTransport[Any, Any]
     """
     The transport to use to send requests (e.g. an HTTP client). Operations
     with bidirectional event streams require a AsyncDuplexClientTransport,
@@ -129,7 +128,6 @@ class Config:
         protocol: ClientProtocol[Any, Any]
         | ProtocolConstructor[ClientProtocol[Any, Any]]
         | None = None,
-        region: str | None = None,
         retry_strategy: RetryStrategy | RetryStrategyOptions | None = None,
         transport: ClientTransport[Any, Any] | None = None,
     ):
@@ -144,7 +142,6 @@ class Config:
         self.protocol = cast(
             "ClientProtocol[Any, Any]", protocol
         ) or RpcV2JsonClientProtocol(_PROTOCOL_SETTINGS)
-        self.region = region
         self.retry_strategy = retry_strategy
         self.transport = transport or Urllib3HTTPClient()
 

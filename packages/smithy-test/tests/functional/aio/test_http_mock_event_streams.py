@@ -1,15 +1,17 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from io import BytesIO
 
 import pytest
 
-pytest.importorskip("my_handwritten_model")
+pytest.importorskip("features")
 pytest.importorskip("smithy_cbor")
 
-from my_handwritten_model import models
-from my_handwritten_model.aio.client import AsyncMyHandwrittenModel
-from my_handwritten_model.aio.config import AsyncConfig
+from features import models
+from features.aio.client import AsyncFieldNotesClient
+from features.aio.config import AsyncFieldNotesConfig
 from smithy_aws_event_stream.events import Event, EventMessage
 from smithy_cbor import CBORCodec
 from smithy_core.serializers import SerializeableShape
@@ -21,7 +23,7 @@ async def test_duplex_stream_is_answered_while_the_client_sends() -> None:
     async with _client() as client:
         async with await mock_async(client) as controller:
             controller.expect_request(
-                path="/service/MyHandwrittenModel/operation/TradeEventStream",
+                path="/service/FieldNotes/operation/TradeEventStream",
                 body=lambda body: _event_types(body) == ["initial-request", "alpha"],
             ).respond_with(
                 headers=_EVENT_STREAM_HEADERS,
@@ -174,8 +176,13 @@ _EVENT_STREAM_HEADERS = {
 }
 
 
-def _client() -> AsyncMyHandwrittenModel:
-    return AsyncMyHandwrittenModel(AsyncConfig(endpoint_uri="https://localhost"))
+@asynccontextmanager
+async def _client() -> AsyncIterator[AsyncFieldNotesClient]:
+    config = await AsyncFieldNotesConfig.resolve(
+        endpoint_uri="https://localhost", region="us-west-2"
+    )
+    async with AsyncFieldNotesClient(config) as client:
+        yield client
 
 
 def _frame(event_type: str, shape: SerializeableShape) -> bytes:

@@ -14,7 +14,6 @@ _va = "value"
 n1 = "aws.protocoltests.restjson"
 _s = "smithy.api#input"
 _sQ = "smithy.api#httpQuery"
-_sQP = "smithy.api#httpQueryParams"
 _sSI = "smithy.synthetic#originalShapeId"
 _sU = "smithy.api#Unit"
 _sm = "smithy.api#output"
@@ -26,14 +25,13 @@ _sE = "smithy.api#httpError"
 _sH = "smithy.api#httpHeader"
 _b = "baz"
 _h = "hello"
-_smithy = "smithy.api#required"
 _sL = "smithy.api#httpLabel"
+_smithy = "smithy.api#required"
 _sF = "smithy.api#timestampFormat"
 _dt = "date-time"
 _d = "datetime"
 _v__ = ""
 _g = "greeting"
-_sPm = "smithy.api#httpPayload"
 _smithya = "smithy.api#streaming"
 _st = "stream"
 _iRM = "initialRequestMember"
@@ -43,7 +41,6 @@ _smithyap = "smithy.api#endpoint"
 _EWHLOI = "EndpointWithHostLabelOperationInput"
 _aHLI = "aws.protocoltests.restjson#HostLabelInput"
 _la = "label"
-_sLm = "smithy.api#hostLabel"
 _EWHLOO = "EndpointWithHostLabelOperationOutput"
 _EWHLO = "EndpointWithHostLabelOperation"
 _FSB = "FiniteStreamingBlob"
@@ -159,7 +156,6 @@ _HRWRL = "HttpRequestWithRegexLiteral"
 _HRCI = "HttpResponseCodeInput"
 _HRCO = "HttpResponseCodeOutput"
 _St = "Status"
-_sRC = "smithy.api#httpResponseCode"
 _HRC = "HttpResponseCode"
 _HSPI = "HttpStringPayloadInput"
 _aSPI = "aws.protocoltests.restjson#StringPayloadInput"
@@ -289,7 +285,7 @@ GREETING_WITH_ERRORS: StaticOperationSchema = (
     {_smi: MappingProxyType({"uri": "/GreetingWithErrors", "method": "PUT"})},
     GREETING_WITH_ERRORS_INPUT,
     GREETING_WITH_ERRORS_OUTPUT,
-    (lambda: INVALID_GREETING, lambda: schemas.COMPLEX_ERROR, FOO_ERROR),
+    (lambda: schemas.COMPLEX_ERROR, FOO_ERROR, lambda: INVALID_GREETING),
 )
 
 INVALID_GREETING: StaticSchema = (18, n1, _IG, {_smith: _c, _sE: 400}, (_M,), ((3, 0),))
@@ -700,9 +696,9 @@ HTTP_REQUEST_WITH_LABELS_AND_TIMESTAMP_FORMAT_INPUT: StaticSchema = (
     {_s: None},
     (_mES, _mHD, _mDT, _dFe, _tES, _tHD, _tDT),
     (
-        (4, {_sF: _es, _smithy: None, _sL: None}),
-        (4, {_sF: _hd, _smithy: None, _sL: None}),
-        (4, {_sF: _dt, _smithy: None, _sL: None}),
+        (4, {_sF: _es, _sL: None, _smithy: None}),
+        (4, {_sF: _hd, _sL: None, _smithy: None}),
+        (4, {_sF: _dt, _sL: None, _smithy: None}),
         (4, 9),
         (EPOCH_SECONDS, 9),
         (HTTP_DATE, 9),

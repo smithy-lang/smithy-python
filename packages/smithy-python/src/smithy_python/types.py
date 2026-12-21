@@ -21,10 +21,5 @@ class TypesGenerator:
         """Register every file and dependency in the generation context."""
         _schemas.SchemaGenerator().generate(context)
         _models.ModelGenerator().generate(context)
-        package = context.settings.package
-        _package.write_package(
-            context,
-            title=f"{package} Types Package",
-            description=context.settings.package_description
-            or f"{package} types package",
-        )
+        _package.write_package_modules(context)
+        _package.write_metadata(context, context.selection.service)

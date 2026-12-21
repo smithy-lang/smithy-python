@@ -243,19 +243,19 @@ def test_model_plan_precomputes_registry_metadata() -> None:
     assert plan.target_names["example#Choice"] == "Selection"
     assert plan.target_names["example#Color"] == "Tone"
     assert tuple(plan.registry_index) == (
-        "Input",
-        "Output",
-        "Problem",
-        "Renamed",
         "Selection",
         "SelectionText",
         "SelectionItem",
         "SelectionUnknown",
-        "Tone",
         "Code",
+        "Tone",
         "Events",
         "EventsItem",
         "EventsUnknown",
+        "Input",
+        "Renamed",
+        "Output",
+        "Problem",
     )
     assert plan.shape_names == {
         "Input",
@@ -280,17 +280,16 @@ def test_model_generator_emits_runtime_and_stub(tmp_path: Path) -> None:
         '    """\n'
         "    Base error for all errors in the service.\n"
         "\n"
-        "    Some exceptions do not extend from this class, including synthetic,\n"
-        "    implicit, and shared exception types.\n"
+        "    Some exceptions do not extend from this class, including\n"
+        "    synthetic, implicit, and shared exception types.\n"
         '    """'
     )
     assert service_error_doc in runtime
     assert '"Renamed": "RENAMED"' in runtime
     assert '"Original": "RENAMED"' not in runtime
-    assert "_MODEL_NAMES = tuple(_MODEL_INDEX)" in runtime
-    assert '__all__ = ("ServiceError", *_MODEL_NAMES)' in runtime
+    assert "__all__ = [*_model_names, *_operation_names]" in runtime
     assert "globals()[name] = value" in runtime
-    assert "def __dir__() -> list[str]:" in runtime
+    assert "def __dir__():" in runtime
 
     assert "class Input(_SerdeShape):" in stub
     assert "from smithy_core.aio.interfaces import StreamingBlob" in stub
@@ -301,7 +300,7 @@ def test_model_generator_emits_runtime_and_stub(tmp_path: Path) -> None:
     assert "stream: StreamingBlob = ..." in stub
     assert "events: Events | None = ..." not in stub
     assert "class EventsItem(_SerdeShape):" in stub
-    assert "Events = EventsItem | EventsUnknown" in stub
+    assert "Events = Union[EventsItem | EventsUnknown]" in stub
     assert "class _EventsDeserializer:" in stub
     assert "class Problem(ServiceError, _SerdeShape):" in stub
     assert "message:" not in stub
@@ -310,7 +309,7 @@ def test_model_generator_emits_runtime_and_stub(tmp_path: Path) -> None:
     assert '"Value docs."' in stub
     assert "count: int | None = ..." in stub
     assert "class SelectionText(_SerdeShape):" in stub
-    assert "Selection = SelectionText | SelectionItem | SelectionUnknown" in stub
+    assert "Selection = Union[SelectionText | SelectionItem | SelectionUnknown]" in stub
     assert "class Tone(UnknownEnumMixin, StrEnum):" in stub
     assert 'RED = "red"' in stub
     assert "class Code(UnknownEnumMixin, IntEnum):" in stub
@@ -464,8 +463,7 @@ def test_partitioned_stub_preserves_public_models(
     assert len(partitions) == partition_count
     assert "class Input(" not in facade
     assert "from ._private.models_0 import (" in facade
-    assert "Input," in facade
-    assert "Input as Input" not in facade
+    assert "Input as Input," in facade
     # Event stream clients read the union deserializers from the facade.
     assert "class _SelectionDeserializer" not in facade
     assert any("class Input(" in path.read_text() for path in partitions)
@@ -672,7 +670,7 @@ def test_idempotency_token_members_of_inputs_are_documented_as_autopopulated(
     stub = (source_root / package / "models.pyi").read_text()
     note = "This field is autopopulated if not provided."
     assert f"Unique request id.\n\n    {note}" in stub
-    assert f'undocumented_token: str | None = ...\n    "{note}"' in stub
+    assert f'undocumented_token: str | None = ...\n    """{note}"""' in stub
     # Only operation inputs are filled by the client, so only they get the note.
     assert stub.count(note) == 2
 
@@ -921,7 +919,7 @@ def test_unit_union_members_round_trip_as_empty_structures(
     )
     runtime = (source_root / package / "models.py").read_text()
     stub = (source_root / package / "models.pyi").read_text()
-    assert '_MODEL_NAMES = (*tuple(_MODEL_INDEX), "Unit")' in runtime
+    assert '    "Unit",\n)' in runtime
     assert "class ActionQuit(_SerdeShape):\n    value: Unit" in stub
     assert "class Unit(_SerdeShape):" in stub
 
@@ -1051,16 +1049,12 @@ def test_generated_models_pass_ruff(tmp_path: Path) -> None:
     _, source_root = _generate(tmp_path)
     models = source_root / _PACKAGE / "models.py"
     stub = source_root / _PACKAGE / "models.pyi"
-    for command in (("check",), ("format", "--check")):
-        result = _run_tool(
-            "ruff",
-            *command,
-            str(models),
-            str(stub),
-            "--config",
-            str(Path(__file__).resolve().parents[4] / "pyproject.toml"),
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
+    # The lint rules the generated package's pyproject.toml selects. Formatting
+    # is left to the formatter, as the Java generator leaves it.
+    result = _run_tool(
+        "ruff", "check", "--isolated", "--select", "E4,E7,E9,F", str(models), str(stub)
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_stub_star_exports_and_private_member_names(

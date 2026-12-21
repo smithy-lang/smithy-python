@@ -1,0 +1,23 @@
+{
+  "files": {
+    "README.md": "6a69a745c9aabeedf417e8aa03f20e9b43ec1869191852389405a3b24c7092dc",
+    "pyproject.toml": "767b13081d4b15fda92ba13a6b7b6e87dd99dd2dece8b25f62805c942089afb3",
+    "src/rpcv2json/__init__.py": "8399032c036e805fd244140c85898b1a3315f87b668d6288b4e63ccd570778e5",
+    "src/rpcv2json/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "src/rpcv2json/_private/endpoints.py": "5ab5d36f6f0dc03d9820061c18a2f6b9cb1bb6986ae871397ef2edaa0d213436",
+    "src/rpcv2json/_private/schemas.py": "1b06b02f733f715a8f455db6d5761b52605da76e423ef116cdaf219bd6fa7729",
+    "src/rpcv2json/aio/__init__.py": "1a0e3bbe8799180b2611c0972b704dd74db8f87b141e463f594608d044bd13c2",
+    "src/rpcv2json/aio/client.py": "281c097e421660ee5636265f17e7f86f3cf408eb32983050c7ab100c134ef920",
+    "src/rpcv2json/aio/config.py": "f25ba532cdb23c218efe6df1f8bea01136a7ff9abbba3c9469a926dc3bdcb355",
+    "src/rpcv2json/client.py": "6a2a6e839b9d9f1e489152597f6bc840a33c6753f28bf8b2edc04c960e5b0ed4",
+    "src/rpcv2json/config.py": "d3e39852effac7685e084d358fd64f8c025521cbdb6c0859da1edb7f6f163851",
+    "src/rpcv2json/models.py": "0b4c5806a99a1a09ba1a91acb92be868b373f15b305327e760ffd7f9d6e3eab5",
+    "src/rpcv2json/models.pyi": "b068960c3569bd594f3042b44ec47f7c625c67b82c73bc1053c9d43738dae52c",
+    "src/rpcv2json/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "tests/_typecheck.py": "8756e38c8890b2a9ec57add4eb796169b99200e9c4d586137501adbee568e288",
+    "tests/test_model_conformance.py": "37616a8b4b4f69a7826803b6cabe5da4ad2971743020e47f031c0d9e97ba472c",
+    "tests/test_rpcv2json_protocol.py": "9ecd5eb6f7bc38c42ad678bf1d646e39797c2ad891a6dd1d47e42a93443f3b64"
+  },
+  "version": 1
+}

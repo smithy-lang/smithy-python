@@ -166,9 +166,9 @@ _RXSONe = "RecursiveXmlShapesOutputNested2"
 _ba = "bar"
 _rM = "recursiveMember"
 _AQ = "AwsQuery"
-_aw = "aws.auth#sigv4"
+_aw = "aws.api#service"
+_aws = "aws.auth#sigv4"
 _aQ = "aws.protocols#awsQuery"
-_aws = "aws.api#service"
 
 GREETING_STRUCT: StaticSchema = (18, n1, _GS, 0, (_h,), ((3, 0),))
 
@@ -310,7 +310,7 @@ XML_EMPTY_LISTS_OUTPUT: StaticSchema = (
         (lambda: NESTED_STRING_LIST, 0),
         (lambda: RENAMED_LIST_MEMBERS, {_sN: _r}),
         (lambda: RENAMED_LIST_MEMBERS, {_sFm: None}),
-        (lambda: RENAMED_LIST_MEMBERS, {_sN: _cN, _sFm: None}),
+        (lambda: RENAMED_LIST_MEMBERS, {_sFm: None, _sN: _cN}),
         (lambda: LIST_WITH_MEMBER_NAMESPACE, {_sFm: None}),
         (lambda: LIST_WITH_NAMESPACE, {_sFm: None}),
         (lambda: STRUCTURE_LIST, {_sN: _mSL}),
@@ -504,7 +504,7 @@ XML_LISTS_OPERATION_OUTPUT: StaticSchema = (
         (NESTED_STRING_LIST, 0),
         (RENAMED_LIST_MEMBERS, {_sN: _r}),
         (RENAMED_LIST_MEMBERS, {_sFm: None}),
-        (RENAMED_LIST_MEMBERS, {_sN: _cN, _sFm: None}),
+        (RENAMED_LIST_MEMBERS, {_sFm: None, _sN: _cN}),
         (LIST_WITH_MEMBER_NAMESPACE, {_sFm: None}),
         (LIST_WITH_NAMESPACE, {_sFm: None}),
         (STRUCTURE_LIST, {_sN: _mSL}),
@@ -578,7 +578,7 @@ XML_NAMESPACES_OUTPUT: StaticSchema = (
     18,
     n0,
     _XNO,
-    {_sm: None, _sNm: MappingProxyType({"uri": "http://foo.com"})},
+    {_sNm: MappingProxyType({"uri": "http://foo.com"}), _sm: None},
     (_n,),
     ((lambda: XML_NAMESPACE_NESTED, 0),),
 )
@@ -677,9 +677,9 @@ AWS_QUERY: StaticSchema = (
     n0,
     _AQ,
     {
-        _aw: MappingProxyType({"name": "awsquery"}),
+        _aw: MappingProxyType({"sdkId": "Query Protocol"}),
+        _aws: MappingProxyType({"name": "awsquery"}),
         _aQ: None,
-        _aws: MappingProxyType({"sdkId": "Query Protocol"}),
         _sNm: MappingProxyType({"uri": "https://example.com/"}),
     },
 )

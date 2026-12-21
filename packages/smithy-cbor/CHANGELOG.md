@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.0
+
+### Dependencies
+* Bump `smithy-core` from `~=0.15.0` to `~=0.16.0`.
+
 ## v0.7.0
 
 ### Enhancements

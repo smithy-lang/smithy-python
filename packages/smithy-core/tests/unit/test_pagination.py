@@ -3,12 +3,16 @@
 import asyncio
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from smithy_core.aio.pagination import AsyncItemPaginator, AsyncPaginator
+from smithy_core.callers import CALLER, Caller
 from smithy_core.exceptions import PaginationError
+from smithy_core.interceptors import InputContext
 from smithy_core.pagination import ItemPaginator, Paginator
+from smithy_core.types import TypedProperties
 
 
 @dataclass
@@ -30,6 +34,18 @@ class _Page:
 
 def _page(token: Any = None, items: Any = None) -> _Page:
     return _Page(_Wrapper(token, items))
+
+
+def _recorded_caller(plugin: Any) -> Caller | None:
+    """Apply a per-call plugin and return the caller it records for the call."""
+    config = SimpleNamespace(interceptors=[])
+    plugin(config)
+    properties = TypedProperties()
+    for interceptor in config.interceptors:
+        interceptor.read_before_execution(
+            InputContext(request=cast(Any, None), properties=properties)
+        )
+    return properties.get(CALLER)
 
 
 class _Service:
@@ -115,8 +131,10 @@ async def test_requests_pages_lazily_until_the_token_ends(aio: bool) -> None:
     assert len(service.calls) == 1
     assert await _pages(aio, paginator) == pages[1:]
     assert service.tokens == ["start", "a", "b"]
-    # Omitted plugins are passed as None, not as an empty list.
-    assert all(plugins is None for _, plugins in service.calls)
+    # Without the caller's plugins, each call gets only the paginator's own.
+    for _, plugins in service.calls:
+        assert plugins is not None and len(plugins) == 1
+        assert _recorded_caller(plugins[0]) is Caller.PAGINATOR
     await _assert_ended(aio, paginator)
     assert len(service.calls) == 3
 
@@ -256,7 +274,11 @@ async def test_request_and_plugins_are_snapshots(aio: bool) -> None:
     (first, first_plugins), (second, second_plugins) = service.calls
     assert first is not request and second is not request
     assert first.nested is nested and second.nested is nested
-    assert first_plugins == second_plugins == [plugin]
+    assert first_plugins is not None and second_plugins is not None
+    # The caller's plugins come first, then the paginator's own.
+    assert first_plugins[:-1] == second_plugins[:-1] == [plugin]
+    assert _recorded_caller(first_plugins[-1]) is Caller.PAGINATOR
+    assert _recorded_caller(second_plugins[-1]) is Caller.PAGINATOR
     assert first_plugins is not second_plugins
     assert first_plugins is not plugins
 

@@ -367,10 +367,11 @@ def test_writes_the_endpoints_module() -> None:
         nodes=(-1, 1, -1, 0, 100_000_001, 100_000_002),
     )
     writer = PythonWriter("example._private.endpoints")
-    write_endpoints(writer, EndpointPlan(trait, lower(trait, {}), ()))
+    write_endpoints(writer, EndpointPlan(trait, lower(trait, {}), ()), _service({}))
     assert writer.render() == (
-        "from smithy_core.endpoints import EndpointBdd\n"
+        '"""Endpoint BDD for example#Service."""\n'
         "\n"
+        "from smithy_core.endpoints import EndpointBdd\n"
         "\n"
         "# fmt: off\n"
         "# Tags: ref=0, attr=1, call=2, list=3, map=4, error=5, endpoint=6.\n"
@@ -404,7 +405,7 @@ def test_writes_the_endpoints_module() -> None:
 def test_written_bdd_evaluates_with_smithy_core() -> None:
     trait = _trait()
     writer = PythonWriter("example._private.endpoints")
-    write_endpoints(writer, EndpointPlan(trait, lower(trait, {}), ()))
+    write_endpoints(writer, EndpointPlan(trait, lower(trait, {}), ()), _service({}))
     namespace: dict[str, Any] = {}
     exec(writer.render(), namespace)
     assert isinstance(namespace["BDD"], EndpointBdd)

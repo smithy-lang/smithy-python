@@ -10,6 +10,9 @@ from collections.abc import Iterator, Mapping, Sequence
 from copy import copy, deepcopy
 from typing import Any, cast
 
+from ._callers import caller_plugin
+from .callers import Caller
+
 __all__ = ["PaginationState", "read_items"]
 
 
@@ -52,7 +55,7 @@ class PaginationState:
         self._token: Any = _snapshot(getattr(self._request, input_token, None))
         self._done = False
 
-    def next_call(self) -> tuple[Any, list[Any] | None] | None:
+    def next_call(self) -> tuple[Any, list[Any]] | None:
         """Return the next request and its plugins, or None if pagination ended."""
         if self._done:
             return None
@@ -60,7 +63,8 @@ class PaginationState:
         # A copy, so that changes to this request, by an interceptor for example,
         # can't change the caller's token or the one the next page is compared with.
         setattr(request, self._input_token, _snapshot(self._token))
-        plugins = None if self._plugins is None else list(self._plugins)
+        # Each call records that a paginator made it, after the caller's own plugins.
+        plugins = [*(self._plugins or ()), caller_plugin(Caller.PAGINATOR)]
         return request, plugins
 
     def accept(self, page: object) -> None:

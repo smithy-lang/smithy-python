@@ -99,7 +99,6 @@ class AsyncConfigOverrides(TypedDict, total=False):
     protocol: (
         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
     )
-    region: str | None
     retry_strategy: RetryStrategy | RetryStrategyOptions | None
     transport: AsyncClientTransport[Any, Any] | None
 
@@ -135,17 +134,11 @@ class AsyncConfig:
     execution of a request.
     """
 
-    protocol: ClientProtocol[Any, Any] | None
+    protocol: ClientProtocol[Any, Any]
     """
     Pass a protocol class reference from smithy_aws_core.aio.protocols to
     select the protocol, e.g. protocol=AsyncAwsJson10ClientProtocol. For
     custom protocols a protocol instance may also be passed.
-    """
-
-    region: str | None
-    """
-    The AWS region to connect to. The configured region is used to determine
-    the service endpoint.
     """
 
     retry_strategy: RetryStrategy | RetryStrategyOptions | None
@@ -154,7 +147,7 @@ class AsyncConfig:
     either a configured RetryStrategy or RetryStrategyOptions to create one.
     """
 
-    transport: AsyncClientTransport[Any, Any] | None
+    transport: AsyncClientTransport[Any, Any]
     """
     The transport to use to send requests (e.g. an HTTP client). Operations
     with bidirectional event streams require a AsyncDuplexClientTransport,
@@ -174,7 +167,6 @@ class AsyncConfig:
         protocol: ClientProtocol[Any, Any]
         | ProtocolConstructor[ClientProtocol[Any, Any]]
         | None = None,
-        region: str | None = None,
         retry_strategy: RetryStrategy | RetryStrategyOptions | None = None,
         transport: AsyncClientTransport[Any, Any] | None = None,
     ):
@@ -189,7 +181,6 @@ class AsyncConfig:
         self.protocol = cast(
             "ClientProtocol[Any, Any]", protocol
         ) or AsyncRpcV2CborClientProtocol(_PROTOCOL_SETTINGS)
-        self.region = region
         self.retry_strategy = retry_strategy
         self.transport = transport or AIOHTTPClient()
 

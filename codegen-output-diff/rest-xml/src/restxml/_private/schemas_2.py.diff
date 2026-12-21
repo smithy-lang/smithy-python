@@ -1,0 +1,149 @@
+@@ -28,7 +28,6 @@
+ _KVP = "KVP"
+ _sNm = "smithy.api#xmlNamespace"
+ _p = "payload"
+-_sP = "smithy.api#httpPayload"
+ _f = "foo"
+ _es = "epoch-seconds"
+ _hd = "http-date"
+@@ -48,8 +47,8 @@
+ _XAI = "XmlAttributesInput"
+ _aXAR = "aws.protocoltests.restxml#XmlAttributesRequest"
+ _at = "attr"
++_sA = "smithy.api#xmlAttribute"
+ _te = "test"
+-_sA = "smithy.api#xmlAttribute"
+ _XAO = "XmlAttributesOutput"
+ _aXARw = "aws.protocoltests.restxml#XmlAttributesResponse"
+ _XAm = "XmlAttributes"
+@@ -204,9 +203,9 @@
+ _XU = "XmlUnions"
+ _RS = "RecursiveShapes"
+ _RX = "RestXml"
+-_aw = "aws.auth#sigv4"
++_aw = "aws.api#service"
++_aws = "aws.auth#sigv4"
+ _aX = "aws.protocols#restXml"
+-_aws = "aws.api#service"
+ 
+ XML_ATTRIBUTES_INPUT: StaticSchema = (
+     18,
+@@ -214,7 +213,7 @@
+     _XAI,
+     {_sSI: _aXAR, _s: None},
+     (_f, _at),
+-    ((3, 0), (3, {_sN: _te, _sA: None})),
++    ((3, 0), (3, {_sA: None, _sN: _te})),
+ )
+ 
+ XML_ATTRIBUTES_OUTPUT: StaticSchema = (
+@@ -223,7 +222,7 @@
+     _XAO,
+     {_sSI: _aXARw, _sm: None},
+     (_f, _at),
+-    ((3, 0), (3, {_sN: _te, _sA: None})),
++    ((3, 0), (3, {_sA: None, _sN: _te})),
+ )
+ 
+ XML_ATTRIBUTES: StaticOperationSchema = (
+@@ -242,7 +241,7 @@
+     _XAIMPR,
+     0,
+     (_f, _at, _b),
+-    ((3, 0), (3, {_sN: _te, _sA: None}), (3, 0)),
++    ((3, 0), (3, {_sA: None, _sN: _te}), (3, 0)),
+ )
+ 
+ XML_ATTRIBUTES_IN_MIDDLE_INPUT: StaticSchema = (
+@@ -279,7 +278,7 @@
+     _XAIMPRm,
+     0,
+     (_f, _at, _b),
+-    ((3, 0), (3, {_sN: _te, _sA: None}), (3, 0)),
++    ((3, 0), (3, {_sA: None, _sN: _te}), (3, 0)),
+ )
+ 
+ XML_ATTRIBUTES_PAYLOAD_REQUEST: StaticSchema = (
+@@ -288,7 +287,7 @@
+     _XAPR,
+     0,
+     (_f, _at),
+-    ((3, 0), (3, {_sN: _te, _sA: None})),
++    ((3, 0), (3, {_sA: None, _sN: _te})),
+ )
+ 
+ XML_ATTRIBUTES_ON_PAYLOAD_INPUT: StaticSchema = (
+@@ -325,7 +324,7 @@
+     _XAPRm,
+     0,
+     (_f, _at),
+-    ((3, 0), (3, {_sN: _te, _sA: None})),
++    ((3, 0), (3, {_sA: None, _sN: _te})),
+ )
+ 
+ XML_BLOBS_INPUT: StaticSchema = (
+@@ -444,7 +443,7 @@
+         (NESTED_STRING_LIST, 0),
+         (lambda: schemas.RENAMED_LIST_MEMBERS, {_sN: _r}),
+         (lambda: schemas.RENAMED_LIST_MEMBERS, {_sFm: None}),
+-        (lambda: schemas.RENAMED_LIST_MEMBERS, {_sN: _cN, _sFm: None}),
++        (lambda: schemas.RENAMED_LIST_MEMBERS, {_sFm: None, _sN: _cN}),
+         (lambda: schemas.LIST_WITH_MEMBER_NAMESPACE, {_sFm: None}),
+         (lambda: schemas.LIST_WITH_NAMESPACE, {_sFm: None}),
+         (STRUCTURE_LIST, {_sN: _mSL}),
+@@ -485,7 +484,7 @@
+         (NESTED_STRING_LIST, 0),
+         (lambda: schemas.RENAMED_LIST_MEMBERS, {_sN: _r}),
+         (lambda: schemas.RENAMED_LIST_MEMBERS, {_sFm: None}),
+-        (lambda: schemas.RENAMED_LIST_MEMBERS, {_sN: _cN, _sFm: None}),
++        (lambda: schemas.RENAMED_LIST_MEMBERS, {_sFm: None, _sN: _cN}),
+         (lambda: schemas.LIST_WITH_MEMBER_NAMESPACE, {_sFm: None}),
+         (lambda: schemas.LIST_WITH_NAMESPACE, {_sFm: None}),
+         (STRUCTURE_LIST, {_sN: _mSL}),
+@@ -707,7 +706,7 @@
+         (NESTED_STRING_LIST, 0),
+         (lambda: schemas.RENAMED_LIST_MEMBERS, {_sN: _r}),
+         (lambda: schemas.RENAMED_LIST_MEMBERS, {_sFm: None}),
+-        (lambda: schemas.RENAMED_LIST_MEMBERS, {_sN: _cN, _sFm: None}),
++        (lambda: schemas.RENAMED_LIST_MEMBERS, {_sFm: None, _sN: _cN}),
+         (lambda: schemas.LIST_WITH_MEMBER_NAMESPACE, {_sFm: None}),
+         (lambda: schemas.LIST_WITH_NAMESPACE, {_sFm: None}),
+         (STRUCTURE_LIST, {_sN: _mSL}),
+@@ -748,7 +747,7 @@
+         (NESTED_STRING_LIST, 0),
+         (lambda: schemas.RENAMED_LIST_MEMBERS, {_sN: _r}),
+         (lambda: schemas.RENAMED_LIST_MEMBERS, {_sFm: None}),
+-        (lambda: schemas.RENAMED_LIST_MEMBERS, {_sN: _cN, _sFm: None}),
++        (lambda: schemas.RENAMED_LIST_MEMBERS, {_sFm: None, _sN: _cN}),
+         (lambda: schemas.LIST_WITH_MEMBER_NAMESPACE, {_sFm: None}),
+         (lambda: schemas.LIST_WITH_NAMESPACE, {_sFm: None}),
+         (STRUCTURE_LIST, {_sN: _mSL}),
+@@ -915,7 +914,7 @@
+     18,
+     n1,
+     _XNI,
+-    {_sSI: _aXNR, _s: None, _sNm: MappingProxyType({"uri": "http://foo.com"})},
++    {_sNm: MappingProxyType({"uri": "http://foo.com"}), _sSI: _aXNR, _s: None},
+     (_ne,),
+     ((XML_NAMESPACE_NESTED, 0),),
+ )
+@@ -924,7 +923,7 @@
+     18,
+     n1,
+     _XNO,
+-    {_sSI: _aXNRw, _sm: None, _sNm: MappingProxyType({"uri": "http://foo.com"})},
++    {_sNm: MappingProxyType({"uri": "http://foo.com"}), _sSI: _aXNRw, _sm: None},
+     (_ne,),
+     ((XML_NAMESPACE_NESTED, 0),),
+ )
+@@ -1091,8 +1090,8 @@
+     n1,
+     _RX,
+     {
+-        _aw: MappingProxyType({"name": "restxml"}),
++        _aw: MappingProxyType({"sdkId": "Rest Xml Protocol"}),
++        _aws: MappingProxyType({"name": "restxml"}),
+         _aX: None,
+-        _aws: MappingProxyType({"sdkId": "Rest Xml Protocol"}),
+     },
+ )

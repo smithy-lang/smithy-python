@@ -1,0 +1,25 @@
+@@ -0,0 +1,24 @@
++{
++  "files": {
++    "README.md": "ab6d0b9a78dcc1ae3effe7c9a77ae0e317cb4622d580c4cbd213fe311b611ba9",
++    "pyproject.toml": "d809258a7069430f74d1772f1ab2e2880c4407b9d86e3f5d6f9c7f4eb29bae6f",
++    "src/awsjson11/__init__.py": "62e69875eadadd0f5e4402d7e1bc42849f651d254d7d7db6c3143a2bca023a18",
++    "src/awsjson11/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "src/awsjson11/_private/endpoints.py": "03e13fd1dc8e289d42510d6031941c84bdf459ac8787d4668ba79e7b21692677",
++    "src/awsjson11/_private/schemas.py": "104ad7bfb49e7c9d500f6204a0555f84a2f8ca71dcf8ab6ed8f665a17057a3d5",
++    "src/awsjson11/aio/__init__.py": "25e996e11e7102e089b891ad2516da5ca828af87dc8deca926b3ad17b82407f4",
++    "src/awsjson11/aio/client.py": "182aedb592c1aed2955bb9f89d73498064d9c013c1adbd1ecefe40f3f40c9bf4",
++    "src/awsjson11/aio/config.py": "787f09279b15b25f5c81636ca4678a839765f45b33a511a4df7f2ff02c5ae245",
++    "src/awsjson11/auth.py": "ce14d15c202544401770c3d96fad8c4aa0ce4c4e868713bc5c1b1b489697c243",
++    "src/awsjson11/client.py": "c69856f94e47b1b92f4d512cdf04fed410601163bd2ac9556d4c8a25b71b28d5",
++    "src/awsjson11/config.py": "adb2273b75bd782bd1f32ee9e3a9e6299857f4a0652af131ae873435040db901",
++    "src/awsjson11/models.py": "9b2730c092fdfb335a2b0024bf092e376617bbc7b928caa86f37e813c3cf96dc",
++    "src/awsjson11/models.pyi": "b953a8bf20734d00206eb7a6a2f7ff0cd1a11fca1e2baf1a07017d29e13551ab",
++    "src/awsjson11/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
++    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
++    "tests/_typecheck.py": "a7c9a4b53f6122f9cfd45e69c3c275ca9299319a194f6086eb51219c8f31d7ed",
++    "tests/test_awsjson11_protocol.py": "cc58119fcb66fbe1bd6591fdf9423e7b35f7b5fc7ab8d68ec85dead7356dfcfc",
++    "tests/test_model_conformance.py": "8cb9270ced17ca36704d415fe892fda5508738b1181e5b38a3801fd0539760f3"
++  },
++  "version": 1
++}

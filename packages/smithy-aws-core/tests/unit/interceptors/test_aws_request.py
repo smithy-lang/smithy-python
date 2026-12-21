@@ -16,6 +16,7 @@ from smithy_aws_core.identity import AWSCredentialsIdentity
 from smithy_aws_core.interceptors.aws_request import AwsRequestInterceptor
 from smithy_core import URI
 from smithy_core.auth import RESOLVED_IDENTITY
+from smithy_core.callers import CALLER, Caller
 from smithy_core.endpoints import STATIC_ENDPOINT_CONFIG
 from smithy_core.interceptors import InputContext, RequestContext
 from smithy_core.retries import (
@@ -26,6 +27,7 @@ from smithy_core.retries import (
 )
 from smithy_core.types import TypedProperties
 from smithy_http import Field, Fields, HTTPRequest
+from smithy_http.compression import REQUEST_COMPRESSION_ENCODING
 from smithy_http.interceptors.user_agent import USER_AGENT
 from smithy_http.interceptors.user_agent import (
     UserAgentInterceptor as GenericUserAgentInterceptor,
@@ -372,6 +374,25 @@ def test_registers_endpoint_override(
 
 
 @pytest.mark.parametrize(
+    "caller,expected",
+    [
+        pytest.param(Caller.PAGINATOR, [AwsFeatureId.PAGINATOR], id="paginator"),
+        pytest.param(Caller.WAITER, [AwsFeatureId.WAITER], id="waiter"),
+        pytest.param(None, [], id="direct-call"),
+    ],
+)
+def test_registers_caller(caller: Caller | None, expected: list[AwsFeatureId]) -> None:
+    properties = TypedProperties()
+    if caller is not None:
+        properties[CALLER] = caller
+    context = RequestContext[Any, Any](
+        request=Mock(), transport_request=Mock(), properties=properties
+    )
+    _interceptor().read_after_serialization(context)
+    assert list(properties.get(FEATURE_IDS, {})) == expected
+
+
+@pytest.mark.parametrize(
     "identity,expected",
     [
         (
@@ -397,3 +418,39 @@ def test_registers_resolved_account_id(identity: Any, expected: str) -> None:
     if identity is not None:
         properties[RESOLVED_IDENTITY] = identity
     assert _transmit(_interceptor(), properties) == expected
+
+
+@pytest.mark.parametrize(
+    "protocol,expected",
+    [
+        pytest.param("rpc-v2-cbor", f"{_BASE_USER_AGENT} m/M", id="rpcv2-cbor"),
+        pytest.param("rpc-v2-json", _BASE_USER_AGENT, id="rpcv2-json"),
+        pytest.param(None, _BASE_USER_AGENT, id="no-header"),
+    ],
+)
+def test_registers_rpc_v2_cbor_protocol(protocol: str | None, expected: str) -> None:
+    request = _user_agent_request()
+    if protocol is not None:
+        request.fields.set_field(Field(name="smithy-protocol", values=[protocol]))
+    assert _transmit(_interceptor(), TypedProperties(), request) == expected
+
+
+@pytest.mark.parametrize(
+    "encoding,expected",
+    [
+        pytest.param("gzip", [AwsFeatureId.GZIP_REQUEST_COMPRESSION], id="gzip"),
+        pytest.param("br", [], id="other-encoding"),
+        pytest.param(None, [], id="uncompressed"),
+    ],
+)
+def test_registers_request_compression(
+    encoding: str | None, expected: list[AwsFeatureId]
+) -> None:
+    properties = TypedProperties()
+    if encoding is not None:
+        properties[REQUEST_COMPRESSION_ENCODING] = encoding
+    context = RequestContext[Any, Any](
+        request=Mock(), transport_request=Mock(), properties=properties
+    )
+    _interceptor().read_after_serialization(context)
+    assert list(properties.get(FEATURE_IDS, {})) == expected

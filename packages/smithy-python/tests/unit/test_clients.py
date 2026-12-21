@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from dataclasses import FrozenInstanceError
-from pathlib import Path
 
 import pytest
 from smithy_python.clients import ClientPlan, normalize_client_model
@@ -123,8 +122,8 @@ def test_discovery_follows_all_resource_operation_relationships(
         }
     )
     assert [op.id.name for op in contained_operations(model, _service(model))] == [
-        "Nested",
         "Direct",
+        "Nested",
     ]
 
 
@@ -244,7 +243,7 @@ def test_unit_and_explicit_empty_io_remain_distinguishable() -> None:
         }
     )
     plan = ClientPlan.from_model(model, _SETTINGS)
-    assert [op.method_name for op in plan.operations] == ["no_io", "empty"]
+    assert [op.method_name for op in plan.operations] == ["empty", "no_io"]
     for name, original in (
         ("NoIO", "smithy.api#Unit"),
         ("Empty", "example#EmptyStructure"),
@@ -280,7 +279,7 @@ def test_canonical_io_is_reused_only_when_it_has_no_other_references() -> None:
     plan = ClientPlan.from_model(model, _SETTINGS)
     operation = plan.operations[0].operation
     assert operation.input == ShapeId("example", "OpInput")
-    assert operation.output == ShapeId("example", "OpOutput2")
+    assert operation.output == ShapeId("example", "OpOperationOutput")
     assert plan.model.get_shape("example#OpOutput") is model.get_shape(
         "example#OpOutput"
     )
@@ -363,8 +362,8 @@ def test_io_allocation_accounts_for_renames_and_union_variant_names() -> None:
         }
     )
     plan = ClientPlan.from_model(model, _SETTINGS)
-    assert plan.operations[0].input_name == "UnionOutputInput2"
-    assert plan.operations[0].output_name == "UnionOutputOutput2"
+    assert plan.operations[0].input_name == "UnionOutputOperationInput"
+    assert plan.operations[0].output_name == "UnionOutputOperationOutput"
     assert (
         plan.models.declaration_names[ShapeId("example", "Occupied")]
         == "UnionOutputOutput"
@@ -419,7 +418,7 @@ def test_ambiguous_operation_names_report_both_shape_ids() -> None:
             "example#Get_URL": {"type": "operation"},
         }
     )
-    with pytest.raises(ModelError, match="example#GetURL, example#Get_URL"):
+    with pytest.raises(ModelError, match="example#Get_URL, example#GetURL"):
         _symbols(model)
 
 
@@ -589,21 +588,3 @@ def test_empty_service_is_a_valid_plan_and_missing_service_is_an_invocation_erro
     assert [shape.id.name for shape in plan.schemas.shapes] == ["Service"]
     with pytest.raises(InvalidInvocationError, match="requires a service"):
         ClientPlan.from_model(_model({}), _SETTINGS)
-
-
-def test_rpcv2_cbor_projection_can_be_planned_without_emitting_files() -> None:
-    root = Path(__file__).resolve().parents[4]
-    model = load_model(
-        (root / "scripts/codegen-output-py/models/rpcv2-cbor.json").read_bytes()
-    )
-    settings = ClientSettings("rpcv2cbor", "0.0.1", None)
-    plan = ClientPlan.from_model(model, settings)
-    assert len(plan.operations) == 14
-    assert plan.symbols.service_name == "RpcV2Protocol"
-    assert plan.symbols.aio_service_name == "AsyncRpcV2Protocol"
-    assert plan.selection.service is not None
-    assert plan.selection.service.has_trait("smithy.protocols#rpcv2Cbor")
-    assert len({op.operation.input for op in plan.operations}) == 14
-    assert len({op.operation.output for op in plan.operations}) == 14
-    assert all(op.input_name.endswith("Input") for op in plan.operations)
-    assert all(op.output_name.endswith("Output") for op in plan.operations)

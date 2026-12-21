@@ -58,8 +58,8 @@ __all__ = [
 ]
 
 AWS_INTEGRATIONS: Final = (
-    AwsConfigIntegration(),
     AwsIdentityIntegration(),
+    AwsConfigIntegration(),
     AwsEndpointsIntegration(),
     AwsChecksumsIntegration(),
     S3ConfigIntegration(),

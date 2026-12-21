@@ -17,6 +17,7 @@ client obeyed. A client that never put its events on the wire, or obeyed the wro
 commands, fails -- which a single ``initial-request``-only assertion could not catch.
 """
 
+import inspect
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from types import ModuleType
@@ -161,6 +162,9 @@ async def play_simon_says(
             endpoint_uri=URI(host=server.host, port=server.port, scheme="https"),
             transport=transport,
         )
+        # An AWS client's config resolves asynchronously.
+        if inspect.isawaitable(config):
+            config = await config
         # Default to the codec the client itself will use for event payloads.
         bound.setdefault("codec", config.protocol.payload_codec)
         client = protocol.client_class(config)

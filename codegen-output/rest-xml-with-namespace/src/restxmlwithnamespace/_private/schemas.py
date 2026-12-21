@@ -8,9 +8,9 @@ from smithy_core._schema_compact import StaticOperationSchema, StaticSchema
 n0 = "aws.protocoltests.restxml.xmlns"
 _NWN = "NestedWithNamespace"
 _aF = "attrField"
+_sA = "smithy.api#xmlAttribute"
 _sN = "smithy.api#xmlName"
 _xN = "xsi:someName"
-_sA = "smithy.api#xmlAttribute"
 _SSPI = "SimpleScalarPropertiesInput"
 _sSI = "smithy.synthetic#originalShapeId"
 _aSSPR = "aws.protocoltests.restxml.xmlns#SimpleScalarPropertiesRequest"
@@ -36,9 +36,9 @@ _sm = "smithy.api#output"
 _SSP = "SimpleScalarProperties"
 _smi = "smithy.api#http"
 _RXWN = "RestXmlWithNamespace"
-_a = "aws.auth#sigv4"
+_a = "aws.api#service"
+_aw = "aws.auth#sigv4"
 _aX = "aws.protocols#restXml"
-_aw = "aws.api#service"
 
 NESTED_WITH_NAMESPACE: StaticSchema = (
     18,
@@ -46,7 +46,7 @@ NESTED_WITH_NAMESPACE: StaticSchema = (
     _NWN,
     0,
     (_aF,),
-    ((3, {_sN: _xN, _sA: None}),),
+    ((3, {_sA: None, _sN: _xN}),),
 )
 
 SIMPLE_SCALAR_PROPERTIES_INPUT: StaticSchema = (
@@ -112,9 +112,9 @@ REST_XML_WITH_NAMESPACE: StaticSchema = (
     n0,
     _RXWN,
     {
-        _a: MappingProxyType({"name": "restxmlwithnamespace"}),
+        _a: MappingProxyType({"sdkId": "Rest Xml Protocol Namespace"}),
+        _aw: MappingProxyType({"name": "restxmlwithnamespace"}),
         _aX: None,
-        _aw: MappingProxyType({"sdkId": "Rest Xml Protocol Namespace"}),
         _sNm: MappingProxyType({"uri": "https://example.com"}),
     },
 )

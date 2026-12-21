@@ -1,0 +1,56 @@
+@@ -111,7 +111,6 @@
+     protocol: (
+         ClientProtocol[Any, Any] | ProtocolConstructor[ClientProtocol[Any, Any]] | None
+     )
+-    region: str | None
+     retry_strategy: RetryStrategy | RetryStrategyOptions | None
+     transport: ClientTransport[Any, Any] | None
+ 
+@@ -147,17 +146,11 @@
+     execution of a request.
+     """
+ 
+-    protocol: ClientProtocol[Any, Any] | None
+-    """
+-    Pass a protocol class reference from smithy_aws_core.aio.protocols to
+-    select the protocol, e.g. protocol=AsyncAwsJson10ClientProtocol. For
+-    custom protocols a protocol instance may also be passed.
+-    """
+-
+-    region: str | None
+-    """
+-    The AWS region to connect to. The configured region is used to determine
+-    the service endpoint.
++    protocol: ClientProtocol[Any, Any]
++    """
++    Pass a protocol class reference from smithy_aws_core.protocols to select
++    the protocol, e.g. protocol=AwsJson10ClientProtocol. For custom
++    protocols a protocol instance may also be passed.
+     """
+ 
+     retry_strategy: RetryStrategy | RetryStrategyOptions | None
+@@ -166,7 +159,7 @@
+     either a configured RetryStrategy or RetryStrategyOptions to create one.
+     """
+ 
+-    transport: ClientTransport[Any, Any] | None
++    transport: ClientTransport[Any, Any]
+     """
+     The transport to use to send requests (e.g. an HTTP client). Operations
+     with bidirectional event streams require a AsyncDuplexClientTransport,
+@@ -186,7 +179,6 @@
+         protocol: ClientProtocol[Any, Any]
+         | ProtocolConstructor[ClientProtocol[Any, Any]]
+         | None = None,
+-        region: str | None = None,
+         retry_strategy: RetryStrategy | RetryStrategyOptions | None = None,
+         transport: ClientTransport[Any, Any] | None = None,
+     ):
+@@ -201,7 +193,6 @@
+         self.protocol = cast(
+             "ClientProtocol[Any, Any]", protocol
+         ) or RpcV2JsonClientProtocol(_PROTOCOL_SETTINGS)
+-        self.region = region
+         self.retry_strategy = retry_strategy
+         self.transport = transport or Urllib3HTTPClient()
+ 

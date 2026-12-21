@@ -95,6 +95,9 @@ class ConfigPlan:
     protocol_settings: str
     """The name of the module-level ``ProtocolSettings`` constant."""
 
+    protocol_fields: frozenset[str] = frozenset()
+    """The optional ``ProtocolSettings`` fields the service's protocols read."""
+
     host_prefix: bool = False
     """Whether an operation has an endpoint host prefix, so the config has
     ``disable_host_prefix_injection``."""
@@ -110,12 +113,34 @@ class CodegenIntegration:
     The hooks today change generated clients, for the services ``matches``
     accepts. Every method has a default that changes nothing, so an integration
     overrides only what it needs.
+
+    During preprocessing, ``matches`` sees the service as transformed so far.
+    The generator matches again against the normalized service. It reuses
+    those matches and the results of ``client_names``, ``auth_schemes``,
+    ``config_fields``, ``rules_extensions`` and ``client_context_field`` across renders.
+
+    For each protocol and package, the generator plans ``client_base``,
+    ``client_plugins`` and ``new_config`` once per mode and ``operation_plugins``
+    once per operation in that mode. Generated tests use the same async config
+    factory as the client. Hooks that write code, files or test settings run
+    on every render.
     """
 
     def matches(self, service: _model.ServiceShape) -> bool:
         """Whether the integration applies to a service."""
         del service
         return False
+
+    def preprocess_model(
+        self, model: _model.Model, service: _model.ServiceShape
+    ) -> _model.Model:
+        """The model to generate the service's clients from.
+
+        Integrations apply in order, each given the model so far, before the
+        client is planned.
+        """
+        del service
+        return model
 
     def client_names(
         self, service: _model.ServiceShape, names: ClientNames
@@ -129,7 +154,9 @@ class CodegenIntegration:
     ) -> Mapping[_model.ShapeId, _auth.AuthContribution]:
         """Auth schemes the integration supports, by auth trait ID.
 
-        They join the core auth schemes for the services the integration matches.
+        Once per client generator, matching integrations add to the core schemes
+        in order. Later contributions replace earlier ones with the same ID.
+        Validation, endpoint planning and rendering share the result.
         """
         del service
         return {}
@@ -165,8 +192,8 @@ class CodegenIntegration:
         """The callable that creates a default config, called with keyword fields.
 
         A client calls it with no arguments when it has no config. An async mode
-        may begin the parts with ``"await "``. None leaves the callable as the
-        config class or an earlier integration set it.
+        may begin the parts with ``"await "``. The last non-None result wins.
+        If no integration supplies a factory, the client calls the config class.
         """
         del mode, config
         return None

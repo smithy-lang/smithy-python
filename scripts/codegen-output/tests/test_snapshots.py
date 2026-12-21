@@ -1,0 +1,411 @@
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+from __future__ import annotations
+
+import hashlib
+import importlib
+import json
+import re
+import sys
+import tomllib
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+from diffs import OUTPUT, Projection, projections
+from smithy_cbor import CBORCodec
+from smithy_core._schema_compact import hydrate
+from smithy_core.schemas import Schema
+from smithy_core.shapes import ShapeType
+from smithy_json import JSONCodec
+from smithy_python.model import OperationShape, Shape, load_model
+from smithy_test import verify_models
+
+_ROOT = Path(__file__).resolve().parents[3]
+_PROJECTIONS = {
+    name: projection
+    for name, projection in projections().items()
+    if projection.artifact == "types"
+}
+_COUNTS = {
+    # Data schemas and public model exports, including ServiceError.
+    "features-types": (55, 69),
+}
+_SOURCE_TRAITS = {
+    "smithy.api#required",
+    "smithy.api#sensitive",
+    "smithy.api#default",
+    "smithy.api#sparse",
+    "smithy.api#enumValue",
+    "smithy.api#jsonName",
+    "smithy.api#timestampFormat",
+    "smithy.api#mediaType",
+    "smithy.api#xmlAttribute",
+    "smithy.api#xmlFlattened",
+    "smithy.api#xmlName",
+    "smithy.api#xmlNamespace",
+    "smithy.api#streaming",
+    "smithy.api#error",
+    "smithy.api#retryable",
+    "smithy.api#httpError",
+    "smithy.api#httpHeader",
+    "smithy.api#httpQuery",
+    "smithy.api#httpLabel",
+    "smithy.api#httpPayload",
+    "smithy.api#httpPrefixHeaders",
+    "smithy.api#httpQueryParams",
+    "smithy.api#httpResponseCode",
+    "smithy.api#idempotencyToken",
+    "smithy.api#eventHeader",
+    "smithy.api#eventPayload",
+}
+
+
+@pytest.fixture(params=sorted(_PROJECTIONS))
+def projection(request: pytest.FixtureRequest) -> Projection:
+    return _PROJECTIONS[request.param]
+
+
+@contextmanager
+def _import_package(
+    source: Path, package: str
+) -> Iterator[tuple[ModuleType, ModuleType]]:
+    # Isolate imports so a package that is already warm cannot satisfy another
+    # projection's import of the same name.
+    saved = {
+        name: module
+        for name, module in sys.modules.items()
+        if name == package or name.startswith(package + ".")
+    }
+    for name in saved:
+        del sys.modules[name]
+    sys.path.insert(0, str(source))
+    try:
+        models = importlib.import_module(f"{package}.models")
+        schemas = importlib.import_module(f"{package}._private.schemas")
+        yield models, schemas
+    finally:
+        sys.path.remove(str(source))
+        for name in tuple(sys.modules):
+            if name == package or name.startswith(package + "."):
+                del sys.modules[name]
+        sys.modules.update(saved)
+
+
+@pytest.fixture
+def generated(projection: Projection) -> Iterator[tuple[ModuleType, ModuleType]]:
+    with _import_package(projection.output / "src", projection.package) as modules:
+        yield modules
+
+
+def _schemas_by_id(schemas: ModuleType) -> dict[str, Schema]:
+    result: dict[str, Schema] = {}
+    for name in dir(schemas):
+        if name.isupper() and not name.startswith("_"):
+            value = getattr(schemas, name)
+            if isinstance(value, tuple):
+                schema = hydrate(value)
+                result[str(schema.id)] = schema
+    return result
+
+
+def _traits(schema: Schema) -> dict[str, Any]:
+    return {str(id_): trait.document_value for id_, trait in schema.traits.items()}
+
+
+def test_artifact_contains_only_supported_files(projection: Projection) -> None:
+    source = projection.output / "src" / projection.package
+    manifest = json.loads(
+        (projection.output / ".smithy-python-manifest.json").read_text()
+    )
+    expected = {
+        "README.md",
+        "pyproject.toml",
+        f"src/{projection.package}/__init__.py",
+        f"src/{projection.package}/models.py",
+        f"src/{projection.package}/models.pyi",
+        f"src/{projection.package}/py.typed",
+        f"src/{projection.package}/_private/__init__.py",
+        f"src/{projection.package}/_private/schemas.py",
+    }
+    partitions = {
+        f"src/{projection.package}/_private/{path.name}"
+        for path in (source / "_private").iterdir()
+        if re.fullmatch(r"(schemas_\d+\.py|models_\d+\.pyi)", path.name)
+    }
+    assert set(manifest["files"]) == expected | partitions
+    for path, hash_ in manifest["files"].items():
+        assert (
+            hashlib.sha256((projection.output / path).read_bytes()).hexdigest() == hash_
+        )
+    metadata = tomllib.loads((projection.output / "pyproject.toml").read_text())
+    assert metadata["project"]["name"] == projection.package
+    assert metadata["project"]["version"] == projection.version
+    assert all(
+        dependency.startswith("smithy-core")
+        for dependency in metadata["project"]["dependencies"]
+    )
+    assert (source / "py.typed").read_bytes() == b""
+
+
+def test_public_models_load_lazily_and_match_stubs(
+    projection: Projection, generated: tuple[ModuleType, ModuleType]
+) -> None:
+    models, schemas = generated
+    exports: tuple[str, ...] = models.__all__
+    assert exports[0] == "ServiceError"
+    assert len(exports) == _COUNTS[projection.name][1]
+    assert len(exports) == len(set(exports))
+    for name in exports[1:]:
+        assert name in dir(models)
+        assert name not in vars(models)
+    pyi = projection.output / "src" / projection.package / "models.pyi"
+    verify_models(models, schemas, pyi_path=str(pyi))
+    # Data streams need a transport serializer; a JSON document codec cannot
+    # represent them. Their serializer/deserializer dispatch is checked separately.
+    verify_models(models, _document_schemas(schemas), codec=JSONCodec())
+    namespace: dict[str, Any] = {}
+    exec(f"from {projection.package}.models import *", namespace)
+    for name in exports:
+        value = getattr(models, name)
+        assert namespace[name] is value
+        assert getattr(models, name) is value
+        if isinstance(value, type):
+            assert value.__module__ == models.__name__
+    with pytest.raises(AttributeError):
+        getattr(models, "NotAModel")
+
+
+def test_schema_ids_types_traits_and_member_order_match_ast(
+    projection: Projection, generated: tuple[ModuleType, ModuleType]
+) -> None:
+    _, schemas = generated
+    native = _schemas_by_id(schemas)
+    assert len(native) == _COUNTS[projection.name][0]
+    model = load_model(json.loads(projection.model.read_text()))
+    operations = tuple(model.iter_shapes(OperationShape))
+    inputs = {str(operation.input) for operation in operations}
+    outputs = {str(operation.output) for operation in operations}
+    for id_, schema in native.items():
+        source = model.get_shape(id_)
+        assert schema.shape_type.name == source.type.name
+        assert schema.shape_type.name not in ("SERVICE", "OPERATION", "RESOURCE")
+        _assert_source_traits(schema, source)
+        if schema.shape_type is ShapeType.STRUCTURE:
+            assert ("smithy.api#input" in _traits(schema)) == (
+                id_ in inputs or source.has_trait("input")
+            )
+            assert ("smithy.api#output" in _traits(schema)) == (
+                id_ in outputs or source.has_trait("output")
+            )
+        members = source.members
+        assert tuple(schema.members) == tuple(members)
+        assert tuple(m.expect_member_name() for m in schema.members_by_index) == tuple(
+            members
+        )
+        for index, (name, member_source) in enumerate(members.items()):
+            member = schema.members[name]
+            assert str(member.id) == f"{id_}${name}"
+            assert member.expect_member_index() == index
+            # As in the Java generator, primitives target their boxed shapes.
+            assert str(member.expect_member_target().id) == str(
+                member_source.target
+            ).replace("#Primitive", "#")
+            _assert_source_traits(member, member_source)
+
+
+def _assert_source_traits(schema: Schema, source: Shape) -> None:
+    actual = _traits(schema)
+    for trait_id, value in source.traits.items():
+        id_ = str(trait_id)
+        if id_ in _SOURCE_TRAITS:
+            assert id_ in actual, (schema.id, id_)
+            expected = None if value == {} and id_ != "smithy.api#default" else value
+            assert actual[id_] == expected, (schema.id, id_)
+    assert "smithy.api#documentation" not in actual
+    assert "smithy.test#httpRequestTests" not in actual
+    assert "smithy.test#httpResponseTests" not in actual
+
+
+def _document_schemas(schemas: ModuleType) -> ModuleType:
+    result = ModuleType(schemas.__name__)
+    for name in dir(schemas):
+        if name.isupper() and not name.startswith("_"):
+            value = getattr(schemas, name)
+            if isinstance(value, tuple) and not _has_data_stream(hydrate(value)):
+                setattr(result, name, value)
+    return result
+
+
+def _has_data_stream(root: Schema) -> bool:
+    visited: set[str] = set()
+    pending = [root]
+    while pending:
+        schema = pending.pop()
+        if str(schema.id) in visited:
+            continue
+        visited.add(str(schema.id))
+        if schema.shape_type is ShapeType.BLOB and "smithy.api#streaming" in _traits(
+            schema
+        ):
+            return True
+        pending.extend(
+            member.expect_member_target() for member in schema.members.values()
+        )
+    return False
+
+
+def test_partition_facade_is_lazy_and_preserves_identity(
+    projection: Projection, generated: tuple[ModuleType, ModuleType]
+) -> None:
+    _, schemas = generated
+    partitions = sorted(
+        (projection.output / "src" / projection.package / "_private").glob(
+            "schemas_*.py"
+        )
+    )
+    if not partitions:
+        assert "_SCHEMA_PARTITIONS" not in vars(schemas)
+        return
+    prefix = f"{projection.package}._private.schemas_"
+    assert not any(name.startswith(prefix) for name in sys.modules)
+    exports = tuple(
+        name for name in dir(schemas) if name.isupper() and not name.startswith("_")
+    )
+    assert exports
+    assert all(name in dir(schemas) and name not in vars(schemas) for name in exports)
+    first = getattr(schemas, exports[0])
+    assert getattr(schemas, exports[0]) is first
+    assert sum(name.startswith(prefix) for name in sys.modules) == 1
+    for name in exports:
+        value = getattr(schemas, name)
+        owners = [
+            module
+            for module_name, module in tuple(sys.modules.items())
+            if module_name.startswith(prefix) and name in vars(module)
+        ]
+        assert len(owners) == 1
+        assert getattr(owners[0], name) is value
+    with pytest.raises(AttributeError):
+        getattr(schemas, "NOT_A_SCHEMA")
+
+
+def test_retryable_error_classes_carry_retry_info() -> None:
+    with _import_package(OUTPUT / "features-types/src", "features_types") as (
+        models,
+        _,
+    ):
+        throttling = models.ThrottlingEvent()
+        assert throttling.is_retry_safe is True
+        assert throttling.is_throttling_error is True
+        assert models.StreamServiceError().is_retry_safe is None
+
+
+def test_rpcv2_cbor_models_round_trip_without_a_client() -> None:
+    with _import_package(OUTPUT / "rpcv2-cbor/src", "rpcv2cbor") as (
+        models,
+        schemas,
+    ):
+        count = verify_models(models, schemas, codec=CBORCodec())
+        assert count > 20
+        value = models.RecursiveShapesInputOutputNested1(
+            foo="first",
+            nested=models.RecursiveShapesInputOutputNested2(bar="second"),
+        )
+        codec = CBORCodec()
+        assert codec.deserialize(codec.serialize(value), type(value)) == value
+
+
+def test_partitioned_models_resolve_cross_partition_and_recursive_targets() -> None:
+    with _import_package(OUTPUT / "partitioned/src", "partitioned") as (
+        models,
+        schemas,
+    ):
+        private = OUTPUT / "partitioned/src/partitioned/_private"
+        assert len(list(private.glob("models_*.pyi"))) == 2
+        assert len(list(private.glob("schemas_*.py"))) == 3
+        left = models.PartitionItem258(
+            value="first", next=models.PartitionItem259(value="second")
+        )
+        assert JSONCodec().deserialize(JSONCodec().serialize(left), type(left)) == left
+        cycle = hydrate(schemas.PARTITION_ITEM258)
+        other = cycle.members["next"].expect_member_target()
+        assert str(other.id) == "example.partitioned#PartitionItem259"
+        assert other.members["next"].expect_member_target() is cycle
+
+
+def test_original_types_cover_renames_enums_unions_and_streaming_members() -> None:
+    with _import_package(OUTPUT / "features-types/src", "features_types") as (
+        models,
+        schemas,
+    ):
+        assert "RenamedExample" in models.__all__
+        assert "Example" not in models.__all__
+        assert models.Status.ACTIVE == "active"
+        assert models.Status("future").value == "future"
+        assert models.Code.OK == 200
+        union = models.ExampleValueEmpty(value=models.Unit())
+        assert JSONCodec().serialize(union) == b'{"empty":{}}'
+        assert models.ExampleValueUnknown(tag="future").tag == "future"
+        example = models.RenamedExample(
+            name="sample",
+            count=3,
+            tags=["one", "two"],
+            attributes={"answer": "42"},
+            choice=models.ExampleValueText(value="selected"),
+            status=models.Status.ACTIVE,
+            code=models.Code.OK,
+        )
+        codec = JSONCodec()
+        body = codec.serialize(example)
+        assert json.loads(body) == {
+            "name": "sample",
+            "count": 3,
+            "tags": ["one", "two"],
+            "attributes": {"answer": "42"},
+            "choice": {"text": "selected"},
+            "status": "active",
+            "code": 200,
+        }
+        decoded = codec.deserialize(body, models.RenamedExample)
+        assert codec.serialize(decoded) == body
+        assert decoded.status is models.Status.ACTIVE
+        output = models.GetExampleOutput()
+        assert not hasattr(output, "events")
+        assert "events" in hydrate(schemas.GET_EXAMPLE_OUTPUT).members
+
+
+def test_streaming_blob_serde_uses_stream_dispatch() -> None:
+    with _import_package(OUTPUT / "rest-json-1/src", "restjson") as (
+        models,
+        schemas,
+    ):
+        payload = b"stream"
+        value = models.StreamingTraitsInput(blob=payload)
+
+        class Serializer:
+            def write_data_stream(self, schema: Schema, value: Any) -> None:
+                assert schema.expect_member_name() == "blob"
+                assert value is payload
+                self.written = True
+
+        class Deserializer:
+            def read_struct(self, schema: Schema, consumer: Any) -> None:
+                consumer(schema.members["blob"], self)
+
+            def read_data_stream(self, schema: Schema) -> bytes:
+                assert schema.expect_member_name() == "blob"
+                return payload
+
+        serializer = Serializer()
+        value.serialize_members(serializer)
+        assert serializer.written
+        decoded = models.StreamingTraitsInput.deserialize(Deserializer())
+        assert decoded.blob is payload
+        assert str(hydrate(schemas.STREAMING_TRAITS_INPUT).id).endswith(
+            "#StreamingTraitsInput"
+        )

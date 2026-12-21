@@ -1,0 +1,66 @@
+@@ -449,6 +449,32 @@
+         assert deep_equal(actual, expected)
+ 
+ 
++async def test_ec2_complex_error_error_greeting_with_errors() -> None:
++    client = AsyncEC2ProtocolClient(
++        config=await AsyncEC2ProtocolConfig.resolve(
++            endpoint_uri="https://example.com",
++            transport=ResponseTestHTTPClient(
++                status=400,
++                headers=[("Content-Type", "text/xml;charset=UTF-8")],
++                body=b"<Response>\n    <Errors>\n        <Error>\n            <Code>ComplexError</Code>\n            <Message>Hi</Message>\n            <TopLevel>Top level</TopLevel>\n            <Nested>\n                <Foo>bar</Foo>\n            </Nested>\n        </Error>\n    </Errors>\n    <RequestID>foo-id</RequestID>\n</Response>\n",
++            ),
++            region="us-east-1",
++            aws_access_key_id="test-access-key-id",
++            aws_secret_access_key="test-secret-access-key",
++            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
++        )
++    )
++
++    try:
++        await client.greeting_with_errors()
++        fail("Expected 'ComplexError' exception to be thrown!")
++    except Exception as err:
++        if type(err).__name__ != "ComplexError":
++            fail(
++                f"Expected 'ComplexError' exception to be thrown, but received {type(err).__name__}: {err}"
++            )
++
++
+ async def test_ec2_invalid_greeting_error_error_greeting_with_errors() -> None:
+     """Parses simple XML errors"""
+     client = AsyncEC2ProtocolClient(
+@@ -473,32 +499,6 @@
+         if type(err).__name__ != "InvalidGreeting":
+             fail(
+                 f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
+-            )
+-
+-
+-async def test_ec2_complex_error_error_greeting_with_errors() -> None:
+-    client = AsyncEC2ProtocolClient(
+-        config=await AsyncEC2ProtocolConfig.resolve(
+-            endpoint_uri="https://example.com",
+-            transport=ResponseTestHTTPClient(
+-                status=400,
+-                headers=[("Content-Type", "text/xml;charset=UTF-8")],
+-                body=b"<Response>\n    <Errors>\n        <Error>\n            <Code>ComplexError</Code>\n            <Message>Hi</Message>\n            <TopLevel>Top level</TopLevel>\n            <Nested>\n                <Foo>bar</Foo>\n            </Nested>\n        </Error>\n    </Errors>\n    <RequestID>foo-id</RequestID>\n</Response>\n",
+-            ),
+-            region="us-east-1",
+-            aws_access_key_id="test-access-key-id",
+-            aws_secret_access_key="test-secret-access-key",
+-            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
+-        )
+-    )
+-
+-    try:
+-        await client.greeting_with_errors()
+-        fail("Expected 'ComplexError' exception to be thrown!")
+-    except Exception as err:
+-        if type(err).__name__ != "ComplexError":
+-            fail(
+-                f"Expected 'ComplexError' exception to be thrown, but received {type(err).__name__}: {err}"
+             )
+ 
+ 

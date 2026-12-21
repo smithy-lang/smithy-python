@@ -15,7 +15,6 @@ _va = "value"
 n1 = "aws.protocoltests.restjson"
 _s = "smithy.api#input"
 _sQ = "smithy.api#httpQuery"
-_sQP = "smithy.api#httpQueryParams"
 _sSI = "smithy.synthetic#originalShapeId"
 _sU = "smithy.api#Unit"
 _sm = "smithy.api#output"
@@ -24,7 +23,6 @@ _smit = "smithy.api#default"
 _sN = "smithy.api#jsonName"
 _sH = "smithy.api#httpHeader"
 _b = "baz"
-_smithy = "smithy.api#required"
 _sF = "smithy.api#timestampFormat"
 _dt = "date-time"
 _v__ = ""
@@ -46,7 +44,6 @@ _dFe = "defaultFormat"
 _tES = "targetEpochSeconds"
 _tHD = "targetHttpDate"
 _tDT = "targetDateTime"
-_sRC = "smithy.api#httpResponseCode"
 _da = "data"
 _PA = "PlayerAction"
 _q = "quit"
@@ -101,7 +98,6 @@ _DD = "DoubleDribble"
 _SSPO = "SimpleScalarPropertiesOutput"
 _SSP = "SimpleScalarProperties"
 _SSL = "SparseShortList"
-_smithyapi = "smithy.api#sparse"
 _SSLp = "SparseStringList"
 _SJLI = "SparseJsonListsInput"
 _aSJLIO = "aws.protocoltests.restjson#SparseJsonListsInputOutput"
@@ -192,8 +188,8 @@ _aRSIO = "aws.protocoltests.restjson#RecursiveShapesInputOutput"
 _RSO = "RecursiveShapesOutput"
 _RS = "RecursiveShapes"
 _RJ = "RestJson"
-_aw = "aws.auth#sigv4"
-_aws = "aws.api#service"
+_aw = "aws.api#service"
+_aws = "aws.auth#sigv4"
 _aJ = "aws.protocols#restJson1"
 
 PLAYER_ACTION: StaticSchema = (19, n1, _PA, 0, (_q,), ((-1, 0),))
@@ -284,10 +280,10 @@ PUT_WITH_CONTENT_ENCODING: StaticOperationSchema = (
     n1,
     _PWCE,
     {
-        _sC: MappingProxyType({"encodings": ("gzip",)}),
         _smi: MappingProxyType(
             {"method": "POST", "uri": "/requestcompression/putcontentwithencoding"}
         ),
+        _sC: MappingProxyType({"encodings": ("gzip",)}),
     },
     PUT_WITH_CONTENT_ENCODING_INPUT,
     PUT_WITH_CONTENT_ENCODING_OUTPUT,
@@ -633,7 +629,7 @@ STREAMING_TRAITS_REQUIRE_LENGTH: StaticOperationSchema = (
     (),
 )
 
-STREAMING_TEXT_PLAIN_BLOB: StaticSchema = (1, n1, _STPB, {_smithya: None, _sT: _t})
+STREAMING_TEXT_PLAIN_BLOB: StaticSchema = (1, n1, _STPB, {_sT: _t, _smithya: None})
 
 STREAMING_TRAITS_WITH_MEDIA_TYPE_INPUT: StaticSchema = (
     18,
@@ -868,9 +864,9 @@ TIMESTAMP_FORMAT_HEADERS_INPUT: StaticSchema = (
     {_sSI: _aTFHIO, _s: None},
     (_mES, _mHD, _mDT, _dFe, _tES, _tHD, _tDT),
     (
-        (4, {_sF: _es, _sH: _Xm}),
-        (4, {_sF: _hd, _sH: _Xm_}),
-        (4, {_sF: _dt, _sH: _Xm__}),
+        (4, {_sH: _Xm, _sF: _es}),
+        (4, {_sH: _Xm_, _sF: _hd}),
+        (4, {_sH: _Xm__, _sF: _dt}),
         (4, {_sH: _Xd}),
         (lambda: schemas.EPOCH_SECONDS, {_sH: _Xt}),
         (lambda: schemas.HTTP_DATE, {_sH: _Xt_}),
@@ -885,9 +881,9 @@ TIMESTAMP_FORMAT_HEADERS_OUTPUT: StaticSchema = (
     {_sSI: _aTFHIO, _sm: None},
     (_mES, _mHD, _mDT, _dFe, _tES, _tHD, _tDT),
     (
-        (4, {_sF: _es, _sH: _Xm}),
-        (4, {_sF: _hd, _sH: _Xm_}),
-        (4, {_sF: _dt, _sH: _Xm__}),
+        (4, {_sH: _Xm, _sF: _es}),
+        (4, {_sH: _Xm_, _sF: _hd}),
+        (4, {_sH: _Xm__, _sF: _dt}),
         (4, {_sH: _Xd}),
         (lambda: schemas.EPOCH_SECONDS, {_sH: _Xt}),
         (lambda: schemas.HTTP_DATE, {_sH: _Xt_}),
@@ -970,8 +966,8 @@ REST_JSON: StaticSchema = (
     n1,
     _RJ,
     {
-        _aw: MappingProxyType({"name": "restjson"}),
-        _aws: MappingProxyType({"sdkId": "Rest Json Protocol"}),
+        _aw: MappingProxyType({"sdkId": "Rest Json Protocol"}),
+        _aws: MappingProxyType({"name": "restjson"}),
         _aJ: None,
     },
 )

@@ -8,7 +8,6 @@ from smithy_core._schema_compact import StaticOperationSchema, StaticSchema
 n0 = "smithy.framework"
 _VEF = "ValidationExceptionField"
 _p = "path"
-_s = "smithy.api#required"
 _m = "message"
 _VEFL = "ValidationExceptionFieldList"
 _me = "member"
@@ -18,8 +17,8 @@ _c = "client"
 _fL = "fieldList"
 n1 = "smithy.protocoltests.rpcv2Cbor"
 _COD = "ClientOptionalDefaults"
-_smi = "smithy.api#default"
 _sO = "smithy.api#clientOptional"
+_smi = "smithy.api#default"
 _CNED = "ComplexNestedErrorData"
 _F = "Foo"
 _CE = "ComplexError"
@@ -158,7 +157,6 @@ _RVCL = "RpcV2CborLists"
 _RVCNU = "RpcV2CborNestedUnion"
 _sVt = "stringValue"
 _SBM = "SparseBooleanMap"
-_smithy = "smithy.api#sparse"
 _SNM = "SparseNumberMap"
 _SSM = "SparseSetMap"
 _SSMp = "SparseStringMap"
@@ -238,7 +236,7 @@ CLIENT_OPTIONAL_DEFAULTS: StaticSchema = (
     _COD,
     0,
     (_me,),
-    ((7, {_smi: 0, _sO: None}),),
+    ((7, {_sO: None, _smi: 0}),),
 )
 
 COMPLEX_NESTED_ERROR_DATA: StaticSchema = (18, n1, _CNED, 0, (_F,), ((3, 0),))
@@ -415,7 +413,7 @@ GREETING_WITH_ERRORS: StaticOperationSchema = (
     0,
     GREETING_WITH_ERRORS_INPUT,
     GREETING_WITH_ERRORS_OUTPUT,
-    (INVALID_GREETING, COMPLEX_ERROR),
+    (COMPLEX_ERROR, INVALID_GREETING),
 )
 
 NO_INPUT_OUTPUT_INPUT: StaticSchema = (18, n1, _NIOI, {_sSI: _sU, _smit: None})

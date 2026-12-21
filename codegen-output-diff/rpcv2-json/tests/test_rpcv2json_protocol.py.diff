@@ -1,0 +1,143 @@
+@@ -1524,8 +1524,8 @@
+ ):
+     """
+     Deserializes a discriminated union while ignoring fields that are not
+-    members of the set member's target structure, including a __type
+-    field when the discriminator field has a different name.
++    members of the set member's target structure, including a __type field
++    when the discriminator field has a different name.
+     """
+     client = AsyncRpcV2JsonProtocol(
+         config=AsyncConfig(
+@@ -1788,6 +1788,59 @@
+         assert deep_equal(actual, expected)
+ 
+ 
++async def test_rpc_v2_json_response_complex_error_error_greeting_with_errors() -> None:
++    """Parses a complex error with no message member"""
++    client = AsyncRpcV2JsonProtocol(
++        config=AsyncConfig(
++            endpoint_uri="https://example.com",
++            transport=ResponseTestHTTPClient(
++                status=400,
++                headers=[
++                    ("Content-Type", "application/json"),
++                    ("smithy-protocol", "rpc-v2-json"),
++                ],
++                body=b'{\n    "__type": "smithy.protocoltests.rpcv2Json#ComplexError",\n    "TopLevel": "Top level",\n    "Nested": {\n        "Foo": "bar"\n    }\n}',
++            ),
++        )
++    )
++
++    try:
++        await client.greeting_with_errors()
++        fail("Expected 'ComplexError' exception to be thrown!")
++    except Exception as err:
++        if type(err).__name__ != "ComplexError":
++            fail(
++                f"Expected 'ComplexError' exception to be thrown, but received {type(err).__name__}: {err}"
++            )
++
++
++async def test_rpc_v2_json_response_empty_complex_error_error_greeting_with_errors() -> (
++    None
++):
++    client = AsyncRpcV2JsonProtocol(
++        config=AsyncConfig(
++            endpoint_uri="https://example.com",
++            transport=ResponseTestHTTPClient(
++                status=400,
++                headers=[
++                    ("Content-Type", "application/json"),
++                    ("smithy-protocol", "rpc-v2-json"),
++                ],
++                body=b'{\n    "__type": "smithy.protocoltests.rpcv2Json#ComplexError"\n}',
++            ),
++        )
++    )
++
++    try:
++        await client.greeting_with_errors()
++        fail("Expected 'ComplexError' exception to be thrown!")
++    except Exception as err:
++        if type(err).__name__ != "ComplexError":
++            fail(
++                f"Expected 'ComplexError' exception to be thrown, but received {type(err).__name__}: {err}"
++            )
++
++
+ async def test_rpc_v2_json_response_invalid_greeting_error_error_greeting_with_errors() -> (
+     None
+ ):
+@@ -1816,59 +1869,6 @@
+             )
+ 
+ 
+-async def test_rpc_v2_json_response_complex_error_error_greeting_with_errors() -> None:
+-    """Parses a complex error with no message member"""
+-    client = AsyncRpcV2JsonProtocol(
+-        config=AsyncConfig(
+-            endpoint_uri="https://example.com",
+-            transport=ResponseTestHTTPClient(
+-                status=400,
+-                headers=[
+-                    ("Content-Type", "application/json"),
+-                    ("smithy-protocol", "rpc-v2-json"),
+-                ],
+-                body=b'{\n    "__type": "smithy.protocoltests.rpcv2Json#ComplexError",\n    "TopLevel": "Top level",\n    "Nested": {\n        "Foo": "bar"\n    }\n}',
+-            ),
+-        )
+-    )
+-
+-    try:
+-        await client.greeting_with_errors()
+-        fail("Expected 'ComplexError' exception to be thrown!")
+-    except Exception as err:
+-        if type(err).__name__ != "ComplexError":
+-            fail(
+-                f"Expected 'ComplexError' exception to be thrown, but received {type(err).__name__}: {err}"
+-            )
+-
+-
+-async def test_rpc_v2_json_response_empty_complex_error_error_greeting_with_errors() -> (
+-    None
+-):
+-    client = AsyncRpcV2JsonProtocol(
+-        config=AsyncConfig(
+-            endpoint_uri="https://example.com",
+-            transport=ResponseTestHTTPClient(
+-                status=400,
+-                headers=[
+-                    ("Content-Type", "application/json"),
+-                    ("smithy-protocol", "rpc-v2-json"),
+-                ],
+-                body=b'{\n    "__type": "smithy.protocoltests.rpcv2Json#ComplexError"\n}',
+-            ),
+-        )
+-    )
+-
+-    try:
+-        await client.greeting_with_errors()
+-        fail("Expected 'ComplexError' exception to be thrown!")
+-    except Exception as err:
+-        if type(err).__name__ != "ComplexError":
+-            fail(
+-                f"Expected 'ComplexError' exception to be thrown, but received {type(err).__name__}: {err}"
+-            )
+-
+-
+ async def test_rpc_v2_json_request_no_input_request_no_input_output() -> None:
+     """Body is empty and no Content-Type header if no input"""
+     client = AsyncRpcV2JsonProtocol(
+@@ -1940,7 +1940,10 @@
+ 
+ 
+ async def test_rpc_v2_json_response_no_output_response_no_input_output() -> None:
+-    """A `Content-Type` header should not be set if the response body is empty."""
++    """
++    A `Content-Type` header should not be set if the response body is
++    empty.
++    """
+     client = AsyncRpcV2JsonProtocol(
+         config=AsyncConfig(
+             endpoint_uri="https://example.com",

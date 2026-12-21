@@ -9,6 +9,9 @@ from my_handwritten_json_model.models import (
     DifferentShapeName,
     Gamma,
     GammaPayload,
+    GetAttributesInput,
+    GetAttributesInputDict,
+    GetAttributesOutput,
     TradeEventStreamInput,
     TradeEventStreamInputDict,
     TradeEventStreamOutput,
@@ -27,9 +30,12 @@ Alpha()
 DifferentShapeName()
 Gamma()
 GammaPayload()
+GetAttributesInput()
+GetAttributesOutput()
 TradeEventStreamInput()
 TradeEventStreamOutput()
-_params_0: TradeEventStreamInputDict = {}
+_params_0: GetAttributesInputDict = {}
+_params_1: TradeEventStreamInputDict = {}
 
 
 def _request[T](form: type[T]) -> T:
@@ -38,6 +44,10 @@ def _request[T](form: type[T]) -> T:
 
 async def check_async_calls(client: AsyncMyHandwrittenJsonModel) -> None:
     pass
+    await client.get_attributes()
+    await client.get_attributes(**_request(GetAttributesInputDict))
+    await client.get_attributes(_request(GetAttributesInput))
+    await client.get_attributes(_request(GetAttributesInputDict))
     await client.trade_event_stream()
     await client.trade_event_stream(**_request(TradeEventStreamInputDict))
     await client.trade_event_stream(_request(TradeEventStreamInput))
@@ -46,3 +56,7 @@ async def check_async_calls(client: AsyncMyHandwrittenJsonModel) -> None:
 
 def check_sync_calls(client: MyHandwrittenJsonModel) -> None:
     pass
+    client.get_attributes()
+    client.get_attributes(**_request(GetAttributesInputDict))
+    client.get_attributes(_request(GetAttributesInput))
+    client.get_attributes(_request(GetAttributesInputDict))

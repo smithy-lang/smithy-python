@@ -1,0 +1,9 @@
+@@ -24,7 +24,7 @@
+ ]
+ 
+ dependencies = [
+-    "smithy_core~=0.15.0"
++    "smithy-core~=0.15.0"
+ ]
+ 
+ [build-system]

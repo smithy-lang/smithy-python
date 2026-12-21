@@ -8,7 +8,7 @@ from smithy_aws_core.aio.identity.environment import (
     AsyncEnvironmentCredentialsResolver,
 )
 from smithy_aws_core.identity.chain.providers.environment import (
-    EnvironmentCredentialsProvider,
+    EnvironmentProvider,
 )
 
 from .conftest import OtherIdentity
@@ -21,9 +21,7 @@ async def test_ignores_non_aws_identity_type(
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "akid")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
 
-    setup = await setup_provider(
-        EnvironmentCredentialsProvider(), identity_type=OtherIdentity
-    )
+    setup = await setup_provider(EnvironmentProvider(), identity_type=OtherIdentity)
 
     assert setup.resolvers == ()
     assert not setup.terminal
@@ -47,7 +45,7 @@ async def test_requires_both_keys(
     for name, value in environment.items():
         monkeypatch.setenv(name, value)
 
-    setup = await setup_provider(EnvironmentCredentialsProvider())
+    setup = await setup_provider(EnvironmentProvider())
 
     assert setup.resolvers == ()
     assert not setup.terminal
@@ -60,7 +58,7 @@ async def test_registers_terminal_resolver(
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "akid")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
 
-    setup = await setup_provider(EnvironmentCredentialsProvider())
+    setup = await setup_provider(EnvironmentProvider())
 
     assert setup.terminal
     assert len(setup.resolvers) == 1
@@ -76,7 +74,7 @@ async def test_explicit_profile_suppresses_environment_credentials(
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
 
     setup = await setup_provider(
-        EnvironmentCredentialsProvider(),
+        EnvironmentProvider(),
         profile_name="work",
     )
 
@@ -92,7 +90,7 @@ async def test_aws_profile_env_var_does_not_suppress_environment_credentials(
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "akid")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
 
-    setup = await setup_provider(EnvironmentCredentialsProvider())
+    setup = await setup_provider(EnvironmentProvider())
 
     assert setup.terminal
     assert len(setup.resolvers) == 1

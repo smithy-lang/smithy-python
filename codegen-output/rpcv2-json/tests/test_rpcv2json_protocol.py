@@ -1524,8 +1524,8 @@ async def test_rpc_v2_json_response_discriminated_union_ignores_unknown_fields_r
 ):
     """
     Deserializes a discriminated union while ignoring fields that are not
-    members of the set member's target structure, including a __type
-    field when the discriminator field has a different name.
+    members of the set member's target structure, including a __type field
+    when the discriminator field has a different name.
     """
     client = AsyncRpcV2JsonProtocol(
         config=AsyncConfig(
@@ -1788,34 +1788,6 @@ async def test_rpc_v2_json_response_date_time_with_fractional_seconds_response_f
         assert deep_equal(actual, expected)
 
 
-async def test_rpc_v2_json_response_invalid_greeting_error_error_greeting_with_errors() -> (
-    None
-):
-    """Parses simple RpcV2 JSON errors"""
-    client = AsyncRpcV2JsonProtocol(
-        config=AsyncConfig(
-            endpoint_uri="https://example.com",
-            transport=ResponseTestHTTPClient(
-                status=400,
-                headers=[
-                    ("Content-Type", "application/json"),
-                    ("smithy-protocol", "rpc-v2-json"),
-                ],
-                body=b'{\n    "__type": "smithy.protocoltests.rpcv2Json#InvalidGreeting",\n    "Message": "Hi"\n}',
-            ),
-        )
-    )
-
-    try:
-        await client.greeting_with_errors()
-        fail("Expected 'InvalidGreeting' exception to be thrown!")
-    except Exception as err:
-        if type(err).__name__ != "InvalidGreeting":
-            fail(
-                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
-            )
-
-
 async def test_rpc_v2_json_response_complex_error_error_greeting_with_errors() -> None:
     """Parses a complex error with no message member"""
     client = AsyncRpcV2JsonProtocol(
@@ -1866,6 +1838,34 @@ async def test_rpc_v2_json_response_empty_complex_error_error_greeting_with_erro
         if type(err).__name__ != "ComplexError":
             fail(
                 f"Expected 'ComplexError' exception to be thrown, but received {type(err).__name__}: {err}"
+            )
+
+
+async def test_rpc_v2_json_response_invalid_greeting_error_error_greeting_with_errors() -> (
+    None
+):
+    """Parses simple RpcV2 JSON errors"""
+    client = AsyncRpcV2JsonProtocol(
+        config=AsyncConfig(
+            endpoint_uri="https://example.com",
+            transport=ResponseTestHTTPClient(
+                status=400,
+                headers=[
+                    ("Content-Type", "application/json"),
+                    ("smithy-protocol", "rpc-v2-json"),
+                ],
+                body=b'{\n    "__type": "smithy.protocoltests.rpcv2Json#InvalidGreeting",\n    "Message": "Hi"\n}',
+            ),
+        )
+    )
+
+    try:
+        await client.greeting_with_errors()
+        fail("Expected 'InvalidGreeting' exception to be thrown!")
+    except Exception as err:
+        if type(err).__name__ != "InvalidGreeting":
+            fail(
+                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
             )
 
 
@@ -1940,7 +1940,10 @@ async def test_rpc_v2_json_request_no_input_request_no_input_output() -> None:
 
 
 async def test_rpc_v2_json_response_no_output_response_no_input_output() -> None:
-    """A `Content-Type` header should not be set if the response body is empty."""
+    """
+    A `Content-Type` header should not be set if the response body is
+    empty.
+    """
     client = AsyncRpcV2JsonProtocol(
         config=AsyncConfig(
             endpoint_uri="https://example.com",

@@ -1,0 +1,57 @@
+@@ -43,8 +43,6 @@
+ _EWHLOI = "EndpointWithHostLabelOperationInput"
+ _aHLI = "aws.protocoltests.json#HostLabelInput"
+ _l = "label"
+-_sL = "smithy.api#hostLabel"
+-_smith = "smithy.api#required"
+ _EWHLOO = "EndpointWithHostLabelOperationOutput"
+ _EWHLO = "EndpointWithHostLabelOperation"
+ _JV = "JsonValue"
+@@ -167,7 +165,6 @@
+ _SSPO = "SimpleScalarPropertiesOutput"
+ _SSP = "SimpleScalarProperties"
+ _SSL = "SparseStringList"
+-_smithy = "smithy.api#sparse"
+ _SSM = "SparseStringMap"
+ _SNOI = "SparseNullsOperationInput"
+ _aSNOIO = "aws.protocoltests.json#SparseNullsOperationInputOutput"
+@@ -208,9 +205,9 @@
+ _KSOO = "KitchenSinkOperationOutput"
+ _KSO = "KitchenSinkOperation"
+ _JP = "JsonProtocol"
+-_aw = "aws.auth#sigv4"
++_aw = "aws.api#service"
++_aws = "aws.auth#sigv4"
+ _a_ = "aws.protocols#awsJson1_1"
+-_aws = "aws.api#service"
+ 
+ COMPLEX_NESTED_ERROR_DATA: StaticSchema = (18, n0, _CNED, 0, (_F,), ((3, {_sN: _Fo}),))
+ 
+@@ -427,7 +424,7 @@
+     0,
+     GREETING_WITH_ERRORS_INPUT,
+     GREETING_WITH_ERRORS_OUTPUT,
+-    (INVALID_GREETING, COMPLEX_ERROR, FOO_ERROR),
++    (COMPLEX_ERROR, FOO_ERROR, INVALID_GREETING),
+ )
+ 
+ HOST_WITH_PATH_OPERATION_INPUT: StaticSchema = (18, n0, _HWPOI, {_sSI: _sU, _sm: None})
+@@ -1031,9 +1028,7 @@
+     n0,
+     _JP,
+     {
+-        _aw: MappingProxyType({"name": "jsonprotocol"}),
+-        _a_: None,
+-        _aws: MappingProxyType(
++        _aw: MappingProxyType(
+             {
+                 "sdkId": "Json Protocol",
+                 "arnNamespace": "jsonprotocol",
+@@ -1041,5 +1036,7 @@
+                 "cloudTrailEventSource": "jsonprotocol.amazonaws.com",
+             }
+         ),
++        _aws: MappingProxyType({"name": "jsonprotocol"}),
++        _a_: None,
+     },
+ )

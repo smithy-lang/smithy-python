@@ -1,0 +1,53 @@
+@@ -73,7 +73,6 @@
+ _qIE = "queryIntegerEnum"
+ _qIEL = "queryIntegerEnumList"
+ _qPMOS = "queryParamsMapOfStrings"
+-_sQP = "smithy.api#httpQueryParams"
+ _AQSTO = "AllQueryStringTypesOutput"
+ _sSI = "smithy.synthetic#originalShapeId"
+ _sU = "smithy.api#Unit"
+@@ -108,7 +107,6 @@
+ _CQSI = "ConstantQueryStringInput"
+ _h = "hello"
+ _smith = "smithy.api#required"
+-_sL = "smithy.api#httpLabel"
+ _CQSO = "ConstantQueryStringOutput"
+ _CQS = "ConstantQueryString"
+ _CTPI = "ContentTypeParametersInput"
+@@ -608,7 +606,7 @@
+     _FXMWXNI,
+     {_sSI: _aFXMWXNR, _s: None},
+     (_mM,),
+-    ((FLATTENED_XML_MAP_WITH_XML_NAME_INPUT_OUTPUT_MAP, {_sN: _KVP, _sFm: None}),),
++    ((FLATTENED_XML_MAP_WITH_XML_NAME_INPUT_OUTPUT_MAP, {_sFm: None, _sN: _KVP}),),
+ )
+ 
+ FLATTENED_XML_MAP_WITH_XML_NAME_OUTPUT: StaticSchema = (
+@@ -617,7 +615,7 @@
+     _FXMWXNO,
+     {_sSI: _aFXMWXNRw, _sm: None},
+     (_mM,),
+-    ((FLATTENED_XML_MAP_WITH_XML_NAME_INPUT_OUTPUT_MAP, {_sN: _KVP, _sFm: None}),),
++    ((FLATTENED_XML_MAP_WITH_XML_NAME_INPUT_OUTPUT_MAP, {_sFm: None, _sN: _KVP}),),
+ )
+ 
+ FLATTENED_XML_MAP_WITH_XML_NAME: StaticOperationSchema = (
+@@ -647,8 +645,8 @@
+         (
+             lambda: FLATTENED_XML_MAP_WITH_XML_NAMESPACE_OUTPUT_MAP,
+             {
++                _sFm: None,
+                 _sN: _KVP,
+-                _sFm: None,
+                 _sNm: MappingProxyType({"uri": "https://the-member.example.com"}),
+             },
+         ),
+@@ -725,7 +723,7 @@
+     {_smi: MappingProxyType({"uri": "/GreetingWithErrors", "method": "PUT"})},
+     GREETING_WITH_ERRORS_INPUT,
+     GREETING_WITH_ERRORS_OUTPUT,
+-    (lambda: INVALID_GREETING, COMPLEX_ERROR),
++    (COMPLEX_ERROR, lambda: INVALID_GREETING),
+ )
+ 
+ INVALID_GREETING: StaticSchema = (18, n1, _IG, {_smit: _c, _sE: 400}, (_M,), ((3, 0),))

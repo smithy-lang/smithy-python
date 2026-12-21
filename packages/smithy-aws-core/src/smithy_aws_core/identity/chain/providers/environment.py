@@ -9,13 +9,13 @@ from ...components import AWSCredentialsIdentity
 from ..ordering import Standard, StandardProvider
 from ..provider import _ChainSetupBase  # pyright: ignore[reportPrivateUsage]
 
-__all__ = ["EnvironmentCredentialsProvider"]
+__all__ = ["EnvironmentProvider"]
 
 _ACCESS_KEY_ID = "AWS_ACCESS_KEY_ID"
 _SECRET_ACCESS_KEY = "AWS_SECRET_ACCESS_KEY"  # noqa: S105
 
 
-class EnvironmentCredentialsProvider:
+class EnvironmentProvider:
     """Adds an environment resolver unless an explicit profile is selected."""
 
     feature_ids: tuple[AwsFeatureId, ...] = (AwsFeatureId.CREDENTIALS_ENV_VARS,)

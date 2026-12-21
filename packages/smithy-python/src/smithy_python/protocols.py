@@ -32,6 +32,19 @@ class ProtocolContribution:
     async_protocol: _symbols.TypeReference
     transport: _symbols.TypeReference
     async_transport: _symbols.TypeReference
+    settings: frozenset[str] = frozenset()
+    """The optional ``ProtocolSettings`` fields the protocol reads, such as
+    ``version``."""
+
+    test_module: str | None = None
+    """The name of the module in ``tests`` that runs the protocol's compliance
+    tests, or None to write none."""
+
+    skip_tests: frozenset[str] = frozenset()
+    """The IDs of compliance test cases expected to fail."""
+
+    skip_tags: frozenset[str] = frozenset()
+    """The tags of compliance test cases expected to fail."""
 
 
 def _http(name: str, module: str, extra: str) -> _symbols.TypeReference:
@@ -60,6 +73,7 @@ RPCV2_CBOR: Final = ProtocolContribution(
     async_protocol=_http("AsyncRpcV2CborClientProtocol", "aio.protocols", "cbor"),
     transport=_URLLIB3,
     async_transport=_AIOHTTP,
+    test_module="test_rpcv2cbor_protocol",
 )
 """The built-in ``smithy.protocols#rpcv2Cbor`` contribution."""
 
@@ -69,6 +83,8 @@ RPCV2_JSON: Final = ProtocolContribution(
     async_protocol=_http("AsyncRpcV2JsonClientProtocol", "aio.protocols", "json"),
     transport=_URLLIB3,
     async_transport=_AIOHTTP,
+    test_module="test_rpcv2json_protocol",
+    skip_tags=frozenset({"discriminated-unions"}),
 )
 """The built-in ``smithy.protocols#rpcv2Json`` contribution."""
 
@@ -91,10 +107,10 @@ def select_protocol(
     """Choose the protocol a client uses.
 
     A selected protocol must be a trait on the service and in the registry.
-    Without one, the service must have exactly one protocol trait in the
-    registry. Candidates are ordered by shape ID, never by discovery order.
+    Without one, the first supported protocol trait by shape ID is chosen, as
+    the Java generator does.
 
-    :raises CodegenError: If no protocol, or more than one, can be chosen.
+    :raises CodegenError: If no protocol can be chosen.
     """
     supported = sorted(
         (trait_id for trait_id in service.traits if trait_id in registry), key=str
@@ -110,13 +126,8 @@ def select_protocol(
                 f"{_names(registry)}"
             )
         return registry[selected]
-    if len(supported) == 1:
-        return registry[supported[0]]
     if supported:
-        raise _exceptions.CodegenError(
-            f"Service {service.id} has more than one supported protocol: "
-            f"{', '.join(map(str, supported))}. Select one with --protocol"
-        )
+        return registry[supported[0]]
     raise _exceptions.CodegenError(
         f"Service {service.id} has no supported protocol. Supported protocols: "
         f"{_names(registry)}"

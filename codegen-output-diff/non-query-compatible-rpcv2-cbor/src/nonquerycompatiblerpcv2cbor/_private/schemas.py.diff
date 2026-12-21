@@ -1,0 +1,23 @@
+@@ -14,9 +14,9 @@
+ _sm = "smithy.api#output"
+ _NQCO = "NonQueryCompatibleOperation"
+ _NQCRVP = "NonQueryCompatibleRpcV2Protocol"
+-_a = "aws.auth#sigv4"
++_a = "aws.api#service"
++_aw = "aws.auth#sigv4"
+ _sC = "smithy.protocols#rpcv2Cbor"
+-_aw = "aws.api#service"
+ 
+ NON_QUERY_COMPATIBLE_OPERATION_INPUT: StaticSchema = (
+     18,
+@@ -47,8 +47,8 @@
+     n0,
+     _NQCRVP,
+     {
+-        _a: MappingProxyType({"name": "nonquerycompatiblerpcv2protocol"}),
++        _a: MappingProxyType({"sdkId": "Non Query Compatible RpcV2 Protocol"}),
++        _aw: MappingProxyType({"name": "nonquerycompatiblerpcv2protocol"}),
+         _sC: None,
+-        _aw: MappingProxyType({"sdkId": "Non Query Compatible RpcV2 Protocol"}),
+     },
+ )

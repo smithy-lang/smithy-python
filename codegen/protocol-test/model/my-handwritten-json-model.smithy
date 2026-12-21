@@ -16,8 +16,21 @@ use smithy.protocols#rpcv2Json
 service MyHandwrittenJsonModel {
     version: "2020-07-14"
     operations: [
+        GetAttributes
         TradeEventStream
     ]
+}
+
+/// rpcv2Cbor doesn't allow documents, so the document map lives in this model.
+operation GetAttributes {
+    output := {
+        attributes: Attributes
+    }
+}
+
+map Attributes {
+    key: String
+    value: Document
 }
 
 /// Bidirectional (duplex) stream. The non-stream members (sessionId, greeting) are

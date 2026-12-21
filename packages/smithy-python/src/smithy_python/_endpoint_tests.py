@@ -65,7 +65,6 @@ def write_endpoint_tests(
     )
     if not cases:
         return
-    # pytestmark names pytest-asyncio's marker, which nothing imports.
     context.dependencies.add(_dependencies.PYTEST_ASYNCIO)
     _Writer(
         context.files.python_module("tests/test_endpoints.py", "tests.test_endpoints"),
@@ -186,9 +185,8 @@ class _Writer:
         self, service: _model.ServiceShape, cases: tuple[Mapping[str, _model.Node], ...]
     ) -> None:
         writer = self._writer
+        writer.first_party(self._plan.settings.import_name)
         writer.line(f"# Endpoint tests from the endpointTests trait of {service.id}.")
-        writer.line()
-        writer.line("pytestmark = ", _PYTEST_MARK, ".asyncio")
         self._write_factories()
         self._write_rules_tests(cases)
         self._write_client_tests(cases)
@@ -197,17 +195,11 @@ class _Writer:
         w = self._writer
         any_ = _ANY
         w.line()
-        w.line()
         w.line("_TEST_CONFIG: dict[str, ", any_, "] = {")
         with w.indent():
             for name, value in self._test_config.items():
                 w.line(_endpoints.literal(name), ": ", *value, ",")
         w.line("}")
-        w.line(
-            _endpoints.literal(
-                "Config fields every test sets. A case's own fields replace them."
-            )
-        )
         w.line()
         w.line()
         w.line("async def _config(**fields: ", any_, ") -> ", self._config, ":")
@@ -218,16 +210,6 @@ class _Writer:
                 "(**(_TEST_CONFIG | fields), retry_strategy=",
                 _RETRY,
                 "(max_attempts=1))",
-            )
-        if self._extensions:
-            w.line()
-            w.line()
-            w.line("_RULES_EXTENSIONS = [", *_join(self._extensions, ", "), "]")
-            w.line(
-                _endpoints.literal(
-                    "The extensions of the default resolver, which build the auth"
-                    " schemes a case expects."
-                )
             )
         w.line()
         w.line()
@@ -253,14 +235,10 @@ class _Writer:
                     "# The rules checks are sync, so they need the default sync"
                     " resolver."
                 )
-                w.line("resolver = config.endpoint_resolver")
-                w.line("if not isinstance(resolver, ", _BDD_RESOLVER, "):")
-                with w.indent():
-                    w.line(
-                        'raise TypeError("The default endpoint resolver is not a '
-                        'BddEndpointResolver")'
-                    )
-                w.line("_resolver = resolver")
+                w.line(
+                    "assert isinstance(config.endpoint_resolver, ", _BDD_RESOLVER, ")"
+                )
+                w.line("_resolver = config.endpoint_resolver")
             w.line("return _resolver")
         w.line()
         w.line()
@@ -290,12 +268,17 @@ class _Writer:
                 self._client,
                 "(config=await _config(**config, interceptors=[capture]))",
             )
+        if self._extensions:
+            w.line()
+            w.line()
+            w.line("_RULES_EXTENSIONS = [", *_join(self._extensions, ", "), "]")
 
     def _write_rules_tests(self, cases: tuple[Mapping[str, _model.Node], ...]) -> None:
         w = self._writer
         ids = _CaseIds()
         w.line()
-        w.line()
+        if not self._extensions:
+            w.line()
         w.line("RULES_CASES = [")
         with w.indent():
             for case in cases:

@@ -9,7 +9,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
-from . import _client_emitter, _pagination, _waiters
+from . import _client_emitter, _client_features
 from . import dependencies as _dependencies
 from . import files as _files
 from . import generation as _generation
@@ -38,13 +38,67 @@ class ClientGenerator:
     ) -> None:
         """Create a generator for a planned client.
 
+        The generator copies the protocol registry and integration sequence.
+        Create a new generator if registrations or planning inputs change.
+
         :param protocols: The protocol contributions by protocol ID.
         :param integrations: Integrations that may change the generated clients.
             Those that match the service apply, in order.
         """
         self._plan = plan
-        self._protocols = protocols
+        self._protocols = dict(protocols)
         self._integrations = tuple(integrations)
+        self._selected: dict[
+            _model.ShapeId | None, _protocols.ProtocolContribution
+        ] = {}
+        self._features: _client_features.ServiceFeatures | None = None
+        self._clients: dict[tuple[int, str], _client_features.ResolvedClient] = {}
+
+    @classmethod
+    def from_model(
+        cls,
+        model: _model.Model,
+        settings: _generation.ClientSettings,
+        *,
+        service_id: str | None = None,
+        protocols: Mapping[
+            _model.ShapeId, _protocols.ProtocolContribution
+        ] = _protocols.DEFAULT_PROTOCOLS,
+        integrations: Sequence[_integrations.CodegenIntegration] = (),
+    ) -> ClientGenerator:
+        """Use the same protocols and integrations for planning and generation.
+
+        The registry determines which traits the schema retains and which
+        implementations the client can use. Integrations preprocess the model
+        in order and match again against the normalized service.
+        """
+        registry = dict(protocols)
+        providers = tuple(integrations)
+        plan = ClientPlan.from_model(
+            model,
+            settings,
+            service_id=service_id,
+            protocols=registry,
+            integrations=providers,
+        )
+        return cls(plan, protocols=registry, integrations=providers)
+
+    def resolve(self) -> _protocols.ProtocolContribution:
+        """Validate the client plan without writing files and return its protocol.
+
+        Each render reuses the service features and both modes' configs,
+        plugins and operation plans. The client and its generated tests
+        use the same default config factory.
+
+        :raises CodegenError: If the service needs an unsupported feature.
+        """
+        return self._resolve(self._plan.settings).protocol
+
+    def render(self) -> _files.GeneratedFiles:
+        """Generate an independent snapshot of the client package in memory."""
+        context = self.context()
+        self.generate(context)
+        return context.files.render()
 
     def generate(
         self, context: _generation.GenerationContext[_generation.ClientSettings]
@@ -55,26 +109,10 @@ class ClientGenerator:
             service's endpoint rules are unsupported, or the service needs another
             feature client generation does not support yet.
         """
-        plan = self._plan
-        service = plan.selection.service
-        assert service is not None  # noqa: S101 - ClientPlan requires a service
-        protocol = _protocols.select_protocol(
-            service, context.settings.protocol, self._protocols
-        )
-        integrations = tuple(
-            integration
-            for integration in self._integrations
-            if integration.matches(service)
-        )
-        _client_emitter.check_supported(plan, integrations)
-        endpoints = _client_emitter.plan_endpoints(plan, integrations)
-        paginators = _pagination.plan_paginators(plan)
-        waiters = _waiters.plan_waiters(plan, paginators)
+        client = self._resolve(context.settings)
         _schemas.SchemaGenerator().generate(context)
         _models.ModelGenerator().generate(context)
-        _client_emitter.write_client(
-            context, plan, protocol, endpoints, paginators, waiters, integrations
-        )
+        _client_emitter.write_client(context, client)
 
     def context(
         self,
@@ -82,16 +120,37 @@ class ClientGenerator:
     ) -> _generation.GenerationContext[_generation.ClientSettings]:
         """Return a generation context backed by this generator's plan."""
         plan = self._plan
-        dependencies = dependencies or _dependencies.DependencySet()
+        files = _files.FileManifest(dependencies)
         return _generation.GenerationContext(
             model=plan.model,
             selection=plan.selection,
             settings=plan.settings,
             symbols=plan.symbols,
             plan=_generation.GenerationPlan(schemas=plan.schemas, models=plan.models),
-            dependencies=dependencies,
-            files=_files.FileManifest(dependencies),
+            dependencies=files.dependencies,
+            files=files,
         )
+
+    def _resolve(
+        self, settings: _generation.ClientSettings
+    ) -> _client_features.ResolvedClient:
+        service = self._plan.selection.service
+        assert service is not None  # noqa: S101 - ClientPlan requires a service
+        if settings.protocol not in self._selected:
+            self._selected[settings.protocol] = _protocols.select_protocol(
+                service, settings.protocol, self._protocols
+            )
+        if self._features is None:
+            self._features = _client_features.ServiceFeatures.from_plan(
+                self._plan, service, self._integrations, self._protocols
+            )
+        protocol = self._selected[settings.protocol]
+        # Custom contributions can be unhashable or compare equal to each other.
+        # The registry keeps them alive, so their identities are stable here.
+        key = id(protocol), settings.import_name
+        if key not in self._clients:
+            self._clients[key] = self._features.resolve(protocol, settings.import_name)
+        return self._clients[key]
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,17 +189,23 @@ class ClientPlan:
         *,
         service_id: str | None = None,
         protocols: Collection[_model.ShapeId] = _protocols.DEFAULT_PROTOCOLS,
+        integrations: Sequence[_integrations.CodegenIntegration] = (),
     ) -> ClientPlan:
         """Resolve a service, normalize its I/O, and plan in deterministic order.
 
         :param protocols: The IDs of the protocols the client may use, whose
             traits the service schema keeps.
+        :param integrations: Integrations whose ``preprocess_model`` applies first.
         """
         selection = _selection.select_shapes(
             model, service_id=service_id, require_service=True
         )
         service = selection.service
         assert service is not None  # noqa: S101 - required service invariant
+        for integration in integrations:
+            if integration.matches(service):
+                model = integration.preprocess_model(model, service)
+                service = model.expect_shape(service.id, _model.ServiceShape)
         model = normalize_client_model(model, service, package=settings.import_name)
         selection = _selection.select_shapes(
             model, service_id=str(service.id), require_service=True
@@ -166,6 +231,7 @@ class ClientPlan:
         operation_models = tuple(
             _generation.OperationModel(
                 name=symbols.schema_name(operation.id),
+                id=operation.id,
                 input_name=symbols.declaration_name(operation.input),
                 output_name=symbols.declaration_name(operation.output),
                 error_ids=operation.errors,
@@ -235,8 +301,18 @@ def normalize_client_model(
             if reusable:
                 target = source.id
             if not reusable:
+
+                def taken(shape_id: _model.ShapeId) -> bool:
+                    return shape_id in shapes or shape_id.name.casefold() in names
+
+                # Smithy's dedicated input and output names, as the Java generator
+                # sees them: {Operation}Operation{Input|Output} on a conflict.
+                kind = "Input" if marker == _INPUT else "Output"
+                if taken(target):
+                    preferred = f"{preferred.removesuffix(kind)}Operation{kind}"
+                    target = _model.ShapeId(operation.id.namespace, preferred)
                 suffix = 2
-                while target in shapes or target.name.casefold() in names:
+                while taken(target):
                     target = _model.ShapeId(
                         operation.id.namespace, f"{preferred}{suffix}"
                     )
@@ -244,13 +320,16 @@ def normalize_client_model(
             traits = {
                 trait_id: value
                 for trait_id, value in source.traits.items()
-                if trait_id not in (_INPUT, _OUTPUT)
+                if trait_id not in (_INPUT, _OUTPUT, _ORIGINAL)
             }
-            traits[_ORIGINAL] = (
+            original = (
                 source.get_trait(_ORIGINAL)
                 if source.has_trait(_ORIGINAL)
                 else str(source.id)
             )
+            # Unit detection and XML root names read the original only when it differs.
+            if original != str(target):
+                traits[_ORIGINAL] = original
             traits[marker] = _EMPTY_TRAIT
             shapes[target] = replace(
                 source,

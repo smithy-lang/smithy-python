@@ -48,6 +48,11 @@ class AuthContribution:
 
     async_scheme: Callable[[_model.Node], tuple[Part, ...]]
     fields: tuple[ConfigField, ...]
+    option_generator: str = ""
+    """The name of the auth module's function that builds the scheme's auth option."""
+
+    signer_properties: Callable[[_model.Node], str] = lambda trait: "{}"
+    """The option's signer properties literal, built from the auth trait value."""
 
 
 def supported_schemes(
@@ -117,6 +122,7 @@ _API_KEY_ARGUMENTS: Final = (
 
 HTTP_API_KEY_AUTH: Final = AuthContribution(
     scheme_id=_model.ShapeId("smithy.api", "httpApiKeyAuth"),
+    option_generator="_generate_api_key_option",
     scheme=lambda trait: (
         _http("APIKeyAuthScheme", "auth.apikey"),
         *_api_key_arguments(trait),
@@ -185,6 +191,7 @@ TOKEN_IDENTITY_RESOLVER: Final = ConfigField(
 
 HTTP_BEARER_AUTH: Final = AuthContribution(
     scheme_id=_model.ShapeId("smithy.api", "httpBearerAuth"),
+    option_generator="_generate_bearer_option",
     # The trait has no parameters, so the scheme takes none.
     scheme=lambda trait: (_http("BearerAuthScheme", "auth.bearer"), "()"),
     async_scheme=lambda trait: (

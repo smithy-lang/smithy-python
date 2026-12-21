@@ -182,6 +182,15 @@ SIGV4: Final = AuthContribution(
     scheme_id=_model.ShapeId("aws.auth", "sigv4"),
     scheme=_scheme(_aws("SigV4AuthScheme", "auth.sigv4")),
     async_scheme=_scheme(_aws("AsyncSigV4AuthScheme", "aio.auth.sigv4")),
+    option_generator="_generate_sigv4_option",
+    signer_properties=lambda trait: (
+        # S3 signs the URI path exactly as it's sent, so it must not be encoded a
+        # second time or normalized, and it requires the X-Amz-Content-SHA256 header.
+        '{"uri_encode_path": False, "normalize_path": False, '
+        '"content_checksum_enabled": True}'
+        if _signing_name(trait) == "s3"
+        else "{}"
+    ),
     # AwsConfig declares the credential fields and the credentials resolver.
     fields=(),
 )

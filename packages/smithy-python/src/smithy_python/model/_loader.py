@@ -150,6 +150,18 @@ class _RawShape:
 # --- Decoding -----------------------------------------------------------------
 
 
+class _JsonFloat(float):
+    """A JSON number with a fraction or exponent, which keeps its model text."""
+
+    text: str
+
+    def __new__(cls, text: str) -> _JsonFloat:
+        number = super().__new__(cls, text)
+        # A float loses digits of numbers such as bigDecimal values.
+        number.text = text
+        return number
+
+
 def _reject_constant(value: str) -> object:
     # Python's json module accepts NaN/Infinity by default; JSON does not.
     raise ValueError(f"{value} is not valid JSON")
@@ -158,7 +170,9 @@ def _reject_constant(value: str) -> object:
 def _decode(source: bytes | str | Mapping[str, object]) -> _Json:
     if isinstance(source, bytes | str):
         try:
-            decoded: object = json.loads(source, parse_constant=_reject_constant)
+            decoded: object = json.loads(
+                source, parse_constant=_reject_constant, parse_float=_JsonFloat
+            )
         except ValueError as error:
             raise ModelError(f"Invalid JSON in Smithy model: {error}") from None
     else:

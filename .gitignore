@@ -37,3 +37,6 @@ dist
 
 # make gen
 /workspace/
+
+# The Java generator's output, which codegen-output-diff compares codegen-output to.
+codegen-output-java/

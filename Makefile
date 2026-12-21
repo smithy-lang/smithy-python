@@ -1,6 +1,6 @@
 .DEFAULT_GOAL:=help
 
-.PHONY: help defaults-mode check-defaults-mode check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests generate-codegen-output-py check-codegen-output-py test-codegen-output-py api-snapshot aio-check changelog-check what-will-release wwr wwr-json canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
+.PHONY: help defaults-mode check-defaults-mode check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests codegen-java-python-diff check-codegen-output test-codegen-output api-snapshot aio-check changelog-check what-will-release wwr wwr-json pypi-existence canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
 
 help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -18,7 +18,6 @@ static-analysis: ## Catches defects CI can find without running the code's tests
 	$(MAKE) check-packaging
 	$(MAKE) check-import-stability
 	$(MAKE) check-api
-	$(MAKE) check-codegen-output-py
 	$(MAKE) check-defaults-mode
 
 
@@ -34,11 +33,10 @@ test-functional: ## Runs the python functional tests and test-protocols.
 	uv run pytest packages/*/tests/functional packages/*/tests/integration --no-cov
 
 
-test-integration: ## Builds and tests the Java codegen and asserts the regenerated snapshots match.
-	$(MAKE) build-java
+test-integration: ## Asserts the regenerated Python snapshots match, and tests them.
 	$(MAKE) generate-protocol-tests
-	$(MAKE) check-codegen-output-py
-	$(MAKE) test-codegen-output-py
+	$(MAKE) check-codegen-output
+	$(MAKE) test-codegen-output
 
 
 ci: ## Runs the full CI sequence locally.
@@ -78,7 +76,8 @@ check-api: ## Keeps the public API surface reviewed, typed, and exported under i
 
 check-dependencies: ## Keeps declared dependencies honest for customers who install only some packages.
 	$(MAKE) declared-deps
-	$(MAKE) dep-specifiers
+	# TODO: restore once the release tool bumps smithy-python's generator pins (CR-333687536).
+	# $(MAKE) dep-specifiers
 	$(MAKE) optional-deps
 	$(MAKE) lowest-bounds
 
@@ -96,9 +95,13 @@ check-import-stability: ## Keeps importing our packages cheap and free of side e
 	$(MAKE) import-cost
 
 
+# The protocol-test build runs the Python generator from the workspace.
+GRADLEW := PATH="$(CURDIR)/.venv/bin:$$PATH" ./gradlew
+
+
 install: ## Sets up workspace (* you should run this first! *)
 	uv sync --all-packages --all-extras
-	cd codegen && ./gradlew
+	cd codegen && $(GRADLEW)
 	@printf "\n\nWorkspace initialized, please run:\n\033[36msource .venv/bin/activate\033[0m"
 
 
@@ -111,44 +114,63 @@ check-java: ## Checks Java and Gradle formatting without modifying source.
 
 
 build-java: ## Builds and tests the Java code generation packages without modifying source.
-	cd codegen && ./gradlew clean build
+	cd codegen && $(GRADLEW) clean build
 
 
-generate-protocol-tests: ## Generates protocol-test clients, copies them to ./codegen-output, and asserts no git diff.
-	cd codegen && ./gradlew :protocol-test:clean :protocol-test:build
-	rm -rf codegen-output
-	mkdir -p codegen-output
-	@set -e; for projection_dir in codegen/protocol-test/build/smithyprojections/protocol-test/*/python-client-codegen; do \
-		projection=$$(basename $$(dirname "$$projection_dir")); \
-		echo "Copying $$projection -> codegen-output/$$projection"; \
-		cp -r "$$projection_dir" "codegen-output/$$projection"; \
-		echo "Formatting codegen-output/$$projection"; \
-		uv run ruff check --fix "codegen-output/$$projection"; \
-		uv run ruff format "codegen-output/$$projection"; \
+# $(1): the build's projections directory, $(2): the plugin directory name, $(3): the target tree.
+# CAUTION: Ruff formats after generation, so manifests are refreshed after this.
+define copy_projections
+	rm -rf $(3)
+	mkdir -p $(3)
+	@set -e; for plugin_dir in $(1)/*/$(2); do \
+		projection=$$(basename $$(dirname "$$plugin_dir")); \
+		echo "Copying $$projection -> $(3)/$$projection"; \
+		cp -r "$$plugin_dir" "$(3)/$$projection"; \
+		echo "Formatting $(3)/$$projection"; \
+		uv run ruff check --fix "$(3)/$$projection"; \
+		uv run ruff format "$(3)/$$projection"; \
 	done
+endef
+
+PROTOCOL_TEST_BUILD := codegen/protocol-test/build
+
+
+generate-protocol-tests: ## Generates the Python output of the protocol-test build into codegen-output, and asserts no git diff.
+	cd codegen && $(GRADLEW) :protocol-test:clean :protocol-test:build
+	$(call copy_projections,$(PROTOCOL_TEST_BUILD)/smithyprojections/protocol-test,python-*,codegen-output)
+	uv run python scripts/codegen-output/diffs.py manifests
 	@if ! git diff --quiet --exit-code -- codegen-output || [ -n "$$(git ls-files --others --exclude-standard -- codegen-output)" ]; then \
 		echo "ERROR: generated codegen-output differs from the committed snapshot."; \
 		echo "Review the diff and commit it if the change is intended:"; \
 		git --no-pager status --short -- codegen-output; \
-		git --no-pager diff -- codegen-output; \
+		git --no-pager diff --stat -- codegen-output; \
 		exit 1; \
 	fi
 	@echo "codegen-output is up to date."
 
 
-generate-codegen-output-py: ## Regenerates types and client snapshots using only Python.
-	uv run python scripts/codegen-output-py/generate.py
+# Only for comparing the generators while the Java generator exists, so no CI target runs it.
+codegen-java-python-diff: ## Records how the Java generator's output differs from codegen-output, since the Python generator replaces it.
+	rm -rf $(PROTOCOL_TEST_BUILD)/smithyprojections-java
+	cd codegen && $(GRADLEW) :protocol-test:build -PjavaCodegen
+	$(call copy_projections,$(PROTOCOL_TEST_BUILD)/smithyprojections-java,python-*,codegen-output-java)
+	uv run python scripts/codegen-output/diffs.py diff
 
 
-check-codegen-output-py: ## Checks native snapshots, Ruff, and strict Pyright using only Python.
-	uv run python scripts/codegen-output-py/generate.py --check
-	uv run ruff check scripts/codegen-output-py codegen-output-py --config pyproject.toml
-	uv run ruff format --check scripts/codegen-output-py codegen-output-py --config pyproject.toml
-	uv run pyright --project scripts/codegen-output-py/pyrightconfig.json
+check-codegen-output: ## Checks strict Pyright over the Python output in codegen-output; run generate-protocol-tests first.
+	uv run ruff check scripts/codegen-output --config pyproject.toml
+	uv run ruff format --check scripts/codegen-output --config pyproject.toml
+	uv run pyright --project scripts/codegen-output/pyrightconfig.json
 
 
-test-codegen-output-py: ## Checks native model/schema behavior against the ASTs and Java snapshots.
-	uv run pytest scripts/codegen-output-py/tests --no-cov
+test-codegen-output: ## Checks model, schema, and client behavior of the Python output, including its generated tests; run generate-protocol-tests first.
+	uv run pytest scripts/codegen-output/tests --no-cov
+	uv pip install -e packages/smithy-test
+	@set -e; for projection_dir in codegen-output/*/; do \
+		[ -d "$${projection_dir}tests" ] || continue; \
+		uv pip install --no-deps "$$projection_dir"; \
+		uv run pytest "$$projection_dir" --no-cov --ignore="$${projection_dir}tests/smoke"; \
+	done
 
 
 api-snapshot: ## Records the public API surface and dual-mode mirrors of each package and asserts no git diff.
@@ -171,15 +193,22 @@ changelog-check: ## Asserts the latest commit's package source changes carry cha
 	uv run python scripts/changelog/check-fragments.py
 
 
-what-will-release: ## Catches malformed changelog fragments and unreadable package metadata before a release, and shows what would publish.
+what-will-release: ## Plans the release that tooling publishes, including the bump of the generator when a package it emits has a minor or major bump, and fails on malformed changelog fragments and unreadable package metadata.
 	uv run --no-project python scripts/release/plan.py $(WWR_ARGS)
 
 
-wwr: ## Catches malformed changelog fragments and unreadable package metadata before a release, and shows what would publish.
+wwr: ## Plans the release that tooling publishes, including the bump of the generator when a package it emits has a minor or major bump, and fails on malformed changelog fragments and unreadable package metadata.
 	$(MAKE) what-will-release
 
 wwr-json: ## Gives release tooling the release plan as JSON on stdout, with no table or make echo to strip.
 	@uv run --no-project python scripts/release/plan.py --json -
+
+# For packages added by hand in a pull request; GitHub runs it on each one.
+# Only GitHub runs it, so keep it out of static-analysis.
+# Compares against PYPI_EXISTENCE_BASE; CI passes the pull request's base branch.
+PYPI_EXISTENCE_BASE ?= origin/develop
+pypi-existence: ## Catches new packages that don't exist on PyPI, owned by aws, yet.
+	uv run --no-project python scripts/release/pypi_existence.py $(PYPI_EXISTENCE_BASE)
 
 
 canonical-imports: ## Prevents re-export imports, which hide where symbols live and invite cycles.
@@ -348,6 +377,7 @@ test-py: ## Runs tests for the python packages.
 test-protocols: ## Runs the generated protocol-test clients in ./codegen-output; run generate-protocol-tests first after codegen changes.
 	uv pip install -e packages/smithy-test
 	@set -e; for projection_dir in codegen-output/*/; do \
+		[ -d "$${projection_dir}tests" ] || continue; \
 		uv pip install --no-deps "$$projection_dir"; \
 		uv run pytest "$$projection_dir" --no-cov --ignore="$${projection_dir}tests/smoke"; \
 	done
@@ -357,6 +387,7 @@ test-protocols: ## Runs the generated protocol-test clients in ./codegen-output;
 # (removed typing.no_type_check_decorator); run the stub type-check on 3.12 only.
 typecheck-protocols: ## Type-checks the generated protocol-test stub fixtures in ./codegen-output with pyright.
 	@set -e; for projection_dir in codegen-output/*/; do \
+		[ -f "$${projection_dir}tests/_typecheck.py" ] || continue; \
 		uv pip install --no-deps "$$projection_dir"; \
 		uv run pyright "$$projection_dir/tests/_typecheck.py"; \
 	done

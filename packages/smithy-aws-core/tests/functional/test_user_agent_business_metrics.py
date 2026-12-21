@@ -8,6 +8,7 @@ the ``m/`` section of the User-Agent the SDK sends for the features each call us
 
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -19,8 +20,13 @@ from awsjson10.aio.client import AsyncJSONRPC10Client
 from awsjson10.aio.config import AsyncJSONRPC10Config
 from awsjson10.client import JSONRPC10Client
 from awsjson10.config import JSONRPC10Config
+from awsjson10.models import GREETING_WITH_ERRORS, GreetingWithErrorsInput
 from smithy_aws_core.aio.identity.process import AsyncProcessCredentialsResolver
 from smithy_aws_core.identity.process import ProcessCredentialsResolver
+from smithy_core import waiters
+from smithy_core.aio import waiters as async_waiters
+from smithy_core.aio.pagination import AsyncPaginator
+from smithy_core.pagination import Paginator
 from smithy_http import HTTPResponse, tuples_to_fields
 from smithy_test import HTTPMockController, mock
 from smithy_test.aio import mock_async
@@ -31,19 +37,21 @@ _JSON_CONTENT_TYPE = ("content-type", "application/x-amz-json-1.0")
 # The mock replaces the credentials resolver, so tests of credential sources
 # record requests with this transport instead.
 class _RecordingTransport:
-    """Returns empty responses and records the User-Agent of every request."""
+    """Returns the given bodies in order, then empty ones, and records the
+    User-Agent of every request."""
 
     TIMEOUT_EXCEPTIONS = ()
 
-    def __init__(self) -> None:
+    def __init__(self, *bodies: bytes) -> None:
         self.user_agents: list[str] = []
+        self._bodies = list(bodies)
 
     def send(self, request: Any, *, request_config: Any = None) -> HTTPResponse:
         self.user_agents.append(request.fields["User-Agent"].as_string())
         return HTTPResponse(
             status=200,
             fields=tuples_to_fields([_JSON_CONTENT_TYPE]),
-            body=b"{}",
+            body=self._bodies.pop(0) if self._bodies else b"{}",
         )
 
 
@@ -59,8 +67,8 @@ def sync(request: pytest.FixtureRequest) -> bool:
     return request.param
 
 
-def _transport(sync: bool) -> _RecordingTransport:
-    return (_RecordingTransport if sync else _AsyncRecordingTransport)()
+def _transport(sync: bool, *bodies: bytes) -> _RecordingTransport:
+    return (_RecordingTransport if sync else _AsyncRecordingTransport)(*bodies)
 
 
 def _process_resolver(sync: bool, script: Path) -> Any:
@@ -85,6 +93,12 @@ async def _invoke(sync: bool, calls: int, **config: Any) -> None:
 
 def _business_metrics(user_agent: str) -> list[str]:
     return [part for part in user_agent.split() if part.startswith("m/")]
+
+
+def _metric_values(user_agent: str) -> list[str]:
+    """Return the metric values in a User-Agent's m/ section."""
+    (metrics,) = _business_metrics(user_agent)
+    return metrics.removeprefix("m/").split(",")
 
 
 @pytest.fixture(autouse=True)
@@ -200,6 +214,144 @@ async def test_reports_endpoint_override_from_environment(
 ) -> None:
     monkeypatch.setenv("AWS_ENDPOINT_URL_JSON_RPC_10", "https://localhost:8443")
     await _call_mocked(sync, tmp_path, "m/E,N,e")
+
+
+@pytest.mark.parametrize(
+    "min_size,metrics",
+    [
+        pytest.param(0, "m/E,L,e", id="compressed"),
+        pytest.param(10240, "m/E,e", id="below-minimum-size"),
+    ],
+)
+async def test_reports_gzip_request_compression(
+    sync: bool, tmp_path: Path, min_size: int, metrics: str
+) -> None:
+    transport = _transport(sync)
+    missing = str(tmp_path / "missing")
+    config: dict[str, Any] = {
+        "config_file_path": missing,
+        "credentials_file_path": missing,
+        "region": "us-west-2",
+        "aws_access_key_id": "AKID",
+        "aws_secret_access_key": "secret",
+        "transport": transport,
+        "request_min_compression_size_bytes": min_size,
+    }
+    if sync:
+        client = JSONRPC10Client(config=JSONRPC10Config.resolve(**config))
+        client.put_with_content_encoding(data="hello")
+    else:
+        async_client = AsyncJSONRPC10Client(
+            config=await AsyncJSONRPC10Config.resolve(**config)
+        )
+        await async_client.put_with_content_encoding(data="hello")
+    assert [_business_metrics(ua) for ua in transport.user_agents] == [[metrics]]
+
+
+async def test_reports_paginator_on_every_page(sync: bool, tmp_path: Path) -> None:
+    # The first page's greeting is the next page's token; the second page has none.
+    transport = _transport(sync, b'{"greeting":"page-2"}')
+    missing = str(tmp_path / "missing")
+    config: dict[str, Any] = {
+        "config_file_path": missing,
+        "credentials_file_path": missing,
+        "region": "us-west-2",
+        "aws_access_key_id": "AKID",
+        "aws_secret_access_key": "secret",
+        "transport": transport,
+    }
+    request = GreetingWithErrorsInput(greeting="page-1")
+    if sync:
+        client = JSONRPC10Client(config=JSONRPC10Config.resolve(**config))
+        paginator = Paginator(
+            request,
+            client.greeting_with_errors,
+            input_token="greeting",
+            output_token=["greeting"],
+        )
+        pages = list(paginator)
+        client.greeting_with_errors(request)
+    else:
+        async_client = AsyncJSONRPC10Client(
+            config=await AsyncJSONRPC10Config.resolve(**config)
+        )
+        async_paginator = AsyncPaginator(
+            request,
+            async_client.greeting_with_errors,
+            input_token="greeting",
+            output_token=["greeting"],
+        )
+        pages = [page async for page in async_paginator]
+        await async_client.greeting_with_errors(request)
+
+    assert len(pages) == 2
+    *paged, direct = transport.user_agents
+    assert len(paged) == 2
+    assert all("C" in _metric_values(user_agent) for user_agent in paged)
+    # A call the user makes directly isn't reported as paginated.
+    assert "C" not in _metric_values(direct)
+
+
+async def test_reports_waiter_on_every_attempt(sync: bool, tmp_path: Path) -> None:
+    # The test service has no waiters, so this one is added to GreetingWithErrors:
+    # it retries until the greeting is "ready", which the second response sends.
+    kind, namespace, name, _, *members = GREETING_WITH_ERRORS.static_schema
+    acceptor = {
+        "state": "success",
+        "matcher": {
+            "output": {
+                "path": "greeting",
+                "expected": "ready",
+                "comparator": "stringEquals",
+            }
+        },
+    }
+    operation = replace(
+        GREETING_WITH_ERRORS,
+        static_schema=(
+            kind,
+            namespace,
+            name,
+            {"smithy.waiters#waitable": {"Ready": {"acceptors": [acceptor]}}},
+            *members,
+        ),
+    )
+    transport = _transport(sync, b"{}", b'{"greeting":"ready"}')
+    missing = str(tmp_path / "missing")
+    config: dict[str, Any] = {
+        "config_file_path": missing,
+        "credentials_file_path": missing,
+        "region": "us-west-2",
+        "aws_access_key_id": "AKID",
+        "aws_secret_access_key": "secret",
+        "transport": transport,
+    }
+    request = GreetingWithErrorsInput()
+    options: dict[str, Any] = {
+        "max_wait_time": 60,
+        "min_delay": 0.001,
+        "max_delay": 0.001,
+    }
+    if sync:
+        client = JSONRPC10Client(config=JSONRPC10Config.resolve(**config))
+        waiters.wait(
+            request, operation, client.greeting_with_errors, "Ready", **options
+        )
+        client.greeting_with_errors(request)
+    else:
+        async_client = AsyncJSONRPC10Client(
+            config=await AsyncJSONRPC10Config.resolve(**config)
+        )
+        await async_waiters.wait_async(
+            request, operation, async_client.greeting_with_errors, "Ready", **options
+        )
+        await async_client.greeting_with_errors(request)
+
+    *attempts, direct = transport.user_agents
+    assert len(attempts) == 2
+    assert all("B" in _metric_values(user_agent) for user_agent in attempts)
+    # A call the user makes directly isn't reported as a waiter's.
+    assert "B" not in _metric_values(direct)
 
 
 async def test_retried_call_sends_same_business_metrics_once(

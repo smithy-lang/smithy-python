@@ -9,6 +9,14 @@ from smithy_core.response import ResponseMetadata
 from smithy_core.schemas import APIOperation
 from smithy_core.serializers import ShapeSerializer
 
+__all__ = [
+    "NestedWithNamespace",
+    "SIMPLE_SCALAR_PROPERTIES",
+    "ServiceError",
+    "SimpleScalarPropertiesInput",
+    "SimpleScalarPropertiesOutput",
+]
+
 class _SerdeShape:
     def serialize(self, serializer: ShapeSerializer) -> None: ...
     def serialize_members(self, serializer: ShapeSerializer) -> None: ...

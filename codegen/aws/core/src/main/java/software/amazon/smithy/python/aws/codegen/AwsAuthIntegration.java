@@ -15,6 +15,7 @@ import software.amazon.smithy.python.codegen.ApplicationProtocol;
 import software.amazon.smithy.python.codegen.CodegenUtils;
 import software.amazon.smithy.python.codegen.ConfigProperty;
 import software.amazon.smithy.python.codegen.GenerationContext;
+import software.amazon.smithy.python.codegen.PythonSettings;
 import software.amazon.smithy.python.codegen.RuntimeTypes;
 import software.amazon.smithy.python.codegen.SmithyPythonDependency;
 import software.amazon.smithy.python.codegen.integrations.AuthScheme;
@@ -144,6 +145,9 @@ public class AwsAuthIntegration implements PythonIntegration {
     }
 
     private boolean hasSigV4Auth(GenerationContext context) {
+        if (context.settings().artifactType() == PythonSettings.ArtifactType.TYPES) {
+            return false;
+        }
         var service = context.settings().service(context.model());
         return service.hasTrait(SigV4Trait.class);
     }
