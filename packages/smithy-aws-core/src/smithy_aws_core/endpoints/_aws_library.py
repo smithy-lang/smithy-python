@@ -17,6 +17,7 @@ from smithy_core.interfaces import TypedProperties as _TypedProperties
 from smithy_core.shapes import ShapeID
 from smithy_core.types import TypedProperties
 
+from ..business_metrics import AwsFeatureId, register_feature_id
 from ..traits import SigV4Trait
 
 
@@ -137,13 +138,24 @@ def _account_id(config: Any, context: _TypedProperties) -> str | None:
 _NO_AUTH = ShapeID("smithy.api#noAuth")
 
 
+_ACCOUNT_ID_MODE_FEATURE_IDS = {
+    "preferred": AwsFeatureId.ACCOUNT_ID_MODE_PREFERRED,
+    "disabled": AwsFeatureId.ACCOUNT_ID_MODE_DISABLED,
+    "required": AwsFeatureId.ACCOUNT_ID_MODE_REQUIRED,
+}
+
+
 def _account_id_endpoint_mode(config: Any, context: _TypedProperties) -> str | None:
     """``AWS::Auth::AccountIdEndpointMode``: the configured mode, or ``disabled`` when
     the request is unsigned."""
     scheme = context.get(AUTH_SCHEME)
     if scheme is None or scheme.scheme_id == _NO_AUTH:
-        return "disabled"
-    return getattr(config, "account_id_endpoint_mode", None)
+        mode = "disabled"
+    else:
+        mode = getattr(config, "account_id_endpoint_mode", None)
+    if mode is not None and (feature_id := _ACCOUNT_ID_MODE_FEATURE_IDS.get(mode)):
+        register_feature_id(context, feature_id)
+    return mode
 
 
 _SIGV4A = ShapeID("aws.auth#sigv4a")

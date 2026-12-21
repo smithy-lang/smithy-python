@@ -790,6 +790,7 @@
     "HttpClient": "class"
   },
   "smithy_http.compression": {
+    "REQUEST_COMPRESSION_ENCODING": "PropertyKey",
     "RequestCompression": "class"
   },
   "smithy_http.deserializers": {
