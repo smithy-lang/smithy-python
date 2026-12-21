@@ -60,18 +60,24 @@ if `codegen-output` differs from the committed files.
 `codegen-output`. Nothing checks that the diffs are current, since CI doesn't
 build the Java output.
 
-After `make generate-protocol-tests`:
+`make test-integration` runs the generator and everything that checks or runs
+its output, each once:
 
-* `make check-codegen-output` checks strict Pyright over `codegen-output`.
-* `make test-codegen-output` runs the tests in
-  `scripts/codegen-output/tests` against `codegen-output` and the
-  projections' JSON ASTs:
+* `make generate-protocol-tests`, which fails if `codegen-output` is stale;
+* `make check-codegen-output`, which checks strict Pyright over
+  `codegen-output`, its `tests/_typecheck.py` fixtures included;
+* `make test-protocols`, which installs each package in `codegen-output` and
+  runs its generated tests: the client protocol vectors, sent through the sync
+  and async clients, model conformance, and endpoint tests. Vectors that a
+  protocol skips by ID or tag are expected failures;
+* `make test-codegen-output`, which runs the tests in
+  `scripts/codegen-output/tests` against `codegen-output` and the projections'
+  JSON ASTs:
   * the `features-types` package's files, lazy model exports, stubs, schema IDs,
     traits, member order, and partition facades;
-  * the client protocol vectors of each model, sent through the sync and async
-    clients. Vectors that a protocol skips by ID or tag are expected failures;
   * client features of the `features` client through fake transports;
-  * the generated endpoint and smoke tests of the `features` client.
+  * the generated smoke tests of the `features` client, which need a test
+    harness for their `smoke_client` fixture.
 
 Generated files must not be edited directly. Update a model, a projection, or a
 generator, then regenerate.
