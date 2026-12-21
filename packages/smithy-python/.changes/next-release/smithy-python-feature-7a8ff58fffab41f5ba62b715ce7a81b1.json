@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Inspect generated files in memory with `FileManifest.render()` and publish the same snapshot with `GeneratedFiles.write_to()`."
-}

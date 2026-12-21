@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.9.0
+
+### Features
+* Inspect generated files in memory with `FileManifest.render()` and publish the same snapshot with `GeneratedFiles.write_to()`.
+* Added a preprocess_model integration hook, which changes the model a client is generated from.
+
+### Enhancements
+* Generated AWS clients for services without endpoint rules resolve regional endpoints from `region`, `use_fips_endpoint` and `use_dualstack_endpoint`.
+* Use `ClientGenerator.resolve()` to validate a client plan before generating files. Repeated builds can reuse planning decisions with independent writers and dependencies.
+* Reuse client names, base classes, plugins, and config factories across renders that select the same `ProtocolContribution` instance. The async client and its generated endpoint and protocol tests now share the same `CodegenIntegration.new_config()` result.
+* Generated client configs accept an `http_request_config`.
+
+### Bug fixes
+* Clients of services with more than one supported protocol use the first by shape ID, as the Java generator does.
+* Generated packages require the current minor versions of smithy-core, smithy-http, smithy-aws-core and smithy-test.
+* EC2 client schemas keep the ec2QueryName trait, so ec2Query serializes those members under their EC2 names.
+
+### Dependencies
+* Bump the dependencies of generated packages: `smithy-core` to `0.16.0`, `smithy-cbor` to `0.8.0`, `smithy-http` to `0.13.0`, `smithy-aws-core` to `0.19.0`, `smithy-test` to `0.8.0`.
+
 ## v0.8.1
 
 ### Enhancements

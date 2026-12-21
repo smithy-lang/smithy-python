@@ -1,4 +1,0 @@
-{
-  "type": "bugfix",
-  "description": "Clients of services with more than one supported protocol use the first by shape ID, as the Java generator does."
-}

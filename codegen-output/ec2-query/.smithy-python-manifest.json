@@ -1,7 +1,7 @@
 {
   "files": {
     "README.md": "70fbca55971facd5793689129d20a7b5e74671e506a6e5d9646f192a70d9b42c",
-    "pyproject.toml": "cc8f6cb62b3f254cd165d15ea7bc89fe4d2cc8e44525ccda01bdee41a5e45395",
+    "pyproject.toml": "6d5ee2740c043b577ce45794f3a19f1f840f082f342587394a8a7604a6204be9",
     "src/ec2query/__init__.py": "09f4ca41df370a86e1a2f721ca54b831c692b0e0d4a1811a2dde3efba94f6711",
     "src/ec2query/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "src/ec2query/_private/endpoints.py": "956f8f2d8a6619a11a0c738271e8efdb84f2b0eff224fa367d57cd19f3389fd1",

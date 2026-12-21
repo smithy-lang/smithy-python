@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Report the GZIP_REQUEST_COMPRESSION (`L`), PROTOCOL_RPC_V2_CBOR (`M`), and ACCOUNT_ID_MODE_PREFERRED/DISABLED/REQUIRED (`P`/`Q`/`R`) business metrics in the User-Agent."
-}

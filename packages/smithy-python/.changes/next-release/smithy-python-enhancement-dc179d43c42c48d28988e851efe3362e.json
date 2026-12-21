@@ -1,4 +1,0 @@
-{
-  "type": "enhancement",
-  "description": "Generated client configs accept an `http_request_config`."
-}
