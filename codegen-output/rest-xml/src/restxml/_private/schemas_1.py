@@ -15,7 +15,6 @@ _SL = "StringList"
 n1 = "aws.protocoltests.restxml"
 _s = "smithy.api#input"
 _sQ = "smithy.api#httpQuery"
-_sQP = "smithy.api#httpQueryParams"
 _sSI = "smithy.synthetic#originalShapeId"
 _sU = "smithy.api#Unit"
 _sm = "smithy.api#output"
@@ -24,8 +23,8 @@ _sN = "smithy.api#xmlName"
 _ne = "nested"
 _sH = "smithy.api#httpHeader"
 _b = "baz"
-_smith = "smithy.api#required"
 _sL = "smithy.api#httpLabel"
+_smith = "smithy.api#required"
 _DT = "DateTime"
 _sF = "smithy.api#timestampFormat"
 _dt = "date-time"
@@ -33,7 +32,6 @@ _sFm = "smithy.api#xmlFlattened"
 _sNm = "smithy.api#xmlNamespace"
 _sPH = "smithy.api#httpPrefixHeaders"
 _p = "payload"
-_sP = "smithy.api#httpPayload"
 _f = "foo"
 _XF = "X-Foo"
 _HPWXNAPI = "HttpPayloadWithXmlNamespaceAndPrefixInput"
@@ -83,7 +81,6 @@ _HRWLATF = "HttpRequestWithLabelsAndTimestampFormat"
 _HRCI = "HttpResponseCodeInput"
 _HRCO = "HttpResponseCodeOutput"
 _St = "Status"
-_sRC = "smithy.api#httpResponseCode"
 _HRC = "HttpResponseCode"
 _HSPI = "HttpStringPayloadInput"
 _aSPI = "aws.protocoltests.restxml#StringPayloadInput"
@@ -392,9 +389,9 @@ HTTP_REQUEST_WITH_LABELS_AND_TIMESTAMP_FORMAT_INPUT: StaticSchema = (
     {_s: None},
     (_mES, _mHD, _mDT, _dF, _tES, _tHD, _tDT),
     (
-        (4, {_sF: _es, _smith: None, _sL: None}),
-        (4, {_sF: _hd, _smith: None, _sL: None}),
-        (4, {_sF: _dt, _smith: None, _sL: None}),
+        (4, {_sF: _es, _sL: None, _smith: None}),
+        (4, {_sF: _hd, _sL: None, _smith: None}),
+        (4, {_sF: _dt, _sL: None, _smith: None}),
         (4, 9),
         (EPOCH_SECONDS, 9),
         (HTTP_DATE, 9),
@@ -833,10 +830,10 @@ PUT_WITH_CONTENT_ENCODING: StaticOperationSchema = (
     n1,
     _PWCE,
     {
-        _sC: MappingProxyType({"encodings": ("gzip",)}),
         _smi: MappingProxyType(
             {"method": "POST", "uri": "/requestcompression/putcontentwithencoding"}
         ),
+        _sC: MappingProxyType({"encodings": ("gzip",)}),
     },
     PUT_WITH_CONTENT_ENCODING_INPUT,
     PUT_WITH_CONTENT_ENCODING_OUTPUT,
@@ -981,9 +978,9 @@ TIMESTAMP_FORMAT_HEADERS_INPUT: StaticSchema = (
     {_sSI: _aTFHIO, _s: None},
     (_mES, _mHD, _mDT, _dF, _tES, _tHD, _tDT),
     (
-        (4, {_sF: _es, _sH: _Xm}),
-        (4, {_sF: _hd, _sH: _Xm_}),
-        (4, {_sF: _dt, _sH: _Xm__}),
+        (4, {_sH: _Xm, _sF: _es}),
+        (4, {_sH: _Xm_, _sF: _hd}),
+        (4, {_sH: _Xm__, _sF: _dt}),
         (4, {_sH: _Xd}),
         (EPOCH_SECONDS, {_sH: _Xt}),
         (HTTP_DATE, {_sH: _Xt_}),
@@ -998,9 +995,9 @@ TIMESTAMP_FORMAT_HEADERS_OUTPUT: StaticSchema = (
     {_sSI: _aTFHIO, _sm: None},
     (_mES, _mHD, _mDT, _dF, _tES, _tHD, _tDT),
     (
-        (4, {_sF: _es, _sH: _Xm}),
-        (4, {_sF: _hd, _sH: _Xm_}),
-        (4, {_sF: _dt, _sH: _Xm__}),
+        (4, {_sH: _Xm, _sF: _es}),
+        (4, {_sH: _Xm_, _sF: _hd}),
+        (4, {_sH: _Xm__, _sF: _dt}),
         (4, {_sH: _Xd}),
         (EPOCH_SECONDS, {_sH: _Xt}),
         (HTTP_DATE, {_sH: _Xt_}),

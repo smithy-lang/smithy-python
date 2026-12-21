@@ -16,7 +16,6 @@ from smithy_test.aio import check_client_case_async
 
 from features.aio.client import AsyncFieldNotesClient
 from features.aio.config import AsyncFieldNotesConfig
-from features.models import ThingTag
 
 
 # Endpoint tests from the endpointTests trait of example.features#FieldNotes.
@@ -173,7 +172,7 @@ CLIENT_CASES = [
     param(
         {"stage": "beta"},
         AsyncFieldNotesClient.put_thing,
-        {"name": "thing", "tag": ThingTag(key="k", value="v"), "plugins_": ["p"]},
+        {"name": "thing", "tag": {"key": "k", "value": "v"}, "plugins_": ["p"]},
         {
             "endpoint": {
                 "url": "https://thing.beta.example.com",

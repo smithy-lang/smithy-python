@@ -100,40 +100,6 @@ async def test_query_compatible_rpc_v2_cbor_sends_query_mode_header_request_quer
         )
 
 
-async def test_query_compatible_rpc_v2_cbor_no_custom_code_error_error_query_compatible_operation() -> (
-    None
-):
-    """Parses simple RpcV2 CBOR errors with no query error code"""
-    client = AsyncQueryCompatibleRpcV2ProtocolClient(
-        config=await AsyncQueryCompatibleRpcV2ProtocolConfig.resolve(
-            endpoint_uri="https://example.com",
-            transport=ResponseTestHTTPClient(
-                status=400,
-                headers=[
-                    ("Content-Type", "application/cbor"),
-                    ("smithy-protocol", "rpc-v2-cbor"),
-                ],
-                body=base64.b64decode(
-                    b"uQACZl9fdHlwZXgtYXdzLnByb3RvY29sdGVzdHMucnBjdjJjYm9yI05vQ3VzdG9tQ29kZUVycm9yZ21lc3NhZ2ViSGk="
-                ),
-            ),
-            region="us-east-1",
-            aws_access_key_id="test-access-key-id",
-            aws_secret_access_key="test-secret-access-key",
-            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
-        )
-    )
-
-    try:
-        await client.query_compatible_operation()
-        fail("Expected 'NoCustomCodeError' exception to be thrown!")
-    except Exception as err:
-        if type(err).__name__ != "NoCustomCodeError":
-            fail(
-                f"Expected 'NoCustomCodeError' exception to be thrown, but received {type(err).__name__}: {err}"
-            )
-
-
 async def test_query_compatible_rpc_v2_cbor_custom_code_error_error_query_compatible_operation() -> (
     None
 ):
@@ -166,6 +132,40 @@ async def test_query_compatible_rpc_v2_cbor_custom_code_error_error_query_compat
         if type(err).__name__ != "CustomCodeError":
             fail(
                 f"Expected 'CustomCodeError' exception to be thrown, but received {type(err).__name__}: {err}"
+            )
+
+
+async def test_query_compatible_rpc_v2_cbor_no_custom_code_error_error_query_compatible_operation() -> (
+    None
+):
+    """Parses simple RpcV2 CBOR errors with no query error code"""
+    client = AsyncQueryCompatibleRpcV2ProtocolClient(
+        config=await AsyncQueryCompatibleRpcV2ProtocolConfig.resolve(
+            endpoint_uri="https://example.com",
+            transport=ResponseTestHTTPClient(
+                status=400,
+                headers=[
+                    ("Content-Type", "application/cbor"),
+                    ("smithy-protocol", "rpc-v2-cbor"),
+                ],
+                body=base64.b64decode(
+                    b"uQACZl9fdHlwZXgtYXdzLnByb3RvY29sdGVzdHMucnBjdjJjYm9yI05vQ3VzdG9tQ29kZUVycm9yZ21lc3NhZ2ViSGk="
+                ),
+            ),
+            region="us-east-1",
+            aws_access_key_id="test-access-key-id",
+            aws_secret_access_key="test-secret-access-key",
+            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
+        )
+    )
+
+    try:
+        await client.query_compatible_operation()
+        fail("Expected 'NoCustomCodeError' exception to be thrown!")
+    except Exception as err:
+        if type(err).__name__ != "NoCustomCodeError":
+            fail(
+                f"Expected 'NoCustomCodeError' exception to be thrown, but received {type(err).__name__}: {err}"
             )
 
 

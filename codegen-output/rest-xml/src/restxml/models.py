@@ -3,8 +3,6 @@
 from ._private import schemas as _schemas
 from smithy_core._dynamic_models import ModelRegistry
 from smithy_core.exceptions import ModeledError
-from smithy_core.schemas import APIOperation
-from smithy_core.shapes import ShapeID
 
 
 class ServiceError(ModeledError):
@@ -344,8 +342,9 @@ _registry = ModelRegistry(
     ),
     service_error="ServiceError",
 )
+del _schemas, ModelRegistry, ModeledError
 
-_operation_data = {}
+_operation_data: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {}
 _operation_names = (
     "ALL_QUERY_STRING_TYPES",
     "BODY_WITH_XML_NAME",
@@ -413,28 +412,189 @@ _operation_names = (
     "XML_TIMESTAMPS",
     "XML_UNIONS",
 )
-for _operation_name in _operation_names:
-    globals().pop(_operation_name, None)
 
-__all__ = [name for name in globals() if not name.startswith("_")]
-__all__.extend(_operation_names)
+_model_names: tuple[str, ...] = (
+    "ServiceError",
+    "AllQueryStringTypesInput",
+    "AllQueryStringTypesOutput",
+    "BodyWithXmlNameInput",
+    "BodyWithXmlNameOutput",
+    "ComplexError",
+    "ComplexNestedErrorData",
+    "ConstantAndVariableQueryStringInput",
+    "ConstantAndVariableQueryStringOutput",
+    "ConstantQueryStringInput",
+    "ConstantQueryStringOutput",
+    "ContentTypeParametersInput",
+    "ContentTypeParametersOutput",
+    "DatetimeOffsetsInput",
+    "DatetimeOffsetsOutput",
+    "EmptyInputAndEmptyOutputInput",
+    "EmptyInputAndEmptyOutputOutput",
+    "EndpointOperationInput",
+    "EndpointOperationOutput",
+    "EndpointWithHostLabelHeaderOperationInput",
+    "EndpointWithHostLabelHeaderOperationOutput",
+    "EndpointWithHostLabelOperationInput",
+    "EndpointWithHostLabelOperationOutput",
+    "FlattenedXmlMapInput",
+    "FlattenedXmlMapOutput",
+    "FlattenedXmlMapWithXmlNameInput",
+    "FlattenedXmlMapWithXmlNameOutput",
+    "FlattenedXmlMapWithXmlNamespaceInput",
+    "FlattenedXmlMapWithXmlNamespaceOutput",
+    "FractionalSecondsInput",
+    "FractionalSecondsOutput",
+    "GreetingWithErrorsInput",
+    "GreetingWithErrorsOutput",
+    "HttpEmptyPrefixHeadersInput",
+    "HttpEmptyPrefixHeadersOutput",
+    "HttpEnumPayloadInput",
+    "HttpEnumPayloadOutput",
+    "HttpPayloadTraitsInput",
+    "HttpPayloadTraitsOutput",
+    "HttpPayloadTraitsWithMediaTypeInput",
+    "HttpPayloadTraitsWithMediaTypeOutput",
+    "HttpPayloadWithMemberXmlNameInput",
+    "HttpPayloadWithMemberXmlNameOutput",
+    "HttpPayloadWithStructureInput",
+    "HttpPayloadWithStructureOutput",
+    "HttpPayloadWithUnionInput",
+    "HttpPayloadWithUnionOutput",
+    "HttpPayloadWithXmlNameInput",
+    "HttpPayloadWithXmlNameOutput",
+    "HttpPayloadWithXmlNamespaceAndPrefixInput",
+    "HttpPayloadWithXmlNamespaceAndPrefixOutput",
+    "HttpPayloadWithXmlNamespaceInput",
+    "HttpPayloadWithXmlNamespaceOutput",
+    "HttpPrefixHeadersInput",
+    "HttpPrefixHeadersOutput",
+    "HttpRequestWithFloatLabelsInput",
+    "HttpRequestWithFloatLabelsOutput",
+    "HttpRequestWithGreedyLabelInPathInput",
+    "HttpRequestWithGreedyLabelInPathOutput",
+    "HttpRequestWithLabelsAndTimestampFormatInput",
+    "HttpRequestWithLabelsAndTimestampFormatOutput",
+    "HttpRequestWithLabelsInput",
+    "HttpRequestWithLabelsOutput",
+    "HttpResponseCodeInput",
+    "HttpResponseCodeOutput",
+    "HttpStringPayloadInput",
+    "HttpStringPayloadOutput",
+    "IgnoreQueryParamsInResponseInput",
+    "IgnoreQueryParamsInResponseOutput",
+    "InputAndOutputWithHeadersInput",
+    "InputAndOutputWithHeadersOutput",
+    "InvalidGreeting",
+    "NestedPayload",
+    "NestedXmlMapsInput",
+    "NestedXmlMapsOutput",
+    "NestedXmlMapWithXmlNameInput",
+    "NestedXmlMapWithXmlNameOutput",
+    "NoInputAndNoOutputInput",
+    "NoInputAndNoOutputOutput",
+    "NoInputAndOutputInput",
+    "NoInputAndOutputOutput",
+    "NullAndEmptyHeadersClientInput",
+    "NullAndEmptyHeadersClientOutput",
+    "NullAndEmptyHeadersServerInput",
+    "NullAndEmptyHeadersServerOutput",
+    "OmitsNullSerializesEmptyStringInput",
+    "OmitsNullSerializesEmptyStringOutput",
+    "PayloadWithXmlName",
+    "PayloadWithXmlNamespace",
+    "PayloadWithXmlNamespaceAndPrefix",
+    "PutWithContentEncodingInput",
+    "PutWithContentEncodingOutput",
+    "QueryIdempotencyTokenAutoFillInput",
+    "QueryIdempotencyTokenAutoFillOutput",
+    "QueryParamsAsStringListMapInput",
+    "QueryParamsAsStringListMapOutput",
+    "QueryPrecedenceInput",
+    "QueryPrecedenceOutput",
+    "RecursiveShapesInput",
+    "RecursiveShapesInputOutputNested1",
+    "RecursiveShapesInputOutputNested2",
+    "RecursiveShapesOutput",
+    "SimpleScalarPropertiesInput",
+    "SimpleScalarPropertiesOutput",
+    "StringEnum",
+    "StructureListMember",
+    "TimestampFormatHeadersInput",
+    "TimestampFormatHeadersOutput",
+    "UnionPayload",
+    "UnionPayloadGreeting",
+    "UnionPayloadUnknown",
+    "XmlAttributesInMiddleInput",
+    "XmlAttributesInMiddleOutput",
+    "XmlAttributesInMiddlePayloadRequest",
+    "XmlAttributesInMiddlePayloadResponse",
+    "XmlAttributesInput",
+    "XmlAttributesOnPayloadInput",
+    "XmlAttributesOnPayloadOutput",
+    "XmlAttributesOutput",
+    "XmlAttributesPayloadRequest",
+    "XmlAttributesPayloadResponse",
+    "XmlBlobsInput",
+    "XmlBlobsOutput",
+    "XmlEmptyBlobsInput",
+    "XmlEmptyBlobsOutput",
+    "XmlEmptyListsInput",
+    "XmlEmptyListsOutput",
+    "XmlEmptyMapsInput",
+    "XmlEmptyMapsOutput",
+    "XmlEmptyStringsInput",
+    "XmlEmptyStringsOutput",
+    "XmlEnumsInput",
+    "XmlEnumsOutput",
+    "XmlIntEnumsInput",
+    "XmlIntEnumsOutput",
+    "XmlListsInput",
+    "XmlListsOutput",
+    "XmlMapsInput",
+    "XmlMapsOutput",
+    "XmlMapsXmlNameInput",
+    "XmlMapsXmlNameOutput",
+    "XmlMapWithXmlNamespaceInput",
+    "XmlMapWithXmlNamespaceOutput",
+    "XmlNamespaceNested",
+    "XmlNamespacesInput",
+    "XmlNamespacesOutput",
+    "XmlNestedUnionStruct",
+    "XmlTimestampsInput",
+    "XmlTimestampsOutput",
+    "XmlUnionShape",
+    "XmlUnionShapeStringValue",
+    "XmlUnionShapeBooleanValue",
+    "XmlUnionShapeByteValue",
+    "XmlUnionShapeShortValue",
+    "XmlUnionShapeIntegerValue",
+    "XmlUnionShapeLongValue",
+    "XmlUnionShapeFloatValue",
+    "XmlUnionShapeDoubleValue",
+    "XmlUnionShapeUnionValue",
+    "XmlUnionShapeStructValue",
+    "XmlUnionShapeUnknown",
+    "XmlUnionsInput",
+    "XmlUnionsOutput",
+    "FooEnum",
+    "GreetingStruct",
+    "IntegerEnum",
+)
+
+__all__ = [*_model_names, *_operation_names]  # pyright: ignore[reportUnsupportedDunderAll]
 
 
 def __getattr__(name: str):
     if (data := _operation_data.get(name)) is not None:
-        schema_name, error_ids, auth_scheme_ids = data
-        operation = APIOperation(
-            static_schema=getattr(_schemas, schema_name),
-            model_registry=_registry,
-            error_ids=[ShapeID(shape_id) for shape_id in error_ids],
-            effective_auth_schemes=[ShapeID(shape_id) for shape_id in auth_scheme_ids],
-        )
-        return globals().setdefault(name, operation)
-    return _registry.build(name)
+        return globals().setdefault(name, _registry.build_operation(*data))
+    value = _registry.build(name)
+    globals()[name] = value
+    return value
 
 
 def __dir__():
-    return sorted({*globals(), *_operation_names})
+    return sorted({*globals(), *__all__})
 
 
 _operation_data["ALL_QUERY_STRING_TYPES"] = (
@@ -504,8 +664,8 @@ _operation_data["FRACTIONAL_SECONDS"] = ("FRACTIONAL_SECONDS", (), ("aws.auth#si
 _operation_data["GREETING_WITH_ERRORS"] = (
     "GREETING_WITH_ERRORS",
     (
-        "aws.protocoltests.restxml#InvalidGreeting",
         "aws.protocoltests.restxml#ComplexError",
+        "aws.protocoltests.restxml#InvalidGreeting",
     ),
     ("aws.auth#sigv4",),
 )
@@ -730,6 +890,6 @@ _operation_data["XML_NAMESPACES"] = ("XML_NAMESPACES", (), ("aws.auth#sigv4",))
 
 _operation_data["XML_TIMESTAMPS"] = ("XML_TIMESTAMPS", (), ("aws.auth#sigv4",))
 
-_operation_data["XML_UNIONS"] = ("XML_UNIONS", (), ("aws.auth#sigv4",))
-
 _operation_data["RECURSIVE_SHAPES"] = ("RECURSIVE_SHAPES", (), ("aws.auth#sigv4",))
+
+_operation_data["XML_UNIONS"] = ("XML_UNIONS", (), ("aws.auth#sigv4",))

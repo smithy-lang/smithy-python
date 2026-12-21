@@ -1,11 +1,12 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Record how the Python generator's output differs from the Java generator's.
+"""The protocol-test projections, their Python output, and its diff from Java's.
 
-The protocol-test Smithy build runs both generators on each projection's model.
-make generate-protocol-tests copies their output to codegen-output and
-codegen-output-python. codegen-output-py keeps the unified diff hunks, from Java
-to Python, of each file that differs between the two.
+The protocol-test Smithy build runs the Python generator on each projection's
+model. make generate-protocol-tests copies the output to codegen-output.
+make codegen-java-python-diff also builds the Java generator's output into
+codegen-output-java, which git ignores. codegen-output-diff keeps the unified
+diff hunks, from Java to Python, of each file that differs between the two.
 """
 
 import argparse
@@ -20,51 +21,28 @@ from typing import Any, NamedTuple
 
 _ROOT = Path(__file__).resolve().parents[2]
 _BUILD = _ROOT / "codegen/protocol-test"
-JAVA = _ROOT / "codegen-output"
-OUTPUT = _ROOT / "codegen-output-python"
-_DIFFS = _ROOT / "codegen-output-py"
-_ARTIFACTS = {"python-client-codegen": "client", "python-type-codegen": "types"}
+JAVA = _ROOT / "codegen-output-java"
+OUTPUT = _ROOT / "codegen-output"
+_DIFFS = _ROOT / "codegen-output-diff"
+_ARTIFACTS = {"run::python-client": "client", "run::python-types": "types"}
 _NO_NEWLINE = "\\ No newline at end of file\n"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check", action="store_true", help="Check the diffs without updating them."
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser(
+        "manifests",
+        help="Update the manifests of codegen-output to its formatted files.",
     )
-    args = parser.parse_args()
-
-    if not args.check:
+    commands.add_parser(
+        "diff", help="Update codegen-output-diff from codegen-output-java."
+    )
+    command = parser.parse_args().command
+    if command == "manifests":
         _refresh_manifests(OUTPUT)
-    expected = diffs(_files(JAVA), _files(OUTPUT))
-    actual = {
-        path.removesuffix(".diff"): content.decode()
-        for path, content in _files(_DIFFS).items()
-    }
-    changed = sorted(
-        path
-        for path in expected.keys() | actual.keys()
-        if expected.get(path) != actual.get(path)
-    )
-    if args.check:
-        if changed:
-            sys.stderr.write(
-                "codegen-output-py differs from the generated output:\n"
-                + "\n".join(changed)
-                + "\nRun make generate-protocol-tests to update the diffs.\n"
-            )
-            raise SystemExit(1)
-        sys.stdout.write("codegen-output-py is up to date.\n")
-    elif changed:
-        if _DIFFS.exists():
-            shutil.rmtree(_DIFFS)
-        for path, content in expected.items():
-            target = _DIFFS / f"{path}.diff"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(content)
-        sys.stdout.write(f"Updated {len(changed)} diff file(s).\n")
     else:
-        sys.stdout.write("codegen-output-py is up to date; no files changed.\n")
+        _write_diffs()
 
 
 class Projection(NamedTuple):
@@ -101,12 +79,13 @@ def projections() -> dict[str, Projection]:
             for plugin, settings in projection["plugins"].items()
             if plugin in _ARTIFACTS
         )
+        command: list[str] = settings["command"]
         result[name] = Projection(
             name=name,
             artifact=_ARTIFACTS[plugin],
-            service=settings["service"],
-            package=settings["module"],
-            version=settings["moduleVersion"],
+            service=_option(command, "--service"),
+            package=_option(command, "--package"),
+            version=_option(command, "--package-version"),
         )
     return result
 
@@ -124,6 +103,21 @@ def diffs(java: dict[str, bytes], python: dict[str, bytes]) -> dict[str, str]:
         next(lines, None)
         result[path] = "".join(_mark_missing_newlines(lines))
     return result
+
+
+def _option(command: list[str], flag: str) -> str:
+    return command[command.index(flag) + 1]
+
+
+def _write_diffs() -> None:
+    expected = diffs(_files(JAVA), _files(OUTPUT))
+    if _DIFFS.exists():
+        shutil.rmtree(_DIFFS)
+    for path, content in expected.items():
+        target = _DIFFS / f"{path}.diff"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+    sys.stdout.write(f"Wrote {len(expected)} diff file(s) to {_DIFFS.name}.\n")
 
 
 def _lines(content: bytes | None) -> list[str]:

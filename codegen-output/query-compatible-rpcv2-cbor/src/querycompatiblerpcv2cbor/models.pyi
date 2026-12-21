@@ -9,6 +9,15 @@ from smithy_core.response import ErrorResponseMetadata, ResponseMetadata
 from smithy_core.schemas import APIOperation
 from smithy_core.serializers import ShapeSerializer
 
+__all__ = [
+    "CustomCodeError",
+    "NoCustomCodeError",
+    "QUERY_COMPATIBLE_OPERATION",
+    "QueryCompatibleOperationInput",
+    "QueryCompatibleOperationOutput",
+    "ServiceError",
+]
+
 class _SerdeShape:
     def serialize(self, serializer: ShapeSerializer) -> None: ...
     def serialize_members(self, serializer: ShapeSerializer) -> None: ...

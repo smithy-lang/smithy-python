@@ -16,7 +16,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from diffs import JAVA, OUTPUT, Projection, projections
+from diffs import OUTPUT, Projection, projections
 from smithy_cbor import CBORCodec
 from smithy_core._schema_compact import hydrate
 from smithy_core.schemas import Schema
@@ -74,8 +74,8 @@ def projection(request: pytest.FixtureRequest) -> Projection:
 def _import_package(
     source: Path, package: str
 ) -> Iterator[tuple[ModuleType, ModuleType]]:
-    # Both snapshot trees deliberately use the same package names. Isolate imports
-    # so a warm Java package cannot satisfy a native import, or vice versa.
+    # Isolate imports so a package that is already warm cannot satisfy another
+    # projection's import of the same name.
     saved = {
         name: module
         for name, module in sys.modules.items()
@@ -294,9 +294,11 @@ def test_partition_facade_is_lazy_and_preserves_identity(
         getattr(schemas, "NOT_A_SCHEMA")
 
 
-@pytest.mark.parametrize("tree", [JAVA, OUTPUT], ids=["java", "python"])
-def test_retryable_error_classes_carry_retry_info(tree: Path) -> None:
-    with _import_package(tree / "features-types/src", "features_types") as (models, _):
+def test_retryable_error_classes_carry_retry_info() -> None:
+    with _import_package(OUTPUT / "features-types/src", "features_types") as (
+        models,
+        _,
+    ):
         throttling = models.ThrottlingEvent()
         assert throttling.is_retry_safe is True
         assert throttling.is_throttling_error is True

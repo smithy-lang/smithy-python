@@ -588,12 +588,10 @@ class AsyncFieldNotesClient(AsyncAwsClient[AsyncFieldNotesConfig]):
         Saves a note, signed with **SigV4**.
 
         - A new `NoteId` creates a note.
-
         - An existing one replaces it.
 
         Note:
-            Notes are stored in
-            `arn:aws:notes:``<region>`{=html}`:``<accountid>`{=html}.
+            Notes are stored in `arn:aws:notes:<Region>:<AccountId>`.
 
         Args:
             plugins:

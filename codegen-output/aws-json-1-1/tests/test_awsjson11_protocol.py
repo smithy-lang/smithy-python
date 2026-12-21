@@ -618,33 +618,6 @@ async def test_aws_json11_date_time_with_fractional_seconds_response_fractional_
         assert deep_equal(actual, expected)
 
 
-async def test_aws_json11_invalid_greeting_error_error_greeting_with_errors() -> None:
-    """Parses simple JSON errors"""
-    client = AsyncJsonProtocolClient(
-        config=await AsyncJsonProtocolConfig.resolve(
-            endpoint_uri="https://example.com",
-            transport=ResponseTestHTTPClient(
-                status=400,
-                headers=[("Content-Type", "application/x-amz-json-1.1")],
-                body=b'{\n    "__type": "InvalidGreeting",\n    "Message": "Hi"\n}',
-            ),
-            region="us-east-1",
-            aws_access_key_id="test-access-key-id",
-            aws_secret_access_key="test-secret-access-key",
-            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
-        )
-    )
-
-    try:
-        await client.greeting_with_errors()
-        fail("Expected 'InvalidGreeting' exception to be thrown!")
-    except Exception as err:
-        if type(err).__name__ != "InvalidGreeting":
-            fail(
-                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
-            )
-
-
 async def test_aws_json11_complex_error_error_greeting_with_errors() -> None:
     """Parses a complex error with no message member"""
     client = AsyncJsonProtocolClient(
@@ -1066,6 +1039,33 @@ async def test_aws_json11_foo_error_with_nested_type_property_error_greeting_wit
         if type(err).__name__ != "FooError":
             fail(
                 f"Expected 'FooError' exception to be thrown, but received {type(err).__name__}: {err}"
+            )
+
+
+async def test_aws_json11_invalid_greeting_error_error_greeting_with_errors() -> None:
+    """Parses simple JSON errors"""
+    client = AsyncJsonProtocolClient(
+        config=await AsyncJsonProtocolConfig.resolve(
+            endpoint_uri="https://example.com",
+            transport=ResponseTestHTTPClient(
+                status=400,
+                headers=[("Content-Type", "application/x-amz-json-1.1")],
+                body=b'{\n    "__type": "InvalidGreeting",\n    "Message": "Hi"\n}',
+            ),
+            region="us-east-1",
+            aws_access_key_id="test-access-key-id",
+            aws_secret_access_key="test-secret-access-key",
+            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
+        )
+    )
+
+    try:
+        await client.greeting_with_errors()
+        fail("Expected 'InvalidGreeting' exception to be thrown!")
+    except Exception as err:
+        if type(err).__name__ != "InvalidGreeting":
+            fail(
+                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
             )
 
 
@@ -4631,7 +4631,7 @@ async def test_parses_double_shapes_response_kitchen_sink_operation() -> None:
     except Exception as err:
         fail(f"Expected a valid response, but received: {type(err).__name__}: {err}")
     else:
-        expected = KitchenSinkOperationOutput(double=float(1.2345678912345679e8))
+        expected = KitchenSinkOperationOutput(double=float(123456789.12345679))
 
         assert deep_equal(actual, expected)
 

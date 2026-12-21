@@ -3,8 +3,6 @@
 from ._private import schemas as _schemas
 from smithy_core._dynamic_models import ModelRegistry
 from smithy_core.exceptions import ModeledError
-from smithy_core.schemas import APIOperation
-from smithy_core.shapes import ShapeID
 
 
 class ServiceError(ModeledError):
@@ -187,8 +185,9 @@ _registry = ModelRegistry(
     ),
     service_error="ServiceError",
 )
+del _schemas, ModelRegistry, ModeledError
 
-_operation_data = {}
+_operation_data: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {}
 _operation_names = (
     "DATETIME_OFFSETS",
     "EMPTY_INPUT_AND_EMPTY_OUTPUT",
@@ -224,28 +223,104 @@ _operation_names = (
     "XML_NAMESPACES",
     "XML_TIMESTAMPS",
 )
-for _operation_name in _operation_names:
-    globals().pop(_operation_name, None)
 
-__all__ = [name for name in globals() if not name.startswith("_")]
-__all__.extend(_operation_names)
+_model_names: tuple[str, ...] = (
+    "ServiceError",
+    "ComplexError",
+    "ComplexNestedErrorData",
+    "CustomCodeError",
+    "DatetimeOffsetsInput",
+    "DatetimeOffsetsOutput",
+    "EmptyInputAndEmptyOutputInput",
+    "EmptyInputAndEmptyOutputOutput",
+    "EndpointOperationInput",
+    "EndpointOperationOutput",
+    "EndpointWithHostLabelOperationInput",
+    "EndpointWithHostLabelOperationOutput",
+    "FlattenedXmlMapInput",
+    "FlattenedXmlMapOutput",
+    "FlattenedXmlMapWithXmlNameInput",
+    "FlattenedXmlMapWithXmlNameOutput",
+    "FlattenedXmlMapWithXmlNamespaceInput",
+    "FlattenedXmlMapWithXmlNamespaceOutput",
+    "FractionalSecondsInput",
+    "FractionalSecondsOutput",
+    "GreetingWithErrorsInput",
+    "GreetingWithErrorsOutput",
+    "HostWithPathOperationInput",
+    "HostWithPathOperationOutput",
+    "IgnoresWrappingXmlNameInput",
+    "IgnoresWrappingXmlNameOutput",
+    "InvalidGreeting",
+    "NestedStructuresInput",
+    "NestedStructuresOutput",
+    "NestedStructWithList",
+    "NestedStructWithMap",
+    "NoInputAndNoOutputInput",
+    "NoInputAndNoOutputOutput",
+    "NoInputAndOutputInput",
+    "NoInputAndOutputOutput",
+    "PutWithContentEncodingInput",
+    "PutWithContentEncodingOutput",
+    "QueryIdempotencyTokenAutoFillInput",
+    "QueryIdempotencyTokenAutoFillOutput",
+    "QueryListsInput",
+    "QueryListsOutput",
+    "QueryMapsInput",
+    "QueryMapsOutput",
+    "QueryTimestampsInput",
+    "QueryTimestampsOutput",
+    "RecursiveXmlShapesInput",
+    "RecursiveXmlShapesOutput",
+    "RecursiveXmlShapesOutputNested1",
+    "RecursiveXmlShapesOutputNested2",
+    "SimpleInputParamsInput",
+    "SimpleInputParamsOutput",
+    "SimpleScalarXmlPropertiesInput",
+    "SimpleScalarXmlPropertiesOutput",
+    "StructArg",
+    "StructureListMember",
+    "XmlBlobsInput",
+    "XmlBlobsOperationOutput",
+    "XmlEmptyBlobsInput",
+    "XmlEmptyBlobsOutput",
+    "XmlEmptyListsInput",
+    "XmlEmptyListsOutput",
+    "XmlEmptyMapsInput",
+    "XmlEmptyMapsOutput",
+    "XmlEnumsInput",
+    "XmlEnumsOutput",
+    "XmlIntEnumsInput",
+    "XmlIntEnumsOutput",
+    "XmlListsInput",
+    "XmlListsOperationOutput",
+    "XmlMapsInput",
+    "XmlMapsOperationOutput",
+    "XmlMapsXmlNameInput",
+    "XmlMapsXmlNameOutput",
+    "XmlNamespaceNested",
+    "XmlNamespacesInput",
+    "XmlNamespacesOutput",
+    "XmlTimestampsInput",
+    "XmlTimestampsOutput",
+    "FooEnum",
+    "GreetingStruct",
+    "IntegerEnum",
+)
+
+__all__ = [*_model_names, *_operation_names]  # pyright: ignore[reportUnsupportedDunderAll]
 
 
 def __getattr__(name: str):
     if (data := _operation_data.get(name)) is not None:
-        schema_name, error_ids, auth_scheme_ids = data
-        operation = APIOperation(
-            static_schema=getattr(_schemas, schema_name),
-            model_registry=_registry,
-            error_ids=[ShapeID(shape_id) for shape_id in error_ids],
-            effective_auth_schemes=[ShapeID(shape_id) for shape_id in auth_scheme_ids],
-        )
-        return globals().setdefault(name, operation)
-    return _registry.build(name)
+        return globals().setdefault(name, _registry.build_operation(*data))
+    value = _registry.build(name)
+    globals()[name] = value
+    return value
 
 
 def __dir__():
-    return sorted({*globals(), *_operation_names})
+    return sorted({*globals(), *__all__})
 
 
 _operation_data["DATETIME_OFFSETS"] = ("DATETIME_OFFSETS", (), ("aws.auth#sigv4",))
@@ -283,9 +358,9 @@ _operation_data["FRACTIONAL_SECONDS"] = ("FRACTIONAL_SECONDS", (), ("aws.auth#si
 _operation_data["GREETING_WITH_ERRORS"] = (
     "GREETING_WITH_ERRORS",
     (
-        "aws.protocoltests.query#InvalidGreeting",
         "aws.protocoltests.query#ComplexError",
         "aws.protocoltests.query#CustomCodeError",
+        "aws.protocoltests.query#InvalidGreeting",
     ),
     ("aws.auth#sigv4",),
 )

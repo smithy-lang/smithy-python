@@ -17,7 +17,7 @@ header:
     - 'LICENSE'
     - 'NOTICE'
     - 'codegen-output/**'
-    - 'codegen-output-py/**'
+    - 'codegen-output-diff/**'
     - '**/smithy_core/rfc3986.py'
 
   language:

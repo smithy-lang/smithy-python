@@ -30,8 +30,6 @@ _smi = "smithy.api#endpoint"
 _EWHLOI = "EndpointWithHostLabelOperationInput"
 _aHLI = "aws.protocoltests.query#HostLabelInput"
 _l = "label"
-_sL = "smithy.api#hostLabel"
-_smit = "smithy.api#required"
 _EWHLOO = "EndpointWithHostLabelOperationOutput"
 _EWHLO = "EndpointWithHostLabelOperation"
 _FXMI = "FlattenedXmlMapInput"
@@ -109,7 +107,6 @@ _PWCE = "PutWithContentEncoding"
 _sC = "smithy.api#requestCompression"
 _QITAFI = "QueryIdempotencyTokenAutoFillInput"
 _t = "token"
-_sT = "smithy.api#idempotencyToken"
 _QITAFO = "QueryIdempotencyTokenAutoFillOutput"
 _QITAF = "QueryIdempotencyTokenAutoFill"
 _GL = "GreetingList"
@@ -285,7 +282,7 @@ FLATTENED_XML_MAP_WITH_XML_NAME_OUTPUT: StaticSchema = (
     _FXMWXNO,
     {_sm: None},
     (_mM,),
-    ((lambda: FLATTENED_XML_MAP_WITH_XML_NAME_OUTPUT_MAP, {_sN: _KVP, _sFm: None}),),
+    ((lambda: FLATTENED_XML_MAP_WITH_XML_NAME_OUTPUT_MAP, {_sFm: None, _sN: _KVP}),),
 )
 
 FLATTENED_XML_MAP_WITH_XML_NAME: StaticOperationSchema = (
@@ -324,8 +321,8 @@ FLATTENED_XML_MAP_WITH_XML_NAMESPACE_OUTPUT: StaticSchema = (
         (
             lambda: FLATTENED_XML_MAP_WITH_XML_NAMESPACE_OUTPUT_MAP,
             {
-                _sN: _KVP,
                 _sFm: None,
+                _sN: _KVP,
                 _sNm: MappingProxyType({"uri": "https://the-member.example.com"}),
             },
         ),
@@ -394,8 +391,8 @@ CUSTOM_CODE_ERROR: StaticSchema = (
     n0,
     _CCE,
     {
-        _smith: _c,
         _aQE: MappingProxyType({"code": "Customized", "httpResponseCode": 402}),
+        _smith: _c,
     },
     (_M,),
     ((3, 0),),
@@ -419,7 +416,7 @@ GREETING_WITH_ERRORS: StaticOperationSchema = (
     0,
     GREETING_WITH_ERRORS_INPUT,
     GREETING_WITH_ERRORS_OUTPUT,
-    (lambda: INVALID_GREETING, COMPLEX_ERROR, CUSTOM_CODE_ERROR),
+    (COMPLEX_ERROR, CUSTOM_CODE_ERROR, lambda: INVALID_GREETING),
 )
 
 INVALID_GREETING: StaticSchema = (18, n0, _IG, {_smith: _c}, (_M,), ((3, 0),))
@@ -586,7 +583,7 @@ QUERY_LISTS_INPUT: StaticSchema = (
         (GREETING_LIST, 0),
         (STRING_LIST, {_sFm: None}),
         (LIST_WITH_XML_NAME, 0),
-        (LIST_WITH_XML_NAME, {_sN: _H, _sFm: None}),
+        (LIST_WITH_XML_NAME, {_sFm: None, _sN: _H}),
         (NESTED_STRUCT_WITH_LIST, 0),
     ),
 )
@@ -639,7 +636,7 @@ QUERY_MAPS_INPUT: StaticSchema = (
         (COMPLEX_MAP, 0),
         (MAP_WITH_XML_NAME, 0),
         (STRING_MAP, {_sFm: None}),
-        (MAP_WITH_XML_NAME, {_sN: _H, _sFm: None}),
+        (MAP_WITH_XML_NAME, {_sFm: None, _sN: _H}),
         (MAP_OF_LISTS, 0),
         (NESTED_STRUCT_WITH_MAP, 0),
     ),
