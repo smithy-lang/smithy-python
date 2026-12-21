@@ -1,6 +1,6 @@
 .DEFAULT_GOAL:=help
 
-.PHONY: help defaults-mode check-defaults-mode check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests codegen-java-python-diff check-codegen-output test-codegen-output api-snapshot aio-check changelog-check what-will-release wwr wwr-json pypi-existence canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
+.PHONY: help defaults-mode check-defaults-mode check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests generate-codegen-output codegen-java-python-diff check-codegen-output test-codegen-output api-snapshot aio-check changelog-check what-will-release wwr wwr-json pypi-existence canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
 
 help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -136,9 +136,7 @@ PROTOCOL_TEST_BUILD := codegen/protocol-test/build
 
 
 generate-protocol-tests: ## Generates the Python output of the protocol-test build into codegen-output, and asserts no git diff.
-	cd codegen && $(GRADLEW) :protocol-test:clean :protocol-test:build
-	$(call copy_projections,$(PROTOCOL_TEST_BUILD)/smithyprojections/protocol-test,python-*,codegen-output)
-	uv run python scripts/codegen-output/diffs.py manifests
+	$(MAKE) generate-codegen-output
 	@if ! git diff --quiet --exit-code -- codegen-output || [ -n "$$(git ls-files --others --exclude-standard -- codegen-output)" ]; then \
 		echo "ERROR: generated codegen-output differs from the committed snapshot."; \
 		echo "Review the diff and commit it if the change is intended:"; \
@@ -147,6 +145,12 @@ generate-protocol-tests: ## Generates the Python output of the protocol-test bui
 		exit 1; \
 	fi
 	@echo "codegen-output is up to date."
+
+
+generate-codegen-output: ## Regenerates codegen-output without checking it, for a release that changes the pins it embeds.
+	cd codegen && $(GRADLEW) :protocol-test:clean :protocol-test:build
+	$(call copy_projections,$(PROTOCOL_TEST_BUILD)/smithyprojections/protocol-test,python-*,codegen-output)
+	uv run python scripts/codegen-output/diffs.py manifests
 
 
 # Only for comparing the generators while the Java generator exists, so no CI target runs it.

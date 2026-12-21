@@ -48,9 +48,12 @@ The build writes to `codegen/protocol-test/build/smithyprojections-java`.
 
 ## Generation and checks
 
-`make generate-protocol-tests` runs the build, copies the Python output to
+`make generate-codegen-output` runs the build, copies the Python output to
 `codegen-output`, and formats it with Ruff. `scripts/codegen-output/diffs.py
-manifests` then updates the manifests to the formatted files. The target fails
+manifests` then updates the manifests to the formatted files. A release runs it
+after it bumps the pins the generator emits, and commits the result.
+
+`make generate-protocol-tests` runs `make generate-codegen-output`, then fails
 if `codegen-output` differs from the committed files.
 
 `make codegen-java-python-diff` builds the Java output, copies and formats it in
