@@ -7,9 +7,9 @@ from smithy_core._schema_compact import StaticOperationSchema, StaticSchema
 
 n0 = "aws.protocoltests.rpcv2cbor"
 _CCE = "CustomCodeError"
+_aQE = "aws.protocols#awsQueryError"
 _s = "smithy.api#error"
 _c = "client"
-_aQE = "aws.protocols#awsQueryError"
 _m = "message"
 _NCCE = "NoCustomCodeError"
 _QCOI = "QueryCompatibleOperationInput"
@@ -20,16 +20,16 @@ _QCOO = "QueryCompatibleOperationOutput"
 _smi = "smithy.api#output"
 _QCO = "QueryCompatibleOperation"
 _QCRVP = "QueryCompatibleRpcV2Protocol"
-_a = "aws.auth#sigv4"
-_sC = "smithy.protocols#rpcv2Cbor"
-_aw = "aws.api#service"
+_a = "aws.api#service"
+_aw = "aws.auth#sigv4"
 _aQC = "aws.protocols#awsQueryCompatible"
+_sC = "smithy.protocols#rpcv2Cbor"
 
 CUSTOM_CODE_ERROR: StaticSchema = (
     18,
     n0,
     _CCE,
-    {_s: _c, _aQE: MappingProxyType({"code": "Customized", "httpResponseCode": 402})},
+    {_aQE: MappingProxyType({"code": "Customized", "httpResponseCode": 402}), _s: _c},
     (_m,),
     ((3, 0),),
 )
@@ -52,7 +52,7 @@ QUERY_COMPATIBLE_OPERATION: StaticOperationSchema = (
     0,
     QUERY_COMPATIBLE_OPERATION_INPUT,
     QUERY_COMPATIBLE_OPERATION_OUTPUT,
-    (NO_CUSTOM_CODE_ERROR, CUSTOM_CODE_ERROR),
+    (CUSTOM_CODE_ERROR, NO_CUSTOM_CODE_ERROR),
 )
 
 QUERY_COMPATIBLE_RPC_V2_PROTOCOL: StaticSchema = (
@@ -60,9 +60,9 @@ QUERY_COMPATIBLE_RPC_V2_PROTOCOL: StaticSchema = (
     n0,
     _QCRVP,
     {
-        _a: MappingProxyType({"name": "querycompatiblerpcv2protocol"}),
-        _sC: None,
-        _aw: MappingProxyType({"sdkId": "Query Compatible RpcV2 Protocol"}),
+        _a: MappingProxyType({"sdkId": "Query Compatible RpcV2 Protocol"}),
+        _aw: MappingProxyType({"name": "querycompatiblerpcv2protocol"}),
         _aQC: None,
+        _sC: None,
     },
 )

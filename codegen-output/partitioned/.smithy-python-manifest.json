@@ -1,0 +1,28 @@
+{
+  "files": {
+    "README.md": "8d89b62a001b9fcfe439b61fb795b6798ddeb86fa6ae48ed3870b6952bd9bd30",
+    "pyproject.toml": "8323d695cc93e8ac891bd8126ccadda9e2adf99d67dfbac399da86bc91988371",
+    "src/partitioned/__init__.py": "df7dcebf241d2bf72f17ba5527841de2b105bfe206682aa10af2832403159583",
+    "src/partitioned/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "src/partitioned/_private/endpoints.py": "5f12e110b3f34c31a7a7dc1d0a56bbf866107b282eac688e61eb78620cc69309",
+    "src/partitioned/_private/models_0.pyi": "6138ae0b6777ff6c5c1042456fe464892354c3f1c3966874d9ff4f5f6eadbd18",
+    "src/partitioned/_private/models_1.pyi": "aebb776bfcdec7baa03bc72a255641251195a40fcde47bc5d4fb3f26c56123f5",
+    "src/partitioned/_private/schemas.py": "ecd0641a151aec733e1c25541da5666e00d124b4dff79059b04373e54edab119",
+    "src/partitioned/_private/schemas_0.py": "881f53f5b2ce4c1c15117a5d14647bcca7369dca8872002f50dd4d06c8d1e5df",
+    "src/partitioned/_private/schemas_1.py": "8d7e651a9a7abbec98020a44cdfc299c2840595177884b9f99fa138aec1e7f1a",
+    "src/partitioned/_private/schemas_2.py": "c769491be2a6bfd9e643a9d9b9dcc4cf07bc464f99e7ea79c7e2e336dc3ab4aa",
+    "src/partitioned/aio/__init__.py": "ef4651d9f110210996d92c9f0245ca2fe71b65287312850801f564fc3db7ebf8",
+    "src/partitioned/aio/client.py": "0243d9c9e55740730f09e0beeab623ecb01a59d24dccf2c2befc29ad5a0947a2",
+    "src/partitioned/aio/config.py": "1721a4636d3ee2e9b3da5327d31fcfb80056602921d3facfdabe867658675314",
+    "src/partitioned/client.py": "277159c1ffeb51467f79b7286049e7884f66c39d795f5da9f52e919da190b475",
+    "src/partitioned/config.py": "7ea302fc7b5929b92f10993e70dc9100ac4e19c378229f5bb255307cb76afe66",
+    "src/partitioned/models.py": "3f5c3ee0aa9e7a3e7c3d9fe9f3a2e8fea51ada42524d4bc0650581414eb58054",
+    "src/partitioned/models.pyi": "df45a8e5d11c4db2ff19bb1632785bcd2c6daac34b6f9c2697e96922eb1a4ee8",
+    "src/partitioned/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "tests/_typecheck.py": "4074212ecf7706e65abc731f1df1f767ce684ed52424b7a2822f519ed54dd484",
+    "tests/test_model_conformance.py": "16f226e164f28b0db09caa1431167300e30209baf0892238a03675644db7875f",
+    "tests/test_rpcv2cbor_protocol.py": "eff4a4388dff05949e6fef503d9050e528e90259f377b51b179820391f2eccfb"
+  },
+  "version": 1
+}

@@ -30,8 +30,6 @@ _smi = "smithy.api#endpoint"
 _EWHLOI = "EndpointWithHostLabelOperationInput"
 _aHLI = "aws.protocoltests.ec2#HostLabelInput"
 _l = "label"
-_sL = "smithy.api#hostLabel"
-_smit = "smithy.api#required"
 _EWHLOO = "EndpointWithHostLabelOperationOutput"
 _EWHLO = "EndpointWithHostLabelOperation"
 _FSI = "FractionalSecondsInput"
@@ -73,7 +71,6 @@ _PWCE = "PutWithContentEncoding"
 _sC = "smithy.api#requestCompression"
 _QITAFI = "QueryIdempotencyTokenAutoFillInput"
 _t = "token"
-_sT = "smithy.api#idempotencyToken"
 _QITAFO = "QueryIdempotencyTokenAutoFillOutput"
 _QITAF = "QueryIdempotencyTokenAutoFill"
 _GS = "GreetingStruct"
@@ -280,7 +277,7 @@ GREETING_WITH_ERRORS: StaticOperationSchema = (
     0,
     GREETING_WITH_ERRORS_INPUT,
     GREETING_WITH_ERRORS_OUTPUT,
-    (lambda: INVALID_GREETING, COMPLEX_ERROR),
+    (COMPLEX_ERROR, lambda: INVALID_GREETING),
 )
 
 INVALID_GREETING: StaticSchema = (18, n0, _IG, {_smith: _c}, (_M,), ((3, 0),))

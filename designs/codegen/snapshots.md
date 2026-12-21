@@ -1,11 +1,12 @@
 # Python Codegen Snapshots
 
-The Java and Python generators run in the same Smithy build on the same
-projections. `codegen-output` holds the Java output. `codegen-output-py` holds,
-at `<path>.diff`, the unified diff hunks from the `codegen-output` file at the
-same path to the Python output file, without the `---`/`+++` header. A file
-without a difference has no diff. The full Python output is copied to
-`codegen-output-python`, which git ignores.
+The Smithy build runs the Python generator on the protocol-test projections.
+`codegen-output` holds its output, and the tests and checks below use it.
+`codegen-output-diff` holds, at `<path>.diff`, the unified diff hunks from the
+Java generator's file at the same path to the Python file in `codegen-output`,
+without the `---`/`+++` header. A file without a difference has no diff. The
+Java generator's output is built into `codegen-output-java`, which git ignores,
+and only by `make codegen-java-python-diff`. No CI target builds it.
 
 ## Models
 
@@ -25,38 +26,51 @@ Python client generation requires.
 
 ## Generators
 
-Each projection runs a Java plugin and a `run` plugin with the same settings:
+Each projection runs a `run` plugin:
 
-* `python-client-codegen` and `run::python-client`, which runs
-  `smithy-python generate client`;
-* for `features-types` only, `python-type-codegen` and `run::python-types`, which
-  runs `smithy-python generate types`. It shows a package without a client.
+* `run::python-client`, which runs `smithy-python generate client`;
+* for `features-types` only, `run::python-types`, which runs
+  `smithy-python generate types`. It shows a package without a client.
 
 Smithy sends the projection's JSON AST to the `run` plugin's standard input. The
 JSON AST is a build output and isn't checked in. The `smithy-python` command
 comes from the workspace's `.venv`.
 
+The default build needs the Smithy jars only, to load the models and apply the
+transforms. It compiles no code from `codegen/core`, `codegen/aws` or
+`codegen/plugins`.
+
+`make codegen-java-python-diff` builds with `-PjavaCodegen`, which adds those
+projects to the build and swaps each `run` plugin for the Java plugin that takes
+the same settings: `python-client-codegen` for `run::python-client`, and
+`python-type-codegen` with `generateInputsAndOutputs` for `run::python-types`.
+The build writes to `codegen/protocol-test/build/smithyprojections-java`.
+
 ## Generation and checks
 
-`make generate-protocol-tests` runs the build, copies the Java output to
-`codegen-output` and the Python output to `codegen-output-python`, and formats
-both with the same Ruff commands. `scripts/codegen-output-py/diffs.py` then
-rewrites the diffs in `codegen-output-py`. The target fails if `codegen-output`
-or `codegen-output-py` differs from the committed files.
+`make generate-protocol-tests` runs the build, copies the Python output to
+`codegen-output`, and formats it with Ruff. `scripts/codegen-output/diffs.py
+manifests` then updates the manifests to the formatted files. The target fails
+if `codegen-output` differs from the committed files.
+
+`make codegen-java-python-diff` builds the Java output, copies and formats it in
+`codegen-output-java` with the same Ruff commands, and rewrites the diffs in
+`codegen-output-diff` with `scripts/codegen-output/diffs.py diff`. Run
+`make generate-protocol-tests` first, so the diffs are against the current
+`codegen-output`. Nothing checks that the diffs are current, since CI doesn't
+build the Java output.
 
 After `make generate-protocol-tests`:
 
-* `make check-codegen-output-py` fails if a recorded diff is missing, stale, or
-  obsolete, and checks strict Pyright over the Python output.
-* `make test-codegen-output-py` runs the tests in
-  `scripts/codegen-output-py/tests` against the Python output and the
+* `make check-codegen-output` checks strict Pyright over `codegen-output`.
+* `make test-codegen-output` runs the tests in
+  `scripts/codegen-output/tests` against `codegen-output` and the
   projections' JSON ASTs:
   * the `features-types` package's files, lazy model exports, stubs, schema IDs,
     traits, member order, and partition facades;
   * the client protocol vectors of each model, sent through the sync and async
-    clients. Vectors that the Java clients also fail are expected failures;
-  * client features of the `features` client through fake transports, compared
-    with the Java client where both generate the same feature;
+    clients. Vectors that a protocol skips by ID or tag are expected failures;
+  * client features of the `features` client through fake transports;
   * the generated endpoint and smoke tests of the `features` client.
 
 Generated files must not be edited directly. Update a model, a projection, or a

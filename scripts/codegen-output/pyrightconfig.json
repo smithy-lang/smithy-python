@@ -1,0 +1,32 @@
+{
+  "typeCheckingMode": "strict",
+  "enableExperimentalFeatures": true,
+  "reportPrivateUsage": false,
+  "include": [
+    "../../codegen-output",
+    "diffs.py",
+    "tests/_typecheck.py",
+    "tests/test_client_config_forms.py"
+  ],
+  "exclude": [
+    "../../codegen-output/*/tests/test_*_protocol.py"
+  ],
+  "extraPaths": [
+    "../../codegen-output/aws-json-1-0/src",
+    "../../codegen-output/aws-json-1-1/src",
+    "../../codegen-output/aws-query/src",
+    "../../codegen-output/ec2-query/src",
+    "../../codegen-output/features/src",
+    "../../codegen-output/features-types/src",
+    "../../codegen-output/my-handwritten-json-model/src",
+    "../../codegen-output/non-query-compatible-rpcv2-cbor/src",
+    "../../codegen-output/partitioned/src",
+    "../../codegen-output/query-compatible-aws-json-1-0/src",
+    "../../codegen-output/query-compatible-rpcv2-cbor/src",
+    "../../codegen-output/rest-json-1/src",
+    "../../codegen-output/rest-xml/src",
+    "../../codegen-output/rest-xml-with-namespace/src",
+    "../../codegen-output/rpcv2-cbor/src",
+    "../../codegen-output/rpcv2-json/src"
+  ]
+}

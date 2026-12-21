@@ -74,6 +74,7 @@ _GNI = "GetNoteInput"
 _cM = "checksumMode"
 _GNO = "GetNoteOutput"
 _GN = "GetNote"
+_aC = "aws.protocols#httpChecksum"
 _GTI = "GetThingInput"
 _GTO = "GetThingOutput"
 _GT = "GetThing"
@@ -163,11 +164,11 @@ _TESO = "TradeEventStreamOutput"
 _gr = "greeting"
 _TES = "TradeEventStream"
 _FN = "FieldNotes"
-_aw = "aws.auth#sigv4"
-_sCm = "smithy.protocols#rpcv2Cbor"
+_aw = "aws.api#service"
+_aws = "aws.auth#sigv4"
 _sAKA = "smithy.api#httpApiKeyAuth"
-_aws = "aws.api#service"
 _sBA = "smithy.api#httpBearerAuth"
+_sCm = "smithy.protocols#rpcv2Cbor"
 
 ATTRIBUTES: StaticSchema = (17, n0, _A, 0, (_k, _v), ((3, 0), (3, 0)))
 
@@ -357,7 +358,22 @@ GET_NOTE_INPUT: StaticSchema = (
 
 GET_NOTE_OUTPUT: StaticSchema = (18, n1, _GNO, {_smithy: None}, (_t,), ((3, 0),))
 
-GET_NOTE: StaticOperationSchema = (23, n1, _GN, 0, GET_NOTE_INPUT, GET_NOTE_OUTPUT, ())
+GET_NOTE: StaticOperationSchema = (
+    23,
+    n1,
+    _GN,
+    {
+        _aC: MappingProxyType(
+            {
+                "requestValidationModeMember": "checksumMode",
+                "responseAlgorithms": ("CRC32",),
+            }
+        )
+    },
+    GET_NOTE_INPUT,
+    GET_NOTE_OUTPUT,
+    (),
+)
 
 GET_THING_INPUT: StaticSchema = (18, n1, _GTI, {_smith: None}, (_na,), ((3, 0),))
 
@@ -428,7 +444,22 @@ PUT_NOTE_INPUT: StaticSchema = (
 
 PUT_NOTE_OUTPUT: StaticSchema = (18, n1, _PNO, {_smithy: None}, (_id,), ((3, 0),))
 
-PUT_NOTE: StaticOperationSchema = (23, n1, _PN, 0, PUT_NOTE_INPUT, PUT_NOTE_OUTPUT, ())
+PUT_NOTE: StaticOperationSchema = (
+    23,
+    n1,
+    _PN,
+    {
+        _aC: MappingProxyType(
+            {
+                "requestChecksumRequired": True,
+                "requestAlgorithmMember": "checksumAlgorithm",
+            }
+        )
+    },
+    PUT_NOTE_INPUT,
+    PUT_NOTE_OUTPUT,
+    (),
+)
 
 PLUGIN_NAMES: StaticSchema = (16, n1, _PNl, 0, (_m,), ((3, 0),))
 
@@ -454,8 +485,8 @@ PUT_THING: StaticOperationSchema = (
     n1,
     _PT,
     {
-        _sCP: MappingProxyType({"Kind": MappingProxyType({"value": "put"})}),
         _sC: MappingProxyType({"encodings": ("gzip",)}),
+        _sCP: MappingProxyType({"Kind": MappingProxyType({"value": "put"})}),
     },
     PUT_THING_INPUT,
     PUT_THING_OUTPUT,
@@ -745,14 +776,14 @@ FIELD_NOTES: StaticSchema = (
     n1,
     _FN,
     {
-        _aw: MappingProxyType({"name": "fieldnotes"}),
-        _sCm: MappingProxyType(
-            {"http": ("h2", "http/1.1"), "eventStreamHttp": ("h2",)}
-        ),
+        _aw: MappingProxyType({"sdkId": "Field Notes"}),
+        _aws: MappingProxyType({"name": "fieldnotes"}),
         _sAKA: MappingProxyType(
             {"name": "Authorization", "in": "header", "scheme": "ApiKey"}
         ),
-        _aws: MappingProxyType({"sdkId": "Field Notes"}),
         _sBA: None,
+        _sCm: MappingProxyType(
+            {"http": ("h2", "http/1.1"), "eventStreamHttp": ("h2",)}
+        ),
     },
 )

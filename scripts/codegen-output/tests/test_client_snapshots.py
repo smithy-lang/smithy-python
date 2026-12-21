@@ -16,7 +16,7 @@ from types import ModuleType
 from typing import Any, NamedTuple
 
 import pytest
-from diffs import JAVA, projections
+from diffs import projections
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.exceptions import ConfigError
 from smithy_aws_core.identity.chain.exceptions import IdentityChainError
@@ -37,7 +37,6 @@ _PROJECTIONS = projections()
 _CBOR = _PROJECTIONS["rpcv2-cbor"]
 _SOURCE = _CBOR.output / "src"
 _PACKAGE = _CBOR.package
-_JAVA_CLIENT = JAVA / "rpcv2-cbor/src/rpcv2cbor/client.py"
 _FEATURES = _PROJECTIONS["features"]
 
 
@@ -68,14 +67,13 @@ def _methods(path: Path, class_name: str) -> set[str]:
     }
 
 
-def test_clients_have_a_method_per_operation_like_java() -> None:
+def test_clients_have_a_method_per_operation() -> None:
     model = load_model(json.loads(_CBOR.model.read_text()))
     operations = sum(1 for _ in model.iter_shapes(OperationShape))
     native = _SOURCE / _PACKAGE
     sync = _methods(native / "client.py", "RpcV2Protocol")
     assert len(sync) == operations == 14
     assert sync == _methods(native / "aio/client.py", "AsyncRpcV2Protocol")
-    assert sync == _methods(_JAVA_CLIENT, "RpcV2Protocol")
 
 
 def test_rpcv2_cbor_projection_can_be_planned_without_emitting_files() -> None:
@@ -438,31 +436,6 @@ def test_bearer_clients_default_to_the_token_chain(
     assert isinstance(client._config.token_identity_resolver, chain)
 
 
-@pytest.fixture
-def java_features() -> Iterator[ModuleType]:
-    source = JAVA / "features/src"
-    name = _FEATURES.package
-
-    def owned(module: str) -> bool:
-        return module == name or module.startswith(name + ".")
-
-    # The Python-generated package has the same name.
-    saved = {
-        module: sys.modules.pop(module)
-        for module in tuple(sys.modules)
-        if owned(module)
-    }
-    sys.path.insert(0, str(source))
-    try:
-        yield importlib.import_module(name)
-    finally:
-        sys.path.remove(str(source))
-        for module in tuple(sys.modules):
-            if owned(module):
-                del sys.modules[module]
-        sys.modules.update(saved)
-
-
 # CBOR {"items": ["a", "b"], "nextToken": "t1"}, then {"items": ["c"]}.
 _PAGES = (
     b"\xa2\x65items\x82\x61a\x61b\x69nextToken\x62t1",
@@ -472,22 +445,14 @@ _PAGES = (
 
 @pytest.mark.parametrize("items", [False, True], ids=["pages", "items"])
 @pytest.mark.parametrize("aio", [False, True])
-@pytest.mark.parametrize("generator", ["java", "native"])
 def test_snapshot_paginators_follow_tokens_through_the_runtime(
-    request: pytest.FixtureRequest,
-    generator: str,
+    features: ModuleType,
     aio: bool,
     items: bool,
     aws_env: pytest.MonkeyPatch,
 ) -> None:
-    if generator == "java":
-        package = request.getfixturevalue("java_features")
-        client, transport = _client(package, aio, *_PAGES, endpoint_uri=_ENDPOINT)
-        paginator = client.paginate_list_items(page_size=2)
-    else:
-        features = request.getfixturevalue("features")
-        client, transport = _client(features, aio, *_PAGES, endpoint_uri=_ENDPOINT)
-        paginator = client.paginate_list_notes(page_size=2)
+    client, transport = _client(features, aio, *_PAGES, endpoint_uri=_ENDPOINT)
+    paginator = client.paginate_list_notes(page_size=2)
     assert not transport.requests
 
     source = paginator.items() if items else paginator
@@ -548,29 +513,10 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 
 def _waiters(
-    request: pytest.FixtureRequest,
-    generator: str,
+    features: ModuleType,
     aio: bool,
     *bodies: Callable[[str, str], bytes | tuple[int, bytes]],
 ) -> _Waiters:
-    if generator == "java":
-        package = request.getfixturevalue("java_features")
-        member, error = "status", "smithy.python.tests.handwritten#ItemNotFound"
-        client, transport = _client(
-            package,
-            aio,
-            *(body(member, error) for body in bodies),
-            endpoint_uri=_ENDPOINT,
-        )
-        return _Waiters(
-            client,
-            transport,
-            client.wait_until_item_ready,
-            client.wait_until_item_deleted,
-            member,
-            error,
-        )
-    features = request.getfixturevalue("features")
     member, error = "state", "example.features#NoteNotFound"
     client, transport = _client(
         features,
@@ -593,49 +539,43 @@ def _not_found(member: str, error: str) -> tuple[int, bytes]:
 
 
 def _pending(member: str, error: str) -> bytes:
-    return _cbor({member: "PENDING" if member == "status" else "DRAFT"})
+    return _cbor({member: "DRAFT"})
 
 
 def _ready(member: str, error: str) -> bytes:
-    return _cbor({"id": "i1", member: "READY" if member == "status" else "SAVED"})
+    return _cbor({"id": "i1", member: "SAVED"})
 
 
 def _failed(member: str, error: str) -> bytes:
-    return _cbor(
-        {member: "FAILED" if member == "status" else "REJECTED", "reason": "disk"}
-    )
+    return _cbor({member: "REJECTED", "reason": "disk"})
 
 
 @pytest.mark.parametrize("aio", [False, True])
-@pytest.mark.parametrize("generator", ["java", "native"])
 def test_snapshot_waiters_poll_through_the_runtime(
-    request: pytest.FixtureRequest,
-    generator: str,
+    features: ModuleType,
     aio: bool,
     sleeps: list[float],
     aws_env: pytest.MonkeyPatch,
 ) -> None:
-    waiters = _waiters(request, generator, aio, _not_found, _pending, _ready)
+    waiters = _waiters(features, aio, _not_found, _pending, _ready)
 
     output = _call(aio, waiters.ready(id="i1", max_wait_time=60))
 
     assert output.id == "i1"
-    assert getattr(output, waiters.member) in ("READY", "SAVED")
+    assert getattr(output, waiters.member) == "SAVED"
     assert [_body(sent) for sent in waiters.transport.requests] == [{"id": "i1"}] * 3
     # Jittered between minDelay and twice it.
     assert sleeps[0] == 1 and 1 <= sleeps[1] <= 2
 
 
 @pytest.mark.parametrize("aio", [False, True])
-@pytest.mark.parametrize("generator", ["java", "native"])
 def test_snapshot_waiters_succeed_on_an_error(
-    request: pytest.FixtureRequest,
-    generator: str,
+    features: ModuleType,
     aio: bool,
     sleeps: list[float],
     aws_env: pytest.MonkeyPatch,
 ) -> None:
-    waiters = _waiters(request, generator, aio, _ready, _not_found)
+    waiters = _waiters(features, aio, _ready, _not_found)
 
     assert _call(aio, waiters.deleted(id="i1", max_wait_time=60)) is None
     assert len(waiters.transport.requests) == 2
@@ -643,15 +583,13 @@ def test_snapshot_waiters_succeed_on_an_error(
 
 
 @pytest.mark.parametrize("aio", [False, True])
-@pytest.mark.parametrize("generator", ["java", "native"])
 def test_snapshot_waiters_fail_and_validate(
-    request: pytest.FixtureRequest,
-    generator: str,
+    features: ModuleType,
     aio: bool,
     sleeps: list[float],
     aws_env: pytest.MonkeyPatch,
 ) -> None:
-    waiters = _waiters(request, generator, aio, _failed)
+    waiters = _waiters(features, aio, _failed)
 
     with pytest.raises(ValueError, match="must not be above max_delay"):
         _call(aio, waiters.ready(id="i1", max_wait_time=60, min_delay=10))

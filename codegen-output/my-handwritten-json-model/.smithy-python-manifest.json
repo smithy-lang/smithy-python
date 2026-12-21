@@ -1,0 +1,23 @@
+{
+  "files": {
+    "README.md": "c072a87ae7d009f2eee56ffc7f0645d25cfde4d0c718610b8184266047ccaa40",
+    "pyproject.toml": "4f803ab3fcac650749f57fcd0d079dd190e0942fb3360d284fdd58e856ca4ffa",
+    "src/my_handwritten_json_model/__init__.py": "27f9739f7e55422f244c80ebe51f873fdf9539fcc055abe1b4d0a90103395004",
+    "src/my_handwritten_json_model/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "src/my_handwritten_json_model/_private/endpoints.py": "9431f4f288bdfd150f56734c45cfb6afbdd3f0ad9f17c2a0f30eaddd8a12f21a",
+    "src/my_handwritten_json_model/_private/schemas.py": "01e559f33225745fa2c5f4b65ea422105688538dc10859fe87b93647bb3b7e6d",
+    "src/my_handwritten_json_model/aio/__init__.py": "08e46579e358bc7ce8d3be5722426289c62a0e43971c209c8a46234d720f337b",
+    "src/my_handwritten_json_model/aio/client.py": "aaa16d5647ea821c8579e47e25639f2eec50e3c5a15774cb28a917f8913cb240",
+    "src/my_handwritten_json_model/aio/config.py": "7b22ded1a71c716196a96f4ef43c07020ce373a2c44c5b69c586967f974f6f70",
+    "src/my_handwritten_json_model/client.py": "da6d9beb8e895c68752484dfac5a5b1c80503e0b457a352eceee2aa311e2f7e4",
+    "src/my_handwritten_json_model/config.py": "7fba0cb8babc232a291f347a3cd72af62ecaae46de5fa9b3b22575059b51e6f4",
+    "src/my_handwritten_json_model/models.py": "365489b90a8392a6c70a9e0b31105dcc2ebe3aa15b0c0647625b7c668016e21f",
+    "src/my_handwritten_json_model/models.pyi": "c8bf79123cdd90980c1821f60c27ffefa340b25b2611db4cad84081c9fc8a340",
+    "src/my_handwritten_json_model/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "tests/_typecheck.py": "1f60740cbf88896fb86f56ffd6ae639fc6c8fe1ce1d0ef6b468b4d681dafc902",
+    "tests/test_model_conformance.py": "e5e25f3b09a65e76b6ad10b4b40e66cc83e58c8adb57a0e176aaecbf0e025100",
+    "tests/test_rpcv2json_protocol.py": "b05e4ecafa9ee913b5733df777019cc956619dd586fcd4675c396435d99eb148"
+  },
+  "version": 1
+}

@@ -8,8 +8,8 @@ from smithy_core._schema_compact import StaticOperationSchema, StaticSchema
 n0 = "aws.protocoltests.json10"
 _COD = "ClientOptionalDefaults"
 _m = "member"
-_s = "smithy.api#default"
 _sO = "smithy.api#clientOptional"
+_s = "smithy.api#default"
 _CNED = "ComplexNestedErrorData"
 _F = "Foo"
 _sN = "smithy.api#jsonName"
@@ -88,7 +88,6 @@ _EO = "EndpointOperation"
 _smith = "smithy.api#endpoint"
 _EWHLOI = "EndpointWithHostLabelOperationInput"
 _la = "label"
-_sL = "smithy.api#hostLabel"
 _smithy = "smithy.api#required"
 _EWHLOO = "EndpointWithHostLabelOperationOutput"
 _EWHLO = "EndpointWithHostLabelOperation"
@@ -193,9 +192,9 @@ _dV = "doubleValue"
 _SSPO = "SimpleScalarPropertiesOutput"
 _SSP = "SimpleScalarProperties"
 _JR = "JsonRpc10"
-_a = "aws.auth#sigv4"
+_a = "aws.api#service"
+_aw = "aws.auth#sigv4"
 _a_ = "aws.protocols#awsJson1_0"
-_aw = "aws.api#service"
 
 CLIENT_OPTIONAL_DEFAULTS: StaticSchema = (
     18,
@@ -203,7 +202,7 @@ CLIENT_OPTIONAL_DEFAULTS: StaticSchema = (
     _COD,
     0,
     (_m,),
-    ((7, {_s: 0, _sO: None}),),
+    ((7, {_sO: None, _s: 0}),),
 )
 
 COMPLEX_NESTED_ERROR_DATA: StaticSchema = (18, n0, _CNED, 0, (_F,), ((3, {_sN: _Fo}),))
@@ -425,7 +424,7 @@ GREETING_WITH_ERRORS: StaticOperationSchema = (
     0,
     GREETING_WITH_ERRORS_INPUT,
     GREETING_WITH_ERRORS_OUTPUT,
-    (INVALID_GREETING, COMPLEX_ERROR, FOO_ERROR),
+    (COMPLEX_ERROR, FOO_ERROR, INVALID_GREETING),
 )
 
 HOST_WITH_PATH_OPERATION_INPUT: StaticSchema = (18, n0, _HWPOI, {_sSI: _sU, _smi: None})
@@ -867,8 +866,8 @@ JSON_RPC10: StaticSchema = (
     n0,
     _JR,
     {
-        _a: MappingProxyType({"name": "jsonrpc10"}),
+        _a: MappingProxyType({"sdkId": "JSON RPC 10"}),
+        _aw: MappingProxyType({"name": "jsonrpc10"}),
         _a_: None,
-        _aw: MappingProxyType({"sdkId": "JSON RPC 10"}),
     },
 )

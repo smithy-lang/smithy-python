@@ -1,0 +1,27 @@
+{
+  "files": {
+    "README.md": "caaf6349ef0c5211fe349e9b0c93922d6ae1530d0468cf2bbe8962cc1b83e2e9",
+    "pyproject.toml": "0205b0f3b3ad3102cb1f8b14586fa95e1671a231fa9c7e041acc88278832b624",
+    "src/restxml/__init__.py": "9ac1802babb77e8c7decda5e22cd625cb6936ca463769c1fb48a3987aad87ad6",
+    "src/restxml/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "src/restxml/_private/endpoints.py": "f4bb71892b8aa18f3d10638e81bb19ed571e8dd52ddbd36543fa87052af53494",
+    "src/restxml/_private/schemas.py": "39d892cf1a33f8a0359ecca39d18c139b45c58c19f6ae13bc2dfabfe9a0be320",
+    "src/restxml/_private/schemas_0.py": "516b26537134ee569240676bb3687f355e5c57fa8d6af0727748cc3e4a4f12e3",
+    "src/restxml/_private/schemas_1.py": "9c1fc35276153f39d7471fedb1311171328300567a75431dcbaaf42797c14d4c",
+    "src/restxml/_private/schemas_2.py": "83b68f353529a0f712a617f664ab0aab74140a10abfc1e9e6df1214c39d0e101",
+    "src/restxml/aio/__init__.py": "6fca7a3f765b2d90e4875746b066392ce0cf03d0981534ee2d3a0992acee363f",
+    "src/restxml/aio/client.py": "c083922e5a5106f9804354bf11f02123a092e9378e9f63e2b7c5227dfde9910e",
+    "src/restxml/aio/config.py": "147959d97b0261312dae2c08649798e2d73647262a172aa03bf7c90637a76a3d",
+    "src/restxml/auth.py": "ce14d15c202544401770c3d96fad8c4aa0ce4c4e868713bc5c1b1b489697c243",
+    "src/restxml/client.py": "f088546efb8641d74ee1b02f88036b34a24136f87496b43d812d575a6d93ef3c",
+    "src/restxml/config.py": "51390fe51b243257bce9dd5595c87e1dde6b98cf1c2c3e976596eb61e7a5bd80",
+    "src/restxml/models.py": "1abc2b48a11c5ffa06113da42edcda6b40616f9a25e8dd7746372c5dd5f38d20",
+    "src/restxml/models.pyi": "89b07f29cb00ce10b47e76a72819bf1bc2c77451b41b8dfd8c1780bada4d25a2",
+    "src/restxml/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
+    "tests/_typecheck.py": "95b0eb95235eab2f8d23371427e076c4321e269581ee4e2a4e03e9e9027c16c0",
+    "tests/test_model_conformance.py": "7c03565f5cf8f91f86e38ba8637822543ed5d243ae0dbf251093781488f1d13d",
+    "tests/test_restxml_protocol.py": "cc0d915ac3161798fedbea0c7e74a0aa2688cd4ce9e98c035881abc5407b8bb9"
+  },
+  "version": 1
+}

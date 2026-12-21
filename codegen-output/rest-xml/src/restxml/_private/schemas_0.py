@@ -73,7 +73,6 @@ _EL = "EnumList"
 _qIE = "queryIntegerEnum"
 _qIEL = "queryIntegerEnumList"
 _qPMOS = "queryParamsMapOfStrings"
-_sQP = "smithy.api#httpQueryParams"
 _AQSTO = "AllQueryStringTypesOutput"
 _sSI = "smithy.synthetic#originalShapeId"
 _sU = "smithy.api#Unit"
@@ -108,7 +107,6 @@ _CAVQS = "ConstantAndVariableQueryString"
 _CQSI = "ConstantQueryStringInput"
 _h = "hello"
 _smith = "smithy.api#required"
-_sL = "smithy.api#httpLabel"
 _CQSO = "ConstantQueryStringOutput"
 _CQS = "ConstantQueryString"
 _CTPI = "ContentTypeParametersInput"
@@ -608,7 +606,7 @@ FLATTENED_XML_MAP_WITH_XML_NAME_INPUT: StaticSchema = (
     _FXMWXNI,
     {_sSI: _aFXMWXNR, _s: None},
     (_mM,),
-    ((FLATTENED_XML_MAP_WITH_XML_NAME_INPUT_OUTPUT_MAP, {_sN: _KVP, _sFm: None}),),
+    ((FLATTENED_XML_MAP_WITH_XML_NAME_INPUT_OUTPUT_MAP, {_sFm: None, _sN: _KVP}),),
 )
 
 FLATTENED_XML_MAP_WITH_XML_NAME_OUTPUT: StaticSchema = (
@@ -617,7 +615,7 @@ FLATTENED_XML_MAP_WITH_XML_NAME_OUTPUT: StaticSchema = (
     _FXMWXNO,
     {_sSI: _aFXMWXNRw, _sm: None},
     (_mM,),
-    ((FLATTENED_XML_MAP_WITH_XML_NAME_INPUT_OUTPUT_MAP, {_sN: _KVP, _sFm: None}),),
+    ((FLATTENED_XML_MAP_WITH_XML_NAME_INPUT_OUTPUT_MAP, {_sFm: None, _sN: _KVP}),),
 )
 
 FLATTENED_XML_MAP_WITH_XML_NAME: StaticOperationSchema = (
@@ -647,8 +645,8 @@ FLATTENED_XML_MAP_WITH_XML_NAMESPACE_OUTPUT: StaticSchema = (
         (
             lambda: FLATTENED_XML_MAP_WITH_XML_NAMESPACE_OUTPUT_MAP,
             {
-                _sN: _KVP,
                 _sFm: None,
+                _sN: _KVP,
                 _sNm: MappingProxyType({"uri": "https://the-member.example.com"}),
             },
         ),
@@ -725,7 +723,7 @@ GREETING_WITH_ERRORS: StaticOperationSchema = (
     {_smi: MappingProxyType({"uri": "/GreetingWithErrors", "method": "PUT"})},
     GREETING_WITH_ERRORS_INPUT,
     GREETING_WITH_ERRORS_OUTPUT,
-    (lambda: INVALID_GREETING, COMPLEX_ERROR),
+    (COMPLEX_ERROR, lambda: INVALID_GREETING),
 )
 
 INVALID_GREETING: StaticSchema = (18, n1, _IG, {_smit: _c, _sE: 400}, (_M,), ((3, 0),))

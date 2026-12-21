@@ -275,9 +275,9 @@ class RpcV2JsonProtocol(HttpClient[Config]):
         """
         This operation has three possible return values:
 
-        1.  A successful response in the form of GreetingWithErrorsOutput
-        2.  An InvalidGreeting error.
-        3.  A ComplexError error.
+        1. A successful response in the form of GreetingWithErrorsOutput
+        2. An InvalidGreeting error.
+        3. A ComplexError error.
 
         Implementations must be able to successfully take a response and
         properly deserialize successful and error responses.
@@ -531,10 +531,10 @@ class RpcV2JsonProtocol(HttpClient[Config]):
         This test case serializes JSON lists for the following cases for both
         input and output:
 
-        1.  Normal lists.
-        2.  Normal sets.
-        3.  Lists of lists.
-        4.  Lists of structures.
+        1. Normal lists.
+        2. Normal sets.
+        3. Lists of lists.
+        4. Lists of structures.
 
         Args:
             plugins:

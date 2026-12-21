@@ -7,9 +7,9 @@ from smithy_core._schema_compact import StaticOperationSchema, StaticSchema
 
 n0 = "aws.protocoltests.json10"
 _CCE = "CustomCodeError"
+_aQE = "aws.protocols#awsQueryError"
 _s = "smithy.api#error"
 _c = "client"
-_aQE = "aws.protocols#awsQueryError"
 _m = "message"
 _NCCE = "NoCustomCodeError"
 _QCOI = "QueryCompatibleOperationInput"
@@ -20,16 +20,16 @@ _QCOO = "QueryCompatibleOperationOutput"
 _smi = "smithy.api#output"
 _QCO = "QueryCompatibleOperation"
 _QCJR = "QueryCompatibleJsonRpc10"
-_a = "aws.auth#sigv4"
+_a = "aws.api#service"
+_aw = "aws.auth#sigv4"
 _a_ = "aws.protocols#awsJson1_0"
-_aw = "aws.api#service"
 _aQC = "aws.protocols#awsQueryCompatible"
 
 CUSTOM_CODE_ERROR: StaticSchema = (
     18,
     n0,
     _CCE,
-    {_s: _c, _aQE: MappingProxyType({"code": "Customized", "httpResponseCode": 402})},
+    {_aQE: MappingProxyType({"code": "Customized", "httpResponseCode": 402}), _s: _c},
     (_m,),
     ((3, 0),),
 )
@@ -52,7 +52,7 @@ QUERY_COMPATIBLE_OPERATION: StaticOperationSchema = (
     0,
     QUERY_COMPATIBLE_OPERATION_INPUT,
     QUERY_COMPATIBLE_OPERATION_OUTPUT,
-    (NO_CUSTOM_CODE_ERROR, CUSTOM_CODE_ERROR),
+    (CUSTOM_CODE_ERROR, NO_CUSTOM_CODE_ERROR),
 )
 
 QUERY_COMPATIBLE_JSON_RPC10: StaticSchema = (
@@ -60,9 +60,9 @@ QUERY_COMPATIBLE_JSON_RPC10: StaticSchema = (
     n0,
     _QCJR,
     {
-        _a: MappingProxyType({"name": "querycompatiblejsonrpc10"}),
+        _a: MappingProxyType({"sdkId": "Query Compatible JSON RPC 10"}),
+        _aw: MappingProxyType({"name": "querycompatiblejsonrpc10"}),
         _a_: None,
-        _aw: MappingProxyType({"sdkId": "Query Compatible JSON RPC 10"}),
         _aQC: None,
     },
 )

@@ -71,7 +71,6 @@ _EL = "EnumList"
 _qIE = "queryIntegerEnum"
 _qIEL = "queryIntegerEnumList"
 _qPMOSL = "queryParamsMapOfStringList"
-_sQP = "smithy.api#httpQueryParams"
 _AQSTO = "AllQueryStringTypesOutput"
 _sSI = "smithy.synthetic#originalShapeId"
 _sU = "smithy.api#Unit"
@@ -82,8 +81,8 @@ _BPE = "BlobPayloadEvent"
 _p = "payload"
 _sP = "smithy.api#eventPayload"
 _COD = "ClientOptionalDefaults"
-_smit = "smithy.api#default"
 _sO = "smithy.api#clientOptional"
+_smit = "smithy.api#default"
 _CNED = "ComplexNestedErrorData"
 _sN = "smithy.api#jsonName"
 _Fo = "Fooooo"
@@ -104,7 +103,6 @@ _CAVQS = "ConstantAndVariableQueryString"
 _CQSI = "ConstantQueryStringInput"
 _h = "hello"
 _smithy = "smithy.api#required"
-_sL = "smithy.api#httpLabel"
 _CQSO = "ConstantQueryStringOutput"
 _CQS = "ConstantQueryString"
 _CTPI = "ContentTypeParametersInput"
@@ -184,7 +182,6 @@ _DTAMVO = "DocumentTypeAsMapValueOutput"
 _DTAMV = "DocumentTypeAsMapValue"
 _DTAPI = "DocumentTypeAsPayloadInput"
 _aDTAPIO = "aws.protocoltests.restjson#DocumentTypeAsPayloadInputOutput"
-_sPm = "smithy.api#httpPayload"
 _DTAPO = "DocumentTypeAsPayloadOutput"
 _DTAP = "DocumentTypeAsPayload"
 _EE = "ErrorEvent"
@@ -363,7 +360,7 @@ CLIENT_OPTIONAL_DEFAULTS: StaticSchema = (
     _COD,
     0,
     (_m,),
-    ((7, {_smit: 0, _sO: None}),),
+    ((7, {_sO: None, _smit: 0}),),
 )
 
 COMPLEX_NESTED_ERROR_DATA: StaticSchema = (18, n1, _CNED, 0, (_F,), ((3, {_sN: _Fo}),))
