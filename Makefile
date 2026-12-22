@@ -29,7 +29,6 @@ test-unit: ## Runs the python unit tests.
 # The packages/*/tests/integration suites drive generated clients against
 # in-process servers, so they are functional, not live-service, tests.
 test-functional: ## Runs the python functional tests.
-	uv pip install h2 trustme -e "packages/smithy-http[awscrt]"
 	uv run pytest packages/*/tests/functional packages/*/tests/integration --no-cov
 
 
@@ -120,6 +119,8 @@ build-java: ## Builds and tests the Java code generation packages without modify
 
 # $(1): the build's projections directory, $(2): the plugin directory name, $(3): the target tree.
 # CAUTION: Ruff formats after generation, so manifests are refreshed after this.
+# CAUTION: --no-sync, since the root test group installs codegen-output and uv
+# cannot sync while the projections are partly copied.
 define copy_projections
 	rm -rf $(3)
 	mkdir -p $(3)
@@ -128,8 +129,8 @@ define copy_projections
 		echo "Copying $$projection -> $(3)/$$projection"; \
 		cp -r "$$plugin_dir" "$(3)/$$projection"; \
 		echo "Formatting $(3)/$$projection"; \
-		uv run ruff check --fix "$(3)/$$projection"; \
-		uv run ruff format "$(3)/$$projection"; \
+		uv run --no-sync ruff check --fix "$(3)/$$projection"; \
+		uv run --no-sync ruff format "$(3)/$$projection"; \
 	done
 endef
 
@@ -370,10 +371,8 @@ test-py: ## Runs tests for the python packages.
 # Generated smoke tests need the smoke_client fixture of a test harness. The codegen
 # integration tests run them.
 test-protocols: ## Runs the generated protocol-test clients in ./codegen-output; run generate-protocol-tests first after codegen changes.
-	uv pip install -e packages/smithy-test
 	@set -e; for projection_dir in codegen-output/*/; do \
 		[ -d "$${projection_dir}tests" ] || continue; \
-		uv pip install --no-deps "$$projection_dir"; \
 		uv run pytest "$$projection_dir" --no-cov --ignore="$${projection_dir}tests/smoke"; \
 	done
 
@@ -382,7 +381,6 @@ test-protocols: ## Runs the generated protocol-test clients in ./codegen-output;
 typecheck-protocols: ## Type-checks the generated protocol-test stub fixtures in ./codegen-output with pyright.
 	@set -e; for projection_dir in codegen-output/*/; do \
 		[ -f "$${projection_dir}tests/_typecheck.py" ] || continue; \
-		uv pip install --no-deps "$$projection_dir"; \
 		uv run pyright "$$projection_dir/tests/_typecheck.py"; \
 	done
 

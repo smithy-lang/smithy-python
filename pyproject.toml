@@ -12,6 +12,30 @@ test = [
     "pytest-asyncio>=1.3.0,<2.0.0",
     "pytest-cov>=6.0.0",
     "freezegun>=1.5.1",
+    "h2>=4.1.0",
+    "trustme>=1.2.0",
+    "smithy-aws-checksums",
+    "smithy-cbor",
+    "smithy-http[aiohttp,awscrt]",
+    "smithy-json",
+    "smithy-test",
+    # The committed codegen-output clients that the functional tests drive.
+    "awsjson10",
+    "awsjson11",
+    "awsquery",
+    "ec2query",
+    "features",
+    "features_types",
+    "my_handwritten_json_model",
+    "nonquerycompatiblerpcv2cbor",
+    "partitioned",
+    "querycompatibleawsjson10",
+    "querycompatiblerpcv2cbor",
+    "restjson",
+    "restxml",
+    "restxmlwithnamespace",
+    "rpcv2cbor",
+    "rpcv2json",
 ]
 lint = [
     "ruff>=0.9.7",
@@ -45,6 +69,22 @@ smithy_aws_event_stream = { workspace = true }
 aws_sdk_signers = {workspace = true }
 smithy_aws_checksums = { workspace = true }
 smithy_python = { workspace = true }
+awsjson10 = { path = "codegen-output/aws-json-1-0", editable = true }
+awsjson11 = { path = "codegen-output/aws-json-1-1", editable = true }
+awsquery = { path = "codegen-output/aws-query", editable = true }
+ec2query = { path = "codegen-output/ec2-query", editable = true }
+features = { path = "codegen-output/features", editable = true }
+features_types = { path = "codegen-output/features-types", editable = true }
+my_handwritten_json_model = { path = "codegen-output/my-handwritten-json-model", editable = true }
+nonquerycompatiblerpcv2cbor = { path = "codegen-output/non-query-compatible-rpcv2-cbor", editable = true }
+partitioned = { path = "codegen-output/partitioned", editable = true }
+querycompatibleawsjson10 = { path = "codegen-output/query-compatible-aws-json-1-0", editable = true }
+querycompatiblerpcv2cbor = { path = "codegen-output/query-compatible-rpcv2-cbor", editable = true }
+restjson = { path = "codegen-output/rest-json-1", editable = true }
+restxml = { path = "codegen-output/rest-xml", editable = true }
+restxmlwithnamespace = { path = "codegen-output/rest-xml-with-namespace", editable = true }
+rpcv2cbor = { path = "codegen-output/rpcv2-cbor", editable = true }
+rpcv2json = { path = "codegen-output/rpcv2-json", editable = true }
 
 [tool.pyright]
 typeCheckingMode = "strict"

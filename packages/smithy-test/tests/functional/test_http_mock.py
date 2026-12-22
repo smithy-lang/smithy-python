@@ -6,9 +6,6 @@ from types import SimpleNamespace
 from typing import Any, ClassVar
 
 import pytest
-
-pytest.importorskip("restjson")
-
 from restjson.aio.client import AsyncRestJsonProtocolClient
 from restjson.client import RestJsonProtocolClient
 from restjson.config import RestJsonProtocolConfig

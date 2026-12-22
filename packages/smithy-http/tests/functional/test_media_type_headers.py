@@ -4,9 +4,6 @@ import json
 from base64 import b64encode
 
 import pytest
-
-pytest.importorskip("restjson")
-
 from restjson.aio.client import AsyncRestJsonProtocolClient
 from restjson.aio.config import AsyncRestJsonProtocolConfig
 from restjson.client import RestJsonProtocolClient

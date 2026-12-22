@@ -27,7 +27,6 @@ def test_urllib3_uses_its_own_config_as_given() -> None:
 
 
 async def test_aiohttp_applies_the_base_connect_timeout() -> None:
-    pytest.importorskip("aiohttp")
     from smithy_http.aio.aiohttp import AIOHTTPClient
 
     configured = AIOHTTPClient(
