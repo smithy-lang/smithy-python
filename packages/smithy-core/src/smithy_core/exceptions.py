@@ -8,7 +8,9 @@ from .response import EMPTY_ERROR_RESPONSE_METADATA, ErrorResponseMetadata
 __all__ = [
     "AsyncBodyError",
     "CallError",
+    "ClientConnectionError",
     "ClientTimeoutError",
+    "ClientTransportError",
     "DiscriminatorError",
     "EndpointResolutionError",
     "ExpectationNotMetError",
@@ -104,7 +106,28 @@ class ModeledError(CallError):
 
 
 @dataclass(kw_only=True)
-class ClientTimeoutError(CallError):
+class ClientTransportError(CallError):
+    """Exception raised when the client transport fails to send a request or
+    receive its response.
+
+    Transports map the errors of the library they wrap to this type or one of its
+    subclasses. Subclasses that are safe to retry say so; this type itself isn't
+    retried, since the failure is unknown.
+    """
+
+    fault: Fault = "client"
+
+
+@dataclass(kw_only=True)
+class ClientConnectionError(ClientTransportError):
+    """Exception raised when the client can't connect to the server, or the
+    connection is closed or reset before the whole response is received."""
+
+    is_retry_safe: bool | None = True
+
+
+@dataclass(kw_only=True)
+class ClientTimeoutError(ClientTransportError):
     """Exception raised when a client-side timeout occurs.
 
     This error indicates that the client transport layer encountered a timeout while
@@ -112,7 +135,6 @@ class ClientTimeoutError(CallError):
     requests take longer than the configured timeout period.
     """
 
-    fault: Fault = "client"
     is_timeout_error: bool = True
     is_retry_safe: bool | None = True
 

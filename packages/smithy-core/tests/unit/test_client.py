@@ -73,8 +73,6 @@ class _TrackedResponse:
 
 
 class _TrackedBodyTransport:
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = ()
-
     def __init__(self) -> None:
         self.responses: list[_TrackedResponse] = []
 
@@ -204,8 +202,6 @@ class _SyncProtocol(StubProtocol):
 
 
 class _SyncTransport:
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = ()
-
     def send(self, request: Any, *, context: Any = None) -> StubResponse:
         return StubResponse()
 

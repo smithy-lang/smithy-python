@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Generated protocol test transports no longer declare `TIMEOUT_EXCEPTIONS`."
+}

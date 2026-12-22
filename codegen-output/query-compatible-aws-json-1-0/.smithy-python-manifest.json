@@ -17,7 +17,7 @@
     "src/querycompatibleawsjson10/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "tests/_typecheck.py": "b9965c799902843c27239520e07543da4d5759bfdeba116694e04b57dd3d604c",
-    "tests/test_awsjson10_protocol.py": "f486dec5f65f04b56c627503eac340fddfde486f5a62830875ac102536639f71",
+    "tests/test_awsjson10_protocol.py": "24b3e116015aa43e671f81fca0f6280ad4e4984ca0641e46d9cadb5d976c04a8",
     "tests/test_model_conformance.py": "318b51cff8906741d14e7e7229a81a54d31993d1251cc636ae0b7d19ce20fd76"
   },
   "version": 1

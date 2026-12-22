@@ -16,7 +16,12 @@ try:
 except ImportError:
     HAS_URLLIB3 = False  # type: ignore
 
-from smithy_core.exceptions import ClientTimeoutError, MissingDependencyError
+from smithy_core.exceptions import (
+    ClientConnectionError,
+    ClientTimeoutError,
+    ClientTransportError,
+    MissingDependencyError,
+)
 from smithy_core.interfaces import TypedProperties, is_bytes_reader
 
 from smithy_http import HTTPResponse
@@ -25,6 +30,7 @@ from smithy_http.interfaces import HTTPResponse as HTTPResponseInterface
 
 from . import tuples_to_fields
 from ._private.client_config import specialize
+from ._private.errors import transport_error
 from ._private.request_config import resolve_request_config
 from .exceptions import SmithyHTTPError
 from .interfaces import HTTPClient, HTTPClientConfiguration, HTTPRequestConfiguration
@@ -57,10 +63,6 @@ class Urllib3HTTPClientConfig(HTTPClientConfiguration):
 
 class Urllib3HTTPClient(HTTPClient):
     """Implementation of :py:class:`.interfaces.HTTPClient` using urllib3."""
-
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = (
-        (urllib3.exceptions.TimeoutError,) if HAS_URLLIB3 else ()
-    )
 
     def __init__(
         self,
@@ -132,24 +134,29 @@ class Urllib3HTTPClient(HTTPClient):
             headers.add(name, value)
 
         destination = request.destination
-        # CAUTION: PoolManager.request removes "." and ".." path segments from a full
-        # URL after the request is signed, so the pool is sent the target as-is.
-        pool = self._pool.connection_from_url(destination.build())
         target = destination.path or "/"
         if destination.query is not None:
             target += f"?{destination.query}"
-        raw = pool.request(
-            method=request.method,
-            url=target,
-            assert_same_host=False,
-            body=_request_body(request),
-            headers=headers,
-            redirect=False,
-            retries=False,
-            preload_content=False,
-            decode_content=False,
-            timeout=timeout,
-        )
+        body = _request_body(request)
+        try:
+            # CAUTION: PoolManager.request removes "." and ".." path segments from a
+            # full URL after the request is signed, so the pool is sent the target
+            # as-is.
+            pool = self._pool.connection_from_url(destination.build())
+            raw = pool.request(
+                method=request.method,
+                url=target,
+                assert_same_host=False,
+                body=body,
+                headers=headers,
+                redirect=False,
+                retries=False,
+                preload_content=False,
+                decode_content=False,
+                timeout=timeout,
+            )
+        except urllib3.exceptions.HTTPError as e:
+            raise _map_error(e) from e
         return HTTPResponse(
             status=raw.status,
             fields=tuples_to_fields(raw.headers.items()),
@@ -163,6 +170,19 @@ class Urllib3HTTPClient(HTTPClient):
             return
         self._closed = True
         self._pool.clear()
+
+
+def _map_error(error: "urllib3.exceptions.HTTPError") -> ClientTransportError:
+    match error:
+        # NewConnectionError subclasses ConnectTimeoutError, so it's matched first.
+        case urllib3.exceptions.NewConnectionError():
+            return transport_error(ClientConnectionError, error)
+        case urllib3.exceptions.TimeoutError():
+            return transport_error(ClientTimeoutError, error)
+        case urllib3.exceptions.ProtocolError():
+            return transport_error(ClientConnectionError, error)
+        case _:
+            return transport_error(ClientTransportError, error)
 
 
 def _request_body(request: HTTPRequest) -> Any:
@@ -191,10 +211,9 @@ class _Urllib3ResponseBody:
     neither read to the end nor closed holds its connection until it's garbage
     collected, so use it in a ``with`` block when it may not be read to the end.
 
-    Errors raised while reading are raised as Smithy errors: timeouts as
-    :py:class:`ClientTimeoutError`, so that they're retried while the client reads
-    an error or non-streaming response, and other connection failures as
-    :py:class:`SmithyHTTPError`.
+    Errors raised while reading are mapped as the client maps them while sending,
+    so that they're retried while the client reads an error or non-streaming
+    response.
     """
 
     def __init__(self, response: "urllib3.response.BaseHTTPResponse") -> None:
@@ -226,20 +245,16 @@ class _Urllib3ResponseBody:
 
         :raises ClientTimeoutError: If the server stops sending data for longer
             than the read timeout.
-        :raises SmithyHTTPError: If the connection fails, including when it closes
+        :raises ClientConnectionError: If the connection closes, including
             before the whole ``Content-Length`` was received.
+        :raises ClientTransportError: If the connection fails in another way.
         """
         if self._closed:
             raise ValueError("I/O operation on closed file.")
         try:
             return self._response.read(None if size < 0 else size)
-        except Urllib3HTTPClient.TIMEOUT_EXCEPTIONS as e:
-            # Name the cause, as the client does for timeouts while sending.
-            raise ClientTimeoutError(
-                message=f"A timeout error occurred ({type(e).__name__}: {e})."
-            ) from e
         except urllib3.exceptions.HTTPError as e:
-            raise SmithyHTTPError(f"Failed to read the response body: {e}") from e
+            raise _map_error(e) from e
 
     def iter_chunks(self, chunk_size: int = _DEFAULT_CHUNK_SIZE) -> Iterator[bytes]:
         """Iterate over the body in chunks of up to ``chunk_size`` bytes."""

@@ -409,8 +409,6 @@ def check_typing():
 class Transport:
     """Answers each request with the next response body, and fails past the last."""
 
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self, *bodies):
         self.bodies = [json.dumps(body).encode() for body in bodies]
         self.requests = []

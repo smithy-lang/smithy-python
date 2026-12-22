@@ -27,8 +27,6 @@ class MockHTTPClientBase:
     requests are captured for inspection.
     """
 
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = (TimeoutError,)
-
     def __init__(
         self,
         *,

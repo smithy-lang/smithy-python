@@ -38,7 +38,12 @@ from smithy_core import interfaces as core_interfaces
 from smithy_core.aio import interfaces as core_aio_interfaces
 from smithy_core.aio.types import AsyncBytesReader
 from smithy_core.aio.utils import read_streaming_blob_async
-from smithy_core.exceptions import MissingDependencyError
+from smithy_core.exceptions import (
+    ClientConnectionError,
+    ClientTimeoutError,
+    ClientTransportError,
+    MissingDependencyError,
+)
 from smithy_core.interfaces import TypedProperties
 
 from .. import Field, Fields, tuples_to_fields
@@ -114,7 +119,10 @@ class AsyncAWSCRTHTTPResponse(http_aio_interfaces.HTTPResponse):
     async def chunks(self) -> AsyncGenerator[bytes, None]:
         """Yield the response body chunks as they arrive."""
         while True:
-            chunk = await self._stream.get_next_response_chunk()
+            try:
+                chunk = await self._stream.get_next_response_chunk()
+            except AwsCrtError as e:
+                raise _map_error(e) from e
             if chunk:
                 yield chunk
             else:
@@ -143,18 +151,11 @@ class AWSCRTHTTPClientConfig(http_interfaces.HTTPClientConfiguration):
         _assert_crt()
 
 
-class _CRTTimeoutError(SmithyHTTPError):
-    """Internal wrapper for CRT timeout errors."""
-
-
 class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
     """Asynchronous HTTP client backed by the AWS CRT."""
 
     _HTTP_PORT = 80
     _HTTPS_PORT = 443
-    _TIMEOUT_ERROR_NAMES = frozenset(["AWS_IO_SOCKET_TIMEOUT", "AWS_IO_SOCKET_CLOSED"])
-
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = (_CRTTimeoutError,)
 
     # CRT can stream request and response data concurrently when the connection
     # negotiates HTTP/2.
@@ -226,9 +227,7 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
 
             return await self._await_response(crt_stream)
         except AwsCrtError as e:
-            if e.name in self._TIMEOUT_ERROR_NAMES:
-                raise _CRTTimeoutError(f"CRT {e.name}: {e.message}") from e
-            raise
+            raise _map_error(e) from e
 
     async def close(self) -> None:
         """Close all pooled HTTP connections."""
@@ -426,6 +425,42 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
                     yield bytes(chunk)
                 else:
                     yield chunk
+
+
+_TIMEOUT_ERROR_NAMES = frozenset(
+    [
+        "AWS_ERROR_HTTP_RESPONSE_FIRST_BYTE_TIMEOUT",
+        "AWS_IO_SOCKET_TIMEOUT",
+        "AWS_IO_TLS_NEGOTIATION_TIMEOUT",
+    ]
+)
+_CONNECTION_ERROR_NAMES = frozenset(
+    [
+        "AWS_ERROR_HTTP_CONNECTION_CLOSED",
+        "AWS_ERROR_HTTP_GOAWAY_RECEIVED",
+        "AWS_ERROR_HTTP_SERVER_CLOSED",
+        "AWS_IO_BROKEN_PIPE",
+        "AWS_IO_DNS_NO_ADDRESS_FOR_HOST",
+        "AWS_IO_DNS_QUERY_AGAIN",
+        "AWS_IO_DNS_QUERY_FAILED",
+        "AWS_IO_SOCKET_CLOSED",
+        "AWS_IO_SOCKET_CONNECTION_REFUSED",
+        "AWS_IO_SOCKET_CONNECT_ABORTED",
+        "AWS_IO_SOCKET_NETWORK_DOWN",
+        "AWS_IO_SOCKET_NOT_CONNECTED",
+        "AWS_IO_SOCKET_NO_ROUTE_TO_HOST",
+    ]
+)
+
+
+def _map_error(error: AwsCrtError) -> ClientTransportError:
+    if error.name in _TIMEOUT_ERROR_NAMES:
+        error_type = ClientTimeoutError
+    elif error.name in _CONNECTION_ERROR_NAMES:
+        error_type = ClientConnectionError
+    else:
+        error_type = ClientTransportError
+    return error_type(message=f"CRT {error.name}: {error.message}")
 
 
 def _assert_crt() -> None:

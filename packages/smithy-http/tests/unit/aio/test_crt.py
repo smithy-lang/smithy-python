@@ -9,12 +9,19 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from awscrt import http as crt_http  # type: ignore
+from awscrt.exceptions import AwsCrtError  # type: ignore
 from smithy_core import URI
 from smithy_core.aio.types import AsyncBytesReader
+from smithy_core.exceptions import (
+    ClientConnectionError,
+    ClientTimeoutError,
+    ClientTransportError,
+)
 from smithy_http import Field, Fields, HTTPRequest
 from smithy_http.aio.crt import (
     AsyncAWSCRTHTTPResponse,
     AWSCRTHTTPClient,
+    _map_error,  # pyright: ignore[reportPrivateUsage]
 )
 from smithy_http.exceptions import SmithyHTTPError
 
@@ -594,3 +601,35 @@ def test_response_properties() -> None:
     assert response.status == 404
     assert response.fields == fields
     assert response.reason is None
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("AWS_IO_SOCKET_TIMEOUT", ClientTimeoutError),
+        ("AWS_IO_TLS_NEGOTIATION_TIMEOUT", ClientTimeoutError),
+        ("AWS_IO_SOCKET_CONNECTION_REFUSED", ClientConnectionError),
+        ("AWS_IO_DNS_QUERY_FAILED", ClientConnectionError),
+        ("AWS_IO_SOCKET_CLOSED", ClientConnectionError),
+        ("AWS_ERROR_HTTP_CONNECTION_CLOSED", ClientConnectionError),
+        ("AWS_IO_TLS_ERROR_NEGOTIATION_FAILURE", ClientTransportError),
+    ],
+)
+def test_errors_map_to_transport_errors(
+    name: str, expected: type[ClientTransportError]
+) -> None:
+    mapped = _map_error(AwsCrtError(code=0, name=name, message="failed"))
+
+    assert type(mapped) is expected
+    assert str(mapped) == f"CRT {name}: failed"
+
+
+async def test_response_body_maps_errors() -> None:
+    error = AwsCrtError(code=0, name="AWS_IO_SOCKET_CLOSED", message="closed")
+    mock_stream = AsyncMock()
+    mock_stream.get_next_response_chunk.side_effect = [b"data", error]
+    response = AsyncAWSCRTHTTPResponse(status=200, fields=Fields(), stream=mock_stream)
+
+    with pytest.raises(ClientConnectionError) as exc_info:
+        await response.body.read()
+    assert exc_info.value.__cause__ is error

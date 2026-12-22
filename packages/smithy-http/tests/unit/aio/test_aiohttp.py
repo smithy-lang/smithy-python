@@ -16,11 +16,19 @@ import pytest
 from smithy_core import URI
 from smithy_core.aio.types import AsyncBytesReader
 from smithy_core.aio.utils import read_streaming_blob_async
-from smithy_core.exceptions import ClientTimeoutError
+from smithy_core.exceptions import (
+    ClientConnectionError,
+    ClientTimeoutError,
+    ClientTransportError,
+)
 from smithy_core.interfaces import is_bytes_reader
 from smithy_core.types import TypedProperties
 from smithy_http import Field, Fields, HTTPRequest
-from smithy_http.aio.aiohttp import AIOHTTPClient, _AIOHTTPStreamingBody
+from smithy_http.aio.aiohttp import (
+    AIOHTTPClient,
+    _AIOHTTPStreamingBody,
+    _map_error,  # pyright: ignore[reportPrivateUsage]
+)
 from smithy_http.aio.compression import _gzip_stream
 from smithy_http.compression import RequestCompression
 from smithy_http.exceptions import SmithyHTTPError
@@ -548,7 +556,7 @@ def _local_request(port: int) -> HTTPRequest:
 
 async def _seconds_to_fail(client: AIOHTTPClient, port: int, read_timeout: float):
     start = time.monotonic()
-    with pytest.raises(TimeoutError):
+    with pytest.raises(ClientTimeoutError):
         await client.send(
             _local_request(port),
             request_config=HTTPRequestConfiguration(read_timeout=read_timeout),
@@ -637,7 +645,7 @@ async def test_call_context_read_timeout_fires_when_the_server_is_silent() -> No
     context[HTTP_REQUEST_CONFIG] = HTTPRequestConfiguration(read_timeout=0.3)
     start = time.monotonic()
     async with server, AIOHTTPClient() as client:
-        with pytest.raises(TimeoutError):
+        with pytest.raises(ClientTimeoutError):
             await client.send(_local_request(port), context=context)
 
     assert 0.3 <= time.monotonic() - start < 1.0
@@ -682,3 +690,57 @@ async def test_body_without_a_stall_is_read_in_full() -> None:
             body = await _send_with_stalled_body(client, server.port)
 
             assert await body.read() == b"x" * 100
+
+
+_CONNECTION_KEY = MagicMock(host="example.com", port=443, ssl=True)
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (TimeoutError(), ClientTimeoutError),
+        (aiohttp.ServerTimeoutError("read timed out"), ClientTimeoutError),
+        (
+            aiohttp.ClientConnectorError(_CONNECTION_KEY, OSError(111, "refused")),
+            ClientConnectionError,
+        ),
+        (
+            aiohttp.ClientConnectorSSLError(_CONNECTION_KEY, OSError("bad cert")),
+            ClientTransportError,
+        ),
+        (aiohttp.ServerDisconnectedError(), ClientConnectionError),
+        (aiohttp.ClientOSError(104, "reset"), ClientConnectionError),
+        (aiohttp.ClientPayloadError("incomplete"), ClientConnectionError),
+        (aiohttp.InvalidURL("bad"), ClientTransportError),
+    ],
+)
+def test_errors_map_to_transport_errors(
+    error: aiohttp.ClientError | TimeoutError, expected: type[ClientTransportError]
+) -> None:
+    assert type(_map_error(error)) is expected
+
+
+async def test_send_maps_errors() -> None:
+    error = aiohttp.ServerDisconnectedError()
+    client, session = _create_client()
+    session.request.side_effect = error
+
+    with pytest.raises(ClientConnectionError) as exc_info:
+        await client.send(_create_request())
+    assert exc_info.value.__cause__ is error
+
+
+async def test_response_body_maps_errors() -> None:
+    error = aiohttp.ClientPayloadError("incomplete")
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b"first"
+        raise error
+
+    client, session = _create_client()
+    session.request.return_value.content.iter_any.return_value = chunks()
+    response = await client.send(_create_request())
+
+    with pytest.raises(ClientConnectionError) as exc_info:
+        await response.body.read()  # type: ignore[union-attr]
+    assert exc_info.value.__cause__ is error
