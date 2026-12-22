@@ -3,6 +3,7 @@
 """Shared utilities for testing async smithy-python clients with an HTTP transport."""
 
 from smithy_core.aio.utils import list_async
+from smithy_core.interfaces import TypedProperties
 
 from .. import HTTPResponse
 from ..interfaces import HTTPRequest, HTTPRequestConfiguration
@@ -28,11 +29,13 @@ class AsyncMockHTTPClient(MockHTTPClientBase, AsyncHTTPClient):
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse:
         """Send HTTP request and return configured response.
 
         :param request: The request including destination URI, fields, payload.
+        :param context: The properties of the call the request belongs to.
         :param request_config: Configuration specific to this request.
         :returns: Pre-configured HTTP response from the queue.
         :raises MockHTTPClientError: If no responses are queued.

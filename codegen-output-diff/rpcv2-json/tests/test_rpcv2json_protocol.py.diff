@@ -1,4 +1,4 @@
-@@ -1524,8 +1524,8 @@
+@@ -1525,8 +1525,8 @@
  ):
      """
      Deserializes a discriminated union while ignoring fields that are not
@@ -9,7 +9,7 @@
      """
      client = AsyncRpcV2JsonProtocol(
          config=AsyncConfig(
-@@ -1788,6 +1788,59 @@
+@@ -1789,6 +1789,59 @@
          assert deep_equal(actual, expected)
  
  
@@ -69,7 +69,7 @@
  async def test_rpc_v2_json_response_invalid_greeting_error_error_greeting_with_errors() -> (
      None
  ):
-@@ -1816,59 +1869,6 @@
+@@ -1817,59 +1870,6 @@
              )
  
  
@@ -129,7 +129,7 @@
  async def test_rpc_v2_json_request_no_input_request_no_input_output() -> None:
      """Body is empty and no Content-Type header if no input"""
      client = AsyncRpcV2JsonProtocol(
-@@ -1940,7 +1940,10 @@
+@@ -1941,7 +1941,10 @@
  
  
  async def test_rpc_v2_json_response_no_output_response_no_input_output() -> None:

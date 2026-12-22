@@ -72,8 +72,13 @@ class AsyncClientTransport[I: Request, O: Response](Protocol):
 
     TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...]
 
-    async def send(self, request: I) -> O:
-        """Send a request over the transport and receive the response."""
+    async def send(self, request: I, *, context: TypedProperties) -> O:
+        """Send a request over the transport and receive the response.
+
+        :param request: The request to send.
+        :param context: The properties of the current call. A transport reads the
+            properties it understands, such as its own timeouts, and ignores the rest.
+        """
         ...
 
 

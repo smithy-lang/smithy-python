@@ -1,4 +1,4 @@
-@@ -541,6 +541,59 @@
+@@ -542,6 +542,59 @@
          assert deep_equal(actual, expected)
  
  
@@ -58,7 +58,7 @@
  async def test_query_invalid_greeting_error_error_greeting_with_errors() -> None:
      """Parses simple XML errors"""
      client = AsyncQueryProtocolClient(
-@@ -565,59 +618,6 @@
+@@ -566,59 +619,6 @@
          if type(err).__name__ != "InvalidGreeting":
              fail(
                  f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"

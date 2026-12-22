@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Made `AIOHTTPClient` raise `ClientTimeoutError` when reading a response body times out, as the urllib3 client does. It raised aiohttp's own error, which the pipeline reported as a generic `SmithyError` that isn't retryable."
+}

@@ -200,7 +200,7 @@ class _BodyTransport(DuplexTransport):
         super().__init__()
         self.response = _BodyResponse()
 
-    async def send(self, request: Any) -> Any:
+    async def send(self, request: Any, *, context: Any = None) -> Any:
         self.send_calls += 1
         return self.response
 
@@ -319,7 +319,7 @@ async def test_response_metadata_kept_when_retry_times_out_waiting_for_send_toke
 async def test_response_metadata_empty_when_no_response_received() -> None:
     harness = pipeline_harness(NonDuplexTransport())
 
-    async def fail_to_send(**kwargs: Any) -> Any:
+    async def fail_to_send(*args: Any, **kwargs: Any) -> Any:
         raise CallError("Connection failed")
 
     harness.transport.send = fail_to_send  # type: ignore[method-assign]
@@ -790,9 +790,9 @@ class BodyRecordingTransport(NonDuplexTransport):
         super().__init__()
         self.bodies: list[bytes] = []
 
-    async def send(self, request: Any) -> Any:
+    async def send(self, request: Any, *, context: Any = None) -> Any:
         self.bodies.append(await AsyncBytesReader(request.body).read())
-        return await super().send(request)
+        return await super().send(request, context=context)
 
 
 async def _chunks() -> AsyncIterator[bytes]:
@@ -953,8 +953,8 @@ async def test_set_idempotency_token_is_sent_unchanged(
 
 
 class _FailingTwiceTransport(BodyRecordingTransport):
-    async def send(self, request: Any) -> Any:
-        response = await super().send(request)
+    async def send(self, request: Any, *, context: Any = None) -> Any:
+        response = await super().send(request, context=context)
         if self.send_calls <= 2:
             raise CallError("Service unavailable", is_retry_safe=True)
         return response
@@ -1303,7 +1303,7 @@ class _TrackedBodyTransport(NonDuplexTransport):
         super().__init__()
         self.bodies: list[_TrackedBody] = []
 
-    async def send(self, request: Any) -> Any:
+    async def send(self, request: Any, *, context: Any = None) -> Any:
         self.send_calls += 1
         body = _TrackedBody()
         self.bodies.append(body)
@@ -1455,3 +1455,26 @@ def test_host_prefix_and_label_field_names_are_cached() -> None:
     )
     assert operation.__dict__["_host_prefix"] is first
     assert UNARY_OPERATION._host_prefix is None  # pyright: ignore[reportPrivateUsage]
+
+
+async def test_unary_call_passes_the_call_context_to_the_transport() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    config = object()
+    call = replace(client_call(), context=TypedProperties({"config": config}))
+
+    await harness.pipeline(call)
+
+    [context] = harness.transport.contexts
+    assert context["config"] is config
+
+
+async def test_event_stream_call_passes_the_call_context_to_the_transport() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    config = object()
+    call = replace(client_call(), context=TypedProperties({"config": config}))
+
+    stream = await harness.pipeline.input_stream(call, StubEvent)
+    await stream.await_output()
+
+    [context] = harness.transport.contexts
+    assert context["config"] is config

@@ -119,6 +119,7 @@ class _Transport:
         self,
         request: HTTPRequest,
         *,
+        context: Any = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse:
         return self._respond(*self._record(request))
@@ -129,6 +130,7 @@ class _AsyncTransport(_Transport):
         self,
         request: HTTPRequest,
         *,
+        context: Any = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse:
         status, body = self._record(request)

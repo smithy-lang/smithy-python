@@ -260,9 +260,11 @@ class UndeclaredTransport:
 
     def __init__(self) -> None:
         self.send_calls = 0
+        self.contexts: list[Any] = []
 
-    async def send(self, request: Any) -> StubResponse:
+    async def send(self, request: Any, *, context: Any = None) -> StubResponse:
         self.send_calls += 1
+        self.contexts.append(context)
         return StubResponse()
 
 

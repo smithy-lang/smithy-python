@@ -20,7 +20,7 @@
 +    "src/awsquery/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 +    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
 +    "tests/_typecheck.py": "a55866ba84a4a8e6233d41731fac369e6e8e999c347c2e62bfce0552782fd6f4",
-+    "tests/test_awsquery_protocol.py": "d0fb9358d1dd74f1bdc663292e8a6ebde7d1a9491fa63489488526396d09d933",
++    "tests/test_awsquery_protocol.py": "bda4e1475b4a663a563daa57128261d0e1398fd3b4f3fa08d222af700924b774",
 +    "tests/test_model_conformance.py": "a9654d3e58def36692aa6e48bb727abd2b88ac82f46dbfa145018a5ef80380a4"
 +  },
 +  "version": 1

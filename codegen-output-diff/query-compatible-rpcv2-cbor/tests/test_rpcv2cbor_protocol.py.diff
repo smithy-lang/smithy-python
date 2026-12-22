@@ -1,4 +1,4 @@
-@@ -98,40 +98,6 @@
+@@ -99,40 +99,6 @@
          fail(
              f"Expected 'TestHttpServiceError' exception to be thrown, but received {type(err).__name__}: {err}"
          )
@@ -39,7 +39,7 @@
  
  
  async def test_query_compatible_rpc_v2_cbor_custom_code_error_error_query_compatible_operation() -> (
-@@ -169,6 +135,40 @@
+@@ -170,6 +136,40 @@
              )
  
  
