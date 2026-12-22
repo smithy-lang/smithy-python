@@ -133,8 +133,8 @@ import `smithy_core`.
 ## Dependencies
 
 A package writer records the distribution for each external symbol when
-`line()` or `final_line()` consumes it. Declare the import path and distribution
-together, since they can have different names.
+`line()`, `final_line()` or `inline_import()` consumes it. Declare the import path
+and distribution together, since they can have different names.
 
 ```python
 from smithy_python.dependencies import Dependency
@@ -150,6 +150,23 @@ writer.line("read = ", load)
 The writer imports `safe_load` from `yaml` and records `PyYAML>=6` for
 `src/books/reader.py`. Creating a symbol or setting an alias has no effect
 until the writer uses it. Several modules can share one `Dependency`.
+
+To defer an import until a function runs, use `inline_import()` inside the
+function body. For example, using `files` and `load` from above gives another
+module its own `PyYAML` requirement.
+
+```python
+reader = files.python_module("src/books/lazy.py", "books.lazy")
+reader.line("def read(text):")
+with reader.indent():
+    name = reader.inline_import(load)
+    reader.line("return ", name, "(text)")
+```
+
+This writes `from yaml import safe_load` at the current indentation and returns
+the string `"safe_load"`. Use that name within the block. Passing the symbol
+to `line()` again would also request a module-level import. Inline imports use
+the original name without aliasing. Choose a name that is free in that scope.
 
 Reuse an existing requirement the same way. For example,
 `SMITHY_HTTP.module("smithy_http.interfaces").symbol("HTTPRequest")`

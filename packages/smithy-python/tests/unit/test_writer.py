@@ -885,3 +885,50 @@ def test_format_rejects_references_without_breaking_diagnostics() -> None:
             format(ref)
         assert "yaml" in f"{ref!s}"
         assert "yaml" in f"{ref!r}"
+
+
+def test_inline_import_records_a_local_import_without_hoisting_it() -> None:
+    deps = DependencySet()
+    writer = PythonWriter("books.reader", source="reader.py", dependencies=deps)
+    yaml = Dependency("PyYAML", ">=6").module("yaml")
+    writer.line("def read(text):")
+    with writer.indent():
+        name = writer.inline_import(yaml.symbol("safe_load"))
+        writer.line("return ", name, "(text)")
+
+    assert deps.for_source("reader.py") == (yaml.dependency,)
+    assert writer.render() == (
+        "def read(text):\n    from yaml import safe_load\n    return safe_load(text)\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "reference",
+    [
+        TypeReference("Schema", "smithy_core.schemas"),
+        TypeReference(
+            "Schema", "smithy_core.schemas", nullable=True, dependencies=(SMITHY_CORE,)
+        ),
+        TypeReference(
+            "Schema",
+            "smithy_core.schemas",
+            type_checking=True,
+            dependencies=(SMITHY_CORE,),
+        ),
+        TypeReference(
+            "Schema",
+            "smithy_core.schemas",
+            (TypeReference("str", "builtins"),),
+            dependencies=(SMITHY_CORE,),
+        ),
+    ],
+)
+def test_invalid_inline_import_leaves_writer_unchanged(
+    reference: TypeReference,
+) -> None:
+    deps = DependencySet()
+    writer = PythonWriter("books.reader", source="reader.py", dependencies=deps)
+    with pytest.raises(CodegenError, match="inline_import"):
+        writer.inline_import(reference)
+    assert not writer.render()
+    assert not deps

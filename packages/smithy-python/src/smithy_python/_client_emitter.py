@@ -342,7 +342,7 @@ def _write_interceptor_type(writer: PythonWriter, config: ConfigPlan) -> None:
     )
     writer.line("if ", _TYPE_CHECKING, ":")
     with writer.indent():
-        writer._write_import(_INTERCEPTOR)  # pyright: ignore[reportPrivateUsage]
+        writer.inline_import(_INTERCEPTOR)
         if names:
             writer.line("from ", models, " import (")
             with writer.indent():

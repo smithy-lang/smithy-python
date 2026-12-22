@@ -188,6 +188,31 @@ class PythonWriter:
         self._module_imports.add(module)
         return module
 
+    def inline_import(self, reference: TypeReference) -> str:
+        """Import an external symbol here and return its unaliased name.
+
+        Pass a plain symbol from ``dependency.module(path).symbol(name)``.
+        The writer records its requirements and emits the import at the
+        current indentation. Use the returned name within that scope.
+        """
+        module = reference.module
+        if (
+            not module
+            or not reference.dependencies
+            or reference.arguments
+            or reference.nullable
+            or reference.type_checking
+        ):
+            raise CodegenError(
+                "inline_import() expects a plain external symbol from "
+                "dependency.module(path).symbol(name)"
+            )
+        _validate_module(module, relative=False)
+        _validate_identifier(reference.name, "reference name")
+        self._record_dependencies((reference,))
+        self._lines.append((self._depth, _InlineImport(reference)))
+        return reference.name
+
     def final_line(self, *parts: str | TypeReference) -> None:
         """Append one module-level line that renders after the lines of ``line``."""
         self._record_dependencies(parts)
@@ -251,22 +276,6 @@ class PythonWriter:
             pending.extend(reference.arguments)
         if dependencies and self._dependencies is not None:
             self._dependencies.add_all(dependencies, source=self._source)
-
-    def _write_import(self, reference: TypeReference) -> None:
-        """Keep a fixed import in place, e.g. inside a generated conditional."""
-        module = reference.module
-        if (
-            not module
-            or not reference.dependencies
-            or reference.arguments
-            or reference.nullable
-            or reference.type_checking
-        ):
-            raise CodegenError("Expected a bound external symbol for an inline import")
-        _validate_module(module, relative=False)
-        _validate_identifier(reference.name, "reference name")
-        self._record_dependencies((reference,))
-        self._lines.append((self._depth, _InlineImport(reference)))
 
     def _in_package(self, module: str) -> bool:
         return module == self._package or module.startswith(self._package + ".")

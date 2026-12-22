@@ -348,7 +348,7 @@ def test_render_keeps_ordinary_nested_and_inline_references_separate() -> None:
     load = provider.symbol("load")
     writer.line("if enabled:")
     with writer.indent():
-        writer._write_import(load)
+        writer.inline_import(load)
     writer.final_line("items: ", TypeReference("list", "builtins", (widget,)))
 
     source = files.render()[path]

@@ -171,8 +171,8 @@ def _write_runtime(
 ) -> None:
     plan = context.plan.models
     writer.line("from ._private import schemas as _schemas")
-    writer._write_import(_MODEL_REGISTRY)  # pyright: ignore[reportPrivateUsage]
-    writer._write_import(_MODELED_ERROR)  # pyright: ignore[reportPrivateUsage]
+    writer.inline_import(_MODEL_REGISTRY)
+    writer.inline_import(_MODELED_ERROR)
     writer.line()
     writer.line()
     writer.line("class ServiceError(ModeledError):")
