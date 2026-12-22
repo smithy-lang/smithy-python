@@ -8,7 +8,7 @@ import json
 import textwrap
 from collections.abc import Callable, Iterable
 
-from . import _docs
+from . import _docs, _imports
 from . import dependencies as _dependencies
 from . import files as _files
 from . import generation as _generation
@@ -185,10 +185,12 @@ def _optional_dependencies(
 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
     # Let users opt into the CRT transport with smithy-http's own awscrt extra,
     # unless awscrt is already required.
+    name = _dependencies.SMITHY_HTTP.package
     http = next(
-        (d for d in runtime if d.package == _dependencies.SMITHY_HTTP.package), None
+        (d for d in runtime if _imports.canonical_name(d.package) == name),
+        None,
     )
-    if http is None or "awscrt" in http.extras:
+    if http is None or any(_imports.canonical_name(e) == "awscrt" for e in http.extras):
         return ()
     return (("awscrt", (f"{http.package}[awscrt]{http.specifier}",)),)
 

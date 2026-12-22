@@ -8,6 +8,7 @@ from smithy_python.dependencies import (
     HATCHLING,
     PYTEST,
     PYTEST_ASYNCIO,
+    SMITHY_CORE,
     Dependency,
     DependencySet,
 )
@@ -103,6 +104,39 @@ def test_dependency_set_rejects_specifier_conflicts() -> None:
     assert tuple(dependencies) == (Dependency("example", "~=1.0", "runtime"),)
 
 
+def test_package_request_cannot_conflict_with_a_file_under_an_alias() -> None:
+    dependencies = DependencySet()
+    dependencies.add_all([SMITHY_CORE], source="models.py")
+    with pytest.raises(
+        CodegenError, match=r"smithy-core.*models\.py.*<0\.1.*package request"
+    ):
+        dependencies.add(Dependency("Smithy_Core", "<0.1", "runtime"))
+    assert tuple(dependencies) == (SMITHY_CORE,)
+    assert dependencies.for_source(None) == ()
+
+
+def test_aliases_merge_by_group_and_preserve_source_requests() -> None:
+    first = Dependency("Example.Lib", "==1", "runtime", ("xml",))
+    second = Dependency("EXAMPLE_-..lib", "==1", "runtime", ("json",))
+    test = Dependency("example_lib", "==2", "test")
+    merged = Dependency("example-lib", "==1", "runtime", ("json", "xml"))
+    dependencies = DependencySet([first])
+    assert Dependency("example-lib", "==1", extras=("xml",)) in dependencies
+    dependencies.add_all([test, second], source="module.py")
+
+    assert len(dependencies) == 2
+    assert tuple(dependencies) == (merged, test)
+    assert dependencies.for_group("runtime") == (merged,)
+    assert tuple(DependencySet([second, first])) == (merged,)
+    assert dependencies.for_source(None) == (first,)
+    assert dependencies.for_source("module.py") == (second, test)
+    assert Dependency("example_lib", "==1", "runtime", merged.extras) in dependencies
+    assert (
+        Dependency("example_lib", "==2", "runtime", merged.extras) not in dependencies
+    )
+    assert first not in dependencies
+
+
 def test_build_and_test_dependencies() -> None:
     assert HATCHLING == Dependency("hatchling", "", "build")
     assert PYTEST == Dependency("pytest", ">=9.0.3,<10.0.0", "test")
@@ -113,7 +147,7 @@ def test_conflict_within_a_single_file_is_atomic() -> None:
     dependencies = DependencySet()
     with pytest.raises(CodegenError, match=r"==1.*module\.py.*==2.*module\.py"):
         dependencies.add_all(
-            (Dependency("lib", "==1", "runtime"), Dependency("lib", "==2", "runtime")),
+            (Dependency("PyYAML", "==1"), Dependency("pyyaml", "==2")),
             source="module.py",
         )
     assert not dependencies

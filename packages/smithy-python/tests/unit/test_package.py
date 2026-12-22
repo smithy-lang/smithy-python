@@ -225,6 +225,23 @@ def test_types_metadata_includes_late_package_and_text_file_requirements() -> No
     )
 
 
+def test_optional_transport_matches_alternate_distribution_spelling() -> None:
+    plan = TypesPlan.from_model(_MODEL, TypesSettings("example", "1", None))
+    context = plan.context()
+    TypesGenerator().generate(context)
+    context.dependencies.add(Dependency("Smithy_HTTP", ">=1"))
+
+    project = tomllib.loads(context.files.render()["pyproject.toml"])["project"]
+    assert "Smithy_HTTP>=1" in project["dependencies"]
+    assert project["optional-dependencies"] == {"awscrt": ["Smithy_HTTP[awscrt]>=1"]}
+
+    context.dependencies.add(Dependency("smithy-http", ">=1", extras=("AWSCRT",)))
+    updated = tomllib.loads(context.files.render()["pyproject.toml"])["project"]
+    assert "optional-dependencies" not in updated
+    assert "smithy-http[AWSCRT]>=1" in updated["dependencies"]
+    assert "Smithy_HTTP>=1" not in updated["dependencies"]
+
+
 def test_types_readme_uses_service_documentation_only_when_scoped() -> None:
     settings = TypesSettings("example-types", "1", None)
     unscoped = TypesPlan.from_model(_MODEL, settings).render()

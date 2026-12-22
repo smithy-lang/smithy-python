@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from dataclasses import dataclass
 from typing import Literal
@@ -125,3 +126,8 @@ def is_module(name: str) -> bool:
         part.isidentifier() and unicodedata.normalize("NFKC", part) not in KEYWORDS
         for part in name.split(".")
     )
+
+
+def canonical_name(name: str) -> str:
+    """Normalize a distribution or extra name (PEP 503 and PEP 685)."""
+    return re.sub(r"[-_.]+", "-", name).lower()

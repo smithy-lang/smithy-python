@@ -31,8 +31,10 @@ type _Requests = dict[str | None, Dependency]
 class DependencySet(Collection[Dependency]):
     """Requirements by package and group, retaining each source's extras.
 
-    Iteration merges matching requests. A source is an output-relative file
-    path, or ``None`` for a package-wide request.
+    Iteration merges requests for the same distribution and group. If the
+    spellings differ, the merged requirement uses the normalized name.
+    A source is an output-relative file path, or ``None`` for a package-wide
+    request.
 
     Use a fresh set for each package. To observe or validate requests from
     both callers and writers, override ``add_all``. Writers call it directly
@@ -47,8 +49,11 @@ class DependencySet(Collection[Dependency]):
     def __contains__(self, value: object) -> bool:
         if not isinstance(value, Dependency):
             return False
-        requests = self._requests.get((value.package, value.group))
-        return requests is not None and _merge(requests.values()) == value
+        requests = self._requests.get(_key(value))
+        if requests is None:
+            return False
+        merged = _merge(requests.values())
+        return merged.specifier == value.specifier and merged.extras == value.extras
 
     def __iter__(self) -> Iterator[Dependency]:
         values = (_merge(requests.values()) for requests in self._requests.values())
@@ -72,7 +77,7 @@ class DependencySet(Collection[Dependency]):
         # A rejected line or file must not leave a partial set of requirements.
         pending: dict[_Key, Dependency] = {}
         for dependency in tuple(dependencies):
-            key = (dependency.package, dependency.group)
+            key = _key(dependency)
             requests = self._requests.get(key, {})
             # All accepted requests for this key agree on the specifier.
             if requests:
@@ -82,7 +87,7 @@ class DependencySet(Collection[Dependency]):
             if previous is not None and previous.specifier != dependency.specifier:
                 raise _exceptions.CodegenError(
                     f"Conflicting {dependency.group} dependency specifiers for "
-                    f"{dependency.package!r}: {previous.specifier!r} from "
+                    f"{key[0]!r}: {previous.specifier!r} from "
                     f"{origin or 'package request'} and {dependency.specifier!r} "
                     f"from {source or 'package request'}"
                 )
@@ -112,6 +117,10 @@ class DependencySet(Collection[Dependency]):
         return tuple(sorted(values, key=_order))
 
 
+def _key(dependency: Dependency) -> _Key:
+    return _imports.canonical_name(dependency.package), dependency.group
+
+
 def _order(dependency: Dependency) -> tuple[int, str]:
     return _imports.GROUP_ORDER[dependency.group], dependency.package
 
@@ -119,13 +128,16 @@ def _order(dependency: Dependency) -> tuple[int, str]:
 def _merge(requests: Iterable[Dependency]) -> Dependency:
     remaining = iter(requests)
     first = next(remaining)
+    package = first.package
     extras = set(first.extras)
     for request in remaining:
+        if request.package != package:
+            package = _imports.canonical_name(package)
         extras.update(request.extras)
-    if len(extras) == len(first.extras):
+    if package == first.package and len(extras) == len(first.extras):
         return first
     # A subclass may supply its own version or group through a narrower constructor.
-    return Dependency(first.package, first.specifier, first.group, tuple(extras))
+    return Dependency(package, first.specifier, first.group, tuple(extras))
 
 
 SMITHY_CORE = Dependency(
