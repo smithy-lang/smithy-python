@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Report the PAGINATOR (`C`) and WAITER (`B`) business metrics in the User-Agent for calls made by paginators and waiters."
-}

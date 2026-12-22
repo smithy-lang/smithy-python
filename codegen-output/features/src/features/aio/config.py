@@ -59,6 +59,7 @@ from smithy_core.traits import APIKeyLocation
 from smithy_http.aio.aiohttp import AIOHTTPClient
 from smithy_http.aio.auth.apikey import AsyncAPIKeyAuthScheme
 from smithy_http.aio.auth.bearer import AsyncBearerAuthScheme
+from smithy_http.aio.identity.apikey import AsyncAPIKeyIdentityResolver
 from smithy_http.aio.protocols import AsyncRpcV2CborClientProtocol
 from smithy_http.identity import (
     APIKeyIdentity,
@@ -218,21 +219,20 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
 
     request_checksum_calculation: RequestChecksumCalculation | None = None
     """
-    When to calculate checksums of request payloads: ``when_supported``
-    (the default) calculates them for every operation that supports request
-    checksums, and ``when_required`` only when the operation requires
-    one or an algorithm is set on the request, such as with
-    ``checksum_algorithm``. A checksum set on the request is sent as is.
+    When to calculate checksums of request payloads: ``when_supported`` (the
+    default) calculates them for every operation that supports request
+    checksums, and ``when_required`` only when the operation requires one or
+    an algorithm is set on the request, such as with ``checksum_algorithm``.
+    A checksum set on the request is sent as is.
     """
 
     response_checksum_validation: ResponseChecksumValidation | None = None
     """
-    When to validate the checksums of response payloads:
-    ``when_supported`` (the default) validates them for every operation
-    that models response checksums, and ``when_required`` only when
-    validation is enabled on the request, such as with
-    ``checksum_mode``. A payload is validated when it's read to the
-    end, and a mismatch raises ``ChecksumMismatchError``.
+    When to validate the checksums of response payloads: ``when_supported``
+    (the default) validates them for every operation that models response
+    checksums, and ``when_required`` only when validation is enabled on the
+    request, such as with ``checksum_mode``. A payload is validated when
+    it's read to the end, and a mismatch raises ``ChecksumMismatchError``.
     """
 
     disable_request_compression: bool | None = None
@@ -292,7 +292,9 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
             validator=validate_request_min_compression_size_bytes,
         ),
         "api_key": FieldSpec(default=None),
-        "api_key_identity_resolver": FieldSpec(default=None),
+        "api_key_identity_resolver": FieldSpec(
+            default_factory=lambda: AsyncAPIKeyIdentityResolver()
+        ),
         "token": FieldSpec(default=None),
         "token_identity_resolver": FieldSpec(default=None),
         **AsyncAwsConfig._FIELDS,
@@ -337,8 +339,9 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
 
     def set_auth_scheme(self, scheme: AsyncAuthScheme[Any, Any, Any, Any]) -> None:
         """
-        Set an auth scheme implementation using its scheme ID. :param scheme:
-        The auth scheme to add or replace.
+        Set an auth scheme implementation using its scheme ID.
+
+        :param scheme: The auth scheme to add or replace.
         """
         auth_schemes = dict(self.auth_schemes or {})
         auth_schemes[scheme.scheme_id] = scheme

@@ -541,33 +541,6 @@ async def test_query_greeting_with_errors_response_greeting_with_errors() -> Non
         assert deep_equal(actual, expected)
 
 
-async def test_query_invalid_greeting_error_error_greeting_with_errors() -> None:
-    """Parses simple XML errors"""
-    client = AsyncQueryProtocolClient(
-        config=await AsyncQueryProtocolConfig.resolve(
-            endpoint_uri="https://example.com",
-            transport=ResponseTestHTTPClient(
-                status=400,
-                headers=[("Content-Type", "text/xml")],
-                body=b"<ErrorResponse>\n   <Error>\n      <Type>Sender</Type>\n      <Code>InvalidGreeting</Code>\n      <Message>Hi</Message>\n   </Error>\n   <RequestId>foo-id</RequestId>\n</ErrorResponse>\n",
-            ),
-            region="us-east-1",
-            aws_access_key_id="test-access-key-id",
-            aws_secret_access_key="test-secret-access-key",
-            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
-        )
-    )
-
-    try:
-        await client.greeting_with_errors()
-        fail("Expected 'InvalidGreeting' exception to be thrown!")
-    except Exception as err:
-        if type(err).__name__ != "InvalidGreeting":
-            fail(
-                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
-            )
-
-
 async def test_query_complex_error_error_greeting_with_errors() -> None:
     client = AsyncQueryProtocolClient(
         config=await AsyncQueryProtocolConfig.resolve(
@@ -618,6 +591,33 @@ async def test_query_customized_error_error_greeting_with_errors() -> None:
         if type(err).__name__ != "CustomCodeError":
             fail(
                 f"Expected 'CustomCodeError' exception to be thrown, but received {type(err).__name__}: {err}"
+            )
+
+
+async def test_query_invalid_greeting_error_error_greeting_with_errors() -> None:
+    """Parses simple XML errors"""
+    client = AsyncQueryProtocolClient(
+        config=await AsyncQueryProtocolConfig.resolve(
+            endpoint_uri="https://example.com",
+            transport=ResponseTestHTTPClient(
+                status=400,
+                headers=[("Content-Type", "text/xml")],
+                body=b"<ErrorResponse>\n   <Error>\n      <Type>Sender</Type>\n      <Code>InvalidGreeting</Code>\n      <Message>Hi</Message>\n   </Error>\n   <RequestId>foo-id</RequestId>\n</ErrorResponse>\n",
+            ),
+            region="us-east-1",
+            aws_access_key_id="test-access-key-id",
+            aws_secret_access_key="test-secret-access-key",
+            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
+        )
+    )
+
+    try:
+        await client.greeting_with_errors()
+        fail("Expected 'InvalidGreeting' exception to be thrown!")
+    except Exception as err:
+        if type(err).__name__ != "InvalidGreeting":
+            fail(
+                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
             )
 
 

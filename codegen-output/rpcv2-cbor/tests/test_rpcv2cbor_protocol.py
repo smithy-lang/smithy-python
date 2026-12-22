@@ -301,7 +301,7 @@ async def test_rpc_v2_cbor_float16_subnormal_response_float16() -> None:
     except Exception as err:
         fail(f"Expected a valid response, but received: {type(err).__name__}: {err}")
     else:
-        expected = Float16Output(value=float(4.76837158203125e-6))
+        expected = Float16Output(value=float(4.76837158203125e-06))
 
         assert deep_equal(actual, expected)
 
@@ -337,34 +337,6 @@ async def test_rpc_v2_cbor_date_time_with_fractional_seconds_response_fractional
         )
 
         assert deep_equal(actual, expected)
-
-
-async def test_rpc_v2_cbor_invalid_greeting_error_error_greeting_with_errors() -> None:
-    """Parses simple RpcV2 Cbor errors"""
-    client = AsyncRpcV2Protocol(
-        config=AsyncConfig(
-            endpoint_uri="https://example.com",
-            transport=ResponseTestHTTPClient(
-                status=400,
-                headers=[
-                    ("Content-Type", "application/cbor"),
-                    ("smithy-protocol", "rpc-v2-cbor"),
-                ],
-                body=base64.b64decode(
-                    b"v2ZfX3R5cGV4LnNtaXRoeS5wcm90b2NvbHRlc3RzLnJwY3YyQ2JvciNJbnZhbGlkR3JlZXRpbmdnTWVzc2FnZWJIaf8="
-                ),
-            ),
-        )
-    )
-
-    try:
-        await client.greeting_with_errors()
-        fail("Expected 'InvalidGreeting' exception to be thrown!")
-    except Exception as err:
-        if type(err).__name__ != "InvalidGreeting":
-            fail(
-                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
-            )
 
 
 async def test_rpc_v2_cbor_complex_error_error_greeting_with_errors() -> None:
@@ -419,6 +391,34 @@ async def test_rpc_v2_cbor_empty_complex_error_error_greeting_with_errors() -> N
         if type(err).__name__ != "ComplexError":
             fail(
                 f"Expected 'ComplexError' exception to be thrown, but received {type(err).__name__}: {err}"
+            )
+
+
+async def test_rpc_v2_cbor_invalid_greeting_error_error_greeting_with_errors() -> None:
+    """Parses simple RpcV2 Cbor errors"""
+    client = AsyncRpcV2Protocol(
+        config=AsyncConfig(
+            endpoint_uri="https://example.com",
+            transport=ResponseTestHTTPClient(
+                status=400,
+                headers=[
+                    ("Content-Type", "application/cbor"),
+                    ("smithy-protocol", "rpc-v2-cbor"),
+                ],
+                body=base64.b64decode(
+                    b"v2ZfX3R5cGV4LnNtaXRoeS5wcm90b2NvbHRlc3RzLnJwY3YyQ2JvciNJbnZhbGlkR3JlZXRpbmdnTWVzc2FnZWJIaf8="
+                ),
+            ),
+        )
+    )
+
+    try:
+        await client.greeting_with_errors()
+        fail("Expected 'InvalidGreeting' exception to be thrown!")
+    except Exception as err:
+        if type(err).__name__ != "InvalidGreeting":
+            fail(
+                f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"
             )
 
 
@@ -492,7 +492,10 @@ async def test_no_input_request_no_input_output() -> None:
 
 
 async def test_no_output_response_no_input_output() -> None:
-    """A `Content-Type` header should not be set if the response body is empty."""
+    """
+    A `Content-Type` header should not be set if the response body is
+    empty.
+    """
     client = AsyncRpcV2Protocol(
         config=AsyncConfig(
             endpoint_uri="https://example.com",

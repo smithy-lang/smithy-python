@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.19.0
+
+### Breaking Changes
+* Renamed the identity chain providers `EnvironmentCredentialsProvider`, `ProfileSessionCredentialsProvider` and `ProfileStaticCredentialsProvider` to `EnvironmentProvider`, `ProfileSessionKeysProvider` and `ProfileStaticKeysProvider`, so every provider follows the canonical name + `Provider` pattern.
+* Removed the deprecated IMDS and container credentials resolvers and their supporting modules (`smithy_aws_core.identity.imds`, `smithy_aws_core.identity.container`, `smithy_aws_core.aio.identity.imds` and `smithy_aws_core.aio.identity.container`). Use the resolvers in the `aws-credentials-imds` and `aws-credentials-http` packages instead.
+
+### Features
+* Report the PAGINATOR (`C`) and WAITER (`B`) business metrics in the User-Agent for calls made by paginators and waiters.
+* Report the GZIP_REQUEST_COMPRESSION (`L`), PROTOCOL_RPC_V2_CBOR (`M`), and ACCOUNT_ID_MODE_PREFERRED/DISABLED/REQUIRED (`P`/`Q`/`R`) business metrics in the User-Agent.
+
+### Enhancements
+* Added the `CREDENTIALS_STS_ASSUME_ROLE`, `CREDENTIALS_PROFILE_SOURCE_PROFILE` and `CREDENTIALS_PROFILE_NAMED_PROVIDER` feature IDs for tracking assume role credentials in the User-Agent header.
+
+### Bug fixes
+* Fixed operation-level auth configuration, such as `@auth([])` and `@optionalAuth`, not being applied in generated clients. Event stream events are signed with SigV4 only when SigV4 signed the request that opens the stream.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.15.0` to `~=0.16.0`.
+* Bump `smithy-http` from `~=0.12.0` to `~=0.13.0`.
+* Bump `smithy-aws-event-stream` from `~=0.9.0` to `~=0.10.0`.
+* Bump `smithy-json` from `~=0.9.0` to `~=0.10.0`.
+* Bump `smithy-xml` from `~=0.8.0` to `~=0.9.0`.
+
 ## v0.18.0
 
 ### Features

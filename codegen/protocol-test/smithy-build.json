@@ -16,11 +16,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.restjson#RestJson",
-                    "module": "restjson",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -51,11 +46,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.restxml#RestXml",
-                    "module": "restxml",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -86,11 +76,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.restxml.xmlns#RestXmlWithNamespace",
-                    "module": "restxmlwithnamespace",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -121,11 +106,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.json10#JsonRpc10",
-                    "module": "awsjson10",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -156,11 +136,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.json10#QueryCompatibleJsonRpc10",
-                    "module": "querycompatibleawsjson10",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -191,11 +166,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.json#JsonProtocol",
-                    "module": "awsjson11",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -226,11 +196,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.query#AwsQuery",
-                    "module": "awsquery",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -261,11 +226,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.ec2#AwsEc2",
-                    "module": "ec2query",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -296,11 +256,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "smithy.protocoltests.rpcv2Cbor#RpcV2Protocol",
-                    "module": "rpcv2cbor",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -331,11 +286,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "smithy.protocoltests.rpcv2Json#RpcV2JsonProtocol",
-                    "module": "rpcv2json",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -366,11 +316,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.rpcv2cbor#QueryCompatibleRpcV2Protocol",
-                    "module": "querycompatiblerpcv2cbor",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -401,11 +346,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "aws.protocoltests.rpcv2cbor#NonQueryCompatibleRpcV2Protocol",
-                    "module": "nonquerycompatiblerpcv2cbor",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -436,11 +376,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "smithy.python.tests.handwritten.json#MyHandwrittenJsonModel",
-                    "module": "my_handwritten_json_model",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -474,11 +409,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "example.features#FieldNotes",
-                    "module": "features",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -509,11 +439,6 @@
                 }
             ],
             "plugins": {
-                "python-client-codegen": {
-                    "service": "example.partitioned#PartitionedTypes",
-                    "module": "partitioned",
-                    "moduleVersion": "0.0.1"
-                },
                 "run::python-client": {
                     "command": [
                         "smithy-python",
@@ -547,12 +472,6 @@
                 }
             ],
             "plugins": {
-                "python-type-codegen": {
-                    "service": "example.features#FieldNotes",
-                    "module": "features_types",
-                    "moduleVersion": "0.0.1",
-                    "generateInputsAndOutputs": true
-                },
                 "run::python-types": {
                     "command": [
                         "smithy-python",

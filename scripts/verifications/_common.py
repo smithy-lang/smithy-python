@@ -23,7 +23,7 @@ from packaging.version import Version
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 PACKAGES_DIR = ROOT / "packages"
-GENERATED_SRC_GLOBS = ("codegen-output/*/src", "codegen-output-py/*/src")
+GENERATED_SRC_GLOBS = ("codegen-output/*/src",)
 PROBE = HERE / "_probe.py"
 AIO = "aio"
 

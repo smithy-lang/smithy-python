@@ -11,6 +11,30 @@ from smithy_core.response import ErrorResponseMetadata, ResponseMetadata
 from smithy_core.schemas import APIOperation
 from smithy_core.serializers import ShapeSerializer
 
+__all__ = [
+    "Alpha",
+    "DifferentShapeName",
+    "GET_ATTRIBUTES",
+    "Gamma",
+    "GammaPayload",
+    "GetAttributesInput",
+    "GetAttributesOutput",
+    "ServiceError",
+    "StreamServiceError",
+    "TRADE_EVENT_STREAM",
+    "ThrottlingEvent",
+    "TradeEventStreamInput",
+    "TradeEventStreamOutput",
+    "TradeEvents",
+    "TradeEventsAlpha",
+    "TradeEventsBeta",
+    "TradeEventsDelta",
+    "TradeEventsGamma",
+    "TradeEventsThrottle",
+    "TradeEventsUnknown",
+    "Unit",
+]
+
 class _SerdeShape:
     def serialize(self, serializer: ShapeSerializer) -> None: ...
     def serialize_members(self, serializer: ShapeSerializer) -> None: ...

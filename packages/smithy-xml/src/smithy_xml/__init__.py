@@ -13,7 +13,7 @@ from ._private.deserializers import XMLShapeDeserializer as _XMLShapeDeserialize
 from ._private.serializers import XMLShapeSerializer as _XMLShapeSerializer
 from .settings import XMLSettings
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 __all__ = ("XMLCodec", "XMLSettings")
 
 

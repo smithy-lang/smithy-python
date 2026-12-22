@@ -14,7 +14,7 @@ from .exceptions import EventError
 
 __all__ = ["AWSEventReceiver"]
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 logger: logging.Logger = logging.getLogger(__name__)
 

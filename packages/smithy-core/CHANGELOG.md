@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.16.0
+
+### Features
+* Added `smithy_core.callers` so paginators and waiters record that they made each operation call.
+
 ## v0.15.1
 
 ### Enhancements

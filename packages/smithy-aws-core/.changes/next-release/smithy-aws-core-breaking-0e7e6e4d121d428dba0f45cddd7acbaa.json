@@ -1,4 +1,0 @@
-{
-  "type": "breaking",
-  "description": "Removed the deprecated IMDS and container credentials resolvers and their supporting modules (`smithy_aws_core.identity.imds`, `smithy_aws_core.identity.container`, `smithy_aws_core.aio.identity.imds` and `smithy_aws_core.aio.identity.container`). Use the resolvers in the `aws-credentials-imds` and `aws-credentials-http` packages instead."
-}

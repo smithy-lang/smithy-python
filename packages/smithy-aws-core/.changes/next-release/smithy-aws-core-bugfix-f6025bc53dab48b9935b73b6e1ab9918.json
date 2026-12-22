@@ -1,4 +1,0 @@
-{
-  "type": "bugfix",
-  "description": "Fixed operation-level auth configuration, such as `@auth([])` and `@optionalAuth`, not being applied in generated clients. Event stream events are signed with SigV4 only when SigV4 signed the request that opens the stream."
-}

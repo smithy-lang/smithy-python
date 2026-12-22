@@ -99,35 +99,6 @@ async def test_query_compatible_aws_json10_cbor_sends_query_mode_header_request_
         )
 
 
-async def test_query_compatible_aws_json10_no_custom_code_error_error_query_compatible_operation() -> (
-    None
-):
-    """Parses simple errors with no query error code"""
-    client = AsyncQueryCompatibleJSONRPC10Client(
-        config=await AsyncQueryCompatibleJSONRPC10Config.resolve(
-            endpoint_uri="https://example.com",
-            transport=ResponseTestHTTPClient(
-                status=400,
-                headers=[("Content-Type", "application/x-amz-json-1.0")],
-                body=b'{\n    "__type": "aws.protocoltests.json10#NoCustomCodeError",\n    "message": "Hi"\n}',
-            ),
-            region="us-east-1",
-            aws_access_key_id="test-access-key-id",
-            aws_secret_access_key="test-secret-access-key",
-            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
-        )
-    )
-
-    try:
-        await client.query_compatible_operation()
-        fail("Expected 'NoCustomCodeError' exception to be thrown!")
-    except Exception as err:
-        if type(err).__name__ != "NoCustomCodeError":
-            fail(
-                f"Expected 'NoCustomCodeError' exception to be thrown, but received {type(err).__name__}: {err}"
-            )
-
-
 async def test_query_compatible_aws_json10_custom_code_error_error_query_compatible_operation() -> (
     None
 ):
@@ -157,6 +128,35 @@ async def test_query_compatible_aws_json10_custom_code_error_error_query_compati
         if type(err).__name__ != "CustomCodeError":
             fail(
                 f"Expected 'CustomCodeError' exception to be thrown, but received {type(err).__name__}: {err}"
+            )
+
+
+async def test_query_compatible_aws_json10_no_custom_code_error_error_query_compatible_operation() -> (
+    None
+):
+    """Parses simple errors with no query error code"""
+    client = AsyncQueryCompatibleJSONRPC10Client(
+        config=await AsyncQueryCompatibleJSONRPC10Config.resolve(
+            endpoint_uri="https://example.com",
+            transport=ResponseTestHTTPClient(
+                status=400,
+                headers=[("Content-Type", "application/x-amz-json-1.0")],
+                body=b'{\n    "__type": "aws.protocoltests.json10#NoCustomCodeError",\n    "message": "Hi"\n}',
+            ),
+            region="us-east-1",
+            aws_access_key_id="test-access-key-id",
+            aws_secret_access_key="test-secret-access-key",
+            aws_credentials_identity_resolver=AsyncStaticCredentialsResolver(),
+        )
+    )
+
+    try:
+        await client.query_compatible_operation()
+        fail("Expected 'NoCustomCodeError' exception to be thrown!")
+    except Exception as err:
+        if type(err).__name__ != "NoCustomCodeError":
+            fail(
+                f"Expected 'NoCustomCodeError' exception to be thrown, but received {type(err).__name__}: {err}"
             )
 
 

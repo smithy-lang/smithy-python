@@ -1,4 +1,0 @@
-{
-  "type": "feature",
-  "description": "Added `smithy_core.callers` so paginators and waiters record that they made each operation call."
-}

@@ -1,4 +1,0 @@
-{
-  "type": "breaking",
-  "description": "Renamed the identity chain providers `EnvironmentCredentialsProvider`, `ProfileSessionCredentialsProvider` and `ProfileStaticCredentialsProvider` to `EnvironmentProvider`, `ProfileSessionKeysProvider` and `ProfileStaticKeysProvider`, so every provider follows the canonical name + `Provider` pattern."
-}

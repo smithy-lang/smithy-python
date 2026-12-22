@@ -3,8 +3,6 @@
 from ._private import schemas as _schemas
 from smithy_core._dynamic_models import ModelRegistry
 from smithy_core.exceptions import ModeledError
-from smithy_core.schemas import APIOperation
-from smithy_core.shapes import ShapeID
 
 
 class ServiceError(ModeledError):
@@ -24,12 +22,12 @@ _registry = ModelRegistry(
         "EventStream": "EVENT_STREAM",
         "EventStreamExample": "EVENT_STREAM",
         "EventStreamUnknown": "EVENT_STREAM",
-        "Example": "RENAMED_EXAMPLE",
+        "RenamedExample": "RENAMED_EXAMPLE",
         "ExampleError": "EXAMPLE_ERROR",
         "GetExampleInput": "GET_EXAMPLE_INPUT",
         "GetExampleOutput": "GET_EXAMPLE_OUTPUT",
         "Status": "STATUS",
-        "Value": "EXAMPLE_VALUE",
+        "ExampleValue": "EXAMPLE_VALUE",
         "ExampleValueText": "EXAMPLE_VALUE",
         "ExampleValueNumber": "EXAMPLE_VALUE",
         "ExampleValueEmpty": "EXAMPLE_VALUE",
@@ -93,6 +91,7 @@ _registry = ModelRegistry(
         "TradeEventStreamInput": "TRADE_EVENT_STREAM_INPUT",
         "TradeEventStreamOutput": "TRADE_EVENT_STREAM_OUTPUT",
     },
+    target_names={"example#Example": "RenamedExample", "example#Value": "ExampleValue"},
     shape_names=frozenset(
         {
             "Alpha",
@@ -105,8 +104,8 @@ _registry = ModelRegistry(
             "EchoInput",
             "EchoOutput",
             "EventStream",
-            "Example",
             "ExampleError",
+            "ExampleValue",
             "Gamma",
             "GammaPayload",
             "GetExampleInput",
@@ -138,6 +137,7 @@ _registry = ModelRegistry(
             "PutNoteOutput",
             "PutThingInput",
             "PutThingOutput",
+            "RenamedExample",
             "Status",
             "StreamServiceError",
             "SubscribeEventStream",
@@ -148,13 +148,14 @@ _registry = ModelRegistry(
             "TradeEventStreamInput",
             "TradeEventStreamOutput",
             "TradeEvents",
-            "Value",
+            "Unit",
         }
     ),
     service_error="ServiceError",
 )
+del _schemas, ModelRegistry, ModeledError
 
-_operation_data = {}
+_operation_data: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {}
 _operation_names = (
     "GET_EXAMPLE",
     "DESCRIBE_NOTE",
@@ -171,28 +172,97 @@ _operation_names = (
     "SUBSCRIBE_TO_EVENTS",
     "TRADE_EVENT_STREAM",
 )
-for _operation_name in _operation_names:
-    globals().pop(_operation_name, None)
 
-__all__ = [name for name in globals() if not name.startswith("_")]
-__all__.extend(_operation_names)
+_model_names: tuple[str, ...] = (
+    "ServiceError",
+    "Code",
+    "EventStream",
+    "EventStreamExample",
+    "EventStreamUnknown",
+    "RenamedExample",
+    "ExampleError",
+    "GetExampleInput",
+    "GetExampleOutput",
+    "Status",
+    "ExampleValue",
+    "ExampleValueText",
+    "ExampleValueNumber",
+    "ExampleValueEmpty",
+    "ExampleValueUnknown",
+    "ChecksumAlgorithm",
+    "ChecksumMode",
+    "DescribeNoteInput",
+    "DescribeNoteOutput",
+    "EchoInput",
+    "EchoOutput",
+    "GetNoteInput",
+    "GetNoteOutput",
+    "GetThingInput",
+    "GetThingOutput",
+    "ListNotesInput",
+    "ListNotesOutput",
+    "NoteNotFound",
+    "NoteState",
+    "PingInput",
+    "PingOutput",
+    "PutNoteInput",
+    "PutNoteOutput",
+    "PutThingInput",
+    "PutThingOutput",
+    "ThingTag",
+    "Alpha",
+    "DifferentShapeName",
+    "Gamma",
+    "GammaPayload",
+    "GetItemInput",
+    "GetItemOutput",
+    "HeartbeatEvent",
+    "ItemNotFound",
+    "ItemStatus",
+    "ListItemsInput",
+    "ListItemsOutput",
+    "LogEvent",
+    "MetricEvent",
+    "NotificationEvent",
+    "PublishEventsInput",
+    "PublishEventsOutput",
+    "PublishEventStream",
+    "PublishEventStreamLog",
+    "PublishEventStreamMetric",
+    "PublishEventStreamUnknown",
+    "StreamServiceError",
+    "SubscribeEventStream",
+    "SubscribeEventStreamNotification",
+    "SubscribeEventStreamHeartbeat",
+    "SubscribeEventStreamUnknown",
+    "SubscribeToEventsInput",
+    "SubscribeToEventsOutput",
+    "ThrottlingEvent",
+    "TradeEvents",
+    "TradeEventsAlpha",
+    "TradeEventsBeta",
+    "TradeEventsGamma",
+    "TradeEventsDelta",
+    "TradeEventsThrottle",
+    "TradeEventsUnknown",
+    "TradeEventStreamInput",
+    "TradeEventStreamOutput",
+    "Unit",
+)
+
+__all__ = [*_model_names, *_operation_names]  # pyright: ignore[reportUnsupportedDunderAll]
 
 
 def __getattr__(name: str):
     if (data := _operation_data.get(name)) is not None:
-        schema_name, error_ids, auth_scheme_ids = data
-        operation = APIOperation(
-            static_schema=getattr(_schemas, schema_name),
-            model_registry=_registry,
-            error_ids=[ShapeID(shape_id) for shape_id in error_ids],
-            effective_auth_schemes=[ShapeID(shape_id) for shape_id in auth_scheme_ids],
-        )
-        return globals().setdefault(name, operation)
-    return _registry.build(name)
+        return globals().setdefault(name, _registry.build_operation(*data))
+    value = _registry.build(name)
+    globals()[name] = value
+    return value
 
 
 def __dir__():
-    return sorted({*globals(), *_operation_names})
+    return sorted({*globals(), *__all__})
 
 
 _operation_data["GET_EXAMPLE"] = (
