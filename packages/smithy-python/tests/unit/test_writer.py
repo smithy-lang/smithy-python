@@ -10,7 +10,7 @@ import warnings
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
-from typing import get_type_hints
+from typing import cast, get_type_hints
 
 import pytest
 from smithy_python.dependencies import SMITHY_CORE, Dependency, DependencySet
@@ -876,6 +876,60 @@ def test_interpolation_rejects_module_objects() -> None:
     module = ExternalModule("yaml", Dependency("PyYAML", ">=6", "runtime"))
     with pytest.raises(TypeError, match=r"yaml.*symbol"):
         PythonWriter("reader").line(f"read = {module}.safe_load")
+
+
+@pytest.mark.parametrize("method", ["line", "final_line", "inline_import"])
+def test_external_module_rejected_before_recording_anything(method: str) -> None:
+    deps = DependencySet()
+    writer = PythonWriter("books.reader", source="reader.py", dependencies=deps)
+    yaml = Dependency("PyYAML", ">=6").module("yaml")
+    writer.line("version = 1")
+    before = writer.render()
+    invalid = cast(TypeReference, yaml)
+    with pytest.raises(TypeError, match=r'ExternalModule.*module\.symbol\("name"\)'):
+        if method == "inline_import":
+            writer.inline_import(invalid)
+        else:
+            write = writer.line if method == "line" else writer.final_line
+            write(
+                "read = ",
+                yaml.symbol("safe_load"),
+                ", ",
+                invalid,
+                ", ",
+                yaml.symbol("dump"),
+            )
+    assert writer.render() == before
+    assert not deps
+
+    writer.line("read = ", yaml.symbol("safe_load"))
+    assert "from yaml import safe_load" in writer.render()
+    assert deps.for_source("reader.py") == (yaml.dependency,)
+
+
+def test_snippet_rejects_invalid_parts_without_a_dependency_collector() -> None:
+    writer = PythonWriter("reader")
+    for write in (writer.line, writer.final_line):
+        with pytest.raises(TypeError, match="string or TypeReference, got int"):
+            write("count = ", cast(str, 1))
+    with pytest.raises(TypeError, match="a TypeReference, got str"):
+        writer.inline_import(cast(TypeReference, "yaml"))
+    assert not writer.render()
+
+
+@pytest.mark.parametrize("arguments", [("int",), None])
+def test_invalid_nested_argument_does_not_record_outer_dependency(
+    arguments: object,
+) -> None:
+    deps = DependencySet()
+    writer = PythonWriter("books.reader", source="reader.py", dependencies=deps)
+    invalid = SMITHY_CORE.module("smithy_core").symbol(
+        "Box", arguments=cast(tuple[TypeReference, ...], arguments)
+    )
+    with pytest.raises(TypeError):
+        writer.line("item: ", invalid)
+    assert not writer.render()
+    assert not deps
 
 
 def test_format_rejects_references_without_breaking_diagnostics() -> None:

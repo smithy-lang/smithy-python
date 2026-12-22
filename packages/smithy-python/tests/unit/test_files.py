@@ -467,6 +467,24 @@ def test_guarded_imports_preserve_the_requested_group_and_extras() -> None:
     assert files.dependencies.for_source("books/client.py") == (dep,)
 
 
+def test_missing_package_hint_for_imports_from_tests() -> None:
+    book = TypeReference("Book", "acme.models")
+    files = FileManifest()
+    writer = files.python_module("tests/test_books.py", "tests.test_books")
+    writer.first_party("acme")
+    with pytest.raises(
+        CodegenError, match=r"acme\.models\.Book.*FileManifest\(package=.*PythonWriter"
+    ):
+        writer.line("book: ", book)
+    assert not files.dependencies
+
+    files = FileManifest(package="acme")
+    writer = files.python_module("tests/test_books.py", "tests.test_books")
+    writer.line("book: ", book)
+    assert "from acme.models import Book" in writer.render()
+    assert not files.dependencies
+
+
 def test_only_generated_modules_in_the_same_namespace_are_local() -> None:
     files = FileManifest(package="acme.books")
     writer = files.python_module("src/acme/books/a.py", "acme.books.a")
@@ -475,8 +493,9 @@ def test_only_generated_modules_in_the_same_namespace_are_local() -> None:
     writer.line("name = ", writer.import_module("json"), ".__name__")
     writer.line("path: ", TypeReference("Path", "pathlib"))
     for module in ("acme.bookstore", "acme.shared", "tests"):
-        with pytest.raises(CodegenError, match="distribution requirement"):
+        with pytest.raises(CodegenError, match="distribution requirement") as error:
             writer.line("item: ", TypeReference("Widget", module))
+        assert "FileManifest" not in str(error.value)
     with pytest.raises(CodegenError, match="standard library"):
         writer.import_module("yaml")
     assert not files.dependencies

@@ -174,6 +174,8 @@ uses the generator's HTTP version constraint. The default group is
 `"runtime"`. Pass `group="test"` for a test tool, even when writing a test file.
 
 Pass each reference as a separate argument, as in `writer.line("read = ", load)`.
+Passing the module itself to `line()`, `final_line()` or `inline_import()` raises
+`TypeError` before the writer records any code or dependencies.
 Direct formatting, such as `f"read = {load}"` or `"{}".format(load)`, raises
 `TypeError`. Conversions such as `str(load)`, `%s`, `!s` and `!r` still work for
 logging and debugging. Never use their output as generated code. The writer
@@ -198,7 +200,9 @@ packages set the full dotted package name. For a standalone manifest, set
 `acme.books.reader`, `.models` is local, while `..shared` and `acme.shared`
 both require a dependency. The writer keeps an absolute import of a sibling
 package absolute. Only generated files under `tests/` treat test helpers as local
-outside the generated package.
+outside the generated package. For example, use `FileManifest(package="acme")`
+when `tests.test_books` imports `acme.models.Book`. Calling
+`writer.first_party("acme")` only affects import grouping.
 
 Builtins and common standard library modules need no requirement.
 `writer.import_module()` accepts standard library modules only. To keep output
@@ -213,6 +217,11 @@ Use `writer.add_dependency()` for a requirement without a matching reference,
 such as a test runner. Handwritten imports in strings bypass symbol checks.
 Supply their requirements explicitly, for example with `dependencies=` on
 `FileManifest.text_file()`.
+
+`DependencySet` compares distribution names within each group using Python
+packaging rules. For example, `Smithy_Core` and `smithy-core` must have the
+same version specifier. The merged requirement keeps the original spelling
+when all requests agree and uses the normalized name when they differ.
 
 Subclasses of `DependencySet` should override `add_all()` to observe or validate
 all requests. `add()` delegates to it, and writers call it directly so a

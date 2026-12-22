@@ -31,8 +31,9 @@ type _Requests = dict[str | None, Dependency]
 class DependencySet(Collection[Dependency]):
     """Requirements by package and group, retaining each source's extras.
 
-    Iteration merges requests for the same distribution and group. If the
-    spellings differ, the merged requirement uses the normalized name.
+    Membership and merging compare normalized distribution names within each
+    group. Iteration preserves a single spelling and uses the normalized name
+    when requests differ in spelling.
     A source is an output-relative file path, or ``None`` for a package-wide
     request.
 
@@ -87,9 +88,10 @@ class DependencySet(Collection[Dependency]):
             if previous is not None and previous.specifier != dependency.specifier:
                 raise _exceptions.CodegenError(
                     f"Conflicting {dependency.group} dependency specifiers for "
-                    f"{key[0]!r}: {previous.specifier!r} from "
-                    f"{origin or 'package request'} and {dependency.specifier!r} "
-                    f"from {source or 'package request'}"
+                    f"{previous.package}{previous.specifier} from "
+                    f"{origin or 'package request'} and "
+                    f"{dependency.package}{dependency.specifier} from "
+                    f"{source or 'package request'}"
                 )
             existing = pending.get(key) or requests.get(source)
             pending[key] = (

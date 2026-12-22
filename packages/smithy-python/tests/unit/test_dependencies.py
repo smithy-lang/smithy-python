@@ -145,7 +145,9 @@ def test_build_and_test_dependencies() -> None:
 
 def test_conflict_within_a_single_file_is_atomic() -> None:
     dependencies = DependencySet()
-    with pytest.raises(CodegenError, match=r"==1.*module\.py.*==2.*module\.py"):
+    with pytest.raises(
+        CodegenError, match=r"PyYAML==1.*module\.py.*pyyaml==2.*module\.py"
+    ):
         dependencies.add_all(
             (Dependency("PyYAML", "==1"), Dependency("pyyaml", "==2")),
             source="module.py",

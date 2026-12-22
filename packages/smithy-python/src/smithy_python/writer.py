@@ -19,6 +19,7 @@ from unicodedata import normalize
 
 from . import dependencies as _dependencies
 from .exceptions import CodegenError
+from .symbols import ExternalModule as _ExternalModule
 from .symbols import TypeReference
 
 __all__ = ["PythonWriter"]
@@ -142,6 +143,7 @@ class PythonWriter:
             _validate_module(package, relative=False)
         self._header = header
         self._module = _binding(module)
+        self._package_inferred = package is None
         self._package = (
             _binding(package) if package is not None else _module_root(module)
         )
@@ -195,6 +197,7 @@ class PythonWriter:
         The writer records its requirements and emits the import at the
         current indentation. Use the returned name within that scope.
         """
+        _require_reference(reference)
         module = reference.module
         if (
             not module
@@ -227,7 +230,7 @@ class PythonWriter:
         self._lines_after_imports = count
 
     def first_party(self, package: str) -> None:
-        """Import a package outside this module's own as the module's own imports."""
+        """Group imports from this package as local without changing ownership."""
         _validate_module(package, relative=False)
         self._first_party = _module_root(package)
 
@@ -265,15 +268,17 @@ class PythonWriter:
         )
 
     def _record_dependencies(self, parts: tuple[str | TypeReference, ...]) -> None:
-        if self._dependencies is None and self._source is None:
-            return
-        pending = [part for part in parts if isinstance(part, TypeReference)]
+        pending = [
+            _require_reference(part, line_part=True)
+            for part in parts
+            if not isinstance(part, str)
+        ]
         dependencies: list[_dependencies.Dependency] = []
         while pending:
             reference = pending.pop()
             self._check_reference(reference)
             dependencies.extend(reference.dependencies)
-            pending.extend(reference.arguments)
+            pending.extend(map(_require_reference, reference.arguments))
         if dependencies and self._dependencies is not None:
             self._dependencies.add_all(dependencies, source=self._source)
 
@@ -317,9 +322,17 @@ class PythonWriter:
             return
         if not relative and self._check_stdlib(module):
             return
+        hint = ""
+        if self._package_inferred:
+            hint = (
+                "If this symbol belongs to the generated package, set its full "
+                "import name with FileManifest(package=...) or "
+                "PythonWriter(..., package=...). "
+            )
         raise CodegenError(
             f"{source}: {module}.{reference.name} needs a distribution requirement. "
-            f"Use dependency.module({module!r}).symbol({reference.name!r}) "
+            f"{hint}For external symbols, use "
+            f"dependency.module({module!r}).symbol({reference.name!r}) "
             "or set TypeReference.dependencies."
         )
 
@@ -705,6 +718,16 @@ def _identity(module: str | None, name: str) -> tuple[str | None, str]:
 
 def _module_root(module: str) -> str:
     return _binding(module.lstrip(".").split(".", 1)[0])
+
+
+def _require_reference(value: object, *, line_part: bool = False) -> TypeReference:
+    if isinstance(value, TypeReference):
+        return value
+    expected = "a string or TypeReference" if line_part else "a TypeReference"
+    message = f"Expected {expected}, got {type(value).__name__}."
+    if isinstance(value, _ExternalModule):
+        message += ' Pass module.symbol("name") instead.'
+    raise TypeError(message)
 
 
 def _validate_identifier(value: str, kind: str) -> None:
