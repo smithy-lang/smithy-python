@@ -255,10 +255,6 @@ def _upload_data(source: Any, body: AsyncBytesReader | None) -> Any:
 
 def _map_error(error: "aiohttp.ClientError | TimeoutError") -> ClientTransportError:
     match error:
-        # Matched before ClientConnectorError, which it subclasses, since a TLS
-        # failure such as an untrusted certificate won't pass on a retry.
-        case aiohttp.ClientSSLError():
-            return transport_error(ClientTransportError, error)
         case TimeoutError():
             return transport_error(ClientTimeoutError, error)
         case aiohttp.ClientConnectionError() | aiohttp.ClientPayloadError():

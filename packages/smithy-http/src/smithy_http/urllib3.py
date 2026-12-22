@@ -179,7 +179,7 @@ def _map_error(error: "urllib3.exceptions.HTTPError") -> ClientTransportError:
             return transport_error(ClientConnectionError, error)
         case urllib3.exceptions.TimeoutError():
             return transport_error(ClientTimeoutError, error)
-        case urllib3.exceptions.ProtocolError():
+        case urllib3.exceptions.ProtocolError() | urllib3.exceptions.SSLError():
             return transport_error(ClientConnectionError, error)
         case _:
             return transport_error(ClientTransportError, error)

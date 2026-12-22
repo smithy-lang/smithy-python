@@ -522,7 +522,8 @@ _NO_CONNECTION: Any = None
             urllib3.exceptions.ProtocolError("Connection aborted."),
             ClientConnectionError,
         ),
-        (urllib3.exceptions.SSLError("bad certificate"), ClientTransportError),
+        (urllib3.exceptions.SSLError("bad certificate"), ClientConnectionError),
+        (urllib3.exceptions.LocationParseError("bad"), ClientTransportError),
     ],
 )
 def test_errors_map_to_transport_errors(

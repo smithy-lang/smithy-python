@@ -706,7 +706,7 @@ _CONNECTION_KEY = MagicMock(host="example.com", port=443, ssl=True)
         ),
         (
             aiohttp.ClientConnectorSSLError(_CONNECTION_KEY, OSError("bad cert")),
-            ClientTransportError,
+            ClientConnectionError,
         ),
         (aiohttp.ServerDisconnectedError(), ClientConnectionError),
         (aiohttp.ClientOSError(104, "reset"), ClientConnectionError),

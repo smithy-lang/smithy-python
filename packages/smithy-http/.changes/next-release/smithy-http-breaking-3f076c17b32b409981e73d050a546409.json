@@ -1,4 +1,4 @@
 {
   "type": "breaking",
-  "description": "The urllib3, aiohttp and AWS CRT clients now map their errors to `ClientConnectionError`, `ClientTimeoutError` or `ClientTransportError`, including while reading the response body, so failed connections and connections closed before the response arrives are retried. Removed `TIMEOUT_EXCEPTIONS` from the HTTP clients."
+  "description": "The urllib3, aiohttp and AWS CRT clients now map their errors to `ClientConnectionError`, `ClientTimeoutError` or `ClientTransportError`, including while reading the response body, so failed connections, TLS errors and connections closed before the response arrives are retried. Removed `TIMEOUT_EXCEPTIONS` from the HTTP clients."
 }

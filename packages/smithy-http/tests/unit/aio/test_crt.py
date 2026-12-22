@@ -612,7 +612,8 @@ def test_response_properties() -> None:
         ("AWS_IO_DNS_QUERY_FAILED", ClientConnectionError),
         ("AWS_IO_SOCKET_CLOSED", ClientConnectionError),
         ("AWS_ERROR_HTTP_CONNECTION_CLOSED", ClientConnectionError),
-        ("AWS_IO_TLS_ERROR_NEGOTIATION_FAILURE", ClientTransportError),
+        ("AWS_IO_TLS_ERROR_NEGOTIATION_FAILURE", ClientConnectionError),
+        ("AWS_ERROR_HTTP_INVALID_HEADER_NAME", ClientTransportError),
     ],
 )
 def test_errors_map_to_transport_errors(
