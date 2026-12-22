@@ -502,9 +502,9 @@ lifecycle.
 
 ### Write Files During Generation
 
-Direct writes use less temporary memory, but a late syntax or import failure
-leaves a partial artifact. Per-file staging bounds memory while preserving a
-validation boundary before publication.
+Writing files as they are generated can leave a partial package if a later
+file fails validation. The generator keeps the full snapshot in memory so it
+can validate the package before publishing any files.
 
 ### Import Schema Encoding from smithy-core
 
