@@ -11,9 +11,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-pytest.importorskip("ec2query")
-
 from ec2query.aio.client import AsyncEC2ProtocolClient
 from ec2query.aio.config import AsyncEC2ProtocolConfig
 from ec2query.client import EC2ProtocolClient

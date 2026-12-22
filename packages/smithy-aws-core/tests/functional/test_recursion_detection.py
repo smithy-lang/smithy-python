@@ -12,9 +12,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
-pytest.importorskip("awsjson10")
-
 from awsjson10.aio.client import AsyncJSONRPC10Client
 from awsjson10.aio.config import AsyncJSONRPC10Config
 from awsjson10.client import JSONRPC10Client

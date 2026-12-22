@@ -1,8 +1,5 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-import pytest
-
-pytest.importorskip("restxml")
 
 from restxml.aio.client import AsyncRestXmlProtocolClient
 from restxml.aio.config import AsyncRestXmlProtocolConfig

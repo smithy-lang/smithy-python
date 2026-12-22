@@ -4,9 +4,6 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 import pytest
-
-pytest.importorskip("restjson")
-
 from restjson.aio.client import AsyncRestJsonProtocolClient
 from restjson.aio.config import AsyncRestJsonProtocolConfig
 from restjson.client import RestJsonProtocolClient

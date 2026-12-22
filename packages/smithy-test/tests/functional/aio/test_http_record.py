@@ -4,9 +4,6 @@ import shutil
 from pathlib import Path
 
 import pytest
-
-pytest.importorskip("restjson")
-
 from restjson.aio.client import AsyncRestJsonProtocolClient
 from restjson.aio.config import AsyncRestJsonProtocolConfig
 from restjson.client import RestJsonProtocolClient

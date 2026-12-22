@@ -4,9 +4,6 @@ import json
 from typing import Any
 
 import pytest
-
-pytest.importorskip("rpcv2json")
-
 from rpcv2json.client import RpcV2JsonProtocol
 from rpcv2json.config import Config
 from rpcv2json.models import (

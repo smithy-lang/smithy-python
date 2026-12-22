@@ -5,9 +5,6 @@ from collections.abc import Iterator
 from unittest.mock import patch
 
 import pytest
-
-pytest.importorskip("awsjson10")
-
 from awsjson10.client import JSONRPC10Client
 from awsjson10.config import JSONRPC10Config
 from smithy_test import mock

@@ -16,11 +16,7 @@ obeyed. See ``_simon_says`` for the shared game.
 
 import pytest
 
-pytest.importorskip("smithy_json")
-pytest.importorskip("my_handwritten_json_model")
 pytest.importorskip("awscrt")
-pytest.importorskip("h2")
-pytest.importorskip("trustme")
 
 import my_handwritten_json_model.models
 from my_handwritten_json_model.aio.client import AsyncMyHandwrittenJsonModel
