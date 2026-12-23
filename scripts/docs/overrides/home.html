@@ -30,6 +30,8 @@
   <title>{{ config.site_name }}</title>
 {% endblock %}
 
+{% block preview_title %}{{ config.site_name }}{% endblock %}
+
 {% block extrahead %}
   {{ super() }}
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..500&amp;display=swap">
