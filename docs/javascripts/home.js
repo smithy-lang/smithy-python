@@ -1,8 +1,10 @@
 /* The landing page's anvil, and the line between its two code samples.
  *
- * A fragment shader draws the anvil, its engraved code, and the heat from the last
- * few strikes. A second canvas draws the sparks. Positions on the anvil are in
- * units of 1/100 of its width, from its top left corner.
+ * A fragment shader draws the anvil and the heat from the last few strikes. The code
+ * engraved on it is a split-flap board: each strike turns over the letters it
+ * reaches, and a full blow turns the Smithy model into Python, or back. A second
+ * canvas draws the sparks. Positions on the anvil are in units of 1/100 of its
+ * width, from its top left corner.
  *
  * The theme runs this again whenever it swaps the page in, so nothing here is
  * global, and each run stops once its page is gone. */
@@ -26,12 +28,19 @@
     uniform vec3 bar;          // Center, half width, heat.
     uniform vec4 strikes[8];   // x, y, age, force.
     uniform vec3 lamp;         // x, y, brightness.
-    uniform vec4 flip;         // x, y, radius, and 1 for the client's code.
+    uniform float breath;      // The slow pulse of the coals, from 0 to 1.
     uniform vec4 quietBox;     // Center and half sizes, in pixels.
     uniform float quietAmount;
-    uniform sampler2D code;    // The model in red, the client in green.
+    uniform sampler2D letters; // Every letter, one per tile.
+    uniform vec2 tiles;        // Columns and rows of tiles.
+    uniform sampler2D board;   // Per cell: the letter leaving, the letter arriving,
+                               // how far it has turned, and its glow.
+    uniform vec2 grid;         // Columns and rows of cells.
+    uniform vec2 cell;         // The size of a cell, in units.
 
     const vec3 BACKGROUND = vec3(.0275, .0235, .0235);
+    const vec3 RED = vec3(.95, .13, .085);
+    const vec3 EMBER = vec3(1., .20, .07);
     const float HEIGHT = 51.82;
 
     // One edge of a polygon's signed distance, after Inigo Quilez.
@@ -77,6 +86,29 @@
       return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
     }
 
+    float letter(float index, vec2 at) {
+      vec2 tile = vec2(mod(index, tiles.x), floor(index / tiles.x));
+      return texture2D(letters, (tile + clamp(at, .02, .98)) / tiles).a;
+    }
+
+    // What a cell shows at a point: its letter, the light on its moving flap, and
+    // the shadow that flap casts.
+    vec3 flap(vec4 state, vec2 at) {
+      float from = floor(state.r * 255. + .5), to = floor(state.g * 255. + .5), turned = state.b;
+      if (turned <= 0.) return vec3(letter(from, at), 0., 1.);
+      float height = max(abs(cos(turned * 3.14159265)), .001);
+      if (at.y < .5) {
+        // The old letter's top half falls away from the new one behind it.
+        float y = .5 - (.5 - at.y) / height;
+        if (turned < .5 && y >= 0.) return vec3(letter(from, vec2(at.x, y)), 1. - height * .5, 1.);
+        return vec3(letter(to, at), 0., .45 + .55 * turned);
+      }
+      // The new letter's bottom half lands on the old one.
+      float y = .5 + (at.y - .5) / height;
+      if (turned >= .5 && y <= 1.) return vec3(letter(to, vec2(at.x, y)), 1. - height * .6, 1.);
+      return vec3(letter(from, at), 0., 1. - .5 * turned);
+    }
+
     // A ring of the given width, at a distance from its middle.
     float ring(float distance, float width) {
       return exp(-distance * distance / (2. * width * width));
@@ -109,7 +141,7 @@
         heat += force * full * .34 * exp(-age * 1.05) * ring(echo, width * 1.3);
 
         // Full blows also bend the metal as the wave passes.
-        bend += (at - s.xy) / max(r, 1.) * full * force * .95
+        bend += (at - s.xy) / max(r, 1.) * full * force * .55
           * sin(q * .42) * exp(-q * q / 170.) * exp(-age * 1.35);
 
         flash += force * exp(-age * 3.2) * exp(-r / (8. + 7. * full));
@@ -131,21 +163,42 @@
         * (flash * .55 + barLight * barLight * (.05 + .13 * bar.z) + exp(-max(d, 0.) * .16) * air * .10);
       color += (1. - inside) * vec3(1., .9, .82) * exp(-max(d, 0.) * .33) * (.022 + .05 * lit);
 
+      // Coals under the base, and a red light behind the whole anvil.
+      vec2 toCoals = vec2(max(abs(at.x - 49.) - 30., 0.) * .55, at.y - HEIGHT);
+      toCoals.y *= toCoals.y > 0. ? 1.5 : .75;
+      color += (1. - inside) * EMBER * exp(-length(toCoals) / 7.) * (.135 + .05 * breath);
+      color += (1. - inside) * RED * (exp(-max(d, 0.) * .55) * .13
+        + exp(-max(d, 0.) * .22) * .035 + exp(-max(d, 0.) * .10) * (.055 + .02 * breath));
+
       if (inside > 0.) {
         vec2 e = vec2(.25, 0.);
         vec2 normal = normalize(vec2(
           outline(metal + e) - outline(metal - e),
           outline(metal + e.yx) - outline(metal - e.yx)) + 1e-5);
-        float rim = exp(d * 1.5), up = max(0., -normal.y), side = abs(normal.x);
+        float rim = exp(d * 1.5), up = max(0., -normal.y), down = max(0., normal.y);
+        float side = abs(normal.x);
 
-        vec2 text = texture2D(code, metal / vec2(100., HEIGHT)).rg;
-        float flipped = 1. - smoothstep(-1.5, 1.5, length(metal - flip.xy) - flip.z);
-        float engraving = mix(text.r, text.g, mix(1. - flip.w, flip.w, flipped));
+        vec4 state = texture2D(board, (floor(metal / cell) + .5) / grid);
+        vec3 turning = flap(state, fract(metal / cell));
+        float engraving = turning.x * turning.z;
         float shade = .72 + .55 * random(floor(metal / vec2(.9, 1.8)));
 
         float h = heat + barLight * (.10 + .16 * bar.z);
         vec3 hot = glow(h);
-        vec3 c = vec3(.040, .035, .034) * (1.1 - metal.y * .010);
+
+        // Dark red metal, heated from below by the coals.
+        float low = smoothstep(10., HEIGHT, metal.y);
+        float flicker = .85 + .15 * sin(time * 1.3 + metal.x * .16) * sin(time * .9 - metal.x * .07);
+        vec3 c = vec3(.074, .015, .014) + EMBER * .080 * low * low * flicker * (.85 + .15 * breath);
+        c += rim * (up * vec3(1., .36, .28) * .17 + down * vec3(1., .30, .10) * .60 * low);
+        c += rim * (side * mix(RED * .20, EMBER * .34, low) + RED * (.20 + .06 * breath));
+        c += engraving * mix(vec3(.27, .080, .064), vec3(.46, .12, .05), low * low) * shade;
+
+        // The moving flaps catch the light of the strike, and letters glow as they land.
+        c += turning.y * (vec3(.020, .015, .012) + hot * .09 * smoothstep(0., .5, h));
+        c += engraving * turning.y * (.05 + .35 * smoothstep(.02, .4, h)) * vec3(1., .72, .5);
+        c += engraving * glow(state.a * .85) * state.a * .9;
+
         c += hot * smoothstep(0., 1., h) * .16;
         c += engraving * hot * (.20 * shade + .95 * smoothstep(0., .9, h));
         c += engraving * vec3(1., .86, .74) * lit * .55 + vec3(1., .8, .65) * lit * .028;
@@ -174,15 +227,25 @@
   trace(home.querySelector(".home-trace"));
 
   for (const button of home.querySelectorAll(".home-copy")) {
-    const label = button.querySelector("span");
+    const command = button.querySelector("code");
+    const status = button.querySelector("[role=status]");
+    let timer;
     button.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(button.dataset.copy);
-        label.textContent = "Copied";
+        await navigator.clipboard.writeText(command.textContent);
       } catch {
-        label.textContent = "Copy failed";
+        // Select the command instead, so the reader can copy it.
+        getSelection().selectAllChildren(command);
+        return;
       }
-      setTimeout(() => (label.textContent = button.dataset.copy), 1400);
+      // Only the icon changes, so the button keeps its size.
+      button.classList.add("home-copy--done");
+      status.textContent = "Copied";
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.classList.remove("home-copy--done");
+        status.textContent = "";
+      }, 1600);
     });
   }
 
@@ -206,8 +269,23 @@
 
     const HEIGHT = 51.82; // The anvil's height, in its own units.
     const FACE = 69; // The width of its striking face, up to the horn.
+    // The same outline as the shader's.
+    const BODY = [
+      [82, HEIGHT], [16.3, HEIGHT], [16.3, 44.29], [35.53, 35.3], [35.53, 28.86],
+      [0, 11.8], [0, 0], [69.03, 0], [69.03, 35.29],
+    ];
+    const HORN = [[100, 4.08], [75.55, 4.08], [75.55, 28.85]];
     const MAX_STRIKES = 8; // Matches the shader.
     const BEAT = 1.8; // Seconds.
+
+    // Each letter's index, with the space first, and both texts written in them.
+    const LETTERS = [...new Set(` ${MODEL}${CLIENT}`)];
+    const SPACE = 0;
+    const PAGES = [MODEL, CLIENT].map((text) => [...text].map((c) => LETTERS.indexOf(c)));
+    // Letters turn through others of their kind, which keeps the look of the text.
+    const KINDS = [/[a-z]/, /[A-Z0-9]/, /[^\w\s]|_/].map((kind) =>
+      LETTERS.flatMap((c, i) => (kind.test(c) ? [i] : [])),
+    );
 
     const intro = hero.querySelector(".home-intro");
     const heading = intro.querySelector("h1");
@@ -223,6 +301,8 @@
     let density = 1;
     let anvil = { x: 0, y: 0, scale: 1 };
     let quiet = { box: [0, 0, 0, 0], amount: 0 }; // Dims the anvil behind the text.
+    let board = { columns: 0, rows: 0, cells: [], state: new Uint8Array() };
+    let page = 0; // Which of PAGES the board shows.
     let bar = { x: 36, width: 11, heat: 0 }; // The metal being worked.
 
     let now = 0;
@@ -230,7 +310,6 @@
     let visible = true;
     let strikes = [];
     let sparks = [];
-    let flip = { x: 34, y: 0, time: -9, toClient: 0 }; // Swaps the engraved code.
     let lamp = { x: 34, y: 20, light: 0, toX: 34, toY: 20, toLight: 0 };
     let recoil = { offset: 0, speed: 0 };
     let shake = 0;
@@ -264,11 +343,17 @@
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      for (const [unit, filter] of [
+        [gl.TEXTURE0, gl.LINEAR], // letters
+        [gl.TEXTURE1, gl.NEAREST], // board
+      ]) {
+        gl.activeTexture(unit);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
 
       uniforms = {};
       const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
@@ -276,37 +361,142 @@
         const name = gl.getActiveUniform(program, i).name.replace("[0]", "");
         uniforms[name] = gl.getUniformLocation(program, name);
       }
+      gl.uniform1i(uniforms.letters, 0);
+      gl.uniform1i(uniforms.board, 1);
       return true;
     }
 
-    /** Draw the code as a texture, with the model in red and the client in green. */
+    /** Draw the letters, and lay out the board's cells inside the anvil. */
     function engrave() {
-      const fullWidth = 100 * anvil.scale;
-      const texture = document.createElement("canvas");
-      texture.width = Math.min(fullWidth * density, gl.getParameter(gl.MAX_TEXTURE_SIZE), 4096);
-      texture.height = (texture.width * HEIGHT) / 100;
-      const size = clamp(anvil.scale * 1.12, 7.5, 12.5) * (texture.width / fullWidth);
-      const column = size * 0.68;
-      const line = size * 1.62;
+      const size = clamp(anvil.scale * 1.5, 9, 14.5);
+      const rows = Math.round((HEIGHT * anvil.scale) / (size * 1.55));
+      // In device pixels, so the letters stay sharp.
+      const tileWidth = Math.round(size * 0.7 * density);
+      const tileHeight = Math.round((HEIGHT * anvil.scale * density) / rows);
+      const cellWidth = tileWidth / density / anvil.scale;
+      const cellHeight = HEIGHT / rows;
+      const columns = Math.ceil(100 / cellWidth);
+      const across = 12;
+      const down = Math.ceil(LETTERS.length / across);
 
-      const context = texture.getContext("2d");
-      context.fillStyle = "#000";
-      context.fillRect(0, 0, texture.width, texture.height);
-      context.font = `500 ${size}px "JetBrains Mono", monospace`;
+      const sheet = document.createElement("canvas");
+      sheet.width = across * tileWidth;
+      sheet.height = down * tileHeight;
+      const context = sheet.getContext("2d");
+      context.font = `500 ${size * density}px "JetBrains Mono", monospace`;
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.globalCompositeOperation = "lighter";
-      let i = 0;
-      for (let y = line * 0.8; y < texture.height; y += line) {
-        for (let x = column * 0.8; x < texture.width - column * 0.4; x += column) {
-          context.fillStyle = "#f00";
-          context.fillText(MODEL[i % MODEL.length], x, y);
-          context.fillStyle = "#0f0";
-          context.fillText(CLIENT[i % CLIENT.length], x, y);
-          i++;
-        }
+      context.fillStyle = "#fff";
+      LETTERS.forEach((letter, i) => {
+        const x = ((i % across) + 0.5) * tileWidth;
+        const y = (Math.floor(i / across) + 0.54) * tileHeight;
+        context.fillText(letter, x, y);
+      });
+      gl.activeTexture(gl.TEXTURE0);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+      gl.uniform2f(uniforms.tiles, across, down);
+      gl.uniform2f(uniforms.grid, columns, rows);
+      gl.uniform2f(uniforms.cell, cellWidth, cellHeight);
+
+      board = { columns, rows, cells: [], state: new Uint8Array(columns * rows * 4) };
+      for (let i = 0; i < columns * rows; i++) {
+        const x = ((i % columns) + 0.5) * cellWidth;
+        const y = (Math.floor(i / columns) + 0.5) * cellHeight;
+        // Include the cells that the outline cuts through.
+        const reach = [-0.45, 0, 0.45];
+        const used = reach.some((dx) =>
+          reach.some((dy) => {
+            const point = [x + dx * cellWidth, y + dy * cellHeight];
+            return contains(BODY, ...point) || contains(HORN, ...point);
+          }),
+        );
+        if (!used) continue;
+        const n = board.cells.length;
+        const letters = PAGES.map((text) => text[n % text.length]);
+        const order = PAGES.map((text) => placeInWord(text, n));
+        const still = { start: 0, turns: 0, turned: 0, landing: 0, glow: 0 };
+        board.cells.push({ at: i * 4, x, y, letters, order, ...still });
+        board.state.fill(letters[page], i * 4, i * 4 + 2);
       }
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, texture);
+      showBoard();
+    }
+
+    function contains(shape, x, y) {
+      let inside = false;
+      shape.forEach(([x1, y1], i) => {
+        const [x2, y2] = shape[(i + 1) % shape.length];
+        if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) inside = !inside;
+      });
+      return inside;
+    }
+
+    function placeInWord(text, n) {
+      let place = 0;
+      while (place < 12 && text[(n - place + text.length) % text.length] !== SPACE) place++;
+      return place;
+    }
+
+    function showBoard() {
+      const { columns, rows, state } = board;
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, columns, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, state);
+    }
+
+    /** Turn over the letters a strike reaches. Only a full blow changes the text. */
+    function shuffle(x, y, force) {
+      const full = force >= 1;
+      const reach = full ? Infinity : 6 + force * 22;
+      if (full) page = 1 - page;
+      for (const cell of board.cells) {
+        const distance = Math.hypot(cell.x - x, cell.y - y);
+        // A ragged edge, rather than a circle.
+        if (distance > reach * (0.75 + 0.35 * Math.random())) continue;
+        const letter = cell.letters[page];
+        if (REDUCED_MOTION) {
+          board.state.fill(letter, cell.at, cell.at + 2);
+          continue;
+        }
+        // Spaces stay empty, so the words keep their shape.
+        if (letter === SPACE && board.state[cell.at] === SPACE && !cell.turns) continue;
+        if (!cell.turns) {
+          // When the shader's shock wave gets here, then left to right through the word.
+          const wave = (60 - Math.sqrt(Math.max(0, 3600 - 30 * distance))) / 15;
+          cell.start = now + wave - 0.05 + cell.order[page] * 0.018;
+          cell.turned = 0;
+        }
+        cell.turns = letter === SPACE ? 1 : (full ? 3 : 2) + Math.floor(Math.random() * 2);
+        cell.landing = full ? 1 : 0.42 * force * (1 - distance / (reach * 1.15));
+      }
+      if (REDUCED_MOTION) showBoard();
+    }
+
+    function turnLetters(elapsed) {
+      const { state } = board;
+      let changed = false;
+      for (const cell of board.cells) {
+        if (cell.glow > 0) {
+          cell.glow = cell.glow < 0.01 ? 0 : cell.glow * Math.exp(-elapsed * 3);
+          state[cell.at + 3] = cell.glow * 255;
+          changed = true;
+        }
+        if (!cell.turns || now < cell.start) continue;
+        changed = true;
+        if (cell.turned === 0) {
+          const letter = cell.letters[page];
+          const kind = KINDS.find((letters) => letters.includes(letter)) ?? KINDS[0];
+          state[cell.at + 1] = cell.turns === 1 ? letter : kind[Math.floor(Math.random() * kind.length)];
+        }
+        // The last turns slow down, like a board settling.
+        cell.turned += elapsed / ({ 1: 0.14, 2: 0.1 }[cell.turns] ?? 0.08);
+        if (cell.turned >= 1) {
+          state[cell.at] = state[cell.at + 1];
+          cell.turned = 0;
+          cell.turns--;
+          if (cell.turns === 0) cell.glow = Math.max(cell.glow, cell.landing);
+        }
+        state[cell.at + 2] = cell.turned * 255;
+      }
+      if (changed) showBoard();
     }
 
     /** Place the anvil beside the text, or behind it on a phone. */
@@ -342,7 +532,7 @@
         const top = Math.max(100, title.top - size * (HEIGHT / 100) * 0.6);
         anvil = { x: width - 8 - size, y: top, scale: size / 100 };
         bar.x = 45;
-        quiet = { box: box(0, title.top + 36, width, notice.bottom), amount: 0.62 };
+        quiet = { box: box(0, title.top + 36, width, notice.bottom), amount: 0.72 };
       } else {
         const size = Math.min((width * 0.985 - title.right) / 0.88, height * 1.45);
         const top = (height - size * (HEIGHT / 100)) / 2 + 20;
@@ -351,6 +541,10 @@
         const right = Math.max(title.right - 30, tagline.right);
         quiet = { box: box(title.left, title.top + 20, right, notice.bottom), amount: 0.6 };
       }
+
+      // On whole device pixels, so the letters stay sharp.
+      anvil.x = Math.round(anvil.x * density) / density;
+      anvil.y = Math.round(anvil.y * density) / density;
 
       for (const target of [canvas, sparkCanvas]) {
         target.width = width * density;
@@ -361,15 +555,15 @@
       draw(0);
     }
 
-    /** Strike a point. A force above 1 is a full blow, which also shakes the page. */
-    function strike(x, y, force, swapCode) {
+    /** Strike a point. A force of 1 or more is a full blow, which also shakes the page. */
+    function strike(x, y, force) {
       strikes = [...strikes, { x, y, force, time: now }].slice(-MAX_STRIKES);
       bar.heat = Math.min(1, bar.heat + force * 0.27);
-      if (swapCode) flip = { x, y, time: now, toClient: 1 - flip.toClient };
+      shuffle(x, y, force);
       if (REDUCED_MOTION) return;
 
       recoil.speed += force * force * 62;
-      if (force > 1) shake = Math.min(4.5, force * 2.3);
+      if (force >= 1) shake = Math.min(4.5, force * 2.3);
       bar.width = Math.min(14, bar.width + force * 0.12);
 
       const size = clamp(anvil.scale / 10, 0.62, 1.25);
@@ -410,7 +604,7 @@
       if (holding || now < quietUntil) return;
       const full = force > 1;
       if (full) bar.width = 11;
-      strike(bar.x + (full ? 0 : (Math.random() - 0.5) * 11), 0, force, full);
+      strike(bar.x + (full ? 0 : (Math.random() - 0.5) * 11), 0, force);
     }
 
     function step(elapsed) {
@@ -425,6 +619,7 @@
       shake *= Math.exp(-elapsed * 7.5);
       recoil.speed += (-recoil.offset * 620 - recoil.speed * 19) * elapsed;
       recoil.offset += recoil.speed * elapsed;
+      turnLetters(elapsed);
       draw(elapsed);
     }
 
@@ -451,12 +646,12 @@
 
       gl.uniform2f(uniforms.size, width, height);
       gl.uniform1f(uniforms.density, density);
-      gl.uniform1f(uniforms.time, now);
+      gl.uniform1f(uniforms.time, REDUCED_MOTION ? 0 : now);
+      gl.uniform1f(uniforms.breath, REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(now * 1.1));
       gl.uniform3f(uniforms.anvil, anvil.x + shakeX, anvil.y + recoil.offset + shakeY, anvil.scale);
       gl.uniform3f(uniforms.bar, bar.x, bar.width, Math.min(1.3, bar.heat + charge * 0.9));
       gl.uniform4fv(uniforms.strikes, strikeData);
       gl.uniform3f(uniforms.lamp, lamp.x, lamp.y, lamp.light);
-      gl.uniform4f(uniforms.flip, flip.x, flip.y, (now - flip.time) * 50, flip.toClient);
       gl.uniform4fv(uniforms.quietBox, quiet.box);
       gl.uniform1f(uniforms.quietAmount, quiet.amount);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -543,7 +738,7 @@
       quietUntil = now + 1.5;
       const { x, y } = locate(event);
       const onAnvil = x >= 0 && x <= 100 && y > 0 && y < HEIGHT;
-      strike(onAnvil ? x : clamp(x, 3, 66), onAnvil ? y : 0, 0.95 + charge * 1.05, true);
+      strike(onAnvil ? x : clamp(x, 3, 66), onAnvil ? y : 0, 1 + charge);
       if (event.pointerType !== "mouse") lamp.toLight = 0;
     });
     hero.addEventListener("pointercancel", release);

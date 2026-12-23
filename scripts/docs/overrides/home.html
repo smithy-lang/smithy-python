@@ -8,9 +8,12 @@
 {% macro actions() %}
   <div class="home-actions">
     <a class="home-start" href="{{ 'quickstart/' | url }}">Get started</a>
-    <button class="home-copy" type="button" title="Copy" data-copy="uv tool install smithy-python">
-      <span aria-live="polite">uv tool install smithy-python</span>
+    <button class="home-copy" type="button">
+      <span class="md-visually-hidden">Copy</span>
+      <code>uv tool install smithy-python</code>
       {% include ".icons/lucide/copy.svg" %}
+      {% include ".icons/lucide/check.svg" %}
+      <span class="md-visually-hidden" role="status"></span>
     </button>
   </div>
 {% endmacro %}

@@ -167,7 +167,7 @@ body:has(.home) .md-main__inner {
   align-items: center;
   height: 48px;
   padding: 0 22px;
-  border-radius: 99px;
+  border-radius: 8px;
   transition:
     background 0.2s,
     border-color 0.2s;
@@ -185,6 +185,7 @@ body:has(.home) .md-main__inner {
 }
 
 .home-copy {
+  position: relative;
   gap: 14px;
   border: 1px solid #332e2b;
   background: #0c0a0acc;
@@ -197,11 +198,32 @@ body:has(.home) .md-main__inner {
   border-color: #5a514b;
 }
 
+.home-copy code {
+  font: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* The copy and check icons share one spot. */
 .home-copy svg {
   width: 15px;
   height: 15px;
   fill: none;
   stroke: var(--home-fg-lighter);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.home-copy svg + svg {
+  margin-left: -29px;
+  stroke: var(--home-hot);
+}
+
+.home-copy:not(.home-copy--done) svg + svg,
+.home-copy--done svg:first-of-type {
+  opacity: 0;
+  transform: scale(0.6);
 }
 
 /* ---------------------------------------------------------------------------
