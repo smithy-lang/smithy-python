@@ -40,8 +40,6 @@ class _RecordingTransport:
     """Returns the given bodies in order, then empty ones, and records the
     User-Agent of every request."""
 
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self, *bodies: bytes) -> None:
         self.user_agents: list[str] = []
         self._bodies = list(bodies)

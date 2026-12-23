@@ -338,8 +338,6 @@ def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
             return Endpoint(uri=_URI(scheme="https", host="example.com"))
 
     class RetryTransport:
-        TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = ()
-
         def send(self, request: Any, **kwargs: Any) -> HTTPResponse:
             wire = read_streaming_blob(request.body)
             transmitted.append(wire)

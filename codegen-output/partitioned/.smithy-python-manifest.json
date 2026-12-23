@@ -22,7 +22,7 @@
     "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "tests/_typecheck.py": "4074212ecf7706e65abc731f1df1f767ce684ed52424b7a2822f519ed54dd484",
     "tests/test_model_conformance.py": "16f226e164f28b0db09caa1431167300e30209baf0892238a03675644db7875f",
-    "tests/test_rpcv2cbor_protocol.py": "fe47ae468ef5ff84e6afb3c2b5dbeac9db59a00b66076bd73328828b4230f55c"
+    "tests/test_rpcv2cbor_protocol.py": "ed20b238aa39521a87c8b4dcbecec06d50c5dcbdf27c81de3f98876cdbaa9a51"
   },
   "version": 1
 }
