@@ -42,6 +42,7 @@
                                // how far it has turned, and its glow.
     uniform vec2 grid;         // Columns and rows of cells.
     uniform vec2 cell;         // The size of a cell, in units.
+    uniform float drift;       // How far the lines have moved, in units.
 
     const vec3 DARK = vec3(.0275, .0235, .0235);
     const vec3 PAPER = vec3(.976, .961, .941);
@@ -113,6 +114,13 @@
       float y = .5 + (at.y - .5) / height;
       if (turned >= .5 && y <= 1.) return vec3(letter(to, vec2(at.x, y)), 1. - height * .6, 1.);
       return vec3(letter(from, at), 0., 1. - .5 * turned);
+    }
+
+    // The cell at a point, and where in it. Every other line moves the other way.
+    vec2 onLine(vec2 p) {
+      vec2 c = p / cell;
+      float way = 1. - 2. * mod(floor(c.y), 2.);
+      return vec2(mod(c.x - way * drift / cell.x, grid.x), c.y);
     }
 
     // A ring of the given width, at a distance from its middle.
@@ -201,8 +209,9 @@
         float rim = exp(d * 1.5), up = max(0., -normal.y), down = max(0., normal.y);
         float side = abs(normal.x);
 
-        vec4 state = texture2D(board, (floor(metal / cell) + .5) / grid);
-        vec3 turning = flap(state, fract(metal / cell));
+        vec2 place = onLine(metal);
+        vec4 state = texture2D(board, (floor(place) + .5) / grid);
+        vec3 turning = flap(state, fract(place));
         float engraving = turning.x * turning.z;
         float shade = .72 + .55 * random(floor(metal / vec2(.9, 1.8)));
         if (soft > 0.) {
@@ -211,8 +220,9 @@
           for (int i = 0; i < 28; i++) {
             float n = float(i) + .5, turn = n * 2.39996;
             vec2 near = metal + vec2(cos(turn), sin(turn)) * sqrt(n / 28.) * BLUR * soft * unit;
-            vec4 cellState = texture2D(board, (floor(near / cell) + .5) / grid);
-            vec3 there = flap(cellState, fract(near / cell));
+            near = onLine(near);
+            vec4 cellState = texture2D(board, (floor(near) + .5) / grid);
+            vec3 there = flap(cellState, fract(near));
             sum += there.x * there.z;
           }
           engraving = sum / 28.;
@@ -313,19 +323,15 @@
 
     const HEIGHT = 51.82; // The anvil's height, in its own units.
     const FACE = 69; // The width of its striking face, up to the horn.
-    // The same outline as the shader's.
-    const BODY = [
-      [82, HEIGHT], [16.3, HEIGHT], [16.3, 44.29], [35.53, 35.3], [35.53, 28.86],
-      [0, 11.8], [0, 0], [69.03, 0], [69.03, 35.29],
-    ];
-    const HORN = [[100, 4.08], [75.55, 4.08], [75.55, 28.85]];
     const MAX_STRIKES = 8; // Matches the shader.
     const BEAT = 1.8; // Seconds.
+    const DRIFT = 2.2; // How fast the lines move, in letters a second.
 
-    // Each letter's index, with the space first, and both texts written in them.
+    // Every letter, with the space first, and the words of both texts. Long names can break
+    // too, after a bracket, dot, or underscore.
     const LETTERS = [...new Set(` ${MODEL}${CLIENT}`)];
     const SPACE = 0;
-    const PAGES = [MODEL, CLIENT].map((text) => [...text].map((c) => LETTERS.indexOf(c)));
+    const PAGES = [MODEL, CLIENT].map((text) => text.trim().split(/ |(?<=[a-z][(._])/));
     // Letters turn through others of their kind, which keeps the look of the text.
     const KINDS = [/[a-z]/, /[A-Z0-9]/, /[^\w\s]|_/].map((kind) =>
       LETTERS.flatMap((c, i) => (kind.test(c) ? [i] : [])),
@@ -349,6 +355,7 @@
     let quiet = { focus: [0, 0, 0, 0], amount: 0 }; // Softens the anvil behind the text.
     let board = { columns: 0, rows: 0, cells: [], state: new Uint8Array() };
     let page = 0; // Which of PAGES the board shows.
+    let drift = 0; // How far the lines have moved, in units.
     let mark = { x: 36, heat: 0 }; // Where the hammer lands on the face.
 
     let now = 0;
@@ -413,7 +420,7 @@
       return true;
     }
 
-    /** Draw the letters, and lay out the board's cells inside the anvil. */
+    /** Draw the letters, and write both texts on the board's lines. */
     function engrave() {
       const size = clamp(anvil.scale * 1.5, 9, 14.5);
       const rows = Math.round((HEIGHT * anvil.scale) / (size * 1.55));
@@ -422,7 +429,7 @@
       const tileHeight = Math.round((HEIGHT * anvil.scale * density) / rows);
       const cellWidth = tileWidth / density / anvil.scale;
       const cellHeight = HEIGHT / rows;
-      const columns = Math.ceil(100 / cellWidth);
+      const columns = Math.ceil(130 / cellWidth); // Wider than the anvil, so lines loop out of sight.
       const across = 12;
       const down = Math.ceil(LETTERS.length / across);
 
@@ -445,41 +452,57 @@
       gl.uniform2f(uniforms.grid, columns, rows);
       gl.uniform2f(uniforms.cell, cellWidth, cellHeight);
 
-      board = { columns, rows, cells: [], state: new Uint8Array(columns * rows * 4) };
+      const texts = PAGES.map((words) => writeLines(words, columns, rows));
+      board = { columns, rows, cellWidth, cells: [], state: new Uint8Array(columns * rows * 4) };
+      drift %= columns * cellWidth;
       for (let i = 0; i < columns * rows; i++) {
-        const x = ((i % columns) + 0.5) * cellWidth;
-        const y = (Math.floor(i / columns) + 0.5) * cellHeight;
-        // Include the cells that the outline cuts through.
-        const reach = [-0.45, 0, 0.45];
-        const used = reach.some((dx) =>
-          reach.some((dy) => {
-            const point = [x + dx * cellWidth, y + dy * cellHeight];
-            return contains(BODY, ...point) || contains(HORN, ...point);
-          }),
-        );
-        if (!used) continue;
-        const n = board.cells.length;
-        const letters = PAGES.map((text) => text[n % text.length]);
-        const order = PAGES.map((text) => placeInWord(text, n));
+        const column = i % columns;
+        const row = Math.floor(i / columns);
+        const letters = texts.map((lines) => lines[row][column]);
+        const order = texts.map((lines) => placeInWord(lines[row], column));
         const still = { start: 0, turns: 0, turned: 0, landing: 0, glow: 0 };
-        board.cells.push({ at: i * 4, x, y, letters, order, ...still });
+        board.cells.push({ at: i * 4, column, row, y: (row + 0.5) * cellHeight, letters, order, ...still });
         board.state.fill(letters[page], i * 4, i * 4 + 2);
       }
       showBoard();
     }
 
-    function contains(shape, x, y) {
-      let inside = false;
-      shape.forEach(([x1, y1], i) => {
-        const [x2, y2] = shape[(i + 1) % shape.length];
-        if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) inside = !inside;
+    /** Fill each line with whole words, and spread the room left over between them. */
+    function writeLines(words, columns, rows) {
+      const broken = (word) => /[(._]$/.test(word);
+      let next = 0;
+      return Array.from({ length: rows }, () => {
+        const line = [];
+        let length = 0;
+        while (length + words[next % words.length].length + 1 <= columns) {
+          const word = words[next++ % words.length];
+          line.push(word);
+          length += word.length + (broken(word) ? 0 : 1);
+        }
+        const last = line.length - 1;
+        const gaps = line.filter((word, i) => i === last || !broken(word)).length;
+        const room = columns - line.join("").length;
+        let gap = 0;
+        const text = line.map((word, i) => {
+          if (i < last && broken(word)) return word;
+          const spaces = Math.floor((room * (gap + 1)) / gaps) - Math.floor((room * gap) / gaps);
+          gap++;
+          return word + " ".repeat(spaces);
+        });
+        return [...text.join("")].map((c) => LETTERS.indexOf(c));
       });
-      return inside;
     }
 
-    function placeInWord(text, n) {
+    /** Where a cell is across the anvil now, as its line moves. Matches onLine in the shader. */
+    function positionOf({ column, row }) {
+      const loop = board.columns * board.cellWidth;
+      const way = row % 2 ? -1 : 1;
+      return ((column + 0.5) * board.cellWidth + way * drift + loop) % loop;
+    }
+
+    function placeInWord(line, n) {
       let place = 0;
-      while (place < 12 && text[(n - place + text.length) % text.length] !== SPACE) place++;
+      while (place < 12 && line[(n - place + line.length) % line.length] !== SPACE) place++;
       return place;
     }
 
@@ -495,7 +518,7 @@
       const reach = full ? Infinity : 6 + force * 22;
       if (full) page = 1 - page;
       for (const cell of board.cells) {
-        const distance = Math.hypot(cell.x - x, cell.y - y);
+        const distance = Math.hypot(positionOf(cell) - x, cell.y - y);
         // A ragged edge, rather than a circle.
         if (distance > reach * (0.75 + 0.35 * Math.random())) continue;
         const letter = cell.letters[page];
@@ -601,7 +624,7 @@
       draw(0);
     }
 
-    /** Strike a point. A force of 1 or more is a full blow, which also shakes the page. */
+    /** Strike a point. A force of 1 or more is a full blow, which also shakes the anvil. */
     function strike(x, y, force) {
       strikes = [...strikes, { x, y, force, time: now }].slice(-MAX_STRIKES);
       mark.heat = Math.min(1, mark.heat + force * 0.27);
@@ -646,16 +669,12 @@
     }
 
     /* A steady beat whose force never settles into a loop. Each beat steps around a
-     * circle by the golden ratio. A fifth of the circle is a full blow, a fifth is a
-     * light tap, and the rest is medium. The tap's arc is one step before the blow's,
-     * so a tap always sets up a blow, and blows land 3, 5, or 8 beats apart. */
+     * circle by the golden ratio. An eighth of the circle is a light tap, and the rest
+     * is medium, so taps land 5, 8, or 13 beats apart. Full blows are the reader's. */
     function forceOf(n) {
       const golden = (Math.sqrt(5) - 1) / 2;
-      const share = 1 / 5;
-      const position = (n * golden + 0.5) % 1;
-      if (position < share) return 1.8;
-      if ((position + golden) % 1 < share) return 0.36;
-      return 0.74 + 0.24 * ((n * Math.SQRT2) % 1);
+      if ((n * golden + 0.5) % 1 < 1 / 8) return 0.36;
+      return 0.8 + 0.19 * ((n * Math.SQRT2) % 1);
     }
 
     function keepBeat() {
@@ -663,8 +682,7 @@
       const force = forceOf(beat++);
       nextBeat = Math.max(nextBeat + BEAT, now + BEAT * 0.6);
       if (holding || now < quietUntil) return;
-      const full = force > 1;
-      strike(mark.x + (full ? 0 : (Math.random() - 0.5) * 11), 0, force);
+      strike(mark.x + (Math.random() - 0.5) * 11, 0, force);
     }
 
     function step(elapsed) {
@@ -680,6 +698,10 @@
       shake *= Math.exp(-elapsed * 7.5);
       recoil.speed += (-recoil.offset * 620 - recoil.speed * 19) * elapsed;
       recoil.offset += recoil.speed * elapsed;
+      if (!REDUCED_MOTION && !paused) {
+        const loop = board.columns * board.cellWidth;
+        drift = (drift + DRIFT * board.cellWidth * elapsed) % loop;
+      }
       turnLetters(elapsed);
       draw(elapsed);
     }
@@ -707,11 +729,6 @@
     function draw(elapsed) {
       const shakeX = shake * Math.sin(now * 83);
       const shakeY = shake * Math.cos(now * 67);
-      intro.style.transform =
-        shake > 0.05
-          ? `translate(${(shakeX * 0.4).toFixed(2)}px, ${(shakeY * 0.4 + recoil.offset * 0.3).toFixed(2)}px)`
-          : "";
-
       const strikeData = new Float32Array(MAX_STRIKES * 4);
       let heat = charge * 0.35;
       strikes.forEach(({ x, y, force, time }, i) => {
@@ -727,6 +744,7 @@
 
       gl.uniform2f(uniforms.size, width, height);
       gl.uniform1f(uniforms.density, density);
+      gl.uniform1f(uniforms.drift, drift);
       gl.uniform1f(uniforms.time, REDUCED_MOTION ? 0 : coals);
       gl.uniform1i(uniforms.light, light);
       gl.uniform1f(uniforms.breath, REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(coals * 1.1));
@@ -822,7 +840,7 @@
       quietUntil = now + 1.5;
       const { x, y } = locate(event);
       const onAnvil = x >= 0 && x <= 100 && y > 0 && y < HEIGHT;
-      strike(onAnvil ? x : clamp(x, 3, 66), onAnvil ? y : 0, 1 + charge);
+      strike(onAnvil ? x : clamp(x, 3, 66), onAnvil ? y : 0, 1.5 + charge * 0.5);
       if (event.pointerType !== "mouse") lamp.toLight = 0;
     });
     hero.addEventListener("pointercancel", release);
