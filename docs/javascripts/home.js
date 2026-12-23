@@ -177,7 +177,7 @@
         float beyond = max(abs(at.x - 49.) - 33., 0.), below = max(at.y - HEIGHT, 0.);
         float shadow = exp(-length(vec2(beyond, below * 3.)) / 3.5)
           * smoothstep(HEIGHT - 1., HEIGHT + 1.5, at.y);
-        float stain = .5 * pow(max(color.r - DARK.r, 0.), 1.5);
+        float stain = .85 * pow(max(color.r - DARK.r, 0.), 1.5);
         color = PAPER * exp(-stain * vec3(.15, 2.7, 3.9)) * (1. - .26 * shadow);
       }
 
@@ -217,8 +217,8 @@
         c += rim * up * glow(h + .12) * smoothstep(.02, .6, h) * .8;
         c += rim * lit * vec3(1., .85, .7) * .25;
 
-        // On a light page, pale metal with red letters and a red outline. Heat turns the
-        // metal orange, then yellow.
+        // On a light page, pale metal with red letters and a soft red edge. Heat turns
+        // the metal orange, then yellow.
         if (light) {
           float hotter = smoothstep(0., .9, h);
           vec3 plate = mix(vec3(.965, .850, .785), vec3(.975, .690, .560), low * low);
@@ -227,7 +227,7 @@
           vec3 ink = mix(vec3(.69, .16, .10), vec3(.66, .05, .01), hotter);
           float inked = .66 * shade + .5 * hotter + .5 * state.a + .4 * lit;
           c = mix(plate, ink, engraving * min(inked, 1.));
-          c = mix(c, vec3(.87, .20, .12), min(exp(d * 3.2) * .9 + rim * .12, 1.));
+          c = mix(c, vec3(.91, .30, .18), rim * .5);
           c -= turning.y * vec3(.03, .06, .07);
         }
 
