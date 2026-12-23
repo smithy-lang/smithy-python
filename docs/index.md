@@ -147,7 +147,7 @@ client.wait_until_order_ready(
 </div>
 <div class="home-card" markdown>
 
-### [Retry what's safe to retry](clients/configuration.md#retries)
+### [Retry what’s safe to retry](clients/configuration.md#retries)
 
 Clients retry timeouts and throttling for you. You set the limits.
 

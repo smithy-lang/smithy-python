@@ -14,6 +14,8 @@
 
   const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  // Whether the reader has paused what moves by itself.
+  let paused = localStorage.getItem("home-paused") === "true";
 
   const VERTEX_SHADER = `
     attribute vec2 corner;
@@ -130,8 +132,8 @@
         float full = smoothstep(.6, 1.4, force);
         float front = min(age, 4.) * (60. - min(age, 4.) * 7.5);
 
-        // Every blow heats the metal near it.
-        heat += min(force, 1.2) * .8 * exp(-age * 1.5) * ring(r, 5. + age * 4.5);
+        // Every blow heats the metal near it, more than the shock wave does.
+        heat += min(force, 1.2) * 1.25 * exp(-age * 2.2) * ring(r, 5. + age * 4.5);
 
         // The shock wave. Light taps fade nearby. Full blows cross the anvil, ring
         // behind the front, and come back off the base.
@@ -177,8 +179,12 @@
         float beyond = max(abs(at.x - 49.) - 33., 0.), below = max(at.y - HEIGHT, 0.);
         float shadow = exp(-length(vec2(beyond, below * 3.)) / 3.5)
           * smoothstep(HEIGHT - 1., HEIGHT + 1.5, at.y);
-        float stain = .85 * pow(max(color.r - DARK.r, 0.), 1.5);
+        // Undo the fade at the outline, which would leave a pale line there.
+        float stain = pow(max(color.r - DARK.r, 0.) / max(1. - inside, .02), 1.5);
+        // More light would only get darker, so it levels off, and a hit glows instead.
+        stain = .28 * (1. - exp(-stain / .28));
         color = PAPER * exp(-stain * vec3(.15, 2.7, 3.9)) * (1. - .26 * shadow);
+        color = mix(color, vec3(1., .80, .40), min(flash, 1.) * .7);
       }
 
       if (inside > 0.) {
@@ -210,7 +216,7 @@
         c += engraving * turning.y * (.05 + .35 * smoothstep(.02, .4, h)) * vec3(1., .72, .5);
         c += engraving * glow(state.a * .85) * state.a * .9;
 
-        c += hot * smoothstep(0., 1., h) * .16;
+        c += glow(min(h, .55)) * smoothstep(0., 1., h) * .24;
         c += engraving * hot * (.20 * shade + .95 * smoothstep(0., .9, h));
         c += engraving * vec3(1., .86, .74) * lit * .55 + vec3(1., .8, .65) * lit * .028;
         c += rim * (up * vec3(1., .90, .82) * .16 + side * vec3(1., .9, .82) * .045);
@@ -223,7 +229,7 @@
           float hotter = smoothstep(0., .9, h);
           vec3 plate = mix(vec3(.965, .850, .785), vec3(.975, .690, .560), low * low);
           plate = mix(plate, vec3(1., .56, .25), hotter * .9);
-          plate = mix(plate, vec3(1., .80, .40), smoothstep(.8, 1.4, h));
+          plate = mix(plate, vec3(1., .80, .40), smoothstep(.6, 1.6, h));
           vec3 ink = mix(vec3(.69, .16, .10), vec3(.66, .05, .01), hotter);
           float inked = .66 * shade + .5 * hotter + .5 * state.a + .4 * lit;
           c = mix(plate, ink, engraving * min(inked, 1.));
@@ -327,6 +333,7 @@
     let mark = { x: 36, heat: 0 }; // Where the hammer lands on the face.
 
     let now = 0;
+    let coals = 0; // The time for the coals' slow pulse, which stops while paused.
     let lastFrame = 0;
     let visible = true;
     let strikes = [];
@@ -553,7 +560,7 @@
       if (matchMedia("(max-width: 899px) and (orientation: portrait)").matches) {
         // Fill the room that home.css leaves above the heading. Any excess runs off
         // the flat end, so the horn stays in view.
-        const top = 88;
+        const top = matchMedia("(max-width: 599px)").matches ? 74 : 88;
         const size = (title.top - 30 - top) / (HEIGHT / 100);
         anvil = { x: width - 8 - size, y: top, scale: size / 100 };
         mark.x = 41;
@@ -626,7 +633,7 @@
     }
 
     function keepBeat() {
-      if (REDUCED_MOTION || now < nextBeat) return;
+      if (REDUCED_MOTION || paused || now < nextBeat) return;
       const force = forceOf(beat++);
       nextBeat = Math.max(nextBeat + BEAT, now + BEAT * 0.6);
       if (holding || now < quietUntil) return;
@@ -636,6 +643,7 @@
 
     function step(elapsed) {
       now += elapsed;
+      if (!paused) coals += elapsed;
       keepBeat();
       const follow = Math.min(1, elapsed * 7);
       lamp.x += (lamp.toX - lamp.x) * follow;
@@ -673,9 +681,9 @@
 
       gl.uniform2f(uniforms.size, width, height);
       gl.uniform1f(uniforms.density, density);
-      gl.uniform1f(uniforms.time, REDUCED_MOTION ? 0 : now);
+      gl.uniform1f(uniforms.time, REDUCED_MOTION ? 0 : coals);
       gl.uniform1i(uniforms.light, light);
-      gl.uniform1f(uniforms.breath, REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(now * 1.1));
+      gl.uniform1f(uniforms.breath, REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(coals * 1.1));
       gl.uniform3f(uniforms.anvil, anvil.x + shakeX, anvil.y + recoil.offset + shakeY, anvil.scale);
       gl.uniform2f(uniforms.mark, mark.x, Math.min(1.3, mark.heat + charge * 0.9));
       gl.uniform4fv(uniforms.strikes, strikeData);
@@ -780,6 +788,7 @@
       if (!compile()) return;
       layout();
       if (REDUCED_MOTION) mark.heat = 0.5;
+      else addPause(hero.querySelector(".home-pause"));
 
       // The heading's size also changes when its font loads.
       const resized = new ResizeObserver(layout);
@@ -792,6 +801,21 @@
     })();
   }
 
+  /** Show the button that pauses the anvil and the steps through the model. */
+  function addPause(button) {
+    const show = () => {
+      button.classList.toggle("home-pause--paused", paused);
+      button.setAttribute("aria-label", paused ? "Play animation" : "Pause animation");
+    };
+    button.addEventListener("click", () => {
+      paused = !paused;
+      localStorage.setItem("home-paused", paused);
+      show();
+    });
+    show();
+    button.hidden = false;
+  }
+
   // -------------------------------------------------------------------------
   // The line from the model to the client
   // -------------------------------------------------------------------------
@@ -801,7 +825,7 @@
     for (const token of root.querySelectorAll(".highlight :is(.n, .nd, .vc)")) {
       const text = token.textContent;
       if (token.matches(".n") && /^[A-Z]/.test(text)) token.className = "nc";
-      else if (text === ":=") token.className = "o";
+      else if (text === ":=" || text === "=") token.className = "o";
       else if (text === "input" || text === "output") token.className = "nl";
     }
     // Indentation, which home.css narrows on phones.
@@ -824,9 +848,12 @@
     const tabs = [...client.querySelectorAll(".tabbed-set > input")];
     let current = parts[0];
     let blocks = []; // The lines to mark in each of codes.
-    let shape = null; // The top and bottom of the mark in the model, then in the client.
+    // The top and bottom of the mark in the model, then in the client, then how far
+    // each has scrolled.
+    let shape = null;
     let motion = 0;
     let visible = false;
+    let picked = false;
 
     /** The line that contains some text, with its traits and the rest of its block. */
     function findBlock(code, text) {
@@ -851,12 +878,10 @@
       const { top: origin, width } = ribbon.getBoundingClientRect();
       const pair = showing().map((i) => codes[i]);
       // On small screens, each panel is a window that moves to the marked lines.
-      pair.forEach((code, i) => {
-        code.scrollTop = (shape[i * 2] + shape[i * 2 + 1] - code.clientHeight) / 2;
-      });
+      pair.forEach((code, i) => (code.scrollTop = shape[4 + i]));
       const scrolled = pair.map((code) => code.scrollTop);
       const offsets = pair.map((code, i) => code.getBoundingClientRect().top - origin - scrolled[i]);
-      const [top, bottom, toTop, toBottom] = shape.map((y, i) => y + offsets[i >> 1]);
+      const [top, bottom, toTop, toBottom] = shape.slice(0, 4).map((y, i) => y + offsets[i >> 1]);
       const middle = width / 2;
       // Over the panels' borders, which are 1px wide.
       ribbon.firstElementChild.setAttribute(
@@ -872,11 +897,19 @@
 
     /** Move the mark to the current part. */
     function moveMark(animate) {
-      const target = showing().flatMap((i) => {
+      const lines = showing().flatMap((i) => {
         const origin = codes[i].getBoundingClientRect().top - codes[i].scrollTop;
         const [first, last] = [blocks[i][0], blocks[i].at(-1)];
         return [first.getBoundingClientRect().top - origin, last.getBoundingClientRect().bottom - origin];
       });
+      const scrolls = showing().map((i, n) => {
+        const code = codes[i];
+        // By whole lines, so none is cut in half.
+        const line = parseFloat(getComputedStyle(code).lineHeight);
+        const middle = (lines[n * 2] + lines[n * 2 + 1] - code.clientHeight) / 2;
+        return clamp(Math.round(middle / line) * line, 0, code.scrollHeight - code.clientHeight);
+      });
+      const target = [...lines, ...scrolls];
       cancelAnimationFrame(motion);
       if (!animate || !shape || REDUCED_MOTION) {
         shape = target;
@@ -907,7 +940,7 @@
     // Step through the parts until the reader picks one.
     const timer = setInterval(() => {
       if (!root.isConnected) clearInterval(timer);
-      else if (visible && !document.hidden && !REDUCED_MOTION) {
+      else if (visible && !document.hidden && !REDUCED_MOTION && !paused) {
         select(parts[(parts.indexOf(current) + 1) % parts.length]);
       }
     }, 3400);
@@ -917,15 +950,38 @@
         clearInterval(timer);
         if (current !== part) select(part);
       };
-      part.addEventListener("click", pick);
+      part.addEventListener("click", () => {
+        picked = true;
+        pick();
+      });
       part.addEventListener("focus", pick);
       part.addEventListener("pointerenter", (event) => {
-        if (event.pointerType === "mouse") pick();
+        // Only a preview, which a click settles.
+        if (event.pointerType === "mouse" && !picked) pick();
       });
     }
-    // Reading the code stops it too.
     for (const panel of [model, client]) {
+      // Reading the code stops it too.
       panel.addEventListener("pointerdown", () => clearInterval(timer));
+
+      // On phones, home.css shows a few lines at a time, and this button.
+      const button = document.createElement("button");
+      const name = panel === model ? "the model" : "the client";
+      button.type = "button";
+      button.className = "home-expand";
+      const show = (open) => {
+        panel.classList.toggle("home-panel--open", open);
+        button.setAttribute("aria-expanded", open);
+        button.setAttribute("aria-label", `${open ? "Show less" : "Show all"} of ${name}`);
+        button.textContent = open ? "Show less" : "Show all";
+      };
+      button.addEventListener("click", () => {
+        clearInterval(timer);
+        show(!panel.classList.contains("home-panel--open"));
+        moveMark(false);
+      });
+      show(false);
+      panel.append(button);
     }
     client.addEventListener("change", () => moveMark(false));
 
