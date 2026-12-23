@@ -117,9 +117,18 @@ Add a `smithy-build.json` next to the `model` directory:
 
 ### 3. Generate and install the client
 
+In your project, build the client and add it with uv:
+
 ```bash
 smithy build
-pip install ./build/smithy/client/python-client
+uv add --editable ./build/smithy/client/python-client
+```
+
+Or with pip:
+
+```bash
+smithy build
+pip install --editable ./build/smithy/client/python-client
 ```
 
 ### 4. Call your service
