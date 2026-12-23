@@ -25,7 +25,7 @@
     uniform float density;     // Device pixels per CSS pixel.
     uniform float time;
     uniform vec3 anvil;        // x, y, pixels per unit.
-    uniform vec3 bar;          // Center, half width, heat.
+    uniform vec2 mark;         // Where the hammer lands on the face, and its heat.
     uniform vec4 strikes[8];   // x, y, age, force.
     uniform vec3 lamp;         // x, y, brightness.
     uniform float breath;      // The slow pulse of the coals, from 0 to 1.
@@ -153,14 +153,13 @@
       float inside = 1. - smoothstep(-unit * .7, unit * .7, d);
       float lit = lamp.z * exp(-dot(metal - lamp.xy, metal - lamp.xy) / 130.);
 
-      vec2 fromBar = at - vec2(bar.x, -.78);
-      float barDistance = length(max(abs(fromBar) - vec2(bar.y - .7, .08), 0.)) - .7;
-      float barLight = exp(-length(max(abs(fromBar) - vec2(bar.y, 0.), 0.)) / 7.);
+      vec2 fromMark = vec2(max(abs(at.x - mark.x) - 11., 0.), at.y);
+      float warmth = exp(-length(fromMark) / 7.);
 
       // Light in the air around the anvil.
       vec3 color = BACKGROUND;
       color += (1. - inside) * vec3(1., .36, .13)
-        * (flash * .55 + barLight * barLight * (.05 + .13 * bar.z) + exp(-max(d, 0.) * .16) * air * .10);
+        * (flash * .55 + warmth * warmth * (.05 + .13 * mark.y) + exp(-max(d, 0.) * .16) * air * .10);
       color += (1. - inside) * vec3(1., .9, .82) * exp(-max(d, 0.) * .33) * (.022 + .05 * lit);
 
       // Coals under the base, and a red light behind the whole anvil.
@@ -183,7 +182,7 @@
         float engraving = turning.x * turning.z;
         float shade = .72 + .55 * random(floor(metal / vec2(.9, 1.8)));
 
-        float h = heat + barLight * (.10 + .16 * bar.z);
+        float h = heat + warmth * (.10 + .16 * mark.y);
         vec3 hot = glow(h);
 
         // Dark red metal, heated from below by the coals.
@@ -210,12 +209,6 @@
         c = mix(BACKGROUND, c, 1. - quietAmount * (1. - smoothstep(0., 56., outsideText)));
         color = mix(color, c, inside);
       }
-
-      // The bar on the anvil's face.
-      float ends = 1. - pow(min(1., abs(fromBar.x) / bar.y), 3.);
-      vec3 barColor = glow((.17 + .5 * bar.z) * (.45 + .55 * ends) + heat * .55);
-      barColor *= (.42 + .40 * (.5 - .5 * fromBar.y / .78) + .25 * bar.z) * (.5 + .5 * ends);
-      color = mix(color, barColor, 1. - smoothstep(-unit, unit, barDistance));
 
       // Noise hides banding, and the bottom fades into the page.
       color += (random(gl_FragCoord.xy + fract(time)) - .5) * 1.6 / 255.;
@@ -303,7 +296,7 @@
     let quiet = { box: [0, 0, 0, 0], amount: 0 }; // Dims the anvil behind the text.
     let board = { columns: 0, rows: 0, cells: [], state: new Uint8Array() };
     let page = 0; // Which of PAGES the board shows.
-    let bar = { x: 36, width: 11, heat: 0 }; // The metal being worked.
+    let mark = { x: 36, heat: 0 }; // Where the hammer lands on the face.
 
     let now = 0;
     let lastFrame = 0;
@@ -532,7 +525,7 @@
         const top = 88;
         const size = (title.top - 30 - top) / (HEIGHT / 100);
         anvil = { x: width - 8 - size, y: top, scale: size / 100 };
-        bar.x = 41;
+        mark.x = 41;
         quiet = { box: [0, 0, 0, 0], amount: 0 };
       } else {
         // The face runs behind the heading, and the base stays clear of the buttons.
@@ -542,7 +535,7 @@
         const left = Math.max(title.right - size * 0.12, buttons - size * 0.163);
         const top = (height - size * (HEIGHT / 100)) / 2 + 20;
         anvil = { x: left, y: top, scale: size / 100 };
-        bar.x = 36;
+        mark.x = 36;
         const right = Math.max(title.right - 30, tagline.right);
         quiet = { box: box(title.left, title.top + 20, right, notice.bottom), amount: 0.6 };
       }
@@ -563,13 +556,12 @@
     /** Strike a point. A force of 1 or more is a full blow, which also shakes the page. */
     function strike(x, y, force) {
       strikes = [...strikes, { x, y, force, time: now }].slice(-MAX_STRIKES);
-      bar.heat = Math.min(1, bar.heat + force * 0.27);
+      mark.heat = Math.min(1, mark.heat + force * 0.27);
       shuffle(x, y, force);
       if (REDUCED_MOTION) return;
 
       recoil.speed += force * force * 62;
       if (force >= 1) shake = Math.min(4.5, force * 2.3);
-      bar.width = Math.min(14, bar.width + force * 0.12);
 
       const size = clamp(anvil.scale / 10, 0.62, 1.25);
       const count = Math.min(80, Math.round(force * force * 25 + 3));
@@ -608,8 +600,7 @@
       nextBeat = Math.max(nextBeat + BEAT, now + BEAT * 0.6);
       if (holding || now < quietUntil) return;
       const full = force > 1;
-      if (full) bar.width = 11;
-      strike(bar.x + (full ? 0 : (Math.random() - 0.5) * 11), 0, force);
+      strike(mark.x + (full ? 0 : (Math.random() - 0.5) * 11), 0, force);
     }
 
     function step(elapsed) {
@@ -620,7 +611,7 @@
       lamp.y += (lamp.toY - lamp.y) * follow;
       lamp.light += (lamp.toLight - lamp.light) * Math.min(1, elapsed * 3.5);
       charge = holding ? Math.min(1, charge + elapsed * 0.95) : Math.max(0, charge - elapsed * 4);
-      bar.heat *= Math.exp(-elapsed * 0.75);
+      mark.heat *= Math.exp(-elapsed * 0.75);
       shake *= Math.exp(-elapsed * 7.5);
       recoil.speed += (-recoil.offset * 620 - recoil.speed * 19) * elapsed;
       recoil.offset += recoil.speed * elapsed;
@@ -654,7 +645,7 @@
       gl.uniform1f(uniforms.time, REDUCED_MOTION ? 0 : now);
       gl.uniform1f(uniforms.breath, REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(now * 1.1));
       gl.uniform3f(uniforms.anvil, anvil.x + shakeX, anvil.y + recoil.offset + shakeY, anvil.scale);
-      gl.uniform3f(uniforms.bar, bar.x, bar.width, Math.min(1.3, bar.heat + charge * 0.9));
+      gl.uniform2f(uniforms.mark, mark.x, Math.min(1.3, mark.heat + charge * 0.9));
       gl.uniform4fv(uniforms.strikes, strikeData);
       gl.uniform3f(uniforms.lamp, lamp.x, lamp.y, lamp.light);
       gl.uniform4fv(uniforms.quietBox, quiet.box);
@@ -754,7 +745,7 @@
       await document.fonts.load('500 12px "JetBrains Mono"').catch(() => {});
       if (!compile()) return;
       layout();
-      if (REDUCED_MOTION) bar.heat = 0.5;
+      if (REDUCED_MOTION) mark.heat = 0.5;
 
       // The heading's size also changes when its font loads.
       const resized = new ResizeObserver(layout);
