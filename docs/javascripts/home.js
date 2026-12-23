@@ -177,7 +177,7 @@
         float beyond = max(abs(at.x - 49.) - 33., 0.), below = max(at.y - HEIGHT, 0.);
         float shadow = exp(-length(vec2(beyond, below * 3.)) / 3.5)
           * smoothstep(HEIGHT - 1., HEIGHT + 1.5, at.y);
-        float stain = pow(max(color.r - DARK.r, 0.), 1.5);
+        float stain = .5 * pow(max(color.r - DARK.r, 0.), 1.5);
         color = PAPER * exp(-stain * vec3(.15, 2.7, 3.9)) * (1. - .26 * shadow);
       }
 
@@ -216,6 +216,20 @@
         c += rim * (up * vec3(1., .90, .82) * .16 + side * vec3(1., .9, .82) * .045);
         c += rim * up * glow(h + .12) * smoothstep(.02, .6, h) * .8;
         c += rim * lit * vec3(1., .85, .7) * .25;
+
+        // On a light page, pale metal with red letters and a red outline. Heat turns the
+        // metal orange, then yellow.
+        if (light) {
+          float hotter = smoothstep(0., .9, h);
+          vec3 plate = mix(vec3(.965, .850, .785), vec3(.975, .690, .560), low * low);
+          plate = mix(plate, vec3(1., .56, .25), hotter * .9);
+          plate = mix(plate, vec3(1., .80, .40), smoothstep(.8, 1.4, h));
+          vec3 ink = mix(vec3(.69, .16, .10), vec3(.66, .05, .01), hotter);
+          float inked = .66 * shade + .5 * hotter + .5 * state.a + .4 * lit;
+          c = mix(plate, ink, engraving * min(inked, 1.));
+          c = mix(c, vec3(.87, .20, .12), min(exp(d * 3.2) * .9 + rim * .12, 1.));
+          c -= turning.y * vec3(.03, .06, .07);
+        }
 
         float outsideText = length(max(abs(pixel - quietBox.xy) - quietBox.zw, 0.));
         c = mix(page, c, 1. - quietAmount * (1. - smoothstep(0., 56., outsideText)));
@@ -547,18 +561,14 @@
       } else {
         const edge = width * 0.985;
         const buttons = bounds(".home-copy").right + 24;
-        // The base stays clear of the buttons. The face runs behind the heading, except on
-        // a light page, where dark text needs to stay clear of the dark anvil.
-        const room = light ? edge - title.right - 34 : (edge - title.right) / 0.88;
-        const size = Math.min(room, (edge - buttons) / 0.837, height * 1.45);
-        const left = light
-          ? edge - size
-          : Math.max(title.right - size * 0.12, buttons - size * 0.163);
+        const size = Math.min((edge - title.right) / 0.88, (edge - buttons) / 0.837, height * 1.45);
+        // The face runs behind the heading, and the base stays clear of the buttons.
+        const left = Math.max(title.right - size * 0.12, buttons - size * 0.163);
         const top = (height - size * (HEIGHT / 100)) / 2 + 20;
         anvil = { x: left, y: top, scale: size / 100 };
         mark.x = 36;
         const right = Math.max(title.right - 30, tagline.right);
-        quiet = { box: box(title.left, title.top + 20, right, notice.bottom), amount: light ? 0 : 0.6 };
+        quiet = { box: box(title.left, title.top + 20, right, notice.bottom), amount: light ? 0.5 : 0.6 };
       }
 
       // On whole device pixels, so the letters stay sharp.
