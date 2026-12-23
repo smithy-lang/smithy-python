@@ -28,7 +28,8 @@
     uniform float time;
     uniform vec3 anvil;        // x, y, pixels per unit.
     uniform bool light;        // Whether the page is light.
-    uniform vec2 mark;         // Where the hammer lands on the face, and its heat.
+    uniform vec3 mark;         // The middle of where the hammer lands on the face, how
+                               // far it reaches to each side, and its heat.
     uniform vec4 strikes[8];   // x, y, age, force.
     uniform vec3 lamp;         // x, y, brightness.
     uniform float breath;      // The slow pulse of the coals, from 0 to 1.
@@ -171,13 +172,13 @@
       float inside = 1. - smoothstep(-edge, edge, d);
       float lit = lamp.z * exp(-dot(metal - lamp.xy, metal - lamp.xy) / 130.);
 
-      vec2 fromMark = vec2(max(abs(at.x - mark.x) - 11., 0.), at.y);
+      vec2 fromMark = vec2(max(abs(at.x - mark.x) - mark.y - 5., 0.), at.y);
       float warmth = exp(-length(fromMark) / 7.);
 
       // Light in the air around the anvil.
       vec3 color = DARK;
       color += (1. - inside) * vec3(1., .36, .13)
-        * (flash * .55 + warmth * warmth * (.05 + .13 * mark.y) + exp(-max(d, 0.) * .16) * air * .10);
+        * (flash * .55 + warmth * warmth * (.05 + .13 * mark.z) + exp(-max(d, 0.) * .16) * air * .10);
       color += (1. - inside) * vec3(1., .9, .82) * exp(-max(d, 0.) * .33) * (.022 + .05 * lit);
 
       // Coals under the base, and a red light behind the whole anvil.
@@ -230,7 +231,7 @@
           turning.y *= 1. - soft;
         }
 
-        float h = heat + warmth * (.10 + .16 * mark.y);
+        float h = heat + warmth * (.10 + .16 * mark.z);
         vec3 hot = glow(h);
 
         // Dark red metal, heated from below by the coals.
@@ -356,7 +357,8 @@
     let board = { columns: 0, rows: 0, cells: [], state: new Uint8Array() };
     let page = 0; // Which of PAGES the board shows.
     let drift = 0; // How far the lines have moved, in units.
-    let mark = { x: 36, heat: 0 }; // Where the hammer lands on the face.
+    let mark = { x: 46, reach: 18, heat: 0 }; // Where the hammer lands on the face.
+    let spot = 0.5; // Where it landed last, from 0 to 1 across that.
 
     let now = 0;
     let coals = 0; // The time for the coals' slow pulse, which stops while paused.
@@ -595,7 +597,7 @@
         const top = matchMedia("(max-width: 599px)").matches ? 74 : 88;
         const size = (title.top - 30 - top) / (HEIGHT / 100);
         anvil = { x: Math.min((width - size) / 2, width - 8 - size), y: top, scale: size / 100 };
-        mark.x = 41;
+        Object.assign(mark, { x: 34, reach: 28 });
         quiet = { focus: [0, 0, 0, 0], amount: 0 };
       } else {
         const edge = width * 0.985;
@@ -605,7 +607,7 @@
         const left = Math.max(title.right - size * 0.2, buttons - size * 0.163);
         const top = (height - size * (HEIGHT / 100)) / 2 + 20;
         anvil = { x: left, y: top, scale: size / 100 };
-        mark.x = 36;
+        Object.assign(mark, { x: 46, reach: 18 }); // Clear of the heading.
         // Down to the gap between the anvil's face and its base.
         const focus = [title.right - 90, title.right + 170, title.bottom, title.bottom + 120];
         quiet = { focus, amount: light ? 0.5 : 0.6 };
@@ -682,7 +684,9 @@
       const force = forceOf(beat++);
       nextBeat = Math.max(nextBeat + BEAT, now + BEAT * 0.6);
       if (holding || now < quietUntil) return;
-      strike(mark.x + (Math.random() - 0.5) * 11, 0, force);
+      // Always at least 0.3 from the last blow.
+      spot = (spot + 0.3 + 0.4 * Math.random()) % 1;
+      strike(mark.x + (spot * 2 - 1) * mark.reach, 0, force);
     }
 
     function step(elapsed) {
@@ -749,7 +753,7 @@
       gl.uniform1i(uniforms.light, light);
       gl.uniform1f(uniforms.breath, REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(coals * 1.1));
       gl.uniform3f(uniforms.anvil, anvil.x + shakeX, anvil.y + recoil.offset + shakeY, anvil.scale);
-      gl.uniform2f(uniforms.mark, mark.x, Math.min(1.3, mark.heat + charge * 0.9));
+      gl.uniform3f(uniforms.mark, mark.x, mark.reach, Math.min(1.3, mark.heat + charge * 0.9));
       gl.uniform4fv(uniforms.strikes, strikeData);
       gl.uniform3f(uniforms.lamp, lamp.x, lamp.y, lamp.light);
       gl.uniform4fv(uniforms.focus, quiet.focus);
