@@ -373,45 +373,6 @@ body:has(.home) .md-main__inner {
   stroke: light-dark(#a86f00, #ffc35c);
 }
 
-/* Leads to the next section. home.js drops an ember down the line with each strike. */
-.home-more {
-  position: absolute;
-  bottom: 18px;
-  left: 50%;
-  display: grid;
-  justify-items: center;
-  padding: 0 12px;
-  border-radius: 8px;
-  z-index: 1;
-  translate: -50%;
-}
-
-.home-more span {
-  width: 2px;
-  height: 44px;
-  background:
-    linear-gradient(transparent, var(--home-hot) 60%, transparent) 0 -100% / 100% 50% no-repeat,
-    linear-gradient(transparent, var(--home-fg-lighter));
-}
-
-.home-more svg {
-  width: 30px;
-  height: 30px;
-  margin-top: -10px;
-  fill: none;
-  stroke: var(--home-fg);
-}
-
-.home-more:hover svg {
-  stroke: var(--home-hot);
-}
-
-@media (max-height: 700px) {
-  .home-more span {
-    height: 24px;
-  }
-}
-
 /* Pauses what moves by itself. */
 .home-pause {
   position: absolute;
@@ -466,10 +427,6 @@ body:has(.home) .md-main__inner {
 
     .home-hero > .home-intro {
       animation-range: exit 0% exit 65%;
-    }
-
-    .home-hero > .home-more {
-      animation-range: exit 0% exit 25%;
     }
 
     .home-hero > .home-pause {
@@ -544,10 +501,6 @@ body:has(.home) .md-main__inner {
     padding-top: 8px;
   }
 
-  .home-more {
-    display: none;
-  }
-
   .home-intro {
     padding-top: calc(min(54vw, 28svh) + 104px);
   }
@@ -581,10 +534,6 @@ body:has(.home) .md-main__inner {
 
 /* A phone on its side. */
 @media (max-height: 500px) and (orientation: landscape) {
-  .home-more {
-    display: none;
-  }
-
   .home-hero {
     height: auto;
     min-height: 400px;

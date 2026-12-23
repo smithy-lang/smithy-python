@@ -340,7 +340,6 @@
     );
 
     const intro = hero.querySelector(".home-intro");
-    const more = hero.querySelector(".home-more");
     const heading = intro.querySelector("h1");
     const canvas = hero.querySelector(".home-anvil");
     const sparkCanvas = hero.querySelector(".home-sparks");
@@ -655,7 +654,6 @@
       shuffle(x, y, force);
       if (REDUCED_MOTION) return;
 
-      dropEmber(Math.min(force, 1.2));
       recoil.speed += force * force * 62;
       if (force >= 1) shake = Math.min(4.5, force * 2.3);
 
@@ -675,21 +673,6 @@
           width: 0.6 + Math.random() * 0.9,
         });
       }
-    }
-
-    /** Send an ember down to the arrow at the bottom, which dips when it lands. */
-    function dropEmber(force) {
-      const [ember, arrow] = more.children;
-      const fall = { duration: 520, easing: "cubic-bezier(.5, 0, .9, .6)" };
-      ember.animate({ backgroundPosition: ["0 -100%, 0 0", "0 200%, 0 0"] }, fall);
-      arrow.animate(
-        [
-          { transform: "none" },
-          { transform: `translateY(${9 * force}px)`, stroke: "var(--home-hot)", offset: 0.25 },
-          { transform: "none" },
-        ],
-        { delay: 460, duration: 900, easing: "ease-out" },
-      );
     }
 
     /* A steady beat whose force never settles into a loop. Each beat steps around a
@@ -883,11 +866,6 @@
       new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(hero);
       canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
       canvas.addEventListener("webglcontextrestored", () => compile() && layout());
-      more.addEventListener("click", (event) => {
-        event.preventDefault();
-        const behavior = REDUCED_MOTION ? "auto" : "smooth";
-        hero.nextElementSibling.scrollIntoView({ behavior });
-      });
       if (!REDUCED_MOTION && matchMedia("(min-width: 900px) and (min-height: 640px)").matches) settle();
       requestAnimationFrame(frame);
     })();
