@@ -112,10 +112,13 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--generate-only", action="store_true")
     mode.add_argument("--serve", action="store_true")
+    parser.add_argument(
+        "--site-url", default="", help="the address the site will be served from"
+    )
     args = parser.parse_args()
 
     shutil.rmtree(PROJECT, ignore_errors=True)
-    generate()
+    generate(args.site_url)
     if args.generate_only:
         return 0
     if args.serve:
@@ -133,7 +136,7 @@ def main() -> int:
     return code
 
 
-def generate() -> None:
+def generate(site_url: str = "") -> None:
     """Write the Zensical project, leaving files that haven't changed alone."""
     for source in sorted((ROOT / "docs").rglob("*")):
         if source.is_file() and source.name != ".DS_Store":
@@ -160,7 +163,7 @@ def generate() -> None:
     for package in packages:
         _write_package(package, known)
     _write(PAGES / "reference/index.md", _reference_index(groups))
-    _write(PROJECT / "zensical.toml", _config(groups))
+    _write(PROJECT / "zensical.toml", _config(groups, site_url))
 
 
 def _load_package(
@@ -341,13 +344,14 @@ def _reference_index(groups: dict[str, list[Package]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _config(groups: dict[str, list[Package]]) -> str:
+def _config(groups: dict[str, list[Package]], site_url: str) -> str:
     nav: Nav = ["reference/index.md"]
     for title, packages in groups.items():
         nav.append({title: [{p.name: _package_nav(p)} for p in packages]})
     values = {
         "$year": str(datetime.now(UTC).year),
         "$reference_nav": _toml(nav),
+        "$site_url": json.dumps(site_url),
         "$python_paths": json.dumps(
             [str(path) for path in sorted((ROOT / "packages").glob("*/src"))]
         ),

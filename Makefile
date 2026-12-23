@@ -405,8 +405,8 @@ build-py: ## Builds the python packages.
 DOCS_BUILD := uv run --isolated --only-group docs python scripts/docs/build_docs.py
 
 
-docs: ## Builds the documentation site into ./site.
-	$(DOCS_BUILD)
+docs: ## Builds the documentation site into ./site. Set DOCS_URL to the address it will be served from.
+	$(DOCS_BUILD) --site-url "$(DOCS_URL)"
 
 
 docs-serve: ## Previews the documentation site, reloading as pages change.

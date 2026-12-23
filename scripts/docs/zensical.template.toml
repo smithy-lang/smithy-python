@@ -5,6 +5,7 @@
 site_name = "Smithy Python"
 site_description = "Generate typed Python clients from Smithy models."
 site_author = "Amazon Web Services"
+site_url = $site_url
 copyright = "&copy; $year, Amazon Web Services, Inc. or its affiliates. All rights reserved."
 repo_name = "smithy-lang/smithy-python"
 repo_url = "https://github.com/smithy-lang/smithy-python"
