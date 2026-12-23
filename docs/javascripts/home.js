@@ -24,6 +24,7 @@
   const FRAGMENT_SHADER = `
     precision highp float;
     uniform vec2 size;         // Of the canvas, in CSS pixels.
+    uniform float bottom;      // Where it fades into the page.
     uniform float density;     // Device pixels per CSS pixel.
     uniform float time;
     uniform vec3 anvil;        // x, y, pixels per unit.
@@ -263,7 +264,7 @@
 
       // Noise hides banding, and the bottom fades into the page.
       color += (random(gl_FragCoord.xy + fract(time)) - .5) * 1.6 / 255.;
-      color = mix(page, color, 1. - smoothstep(size.y - 90., size.y, pixel.y));
+      color = mix(page, color, 1. - smoothstep(bottom - 90., bottom, pixel.y));
       gl_FragColor = vec4(color, 1.);
     }`;
 
@@ -333,6 +334,7 @@
     );
 
     const intro = hero.querySelector(".home-intro");
+    const more = hero.querySelector(".home-more");
     const heading = intro.querySelector("h1");
     const canvas = hero.querySelector(".home-anvil");
     const sparkCanvas = hero.querySelector(".home-sparks");
@@ -361,6 +363,7 @@
     let recoil = { offset: 0, speed: 0 };
     let shake = 0;
     let shownHeat = -1;
+    let gone = 0; // How far the page has scrolled past, from 0 to 1.
 
     let holding = false;
     let charge = 0;
@@ -577,9 +580,9 @@
       } else {
         const edge = width * 0.985;
         const buttons = bounds(".home-copy").right + 24;
-        const size = Math.min((edge - title.right) / 0.88, (edge - buttons) / 0.837, height * 1.45);
+        const size = Math.min((edge - title.right) / 0.8, (edge - buttons) / 0.837, height * 1.45);
         // The face runs behind the heading, and the base stays clear of the buttons.
-        const left = Math.max(title.right - size * 0.12, buttons - size * 0.163);
+        const left = Math.max(title.right - size * 0.2, buttons - size * 0.163);
         const top = (height - size * (HEIGHT / 100)) / 2 + 20;
         anvil = { x: left, y: top, scale: size / 100 };
         mark.x = 36;
@@ -608,6 +611,7 @@
       shuffle(x, y, force);
       if (REDUCED_MOTION) return;
 
+      dropEmber(Math.min(force, 1.2));
       recoil.speed += force * force * 62;
       if (force >= 1) shake = Math.min(4.5, force * 2.3);
 
@@ -627,6 +631,21 @@
           width: 0.6 + Math.random() * 0.9,
         });
       }
+    }
+
+    /** Send an ember down to the arrow at the bottom, which dips when it lands. */
+    function dropEmber(force) {
+      const [ember, arrow] = more.children;
+      const fall = { duration: 520, easing: "cubic-bezier(.5, 0, .9, .6)" };
+      ember.animate({ backgroundPosition: ["0 -100%, 0 0", "0 200%, 0 0"] }, fall);
+      arrow.animate(
+        [
+          { transform: "none" },
+          { transform: `translateY(${9 * force}px)`, stroke: "var(--home-hot)", offset: 0.25 },
+          { transform: "none" },
+        ],
+        { delay: 460, duration: 900, easing: "ease-out" },
+      );
     }
 
     /* A steady beat whose force never settles into a loop. Each beat steps around a
@@ -668,6 +687,34 @@
       draw(elapsed);
     }
 
+    /** Let the anvil and the text fall behind and fade as the page scrolls away. */
+    function leave() {
+      // On phones, the hero is taller than the screen, so wait for its end.
+      const past = scrollY - Math.max(0, height - innerHeight);
+      gone = REDUCED_MOTION ? 0 : clamp(past / innerHeight, 0, 1);
+      hero.style.setProperty("--gone", gone.toFixed(3));
+    }
+
+    /** Finish a scroll that stops between the hero and the next section. */
+    function settle() {
+      let direction = 0;
+      let timer;
+      addEventListener(
+        "wheel",
+        (event) => {
+          if (event.ctrlKey || !hero.isConnected) return;
+          direction = Math.sign(event.deltaY) || direction;
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            const next = hero.offsetTop + hero.offsetHeight;
+            if (!hero.isConnected || scrollY <= 0 || scrollY >= next) return;
+            scrollTo({ top: direction > 0 ? next : 0, behavior: "smooth" });
+          }, 140);
+        },
+        { passive: true },
+      );
+    }
+
     function draw(elapsed) {
       const shakeX = shake * Math.sin(now * 83);
       const shakeY = shake * Math.cos(now * 67);
@@ -690,6 +737,7 @@
       }
 
       gl.uniform2f(uniforms.size, width, height);
+      gl.uniform1f(uniforms.bottom, height * (1 - gone * 0.22)); // As far as home.css moves it.
       gl.uniform1f(uniforms.density, density);
       gl.uniform1f(uniforms.time, REDUCED_MOTION ? 0 : coals);
       gl.uniform1i(uniforms.light, light);
@@ -807,6 +855,14 @@
       new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(hero);
       canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
       canvas.addEventListener("webglcontextrestored", () => compile() && layout());
+      more.addEventListener("click", (event) => {
+        event.preventDefault();
+        const behavior = REDUCED_MOTION ? "auto" : "smooth";
+        hero.nextElementSibling.scrollIntoView({ behavior });
+      });
+      addEventListener("scroll", () => hero.isConnected && leave(), { passive: true });
+      leave();
+      if (!REDUCED_MOTION && matchMedia("(min-width: 900px) and (min-height: 640px)").matches) settle();
       requestAnimationFrame(frame);
     })();
   }

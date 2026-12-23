@@ -252,9 +252,9 @@ body:has(.home) .md-main__inner {
   display: flex;
   align-items: center;
   overflow: hidden;
-  height: 84svh;
+  height: 100svh;
   min-height: 640px;
-  max-height: 860px;
+  max-height: 1200px;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -266,6 +266,8 @@ body:has(.home) .md-main__inner {
   inset: 0;
   width: 100%;
   height: 100%;
+  opacity: calc(1 - var(--gone, 0) * 1.1);
+  translate: 0 calc(var(--gone, 0) * 22%);
   pointer-events: none;
 }
 
@@ -273,7 +275,9 @@ body:has(.home) .md-main__inner {
 .home-intro {
   position: relative;
   width: 100%;
-  padding: 40px var(--home-inset) 0;
+  padding: 24px var(--home-inset) 0;
+  opacity: calc(1 - var(--gone, 0) * 1.6);
+  translate: 0 calc(var(--gone, 0) * 14svh);
   pointer-events: none;
 }
 
@@ -285,31 +289,36 @@ body:has(.home) .md-main__inner {
 .home h1 {
   width: fit-content;
   padding-bottom: 0.12em;
+  font-size: clamp(50px, 8.2vw, 132px);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.028em;
+}
+
+.home h1 span {
   background:
-    linear-gradient(
-      to top,
-      light-dark(rgb(222 62 8 / var(--heat, 0)), rgb(255 150 80 / var(--heat, 0))),
-      light-dark(
-          rgb(222 90 30 / calc(var(--heat, 0) * 0.25)),
-          rgb(255 190 140 / calc(var(--heat, 0) * 0.25))
-        )
-        60%,
-      transparent
-    ),
-    linear-gradient(light-dark(#17100d, #fff), light-dark(#3b2c25, #d9d0c8));
+    linear-gradient(transparent, rgb(255 120 40 / calc(var(--heat, 0) * 0.35))),
+    linear-gradient(light-dark(#17100d, #fff), light-dark(#2b1f1a, #ebe4dd));
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
-  font-size: clamp(50px, 6.7vw, 104px);
-  font-weight: 400;
-  line-height: 0.98;
-  letter-spacing: -0.04em;
+}
+
+/* Hot metal, which a strike heats further. */
+.home h1 br + span {
+  background-image:
+    linear-gradient(
+      light-dark(rgb(240 90 20 / var(--heat, 0)), rgb(255 226 170 / var(--heat, 0))),
+      light-dark(rgb(226 60 5 / var(--heat, 0)), rgb(255 160 80 / var(--heat, 0)))
+    ),
+    linear-gradient(light-dark(#d4460e, #ffa265) 20%, light-dark(#ad2b05, #ff5a20) 85%);
 }
 
 .home-tagline {
   max-width: 23em;
-  color: var(--home-fg-light);
-  font-size: clamp(17px, 1.7vw, 20px);
+  color: light-dark(#4d423b, #ddd4cb);
+  font-size: clamp(18px, 1.65vw, 24px);
+  line-height: 1.45;
   text-wrap: pretty;
 }
 
@@ -357,6 +366,45 @@ body:has(.home) .md-main__inner {
   stroke: light-dark(#a86f00, #ffc35c);
 }
 
+/* Leads to the next section. home.js drops an ember down the line with each strike. */
+.home-more {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  padding: 0 12px;
+  border-radius: 8px;
+  opacity: calc(1 - var(--gone, 0) * 4);
+  translate: -50%;
+}
+
+.home-more span {
+  width: 2px;
+  height: 44px;
+  background:
+    linear-gradient(transparent, var(--home-hot) 60%, transparent) 0 -100% / 100% 50% no-repeat,
+    linear-gradient(transparent, var(--home-fg-lighter));
+}
+
+.home-more svg {
+  width: 30px;
+  height: 30px;
+  margin-top: -10px;
+  fill: none;
+  stroke: var(--home-fg);
+}
+
+.home-more:hover svg {
+  stroke: var(--home-hot);
+}
+
+@media (max-height: 700px) {
+  .home-more span {
+    height: 24px;
+  }
+}
+
 /* Pauses what moves by itself. */
 .home-pause {
   position: absolute;
@@ -369,6 +417,7 @@ body:has(.home) .md-main__inner {
   border: 1px solid var(--home-control);
   border-radius: 8px;
   background: light-dark(#fffdfae6, #0c0a0acc);
+  opacity: calc(1 - var(--gone, 0) * 2);
   cursor: pointer;
   transition: border-color 0.2s;
 }
@@ -400,7 +449,7 @@ body:has(.home) .md-main__inner {
   .home-hero {
     align-items: flex-start;
     height: auto;
-    min-height: 92svh;
+    min-height: 100svh;
     max-height: none;
   }
 
@@ -414,7 +463,7 @@ body:has(.home) .md-main__inner {
     font-size: clamp(50px, 17vw, 120px);
     font-weight: 500;
     line-height: 0.96;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.03em;
   }
 
   .home h2 {
@@ -437,6 +486,14 @@ body:has(.home) .md-main__inner {
 
 /* Phones, whose browsers' toolbars leave less room. home.js uses the same width. */
 @media (max-width: 599px) and (orientation: portrait) {
+  .home .home-model {
+    padding-top: 8px;
+  }
+
+  .home-more {
+    display: none;
+  }
+
   .home-intro {
     padding-top: calc(min(54vw, 28svh) + 104px);
   }
@@ -470,6 +527,10 @@ body:has(.home) .md-main__inner {
 
 /* A phone on its side. */
 @media (max-height: 500px) and (orientation: landscape) {
+  .home-more {
+    display: none;
+  }
+
   .home-hero {
     height: auto;
     min-height: 400px;
@@ -532,7 +593,7 @@ body:has(.home) .md-main__inner {
  * ------------------------------------------------------------------------- */
 
 .home .home-model {
-  padding-top: 8px;
+  padding-top: clamp(56px, 9svh, 96px);
 }
 
 .home .home-lead {

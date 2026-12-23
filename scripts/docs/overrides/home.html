@@ -42,7 +42,7 @@
       <canvas class="home-anvil" aria-hidden="true"></canvas>
       <canvas class="home-sparks" aria-hidden="true"></canvas>
       <div class="home-intro">
-        <h1>Smithy in. <br>Python out.</h1>
+        <h1><span>Smithy in.</span> <br><span>Python out.</span></h1>
         <p class="home-tagline">
           Generate typed Python clients from your
           <a href="https://smithy.io/">Smithy</a> model, sync and async.
@@ -57,6 +57,10 @@
           </p>
         </div>
       </div>
+      <a class="home-more" href="#write-the-model-the-client-follows" aria-label="See how it works">
+        <span></span>
+        {% include ".icons/lucide/chevron-down.svg" %}
+      </a>
       {#- home.js shows this once the anvil moves. -#}
       <button class="home-pause" type="button" hidden>
         {% include ".icons/lucide/pause.svg" %}
