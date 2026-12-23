@@ -24,7 +24,6 @@
   const FRAGMENT_SHADER = `
     precision highp float;
     uniform vec2 size;         // Of the canvas, in CSS pixels.
-    uniform float bottom;      // Where it fades into the page.
     uniform float density;     // Device pixels per CSS pixel.
     uniform float time;
     uniform vec3 anvil;        // x, y, pixels per unit.
@@ -262,9 +261,8 @@
         color = mix(color, c, inside);
       }
 
-      // Noise hides banding, and the bottom fades into the page.
+      // Noise hides banding.
       color += (random(gl_FragCoord.xy + fract(time)) - .5) * 1.6 / 255.;
-      color = mix(page, color, 1. - smoothstep(bottom - 90., bottom, pixel.y));
       gl_FragColor = vec4(color, 1.);
     }`;
 
@@ -363,7 +361,6 @@
     let recoil = { offset: 0, speed: 0 };
     let shake = 0;
     let shownHeat = -1;
-    let gone = 0; // How far the page has scrolled past, from 0 to 1.
 
     let holding = false;
     let charge = 0;
@@ -687,14 +684,6 @@
       draw(elapsed);
     }
 
-    /** Let the anvil and the text fall behind and fade as the page scrolls away. */
-    function leave() {
-      // On phones, the hero is taller than the screen, so wait for its end.
-      const past = scrollY - Math.max(0, height - innerHeight);
-      gone = REDUCED_MOTION ? 0 : clamp(past / innerHeight, 0, 1);
-      hero.style.setProperty("--gone", gone.toFixed(3));
-    }
-
     /** Finish a scroll that stops between the hero and the next section. */
     function settle() {
       let direction = 0;
@@ -737,7 +726,6 @@
       }
 
       gl.uniform2f(uniforms.size, width, height);
-      gl.uniform1f(uniforms.bottom, height * (1 - gone * 0.22)); // As far as home.css moves it.
       gl.uniform1f(uniforms.density, density);
       gl.uniform1f(uniforms.time, REDUCED_MOTION ? 0 : coals);
       gl.uniform1i(uniforms.light, light);
@@ -860,8 +848,6 @@
         const behavior = REDUCED_MOTION ? "auto" : "smooth";
         hero.nextElementSibling.scrollIntoView({ behavior });
       });
-      addEventListener("scroll", () => hero.isConnected && leave(), { passive: true });
-      leave();
       if (!REDUCED_MOTION && matchMedia("(min-width: 900px) and (min-height: 640px)").matches) settle();
       requestAnimationFrame(frame);
     })();
