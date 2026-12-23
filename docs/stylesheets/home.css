@@ -1,0 +1,460 @@
+/* The landing page, scripts/docs/overrides/home.html. It's dark in both color
+ * schemes, and every rule applies only while the page holds .home. */
+
+body:has(.home) {
+  --home-bg: #070606;
+  --home-fg: #f5f0eb;
+  --home-fg-light: #a39a92;
+  --home-fg-lighter: #8a817a;
+  --home-line: #221f1d;
+  --home-hot: #ff7a3c;
+  --home-inset: max(clamp(20px, 4vw, 64px), calc((100vw - 1312px) / 2));
+
+  background: var(--home-bg);
+}
+
+html:has(.home) {
+  background: #070606;
+}
+
+/* ---------------------------------------------------------------------------
+ * The theme's header and layout
+ * ------------------------------------------------------------------------- */
+
+/* Dark colors for the header, menu, and search dialog in the light scheme too. The
+ * dialog takes its colors as RGB channels. */
+body:has(.home)[data-md-color-scheme] {
+  --md-default-fg-color: var(--home-fg);
+  --md-default-fg-color--light: var(--home-fg-light);
+  --md-default-fg-color--lighter: #ffffff24;
+  --md-default-fg-color--lightest: #ffffff14;
+  --md-default-bg-color: var(--home-bg);
+  --md-default-bg-color--light: #0706068a;
+  --md-accent-fg-color: #ff9b96;
+  --md-accent-fg-color--transparent: #ff7a731f;
+  --md-typeset-a-color: #ff7a73;
+
+  --color-foreground: 255 255 255;
+  --color-background: 22 20 19;
+  --color-background-subtle: 34 31 29;
+  --color-backdrop: 7 6 6;
+
+  color-scheme: dark;
+}
+
+body:has(.home) .md-header {
+  position: absolute;
+  padding: 6px calc(var(--home-inset) - 0.6rem);
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body:has(.home) .md-header__title {
+  color: var(--home-fg);
+}
+
+body:has(.home) .md-header__topic:first-child {
+  font-weight: 500;
+}
+
+/* The page is always dark, and the title and logo already lead home. */
+body:has(.home) .md-header [data-md-component="palette"],
+body:has(.home) .md-tabs__item:first-child,
+body:has(.home) .md-header .md-source__repository,
+body:has(.home) .md-sidebar--secondary,
+body:has(.home) .md-top {
+  display: none;
+}
+
+body:has(.home) .md-header__source {
+  width: auto;
+  margin-inline: 0.4rem;
+}
+
+body:has(.home) .md-main__inner {
+  display: block;
+  max-width: none;
+  margin: 0;
+}
+
+/* One row, where the theme would put the tabs on a second. */
+@media screen and (min-width: 76.25em) {
+  body:has(.home) .md-header {
+    display: flex;
+    align-items: center;
+  }
+
+  body:has(.home) .md-header__inner {
+    display: contents;
+  }
+
+  body:has(.home) .md-tabs {
+    order: 1;
+    width: auto;
+    margin: 0 0.6rem 0 0;
+  }
+
+  body:has(.home) .md-search {
+    order: 2;
+  }
+
+  body:has(.home) .md-header__source {
+    order: 3;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Shared
+ * ------------------------------------------------------------------------- */
+
+.home,
+.home-footer {
+  color: var(--home-fg);
+  font: 400 17px/1.55 "Host Grotesk", var(--md-text-font-family, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+.home {
+  overflow-x: clip;
+}
+
+.home *,
+.home ::before {
+  box-sizing: border-box;
+}
+
+.home :where(h1, h2, h3, p, pre) {
+  margin: 0;
+}
+
+.home :focus-visible,
+.home-footer :focus-visible {
+  outline: 2px solid var(--home-hot);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.home h2 {
+  color: inherit;
+  font-size: clamp(34px, 5vw, 62px);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
+.home h3 {
+  color: inherit;
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.home section {
+  padding: clamp(72px, 8vw, 112px) var(--home-inset);
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.home-start,
+.home-copy {
+  display: inline-flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 99px;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+
+.home-start {
+  background: var(--home-fg);
+  color: #0b0909;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.home-start:hover {
+  background: #fff;
+}
+
+.home-copy {
+  gap: 14px;
+  border: 1px solid #332e2b;
+  background: #0c0a0acc;
+  color: #d8d0c8;
+  font: 400 14px var(--md-code-font-family, monospace);
+  cursor: pointer;
+}
+
+.home-copy:hover {
+  border-color: #5a514b;
+}
+
+.home-copy svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--home-fg-lighter);
+}
+
+/* ---------------------------------------------------------------------------
+ * The anvil and introduction
+ * ------------------------------------------------------------------------- */
+
+.home-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  height: 100svh;
+  min-height: 640px;
+  max-height: 960px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.home-hero canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Strikes pass through the text to the anvil, except on links and buttons. */
+.home-intro {
+  position: relative;
+  width: 100%;
+  padding: 40px var(--home-inset) 0;
+  pointer-events: none;
+}
+
+.home-intro :is(a, button) {
+  pointer-events: auto;
+}
+
+/* home.js raises --heat from 0 to 1 with each strike. */
+.home h1 {
+  width: fit-content;
+  padding-bottom: 0.12em;
+  background:
+    linear-gradient(
+      to top,
+      rgb(255 150 80 / var(--heat, 0)),
+      rgb(255 190 140 / calc(var(--heat, 0) * 0.25)) 60%,
+      transparent
+    ),
+    linear-gradient(#fff, #d9d0c8);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  font-size: clamp(50px, 6.7vw, 104px);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+
+.home-tagline {
+  max-width: 23em;
+  color: var(--home-fg-light);
+  font-size: clamp(17px, 1.7vw, 20px);
+  text-wrap: pretty;
+}
+
+.home .home-tagline {
+  margin: 18px 0 32px;
+}
+
+.home-tagline a {
+  text-decoration: underline;
+  text-decoration-color: #5a514b;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color 0.2s;
+}
+
+.home-tagline a:hover {
+  color: var(--home-fg);
+}
+
+.home .home-notice {
+  margin-top: 20px;
+  color: var(--home-fg-lighter);
+  font-size: 14px;
+}
+
+@media (max-width: 699px) {
+  .home-hero {
+    align-items: flex-start;
+    height: auto;
+    min-height: 92svh;
+    max-height: none;
+  }
+
+  .home-intro {
+    padding-top: clamp(218px, 34svh, 300px);
+    padding-bottom: 72px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * The model and the client it becomes
+ * ------------------------------------------------------------------------- */
+
+.home .home-hero + section {
+  padding-top: clamp(56px, 5vw, 72px);
+}
+
+.home .home-lead {
+  max-width: 33em;
+  margin-top: 18px;
+  color: var(--home-fg-light);
+  font-size: clamp(17px, 1.6vw, 19px);
+}
+
+.home-trace {
+  position: relative;
+  display: grid;
+  margin-top: clamp(40px, 5vw, 72px);
+}
+
+.home-trace pre {
+  min-width: 0;
+  color: #8f867f;
+  font: 400 clamp(10.6px, 3.2vw, 14px)/1.95 var(--md-code-font-family, monospace);
+}
+
+.home-trace button {
+  color: var(--home-fg);
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.35s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.home-trace button[aria-pressed="true"] {
+  color: var(--home-hot);
+}
+
+.home-trace button:focus-visible {
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.home-caption {
+  min-height: 82px;
+  padding: 26px 0;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+
+.home-trace svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.home-trace path {
+  fill: none;
+  stroke: var(--home-hot);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+
+/* ---------------------------------------------------------------------------
+ * Features and footer
+ * ------------------------------------------------------------------------- */
+
+.home .home-features,
+.home .home-end {
+  padding-top: 0;
+}
+
+.home-features::before,
+.home-end::before {
+  content: "";
+  display: block;
+  grid-column: 1 / -1;
+  height: 1px;
+  margin-bottom: clamp(34px, 5vw, 64px);
+  background: var(--home-line);
+}
+
+.home-features {
+  display: grid;
+  gap: 38px 72px;
+}
+
+.home .home-features p {
+  max-width: 30em;
+  margin-top: 6px;
+  color: var(--home-fg-light);
+}
+
+.home-end {
+  text-align: center;
+}
+
+.home-end .home-actions {
+  justify-content: center;
+  margin-top: 34px;
+}
+
+.home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  padding: 28px var(--home-inset) 44px;
+  border-top: 1px solid var(--home-line);
+  color: var(--home-fg-lighter);
+  font-size: 15px;
+}
+
+.home-footer span {
+  margin-right: auto;
+}
+
+.home-footer a {
+  transition: color 0.2s;
+}
+
+.home-footer a:hover {
+  color: var(--home-fg);
+}
+
+/* home.js uses the same width to route the line between the two samples. */
+@media (min-width: 920px) {
+  .home-trace {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 96px;
+  }
+
+  .home-caption {
+    grid-column: 1 / -1;
+    order: 1;
+    padding: 34px 0 0;
+  }
+
+  .home-features {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home *,
+  .home-footer * {
+    transition: none;
+  }
+}

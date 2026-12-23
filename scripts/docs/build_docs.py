@@ -13,6 +13,7 @@ Zensical builds one directory, so this assembles a project in build/docs/ from:
     designs/              The design documents, copied to designs/
     packages/*            A page per public module, plus each package's changelog
     zensical.template.toml, beside this script
+    overrides/            The landing page's template, also beside this script
 
 The public modules and names come from the scripts/api-snapshot files, which CI
 keeps current, so a new public module gets a page without any change here. A name
@@ -34,6 +35,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = Path(__file__).with_name("zensical.template.toml")
+OVERRIDES = Path(__file__).with_name("overrides")
 EXTENSIONS = Path(__file__).with_name("griffe_extensions.py")
 SNAPSHOT = ROOT / "scripts" / "api-snapshot"
 PROJECT = ROOT / "build" / "docs"
@@ -350,6 +352,7 @@ def _config(groups: dict[str, list[Package]]) -> str:
         "$griffe_roles": json.dumps(f"{EXTENSIONS}:RstRoles"),
         "$griffe_attributes": json.dumps(f"{EXTENSIONS}:QuietAttributes"),
         "$documented": json.dumps(str(DOCUMENTED)),
+        "$overrides": json.dumps(str(OVERRIDES)),
         "$repo_root": json.dumps(str(ROOT)),
     }
     config = TEMPLATE.read_text()
