@@ -25,6 +25,7 @@
     uniform float density;     // Device pixels per CSS pixel.
     uniform float time;
     uniform vec3 anvil;        // x, y, pixels per unit.
+    uniform bool light;        // Whether the page is light.
     uniform vec2 mark;         // Where the hammer lands on the face, and its heat.
     uniform vec4 strikes[8];   // x, y, age, force.
     uniform vec3 lamp;         // x, y, brightness.
@@ -38,7 +39,8 @@
     uniform vec2 grid;         // Columns and rows of cells.
     uniform vec2 cell;         // The size of a cell, in units.
 
-    const vec3 BACKGROUND = vec3(.0275, .0235, .0235);
+    const vec3 DARK = vec3(.0275, .0235, .0235);
+    const vec3 PAPER = vec3(.976, .961, .941);
     const vec3 RED = vec3(.95, .13, .085);
     const vec3 EMBER = vec3(1., .20, .07);
     const float HEIGHT = 51.82;
@@ -157,7 +159,7 @@
       float warmth = exp(-length(fromMark) / 7.);
 
       // Light in the air around the anvil.
-      vec3 color = BACKGROUND;
+      vec3 color = DARK;
       color += (1. - inside) * vec3(1., .36, .13)
         * (flash * .55 + warmth * warmth * (.05 + .13 * mark.y) + exp(-max(d, 0.) * .16) * air * .10);
       color += (1. - inside) * vec3(1., .9, .82) * exp(-max(d, 0.) * .33) * (.022 + .05 * lit);
@@ -168,6 +170,16 @@
       color += (1. - inside) * EMBER * exp(-length(toCoals) / 7.) * (.135 + .05 * breath);
       color += (1. - inside) * RED * (exp(-max(d, 0.) * .55) * .13
         + exp(-max(d, 0.) * .22) * .035 + exp(-max(d, 0.) * .10) * (.055 + .02 * breath));
+
+      // On a light page, that light stains the paper, and the anvil casts a shadow.
+      vec3 page = light ? PAPER : DARK;
+      if (light) {
+        float beyond = max(abs(at.x - 49.) - 33., 0.), below = max(at.y - HEIGHT, 0.);
+        float shadow = exp(-length(vec2(beyond, below * 3.)) / 3.5)
+          * smoothstep(HEIGHT - 1., HEIGHT + 1.5, at.y);
+        float stain = pow(max(color.r - DARK.r, 0.), 1.5);
+        color = PAPER * exp(-stain * vec3(.15, 2.7, 3.9)) * (1. - .26 * shadow);
+      }
 
       if (inside > 0.) {
         vec2 e = vec2(.25, 0.);
@@ -206,13 +218,13 @@
         c += rim * lit * vec3(1., .85, .7) * .25;
 
         float outsideText = length(max(abs(pixel - quietBox.xy) - quietBox.zw, 0.));
-        c = mix(BACKGROUND, c, 1. - quietAmount * (1. - smoothstep(0., 56., outsideText)));
+        c = mix(page, c, 1. - quietAmount * (1. - smoothstep(0., 56., outsideText)));
         color = mix(color, c, inside);
       }
 
       // Noise hides banding, and the bottom fades into the page.
       color += (random(gl_FragCoord.xy + fract(time)) - .5) * 1.6 / 255.;
-      color = mix(BACKGROUND, color, 1. - smoothstep(size.y - 90., size.y, pixel.y));
+      color = mix(page, color, 1. - smoothstep(size.y - 90., size.y, pixel.y));
       gl_FragColor = vec4(color, 1.);
     }`;
 
@@ -293,6 +305,7 @@
     let width = 0;
     let height = 0;
     let density = 1;
+    let light = false;
     let anvil = { x: 0, y: 0, scale: 1 };
     let quiet = { box: [0, 0, 0, 0], amount: 0 }; // Dims the anvil behind the text.
     let board = { columns: 0, rows: 0, cells: [], state: new Uint8Array() };
@@ -494,7 +507,10 @@
     }
 
     /** Place the anvil beside the text, or above it on a phone. */
+    const isLight = () => document.body.dataset.mdColorScheme === "default";
+
     function layout() {
+      light = isLight();
       width = hero.clientWidth;
       height = hero.clientHeight;
       density = Math.min(devicePixelRatio || 1, 2);
@@ -529,16 +545,20 @@
         mark.x = 41;
         quiet = { box: [0, 0, 0, 0], amount: 0 };
       } else {
-        // The face runs behind the heading, and the base stays clear of the buttons.
         const edge = width * 0.985;
         const buttons = bounds(".home-copy").right + 24;
-        const size = Math.min((edge - title.right) / 0.88, (edge - buttons) / 0.837, height * 1.45);
-        const left = Math.max(title.right - size * 0.12, buttons - size * 0.163);
+        // The base stays clear of the buttons. The face runs behind the heading, except on
+        // a light page, where dark text needs to stay clear of the dark anvil.
+        const room = light ? edge - title.right - 34 : (edge - title.right) / 0.88;
+        const size = Math.min(room, (edge - buttons) / 0.837, height * 1.45);
+        const left = light
+          ? edge - size
+          : Math.max(title.right - size * 0.12, buttons - size * 0.163);
         const top = (height - size * (HEIGHT / 100)) / 2 + 20;
         anvil = { x: left, y: top, scale: size / 100 };
         mark.x = 36;
         const right = Math.max(title.right - 30, tagline.right);
-        quiet = { box: box(title.left, title.top + 20, right, notice.bottom), amount: 0.6 };
+        quiet = { box: box(title.left, title.top + 20, right, notice.bottom), amount: light ? 0 : 0.6 };
       }
 
       // On whole device pixels, so the letters stay sharp.
@@ -644,6 +664,7 @@
       gl.uniform2f(uniforms.size, width, height);
       gl.uniform1f(uniforms.density, density);
       gl.uniform1f(uniforms.time, REDUCED_MOTION ? 0 : now);
+      gl.uniform1i(uniforms.light, light);
       gl.uniform1f(uniforms.breath, REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(now * 1.1));
       gl.uniform3f(uniforms.anvil, anvil.x + shakeX, anvil.y + recoil.offset + shakeY, anvil.scale);
       gl.uniform2f(uniforms.mark, mark.x, Math.min(1.3, mark.heat + charge * 0.9));
@@ -660,7 +681,7 @@
       context.setTransform(density, 0, 0, density, 0, 0);
       context.clearRect(0, 0, width, height);
       context.lineCap = "round";
-      context.globalCompositeOperation = "lighter";
+      context.globalCompositeOperation = light ? "source-over" : "lighter";
       const face = anvil.y - 1;
       for (const spark of sparks) {
         spark.speedY += 900 * elapsed;
@@ -680,9 +701,10 @@
         }
 
         if (spark.life <= 0) continue;
-        const green = Math.round(120 + 110 * spark.life);
-        const blue = Math.round(50 + 130 * spark.life ** 2);
-        context.strokeStyle = `rgb(255 ${green} ${blue} / ${Math.min(1, spark.life * 1.6)})`;
+        const color = light
+          ? [232, 50 + 75 * spark.life, 10]
+          : [255, 120 + 110 * spark.life, 50 + 130 * spark.life ** 2];
+        context.strokeStyle = `rgb(${color.map(Math.round).join(" ")} / ${Math.min(1, spark.life * 1.6)})`;
         context.lineWidth = spark.width;
         context.beginPath();
         context.moveTo(spark.x - spark.speedX * 0.016, spark.y - spark.speedY * 0.016);
@@ -700,6 +722,7 @@
       const time = milliseconds / 1000;
       const elapsed = clamp(time - lastFrame, 0.001, 0.05);
       lastFrame = time;
+      if (light !== isLight()) layout();
       if (visible && !document.hidden && !gl.isContextLost()) step(elapsed);
       requestAnimationFrame(frame);
     }
