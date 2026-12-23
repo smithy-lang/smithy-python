@@ -43,7 +43,8 @@
                                // how far it has turned, and its glow.
     uniform vec2 grid;         // Columns and rows of cells.
     uniform vec2 cell;         // The size of a cell, in units.
-    uniform float drift;       // How far the lines have moved, in units.
+    uniform sampler2D drift;   // Per line: how far it has moved, in cells, as a whole number
+                               // and two bytes of fraction.
 
     const vec3 DARK = vec3(.0275, .0235, .0235);
     const vec3 PAPER = vec3(.976, .961, .941);
@@ -117,11 +118,11 @@
       return vec3(letter(from, at), 0., 1. - .5 * turned);
     }
 
-    // The cell at a point, and where in it. Every other line moves the other way.
+    // The cell at a point, and where in it, as its line moves.
     vec2 onLine(vec2 p) {
       vec2 c = p / cell;
-      float way = 1. - 2. * mod(floor(c.y), 2.);
-      return vec2(mod(c.x - way * drift / cell.x, grid.x), c.y);
+      vec3 moved = texture2D(drift, vec2(.5, (floor(c.y) + .5) / grid.y)).rgb * 255.;
+      return vec2(mod(c.x - dot(moved, vec3(1., 1. / 256., 1. / 65536.)), grid.x), c.y);
     }
 
     // A ring of the given width, at a distance from its middle.
@@ -326,7 +327,7 @@
     const FACE = 69; // The width of its striking face, up to the horn.
     const MAX_STRIKES = 8; // Matches the shader.
     const BEAT = 1.8; // Seconds.
-    const DRIFT = 2.2; // How fast the lines move, in letters a second.
+    const SPEEDS = [0.7, 4]; // The slowest and fastest a line moves, in letters a second.
 
     // Every letter, with the space first, and the words of both texts. Long names can break
     // too, after a bracket, dot, or underscore.
@@ -356,7 +357,7 @@
     let quiet = { focus: [0, 0, 0, 0], amount: 0 }; // Softens the anvil behind the text.
     let board = { columns: 0, rows: 0, cells: [], state: new Uint8Array() };
     let page = 0; // Which of PAGES the board shows.
-    let drift = 0; // How far the lines have moved, in units.
+    let lines = []; // How far each line has moved, in cells, and its velocity.
     let mark = { x: 46, reach: 18, heat: 0 }; // Where the hammer lands on the face.
     let spot = 0.5; // Where it landed last, from 0 to 1 across that.
 
@@ -402,6 +403,7 @@
       for (const [unit, filter] of [
         [gl.TEXTURE0, gl.LINEAR], // letters
         [gl.TEXTURE1, gl.NEAREST], // board
+        [gl.TEXTURE2, gl.NEAREST], // drift
       ]) {
         gl.activeTexture(unit);
         gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -419,6 +421,7 @@
       }
       gl.uniform1i(uniforms.letters, 0);
       gl.uniform1i(uniforms.board, 1);
+      gl.uniform1i(uniforms.drift, 2);
       return true;
     }
 
@@ -456,7 +459,14 @@
 
       const texts = PAGES.map((words) => writeLines(words, columns, rows));
       board = { columns, rows, cellWidth, cells: [], state: new Uint8Array(columns * rows * 4) };
-      drift %= columns * cellWidth;
+      // Every other line goes the other way. Speeds are random, but never close to the last line's.
+      const [slowest, fastest] = SPEEDS;
+      let pace = Math.random();
+      lines = Array.from({ length: rows }, (_, row) => {
+        pace = (pace + 0.3 + 0.4 * Math.random()) % 1;
+        const speed = slowest + (fastest - slowest) * pace;
+        return lines[row] ?? { moved: 0, velocity: row % 2 ? -speed : speed };
+      });
       for (let i = 0; i < columns * rows; i++) {
         const column = i % columns;
         const row = Math.floor(i / columns);
@@ -495,11 +505,23 @@
       });
     }
 
+    function moveLines(elapsed) {
+      const { columns, rows } = board;
+      const bytes = new Uint8Array(rows * 4);
+      lines.forEach((line, row) => {
+        const step = REDUCED_MOTION || paused ? 0 : line.velocity * elapsed;
+        line.moved = (line.moved + step + columns) % columns;
+        const whole = Math.floor(line.moved);
+        const fraction = Math.floor((line.moved - whole) * 65536);
+        bytes.set([whole, fraction >> 8, fraction & 255], row * 4);
+      });
+      gl.activeTexture(gl.TEXTURE2);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    }
+
     /** Where a cell is across the anvil now, as its line moves. Matches onLine in the shader. */
     function positionOf({ column, row }) {
-      const loop = board.columns * board.cellWidth;
-      const way = row % 2 ? -1 : 1;
-      return ((column + 0.5) * board.cellWidth + way * drift + loop) % loop;
+      return ((column + 0.5 + lines[row].moved) % board.columns) * board.cellWidth;
     }
 
     function placeInWord(line, n) {
@@ -702,10 +724,6 @@
       shake *= Math.exp(-elapsed * 7.5);
       recoil.speed += (-recoil.offset * 620 - recoil.speed * 19) * elapsed;
       recoil.offset += recoil.speed * elapsed;
-      if (!REDUCED_MOTION && !paused) {
-        const loop = board.columns * board.cellWidth;
-        drift = (drift + DRIFT * board.cellWidth * elapsed) % loop;
-      }
       turnLetters(elapsed);
       draw(elapsed);
     }
@@ -731,6 +749,7 @@
     }
 
     function draw(elapsed) {
+      moveLines(elapsed);
       const shakeX = shake * Math.sin(now * 83);
       const shakeY = shake * Math.cos(now * 67);
       const strikeData = new Float32Array(MAX_STRIKES * 4);
@@ -748,7 +767,6 @@
 
       gl.uniform2f(uniforms.size, width, height);
       gl.uniform1f(uniforms.density, density);
-      gl.uniform1f(uniforms.drift, drift);
       gl.uniform1f(uniforms.time, REDUCED_MOTION ? 0 : coals);
       gl.uniform1i(uniforms.light, light);
       gl.uniform1f(uniforms.breath, REDUCED_MOTION ? 0.5 : 0.5 + 0.5 * Math.sin(coals * 1.1));
