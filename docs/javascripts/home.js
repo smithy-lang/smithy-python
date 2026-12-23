@@ -32,8 +32,10 @@
     uniform vec4 strikes[8];   // x, y, age, force.
     uniform vec3 lamp;         // x, y, brightness.
     uniform float breath;      // The slow pulse of the coals, from 0 to 1.
-    uniform vec4 quietBox;     // Center and half sizes, in pixels.
-    uniform float quietAmount;
+    uniform vec4 focus;        // Where the anvil comes into focus: from and to, across
+                               // and then down, in pixels.
+    uniform float quietAmount; // How much it fades where it's out of focus.
+    const float BLUR = 6.;     // In pixels.
     uniform sampler2D letters; // Every letter, one per tile.
     uniform vec2 tiles;        // Columns and rows of tiles.
     uniform sampler2D board;   // Per cell: the letter leaving, the letter arriving,
@@ -154,7 +156,11 @@
 
       vec2 metal = at - bend;
       float d = outline(at - bend * .55);
-      float inside = 1. - smoothstep(-unit * .7, unit * .7, d);
+      // The end of the anvil behind the heading is out of focus.
+      float soft = quietAmount > 0. ? (1. - smoothstep(focus.x, focus.y, pixel.x))
+        * (1. - smoothstep(focus.z, focus.w, pixel.y)) : 0.;
+      float edge = unit * (.7 + BLUR * .5 * soft);
+      float inside = 1. - smoothstep(-edge, edge, d);
       float lit = lamp.z * exp(-dot(metal - lamp.xy, metal - lamp.xy) / 130.);
 
       vec2 fromMark = vec2(max(abs(at.x - mark.x) - 11., 0.), at.y);
@@ -199,6 +205,20 @@
         vec3 turning = flap(state, fract(metal / cell));
         float engraving = turning.x * turning.z;
         float shade = .72 + .55 * random(floor(metal / vec2(.9, 1.8)));
+        if (soft > 0.) {
+          // The average of points in a spiral around this one.
+          float sum = 0.;
+          for (int i = 0; i < 28; i++) {
+            float n = float(i) + .5, turn = n * 2.39996;
+            vec2 near = metal + vec2(cos(turn), sin(turn)) * sqrt(n / 28.) * BLUR * soft * unit;
+            vec4 cellState = texture2D(board, (floor(near / cell) + .5) / grid);
+            vec3 there = flap(cellState, fract(near / cell));
+            sum += there.x * there.z;
+          }
+          engraving = sum / 28.;
+          shade = mix(shade, 1., soft);
+          turning.y *= 1. - soft;
+        }
 
         float h = heat + warmth * (.10 + .16 * mark.y);
         vec3 hot = glow(h);
@@ -237,8 +257,7 @@
           c -= turning.y * vec3(.03, .06, .07);
         }
 
-        float outsideText = length(max(abs(pixel - quietBox.xy) - quietBox.zw, 0.));
-        c = mix(page, c, 1. - quietAmount * (1. - smoothstep(0., 56., outsideText)));
+        c = mix(page, c, 1. - quietAmount * soft);
         color = mix(color, c, inside);
       }
 
@@ -327,7 +346,7 @@
     let density = 1;
     let light = false;
     let anvil = { x: 0, y: 0, scale: 1 };
-    let quiet = { box: [0, 0, 0, 0], amount: 0 }; // Dims the anvil behind the text.
+    let quiet = { focus: [0, 0, 0, 0], amount: 0 }; // Softens the anvil behind the text.
     let board = { columns: 0, rows: 0, cells: [], state: new Uint8Array() };
     let page = 0; // Which of PAGES the board shows.
     let mark = { x: 36, heat: 0 }; // Where the hammer lands on the face.
@@ -547,24 +566,14 @@
         };
       };
       const title = bounds("h1");
-      const tagline = bounds(".home-tagline");
-      const notice = bounds(".home-notice");
-      // The shader takes a center and half sizes.
-      const box = (left, top, right, bottom) => [
-        (left + right) / 2,
-        (top + bottom) / 2,
-        (right - left) / 2,
-        (bottom - top) / 2,
-      ];
-
-      if (matchMedia("(max-width: 899px) and (orientation: portrait)").matches) {
-        // Fill the room that home.css leaves above the heading. Any excess runs off
-        // the flat end, so the horn stays in view.
+      if (matchMedia("(max-width: 899px) and ((orientation: portrait) or (min-height: 700px))").matches) {
+        // Fill the room that home.css leaves above the heading, in the middle. If it's
+        // too wide, the excess runs off the flat end, so the horn stays in view.
         const top = matchMedia("(max-width: 599px)").matches ? 74 : 88;
         const size = (title.top - 30 - top) / (HEIGHT / 100);
-        anvil = { x: width - 8 - size, y: top, scale: size / 100 };
+        anvil = { x: Math.min((width - size) / 2, width - 8 - size), y: top, scale: size / 100 };
         mark.x = 41;
-        quiet = { box: [0, 0, 0, 0], amount: 0 };
+        quiet = { focus: [0, 0, 0, 0], amount: 0 };
       } else {
         const edge = width * 0.985;
         const buttons = bounds(".home-copy").right + 24;
@@ -574,8 +583,9 @@
         const top = (height - size * (HEIGHT / 100)) / 2 + 20;
         anvil = { x: left, y: top, scale: size / 100 };
         mark.x = 36;
-        const right = Math.max(title.right - 30, tagline.right);
-        quiet = { box: box(title.left, title.top + 20, right, notice.bottom), amount: light ? 0.5 : 0.6 };
+        // Down to the gap between the anvil's face and its base.
+        const focus = [title.right - 90, title.right + 170, title.bottom, title.bottom + 120];
+        quiet = { focus, amount: light ? 0.5 : 0.6 };
       }
 
       // On whole device pixels, so the letters stay sharp.
@@ -688,7 +698,7 @@
       gl.uniform2f(uniforms.mark, mark.x, Math.min(1.3, mark.heat + charge * 0.9));
       gl.uniform4fv(uniforms.strikes, strikeData);
       gl.uniform3f(uniforms.lamp, lamp.x, lamp.y, lamp.light);
-      gl.uniform4fv(uniforms.quietBox, quiet.box);
+      gl.uniform4fv(uniforms.focus, quiet.focus);
       gl.uniform1f(uniforms.quietAmount, quiet.amount);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       drawSparks(elapsed);

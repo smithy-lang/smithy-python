@@ -394,8 +394,9 @@ body:has(.home) .md-main__inner {
   visibility: hidden;
 }
 
-/* home.js uses the same query to put the anvil above the heading. */
-@media (max-width: 899px) and (orientation: portrait) {
+/* Too narrow for the anvil beside the text, and tall enough for it above. home.js uses
+ * the same query. */
+@media (max-width: 899px) and ((orientation: portrait) or (min-height: 700px)) {
   .home-hero {
     align-items: flex-start;
     height: auto;
