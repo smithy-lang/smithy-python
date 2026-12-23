@@ -10,7 +10,7 @@ import json
 import os
 import tempfile
 from abc import abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final, cast
@@ -31,7 +31,20 @@ _MANIFEST_VERSION: Final = 1
 class FileManifest:
     """Collect, validate, publish, and track files for one generated artifact."""
 
-    def __init__(self, dependencies: _dependencies.DependencySet | None = None) -> None:
+    def __init__(
+        self,
+        dependencies: _dependencies.DependencySet | None = None,
+        *,
+        package: str | None = None,
+    ) -> None:
+        """Use a fresh dependency set or one supplied for this package.
+
+        Supply the dotted import name for a package in a shared namespace.
+        Otherwise each writer treats its top-level module as the package.
+        Each render reads the current set. Sharing it across manifests
+        combines their requirements, including requests for the same paths.
+        """
+        self._package = package
         self._dependencies = (
             dependencies if dependencies is not None else _dependencies.DependencySet()
         )
@@ -39,7 +52,7 @@ class FileManifest:
 
     @property
     def dependencies(self) -> _dependencies.DependencySet:
-        """Dependencies recorded by writers owned by this manifest."""
+        """Requirements from files and explicit package-wide requests."""
         return self._dependencies
 
     def python_module(
@@ -70,6 +83,8 @@ class FileManifest:
         writer = _writer.PythonWriter(
             module,
             dependencies=self._dependencies,
+            source=path,
+            package=self._package,
             stub=path.endswith(".pyi"),
             future_annotations=future_annotations,
             header=header,
@@ -77,17 +92,40 @@ class FileManifest:
         self._files[path] = _PythonFile(module, writer)
         return writer
 
-    def text_file(self, path: str, content: str) -> None:
-        """Register one generated text file."""
+    def text_file(
+        self,
+        path: str,
+        content: str | Callable[[], str],
+        *,
+        dependencies: Iterable[_dependencies.Dependency] = (),
+    ) -> None:
+        """Register text or a zero-argument function that returns text.
+
+        The path and explicit dependencies are registered immediately.
+        Imports in text files are not parsed. Each render calls the function
+        once for this file. Reading or writing a snapshot reuses the result.
+        The function should only read state and must not render the manifest
+        recursively.
+        """
+        if not isinstance(content, str) and not callable(content):
+            raise _exceptions.CodegenError(
+                f"Expected str or callable for {path!r}, got {type(content).__name__}"
+            )
+        requirements = tuple(dependencies)
         path = _public_path(path)
         if path in self._files:
             raise _exceptions.CodegenError(
                 f"Generated path {path!r} is already claimed"
             )
+        self._dependencies.add_all(requirements, source=path)
         self._files[path] = _TextFile(content)
 
     def render(self) -> GeneratedFiles:
-        """Validate and snapshot the current output without touching the filesystem."""
+        """Snapshot the current files and requirements without writing to disk.
+
+        For clients and types packages this finalizes ``pyproject.toml`` with
+        dependencies added since generation. Earlier snapshots stay unchanged.
+        """
         return _Snapshot(self._files)
 
     def commit(self, output: str | Path) -> None:
@@ -114,15 +152,12 @@ class _Snapshot(GeneratedFiles):
         self._files: dict[str, str] = {}
         for path in sorted(files):
             source = files[path]
-            content = (
-                source.writer.render()
-                if isinstance(source, _PythonFile)
-                else source.content
-            )
-            if "\0" in content:
-                raise _exceptions.CodegenError(
-                    f"Generated text file {path!r} contains a null byte"
-                )
+            try:
+                content = source.render()
+            except Exception as error:
+                error.add_note(f"While rendering {path!r}")
+                raise
+            _validate_text(path, content)
             if isinstance(source, _PythonFile):
                 try:
                     compile(content, path, "exec", dont_inherit=True)
@@ -318,13 +353,30 @@ class _PythonFile:
     module: str
     writer: _writer.PythonWriter
 
+    def render(self) -> str:
+        return self.writer.render()
+
 
 @dataclass(frozen=True, slots=True)
 class _TextFile:
-    content: str
+    content: str | Callable[[], str]
+
+    def render(self) -> str:
+        return self.content if isinstance(self.content, str) else self.content()
 
 
 type _GeneratedFile = _PythonFile | _TextFile
+
+
+def _validate_text(path: str, content: object) -> None:
+    if not isinstance(content, str):
+        raise _exceptions.CodegenError(
+            f"Generated text file {path!r} expected str, got {type(content).__name__}"
+        )
+    if "\0" in content:
+        raise _exceptions.CodegenError(
+            f"Generated text file {path!r} contains a null byte"
+        )
 
 
 def _public_path(path: str) -> str:

@@ -24,9 +24,9 @@ from .symbols import (
 )
 
 if TYPE_CHECKING:
-    from .clients import ClientPlan, OperationPlan
+    from ._client_features import ResolvedClient
+    from .clients import OperationPlan
     from .generation import ClientSettings, GenerationContext
-    from .protocols import ProtocolContribution
     from .writer import PythonWriter
 
 type _Part = str | TypeReference
@@ -34,27 +34,21 @@ type _Part = str | TypeReference
 
 def write_protocol_tests(
     context: GenerationContext[ClientSettings],
-    plan: ClientPlan,
-    protocol: ProtocolContribution,
-    client: TypeReference,
-    new_config: tuple[_Part, ...],
+    client: ResolvedClient,
 ) -> None:
     """Register the protocol's test module when it names one.
 
-    :param client: The async client class.
-    :param new_config: The expression, without arguments, that creates the async
-        client's config.
     :raises CodegenError: If a test case is malformed.
     """
+    protocol = client.protocol
     if protocol.test_module is None:
         return
-    service = plan.selection.service
-    assert service is not None  # noqa: S101 - ClientPlan requires a service
-    context.dependencies.add(_dependencies.PYTEST)
-    context.dependencies.add(_dependencies.PYTEST_ASYNCIO)
+    plan = client.features.plan
     writer = context.files.python_module(
         f"tests/{protocol.test_module}.py", f"tests.{protocol.test_module}"
     )
+    writer.add_dependency(_dependencies.PYTEST)
+    writer.add_dependency(_dependencies.PYTEST_ASYNCIO)
     writer.first_party(plan.settings.import_name)
     writer.alias("smithy_http", "HTTPResponse", "_smithy_http_HTTPResponse")
     writer.alias(
@@ -62,7 +56,7 @@ def write_protocol_tests(
         "HTTPResponse",
         "_smithy_http_interfaces_HTTPResponse",
     )
-    tests = _TestWriter(context, plan, service, protocol, writer, client, new_config)
+    tests = _TestWriter(client, writer)
     for operation in plan.operations:
         tests.write_operation(operation)
     tests.write_stubs()
@@ -74,25 +68,19 @@ def snake_case(value: str) -> str:
 
 
 class _TestWriter:
-    def __init__(
-        self,
-        context: GenerationContext[ClientSettings],
-        plan: ClientPlan,
-        service: _model.ServiceShape,
-        protocol: ProtocolContribution,
-        writer: PythonWriter,
-        client: TypeReference,
-        new_config: tuple[_Part, ...],
-    ) -> None:
-        self.context = context
-        self.plan = plan
-        self.model = plan.model
-        self.service = service
-        self.protocol = protocol
+    def __init__(self, client: ResolvedClient, writer: PythonWriter) -> None:
+        self.plan = client.features.plan
+        self.model = self.plan.model
+        self.service = client.features.service
+        self.protocol = client.protocol
         self.writer = writer
-        self.client = client
-        self.new_config = new_config
-        self.models = f"{plan.settings.import_name}.models"
+        self.client = client.aio.client_ref
+        self.new_config = client.aio.factory
+        self.models = f"{self.plan.settings.import_name}.models"
+        # Optional auth can allow generation without a modeled SigV4 provider.
+        self.has_sigv4 = any(
+            scheme.scheme_id == _SIGV4 for scheme in client.features.auth_schemes
+        )
 
     def write_operation(self, operation: OperationPlan) -> None:
         shape = operation.operation
@@ -266,7 +254,7 @@ class _TestWriter:
         writer.line()
 
     def _write_sigv4_config(self) -> None:
-        if not self.service.has_trait(_SIGV4):
+        if not self.has_sigv4:
             return
         writer = self.writer
         writer.line('region="us-east-1",')
@@ -277,6 +265,7 @@ class _TestWriter:
             TypeReference(
                 "AsyncStaticCredentialsResolver",
                 "smithy_aws_core.aio.identity.static",
+                dependencies=(_dependencies.SMITHY_AWS_CORE,),
             ),
             "(),",
         )
@@ -328,8 +317,6 @@ class _TestWriter:
                 )
 
             self._write_client(config)
-            fail = TypeReference("fail", "pytest")
-            raises = TypeReference("raises", "pytest")
             parse_qsl = TypeReference("parse_qsl", "urllib.parse")
             writer.line("try:")
             with writer.indent():
@@ -341,7 +328,7 @@ class _TestWriter:
                     )
                 writer.line(")")
                 writer.line(
-                    fail,
+                    _PYTEST_FAIL,
                     "(",
                     _quote(f"Expected '{_TEST_ERROR}' exception to be thrown!"),
                     ")",
@@ -426,7 +413,7 @@ class _TestWriter:
                 )
                 writer.line("for forbidden_key in forbidden_headers:")
                 with writer.indent():
-                    writer.line("with ", raises, "(KeyError):")
+                    writer.line("with ", _PYTEST_RAISES, "(KeyError):")
                     with writer.indent():
                         writer.line("actual.fields[forbidden_key]")
                 writer.line()
@@ -453,7 +440,7 @@ class _TestWriter:
             writer.line("except Exception as err:")
             with writer.indent():
                 writer.line(
-                    fail,
+                    _PYTEST_FAIL,
                     f"(f\"Expected '{_TEST_ERROR}' exception to be thrown, but received "
                     '{type(err).__name__}: {err}")',
                 )
@@ -469,7 +456,6 @@ class _TestWriter:
             self._write_response_client(case)
             input_shape = self.model.get_shape(shape.input)
             output_shape = self.model.get_shape(shape.output)
-            fail = TypeReference("fail", "pytest")
             writer.line("try:")
             with writer.indent():
                 writer.line("actual = await client.", operation.method_name, "(")
@@ -479,7 +465,7 @@ class _TestWriter:
             writer.line("except Exception as err:")
             with writer.indent():
                 writer.line(
-                    fail,
+                    _PYTEST_FAIL,
                     '(f"Expected a valid response, but received: '
                     '{type(err).__name__}: {err}")',
                 )
@@ -506,7 +492,6 @@ class _TestWriter:
             self._write_docs(case)
             self._write_response_client(case)
             input_shape = self.model.get_shape(shape.input)
-            fail = TypeReference("fail", "pytest")
             name = error.id.name
             writer.line("try:")
             with writer.indent():
@@ -515,14 +500,17 @@ class _TestWriter:
                     self._write_required_arguments(input_shape)
                 writer.line(")")
                 writer.line(
-                    fail, "(", _quote(f"Expected '{name}' exception to be thrown!"), ")"
+                    _PYTEST_FAIL,
+                    "(",
+                    _quote(f"Expected '{name}' exception to be thrown!"),
+                    ")",
                 )
             writer.line("except Exception as err:")
             with writer.indent():
                 writer.line("if type(err).__name__ != ", _quote(name), ":")
                 with writer.indent():
                     writer.line(
-                        fail,
+                        _PYTEST_FAIL,
                         f"(f\"Expected '{name}' exception to be thrown, but received "
                         '{type(err).__name__}: {err}")',
                     )
@@ -586,9 +574,9 @@ class _TestWriter:
             writer.line()
             return
         if content_type == "application/cbor":
-            self.context.dependencies.add(_dependencies.SMITHY_CBOR)
-            self.context.dependencies.add(_dependencies.SMITHY_TEST)
-            loads = TypeReference("loads", "smithy_cbor")
+            loads = TypeReference(
+                "loads", "smithy_cbor", dependencies=(_dependencies.SMITHY_CBOR,)
+            )
             self.writer.alias("smithy_cbor", "loads", "_cbor_loads")
             writer.line("actual_body: ", _ANY, " = (")
             with writer.indent():
@@ -606,10 +594,13 @@ class _TestWriter:
             writer.line()
             return
         if content_type == "application/xml" or content_type.endswith("+xml"):
-            self.context.dependencies.add(_dependencies.SMITHY_TEST)
             writer.line(
                 "assert ",
-                TypeReference("xml_equal", "smithy_test"),
+                TypeReference(
+                    "xml_equal",
+                    "smithy_test",
+                    dependencies=(_dependencies.SMITHY_TEST,),
+                ),
                 "(actual_body_content, expected_body_content)",
             )
             writer.line()
@@ -655,7 +646,7 @@ class _TestWriter:
                     "assert isinstance(actual.",
                     name,
                     ", ",
-                    TypeReference("AsyncByteStream", "smithy_core.aio.interfaces"),
+                    _ASYNC_BYTE_STREAM,
                     ")",
                 )
                 writer.line(f"actual_body_content = await actual.{name}.read()")
@@ -1101,6 +1092,10 @@ _BYTES_READER: Final = TypeReference(
     "smithy_core.aio.types",
     dependencies=(_dependencies.SMITHY_CORE,),
 )
-_PYTEST_MARK: Final = TypeReference(
-    "mark", "pytest", dependencies=(_dependencies.PYTEST,)
-)
+_ASYNC_BYTE_STREAM: Final = _dependencies.SMITHY_CORE.module(
+    "smithy_core.aio.interfaces"
+).symbol("AsyncByteStream")
+_PYTEST: Final = _dependencies.PYTEST.module("pytest")
+_PYTEST_MARK: Final = _PYTEST.symbol("mark")
+_PYTEST_FAIL: Final = _PYTEST.symbol("fail")
+_PYTEST_RAISES: Final = _PYTEST.symbol("raises")

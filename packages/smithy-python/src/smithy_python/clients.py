@@ -118,9 +118,15 @@ class ClientGenerator:
         self,
         dependencies: _dependencies.DependencySet | None = None,
     ) -> _generation.GenerationContext[_generation.ClientSettings]:
-        """Return a generation context backed by this generator's plan."""
+        """Return a generation context backed by this generator's plan.
+
+        By default each call creates a fresh dependency set. If you supply
+        one, every render reads that same set. To share initial requirements
+        across packages, pass a fresh ``DependencySet(seed)`` for each package
+        using the same tuple of requirements as ``seed``.
+        """
         plan = self._plan
-        files = _files.FileManifest(dependencies)
+        files = _files.FileManifest(dependencies, package=plan.settings.import_name)
         return _generation.GenerationContext(
             model=plan.model,
             selection=plan.selection,

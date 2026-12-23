@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Package writers now require a dependency on each external symbol. Use `dependency.module(path).symbol(name)` or set `TypeReference.dependencies`. A separate `add_dependency()` call no longer covers a bare reference. `Dependency` defaults to the `runtime` group. Pass symbols separately to the writer. Passing an `ExternalModule` directly to `line()`, `final_line()` or `inline_import()` raises `TypeError`, as does formatting a symbol or module without a conversion. Use `FileManifest(package=...)` for imports from tests and for dotted packages. Use `PythonWriter.import_module()` for common standard library modules and guard target-specific imports explicitly."
+}

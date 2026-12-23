@@ -65,9 +65,12 @@ def write_endpoint_tests(
     )
     if not cases:
         return
-    context.dependencies.add(_dependencies.PYTEST_ASYNCIO)
+    writer = context.files.python_module(
+        "tests/test_endpoints.py", "tests.test_endpoints"
+    )
+    writer.add_dependency(_dependencies.PYTEST_ASYNCIO)
     _Writer(
-        context.files.python_module("tests/test_endpoints.py", "tests.test_endpoints"),
+        writer,
         plan,
         endpoints,
         client,

@@ -1,16 +1,26 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
+# pyright: reportPrivateUsage=false
 
+import ast
+import json
 import tomllib
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
-from smithy_python import _client_emitter
+from smithy_python import _client_emitter, aws
 from smithy_python._types_plan import TypesPlan
 from smithy_python.clients import ClientGenerator
-from smithy_python.dependencies import Dependency
+from smithy_python.dependencies import HATCHLING, SMITHY_HTTP, Dependency, DependencySet
+from smithy_python.exceptions import CodegenError
+from smithy_python.files import FileManifest, GeneratedFiles
 from smithy_python.generation import ClientSettings, TypesSettings
 from smithy_python.model import load_model
 from smithy_python.symbols import TypeReference
+from smithy_python.types import TypesGenerator
 from smithy_python.writer import PythonWriter
 
 _MODEL = load_model(
@@ -29,13 +39,91 @@ _MODEL = load_model(
 )
 
 
+class _Pinned(Dependency):
+    def __init__(self, extras: tuple[str, ...] = ()) -> None:
+        super().__init__("example-lib", "==1", "runtime", extras)
+
+
+def test_two_modules_can_share_a_dependency_with_a_custom_constructor() -> None:
+    generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
+    context = generator.context()
+    pinned = _Pinned()
+    ref = TypeReference("Value", "example_lib", dependencies=(pinned,))
+    for name in ("one", "two"):
+        writer = context.files.python_module(
+            f"src/example/{name}.py", f"example.{name}"
+        )
+        writer.line("value: ", ref)
+    generator.generate(context)
+
+    project = tomllib.loads(context.files.render()["pyproject.toml"])["project"]
+    assert project["dependencies"].count("example-lib==1") == 1
+    assert pinned in context.dependencies
+
+
+def test_custom_dependency_merges_extras_within_and_across_sources() -> None:
+    dependencies = DependencySet([_Pinned(), _Pinned(("http",))])
+    dependencies.add_all([_Pinned(("json",))], source="client.py")
+    assert dependencies.for_source(None) == (
+        Dependency("example-lib", "==1", "runtime", ("http",)),
+    )
+    assert tuple(dependencies) == (
+        Dependency("example-lib", "==1", "runtime", ("http", "json")),
+    )
+
+
+def test_add_all_observes_package_and_file_requests() -> None:
+    sources: dict[str, set[str | None]] = {}
+
+    class Observed(DependencySet):
+        def add_all(
+            self, dependencies: Iterable[Dependency], *, source: str | None = None
+        ) -> None:
+            batch = tuple(dependencies)
+            super().add_all(batch, source=source)
+            for dependency in batch:
+                sources.setdefault(dependency.package, set()).add(source)
+
+    generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
+    context = generator.context(Observed())
+    context.dependencies.add(Dependency("sphinx", ">=8", "docs"))
+    generator.generate(context)
+
+    assert sources["sphinx"] == {None}
+    assert sources["hatchling"] == {"pyproject.toml"}
+    assert "src/example/models.py" in sources["smithy-core"]
+    assert sources.keys() == {dep.package for dep in context.dependencies}
+
+
+def test_separate_dependency_sets_isolate_packages_with_the_same_paths() -> None:
+    seed = (Dependency("shared", ">=1", "runtime"),)
+    generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
+    first = generator.context(DependencySet(seed))
+    second = generator.context(DependencySet(seed))
+    generator.generate(first)
+    generator.generate(second)
+    extra = replace(SMITHY_HTTP, extras=("awscrt",))
+    path = "src/example/config.py"
+    second.files.python_module(path, "example.config").add_dependency(extra)
+
+    # Render the first package only after the second has finished registering files.
+    for context, needs_crt in ((first, False), (second, True)):
+        project = tomllib.loads(context.files.render()["pyproject.toml"])["project"]
+        assert "shared>=1" in project["dependencies"]
+        assert any("awscrt" in req for req in project["dependencies"]) == needs_crt
+        assert (
+            any("awscrt" in dep.extras for dep in context.dependencies.for_source(path))
+            == needs_crt
+        )
+
+
 def test_client_metadata_includes_dependencies_from_root_exports(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
     context = generator.context()
     root = context.files.python_module("src/example/__init__.py", "example")
-    write_exports = _client_emitter._write_exports  # pyright: ignore[reportPrivateUsage]
+    write_exports = _client_emitter._write_exports
 
     def export_version(writer: PythonWriter, exports: dict[str, str]) -> None:
         write_exports(writer, exports)
@@ -55,6 +143,105 @@ def test_client_metadata_includes_dependencies_from_root_exports(
     assert "example-sdk>=1" in project["dependencies"]
 
 
+def test_config_modules_request_their_own_transport_and_share_the_codec() -> None:
+    generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
+    context = generator.context()
+    generator.generate(context)
+    requirements = context.dependencies.for_source
+
+    sync = replace(SMITHY_HTTP, extras=("cbor", "urllib3"))
+    aio = replace(SMITHY_HTTP, extras=("aiohttp", "cbor"))
+    assert sync in requirements("src/example/config.py")
+    assert aio in requirements("src/example/aio/config.py")
+    assert requirements("pyproject.toml") == (HATCHLING,)
+    assert requirements(None) == ()
+
+
+def test_client_metadata_tracks_late_references_per_snapshot(tmp_path: Path) -> None:
+    generator = ClientGenerator.from_model(_MODEL, ClientSettings("example", "1", None))
+    dependencies = DependencySet()
+    context = generator.context(dependencies)
+    generator.generate(context)
+    files = context.files
+    before = files.render()
+    assert (
+        "awscrt"
+        in tomllib.loads(before["pyproject.toml"])["project"]["optional-dependencies"]
+    )
+
+    path = "src/example/transport.py"
+    writer = files.python_module(path, "example.transport")
+    crt = replace(SMITHY_HTTP, extras=("awscrt",))
+    transport = TypeReference(
+        "AWSCRTHTTPClient", "smithy_http.aio.crt", dependencies=(crt,)
+    )
+    writer.final_line("clients: ", TypeReference("list", "builtins", (transport,)))
+    assert dependencies.for_source(path) == (crt,)
+    after = files.render()
+    project = tomllib.loads(after["pyproject.toml"])["project"]
+    assert "optional-dependencies" not in project
+    assert (
+        f"smithy-http[aiohttp, awscrt, cbor, urllib3]{crt.specifier}"
+        in project["dependencies"]
+    )
+    assert "from smithy_http.aio.crt import AWSCRTHTTPClient" in after[path]
+    assert files.render() == after
+
+    before.write_to(tmp_path)
+    assert not (tmp_path / path).exists()
+    assert (tmp_path / "pyproject.toml").read_text() == before["pyproject.toml"]
+
+
+def test_claimed_project_file_does_not_register_the_build_backend() -> None:
+    plan = TypesPlan.from_model(_MODEL, TypesSettings("example", "1", None))
+    context = plan.context()
+    context.files.text_file("pyproject.toml", "")
+    with pytest.raises(CodegenError, match="already claimed"):
+        TypesGenerator().generate(context)
+    assert HATCHLING not in context.dependencies
+
+
+def test_types_metadata_includes_late_package_and_text_file_requirements() -> None:
+    plan = TypesPlan.from_model(_MODEL, TypesSettings("example", "1", None))
+    context = plan.context()
+    TypesGenerator().generate(context)
+    with pytest.raises(CodegenError, match="already claimed"):
+        context.files.text_file("pyproject.toml", "")
+    context.dependencies.add(Dependency("builder", ">=1", "build"))
+    context.dependencies.add(Dependency("sphinx", ">=8", "docs"))
+    context.files.text_file(
+        "tests/test_extra.py",
+        "import pytest\n",
+        dependencies=(Dependency("pytest", ">=9", "test"),),
+    )
+    project = tomllib.loads(context.files.render()["pyproject.toml"])
+    assert project["build-system"]["requires"] == ["builder>=1", HATCHLING.package]
+    assert project["dependency-groups"] == {
+        "test": ["pytest>=9"],
+        "docs": ["sphinx>=8"],
+    }
+    assert not any(
+        req.startswith("smithy-http") for req in project["project"]["dependencies"]
+    )
+
+
+def test_optional_transport_matches_alternate_distribution_spelling() -> None:
+    plan = TypesPlan.from_model(_MODEL, TypesSettings("example", "1", None))
+    context = plan.context()
+    TypesGenerator().generate(context)
+    context.dependencies.add(Dependency("Smithy_HTTP", ">=1"))
+
+    project = tomllib.loads(context.files.render()["pyproject.toml"])["project"]
+    assert "Smithy_HTTP>=1" in project["dependencies"]
+    assert project["optional-dependencies"] == {"awscrt": ["Smithy_HTTP[awscrt]>=1"]}
+
+    context.dependencies.add(Dependency("smithy-http", ">=1", extras=("AWSCRT",)))
+    updated = tomllib.loads(context.files.render()["pyproject.toml"])["project"]
+    assert "optional-dependencies" not in updated
+    assert "smithy-http[AWSCRT]>=1" in updated["dependencies"]
+    assert "Smithy_HTTP>=1" not in updated["dependencies"]
+
+
 def test_types_readme_uses_service_documentation_only_when_scoped() -> None:
     settings = TypesSettings("example-types", "1", None)
     unscoped = TypesPlan.from_model(_MODEL, settings).render()
@@ -72,3 +259,119 @@ def test_types_readme_uses_service_documentation_only_when_scoped() -> None:
         "# Code generated by smithy-python-codegen DO NOT EDIT.\n\n"
         "__version__: str = '1'\n"
     )
+
+
+def _render_import_fixture(kind: str) -> GeneratedFiles:
+    model = json.loads(
+        (Path(__file__).parent / "model/fixtures/mini.json").read_bytes()
+    )
+    if kind == "types":
+        settings = TypesSettings("acme.mini", "1", None)
+        return TypesPlan.from_model(load_model(model), settings).render()
+
+    xml = kind == "aws-xml"
+    protocol = "aws.protocols#restXml" if xml else "smithy.protocols#rpcv2Cbor"
+    shapes = model["shapes"]
+    traits = shapes["example.mini#Mini"]["traits"]
+    traits[protocol] = {}
+    if xml:
+        traits["aws.api#service"] = {"sdkId": "Mini"}
+        traits["aws.auth#sigv4"] = {"name": "mini"}
+    case = {
+        "id": "GetThing",
+        "protocol": protocol,
+        "method": "POST",
+        "uri": "/",
+        "body": "<Item/>" if xml else "oA==",
+        "bodyMediaType": "application/xml" if xml else "application/cbor",
+    }
+    shapes["example.mini#GetThing"]["traits"] = {"smithy.test#httpRequestTests": [case]}
+    shapes["example.mini#Events"] = {
+        "type": "union",
+        "traits": {"smithy.api#streaming": {}},
+        "members": {"item": {"target": "example.mini#Thing"}},
+    }
+    shapes["example.mini#GetThingOutput"]["members"] = {
+        "events": {"target": "example.mini#Events"}
+    }
+    return ClientGenerator.from_model(
+        load_model(model),
+        ClientSettings("acme.mini", "1", None),
+        protocols=aws.AWS_PROTOCOLS,
+        integrations=aws.AWS_INTEGRATIONS if xml else (),
+    ).render()
+
+
+@pytest.mark.parametrize("kind", ["types", "cbor", "aws-xml"])
+def test_builtin_writers_keep_external_imports_out_of_raw_lines(
+    monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    # Only bound inline imports may appear in the body. Structured references
+    # produce a separate import block, even when they use the same distribution.
+    render = PythonWriter.render
+
+    def check_imports(writer: PythonWriter) -> str:
+        source = render(writer)
+        inline = Counter(
+            TypeReference(ref.name, ref.module) for ref in writer._inline_imports()
+        )
+        # Parse line() and final_line() together, including indented and split imports.
+        body = "\n".join(writer._body(lambda _: "_"))
+        imports = Counter[TypeReference]()
+        for node in ast.walk(ast.parse(body)):
+            if isinstance(node, ast.Import):
+                imports.update(TypeReference("*", a.name) for a in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                module = "." * node.level + (node.module or "")
+                imports.update(TypeReference(a.name, module) for a in node.names)
+        # Every remaining import must be legal without a dependency of its own.
+        for ref in imports - inline:
+            assert ref.module and writer._source
+            writer._check_reference(ref)
+        return source
+
+    monkeypatch.setattr(PythonWriter, "render", check_imports)
+    generated = _render_import_fixture(kind)
+    models = generated["src/acme/mini/models.py"]
+    assert (
+        "from ._private import schemas as _schemas\n"
+        "from smithy_core._dynamic_models import ModelRegistry\n"
+        "from smithy_core.exceptions import ModeledError\n"
+    ) in models
+    if kind == "types":
+        return
+    for path in ("src/acme/mini/config.py", "src/acme/mini/aio/config.py"):
+        assert (
+            "if TYPE_CHECKING:\n    from smithy_core.interceptors import Interceptor\n"
+        ) in generated[path]
+    assert "OutputEventStream" in generated["src/acme/mini/client.py"]
+    if kind == "aws-xml":
+        tests = generated["tests/test_restxml_protocol.py"]
+        assert "AsyncStaticCredentialsResolver" in tests
+        assert "xml_equal" in tests
+    else:
+        assert (
+            "from smithy_cbor import loads"
+            in generated["tests/test_rpcv2cbor_protocol.py"]
+        )
+
+
+def test_render_keeps_ordinary_nested_and_inline_references_separate() -> None:
+    files = FileManifest(package="books")
+    path = "src/books/reader.py"
+    writer = files.python_module(path, "books.reader")
+    provider = Dependency("widget-kit", ">=1").module("acme.widgets")
+    widget = provider.symbol("Widget")
+    load = provider.symbol("load")
+    writer.line("if enabled:")
+    with writer.indent():
+        writer.inline_import(load)
+    writer.final_line("items: ", TypeReference("list", "builtins", (widget,)))
+
+    source = files.render()[path]
+    assert source == files.render()[path]
+    assert source.count("from acme.widgets import load") == 1
+    assert "if enabled:\n    from acme.widgets import load" in source
+    assert writer._inline_imports() == [load]
+    assert writer._references()[0].arguments == (widget,)
+    assert files.dependencies.for_source(path) == (provider.dependency,)
