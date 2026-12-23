@@ -1,0 +1,235 @@
+/* Smithy's brand red. Lighter on dark backgrounds, so text stays readable. */
+[data-md-color-primary="custom"],
+[data-md-color-accent="custom"] {
+  --md-primary-fg-color: #df231d;
+  --md-primary-fg-color--light: #e9544f;
+  --md-primary-fg-color--dark: #b31c17;
+  --md-accent-fg-color: #b31c17;
+  --md-accent-fg-color--transparent: #df231d1a;
+  --md-typeset-a-color: #c41f1a;
+}
+
+[data-md-color-scheme="slate"][data-md-color-primary="custom"] {
+  --md-accent-fg-color: #ff9b96;
+  --md-accent-fg-color--transparent: #ff7a731f;
+  --md-typeset-a-color: #ff7a73;
+}
+
+/* Keep diagrams and linked code neutral, since red there reads as an error. */
+:root > * {
+  --md-mermaid-node-bg-color: var(--md-code-bg-color);
+  --md-mermaid-node-fg-color: var(--md-default-fg-color--light);
+}
+
+.md-typeset a code,
+.md-typeset code > a {
+  color: var(--md-code-fg-color);
+}
+
+/* Don't break names in the middle of a word. */
+.md-typeset table:not([class]) code {
+  word-break: normal;
+}
+
+/* ---------------------------------------------------------------------------
+ * Landing page
+ * ------------------------------------------------------------------------- */
+
+.md-typeset .hero {
+  margin: 1rem auto 2rem;
+  text-align: center;
+}
+
+.md-typeset .hero-mark {
+  width: 5rem;
+}
+
+.md-typeset .hero h1 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 2.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* The link after the title would push it off center. */
+.md-typeset .hero .headerlink {
+  display: none;
+}
+
+.md-typeset .hero-tagline {
+  max-width: 30rem;
+  margin: 0 auto 1.5rem;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.md-typeset .hero .md-button {
+  margin: 0.25rem;
+}
+
+.md-typeset .hero .md-button:not(.md-button--primary) {
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset .hero-notice {
+  width: fit-content;
+  max-width: 100%;
+  margin: 1.25rem auto 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.4rem;
+  background: #ff91001a;
+  font-size: 0.7rem;
+}
+
+.md-typeset .hero-notice .twemoji {
+  color: #ff9100;
+}
+
+.md-typeset .showcase {
+  display: grid;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.md-typeset .showcase > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.md-typeset .showcase > div > p {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
+
+/* Make both code blocks as tall as the longer one. */
+.md-typeset .showcase .highlight {
+  flex-grow: 1;
+  margin: 0;
+}
+
+.md-typeset .showcase .highlight pre {
+  height: 100%;
+  margin: 0;
+}
+
+.md-typeset .showcase .highlight code {
+  align-content: start;
+  height: 100%;
+}
+
+.md-typeset .grid.cards {
+  grid-gap: 0.8rem;
+}
+
+.md-typeset .grid.cards > ul > li:not(:hover, :focus-within) {
+  border-color: var(--md-typeset-table-color);
+}
+
+.md-typeset .grid.cards .twemoji {
+  color: var(--md-typeset-a-color);
+}
+
+@media screen and (max-width: 29.984375em) {
+  .md-typeset .hero h1 {
+    font-size: 2.1rem;
+  }
+}
+
+/* Two columns, since the landing page's cards come in fours. */
+@media screen and (min-width: 45em) {
+  .md-typeset .grid.cards.pairs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media screen and (min-width: 60em) {
+  .md-typeset .showcase {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * API reference
+ * ------------------------------------------------------------------------- */
+
+.md-typeset h1 > code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.9em;
+}
+
+.md-typeset .module-twin {
+  color: var(--md-default-fg-color--light);
+}
+
+/* Module members stand out, and are separated by a line. */
+.md-typeset .doc-class > .doc-heading,
+.md-typeset .doc-module > .doc-contents > .doc-children > .doc-object > .doc-heading {
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .doc-module > .doc-contents > .doc-children > .doc-object + .doc-object {
+  margin-top: 2rem;
+  padding-top: 0.1rem;
+  border-top: 0.05rem solid var(--md-default-fg-color--lightest);
+}
+
+/* Class members are smaller, with one line down the side for the whole class. */
+.md-typeset .doc-class .doc-children .doc-heading {
+  margin: 1.5rem 0 0.4rem;
+  font-size: 0.8rem;
+}
+
+.md-typeset .doc-class > .doc-contents,
+.md-typeset .doc-children .doc-children .doc-contents {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.md-typeset .doc-children .doc-children {
+  padding-left: 1rem;
+  border-left: 0.05rem solid var(--md-default-fg-color--lightest);
+}
+
+.md-typeset .doc-label {
+  font-size: 0.65rem;
+  opacity: 1;
+}
+
+/* Wrap long signatures. A copy button would cover short ones. */
+.md-typeset .doc-signature {
+  margin: 0.4rem 0;
+}
+
+.md-typeset .doc-signature .md-code__nav {
+  display: none;
+}
+
+.md-typeset .doc-signature pre > code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Fit more of each name in the contents list. */
+.md-nav--secondary .md-ellipsis:has(.doc-symbol) {
+  font-size: 0.6rem;
+}
+
+.md-nav--secondary .md-ellipsis:has(.doc-symbol) * {
+  font-size: inherit;
+}
+
+@media screen and (max-width: 44.984375em) {
+  .md-typeset h1 > code {
+    font-size: 0.75em;
+  }
+
+  .md-typeset .doc-heading .headerlink {
+    display: none;
+  }
+}

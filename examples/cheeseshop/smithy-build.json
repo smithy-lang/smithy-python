@@ -1,0 +1,23 @@
+{
+    "version": "1.0",
+    "sources": ["model"],
+    "maven": {
+        "dependencies": [
+            "software.amazon.smithy:smithy-protocol-traits:1.70.0",
+            "software.amazon.smithy:smithy-waiters:1.70.0"
+        ]
+    },
+    "projections": {
+        "client": {
+            "plugins": {
+                "run::python-client": {
+                    "command": [
+                        "smithy-python", "generate", "client",
+                        "--package", "cheeseshop",
+                        "--package-version", "0.1.0"
+                    ]
+                }
+            }
+        }
+    }
+}
