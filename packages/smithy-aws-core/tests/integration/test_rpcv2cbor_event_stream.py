@@ -21,11 +21,7 @@ The game itself lives in ``_simon_says`` and is shared with the rpcv2Json varian
 
 import pytest
 
-pytest.importorskip("smithy_cbor")
-pytest.importorskip("features")
 pytest.importorskip("awscrt")
-pytest.importorskip("h2")
-pytest.importorskip("trustme")
 
 from functools import partial
 

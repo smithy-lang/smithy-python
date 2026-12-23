@@ -12,6 +12,10 @@ from io import BytesIO
 from typing import Any
 
 import pytest
+from smithy_aws_event_stream.aio import AsyncAWSEventReceiver
+from smithy_aws_event_stream.events import Event, EventMessage
+from smithy_aws_event_stream.exceptions import MissingInitialResponse
+from smithy_cbor import CBORCodec
 from smithy_core import URI
 from smithy_core.aio.interfaces import AsyncWriter, ProtocolSettings
 from smithy_core.aio.program import run_program_async
@@ -28,13 +32,6 @@ from smithy_core.traits import RequiredTrait, RpcV2CborTrait, StreamingTrait
 from smithy_core.types import TypedProperties
 from smithy_http import Fields, HTTPRequest, HTTPResponse, tuples_to_fields
 from smithy_http.aio.protocols import AsyncRpcV2CborClientProtocol
-
-pytest.importorskip("smithy_cbor")
-
-from smithy_aws_event_stream.aio import AsyncAWSEventReceiver
-from smithy_aws_event_stream.events import Event, EventMessage
-from smithy_aws_event_stream.exceptions import MissingInitialResponse
-from smithy_cbor import CBORCodec
 
 _CODEC = CBORCodec()
 

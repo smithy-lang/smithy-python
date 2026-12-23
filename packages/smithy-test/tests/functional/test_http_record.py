@@ -7,9 +7,6 @@ from pathlib import Path
 from urllib.parse import quote
 
 import pytest
-
-pytest.importorskip("restjson")
-
 from restjson.client import RestJsonProtocolClient
 from restjson.config import RestJsonProtocolConfig
 from restjson.models import SimpleScalarPropertiesInput, StreamingTraitsInput

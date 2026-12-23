@@ -184,31 +184,6 @@ def aws_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> pytest.MonkeyPat
     return monkeypatch
 
 
-def test_generated_endpoint_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
-    projection = _FEATURES.output
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "tests/test_endpoints.py",
-            "-q",
-            "-p",
-            "no:cacheprovider",
-            "-o",
-            "addopts=",
-        ],
-        cwd=projection,
-        env={**os.environ, "PYTHONPATH": str(projection / "src")},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "17 passed" in result.stdout
-    assert "skipped" not in result.stdout
-
-
 def test_generated_smoke_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
     projection = _FEATURES.output
     plugins = Path(__file__).parent

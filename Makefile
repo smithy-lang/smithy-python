@@ -6,7 +6,8 @@ help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 
-# CI runs this target on 3.12 only; see typecheck-protocols.
+# CI runs this target on 3.12 only: pyright's wrapper imports typing_extensions,
+# which fails to import on 3.15 (removed typing.no_type_check_decorator).
 static-analysis: ## Catches defects CI can find without running the code's tests.
 	$(MAKE) check-py
 	$(MAKE) aio-check
@@ -27,15 +28,15 @@ test-unit: ## Runs the python unit tests.
 
 # The packages/*/tests/integration suites drive generated clients against
 # in-process servers, so they are functional, not live-service, tests.
-test-functional: ## Runs the python functional tests and test-protocols.
-	$(MAKE) test-protocols
-	uv pip install h2 trustme -e "packages/smithy-http[awscrt]"
+test-functional: ## Runs the python functional tests.
 	uv run pytest packages/*/tests/functional packages/*/tests/integration --no-cov
 
 
-test-integration: ## Asserts the regenerated Python snapshots match, and tests them.
+# Runs the generator, and checks and runs what it generated.
+test-integration: ## Catches generator changes that break codegen-output or leave it stale.
 	$(MAKE) generate-protocol-tests
 	$(MAKE) check-codegen-output
+	$(MAKE) test-protocols
 	$(MAKE) test-codegen-output
 
 
@@ -71,7 +72,6 @@ check-api: ## Keeps the public API surface reviewed, typed, and exported under i
 	$(MAKE) export-names
 	$(MAKE) dunder-all
 	$(MAKE) type-completeness
-	$(MAKE) typecheck-protocols
 
 
 check-dependencies: ## Keeps declared dependencies honest for customers who install only some packages.
@@ -119,6 +119,8 @@ build-java: ## Builds and tests the Java code generation packages without modify
 
 # $(1): the build's projections directory, $(2): the plugin directory name, $(3): the target tree.
 # CAUTION: Ruff formats after generation, so manifests are refreshed after this.
+# CAUTION: --no-sync, since the root test group installs codegen-output and uv
+# cannot sync while the projections are partly copied.
 define copy_projections
 	rm -rf $(3)
 	mkdir -p $(3)
@@ -127,8 +129,8 @@ define copy_projections
 		echo "Copying $$projection -> $(3)/$$projection"; \
 		cp -r "$$plugin_dir" "$(3)/$$projection"; \
 		echo "Formatting $(3)/$$projection"; \
-		uv run ruff check --fix "$(3)/$$projection"; \
-		uv run ruff format "$(3)/$$projection"; \
+		uv run --no-sync ruff check --fix "$(3)/$$projection"; \
+		uv run --no-sync ruff format "$(3)/$$projection"; \
 	done
 endef
 
@@ -157,20 +159,14 @@ codegen-java-python-diff: ## Records how the Java generator's output differs fro
 	uv run python scripts/codegen-output/diffs.py diff
 
 
-check-codegen-output: ## Checks strict Pyright over the Python output in codegen-output; run generate-protocol-tests first.
+# check-py checks the formatting of the whole repository, scripts/codegen-output included.
+check-codegen-output: ## Catches type errors in codegen-output, including its typecheck fixtures, with strict Pyright.
 	uv run ruff check scripts/codegen-output --config pyproject.toml
-	uv run ruff format --check scripts/codegen-output --config pyproject.toml
 	uv run pyright --project scripts/codegen-output/pyrightconfig.json
 
 
-test-codegen-output: ## Checks model, schema, and client behavior of the Python output, including its generated tests; run generate-protocol-tests first.
+test-codegen-output: ## Checks model, schema, and client behavior of the Python output against the build's models; run generate-protocol-tests first.
 	uv run pytest scripts/codegen-output/tests --no-cov
-	uv pip install -e packages/smithy-test
-	@set -e; for projection_dir in codegen-output/*/; do \
-		[ -d "$${projection_dir}tests" ] || continue; \
-		uv pip install --no-deps "$$projection_dir"; \
-		uv run pytest "$$projection_dir" --no-cov --ignore="$${projection_dir}tests/smoke"; \
-	done
 
 
 api-snapshot: ## Records the public API surface and dual-mode mirrors of each package and asserts no git diff.
@@ -375,20 +371,16 @@ test-py: ## Runs tests for the python packages.
 # Generated smoke tests need the smoke_client fixture of a test harness. The codegen
 # integration tests run them.
 test-protocols: ## Runs the generated protocol-test clients in ./codegen-output; run generate-protocol-tests first after codegen changes.
-	uv pip install -e packages/smithy-test
 	@set -e; for projection_dir in codegen-output/*/; do \
 		[ -d "$${projection_dir}tests" ] || continue; \
-		uv pip install --no-deps "$$projection_dir"; \
 		uv run pytest "$$projection_dir" --no-cov --ignore="$${projection_dir}tests/smoke"; \
 	done
 
 
-# pyright's wrapper imports typing_extensions, which fails to import on 3.15
-# (removed typing.no_type_check_decorator); run the stub type-check on 3.12 only.
+# check-codegen-output covers these fixtures, so no CI target runs this.
 typecheck-protocols: ## Type-checks the generated protocol-test stub fixtures in ./codegen-output with pyright.
 	@set -e; for projection_dir in codegen-output/*/; do \
 		[ -f "$${projection_dir}tests/_typecheck.py" ] || continue; \
-		uv pip install --no-deps "$$projection_dir"; \
 		uv run pyright "$$projection_dir/tests/_typecheck.py"; \
 	done
 
