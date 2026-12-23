@@ -1,15 +1,17 @@
-# Publishes the documentation site to GitHub Pages. The repository's Pages settings must
-# have GitHub Actions as the source. Based on https://zensical.org/docs/publish-your-site/.
+# Builds the documentation site on pull requests, and publishes it to GitHub Pages from
+# develop. The repository's Pages settings must have GitHub Actions as the source. Based
+# on https://zensical.org/docs/publish-your-site/.
 name: Documentation
 
 on:
+  pull_request:
   push:
     branches: ["develop"]
 
-# Let a running deployment finish, so the site is never left half published.
+# A new commit replaces a pull request's build, but a running deployment always finishes.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
@@ -34,14 +36,17 @@ jobs:
 
       - name: Look up the site's address
         id: pages
+        if: github.event_name == 'push'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Build
         run: make docs
         env:
-          DOCS_URL: ${{ steps.pages.outputs.base_url }}/
+          # Empty on pull requests, which don't publish.
+          DOCS_URL: ${{ steps.pages.outputs.base_url && format('{0}/', steps.pages.outputs.base_url) }}
 
       - name: Upload the site
+        if: github.event_name == 'push'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
@@ -49,6 +54,7 @@ jobs:
   deploy:
     name: Publish to GitHub Pages
     needs: build
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       pages: write # Publish the site.
