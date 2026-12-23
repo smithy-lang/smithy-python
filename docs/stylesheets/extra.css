@@ -15,6 +15,46 @@
   --md-typeset-a-color: #ff7a73;
 }
 
+/* The landing page's warm tones, in place of the theme's blue. The search dialog takes
+ * its colors as RGB channels. */
+[data-md-color-scheme="slate"] {
+  --md-hue: 20deg;
+  --md-code-bg-color: #181412;
+  --md-code-bg-color--light: #181412e6;
+
+  --color-background: 22 20 19;
+  --color-background-subtle: 34 31 29;
+  --color-backdrop: 7 6 6;
+}
+
+/* Code has the same colors as on the landing page. */
+[data-md-color-scheme] {
+  --md-code-hl-keyword-color: light-dark(#bb3709, #ff8f66);
+  --md-code-hl-string-color: light-dark(#7d5700, #f2ca78);
+  --md-code-hl-number-color: var(--md-code-hl-string-color);
+  --md-code-hl-function-color: light-dark(#0f6480, #93c9dc);
+  --md-code-hl-constant-color: var(--md-code-fg-color);
+  --md-code-hl-comment-color: light-dark(#6b5f56, #968b83);
+}
+
+[data-md-color-scheme="default"] {
+  --md-code-fg-color: #2a211d;
+
+  color-scheme: light;
+}
+
+.highlight .nd {
+  color: light-dark(#a3275c, #f0a0b4);
+}
+
+.highlight .kc {
+  color: var(--md-code-hl-keyword-color);
+}
+
+.highlight :is(.nf, .nl, .nn) {
+  color: var(--md-code-fg-color);
+}
+
 /* Keep diagrams and linked code neutral, since red there reads as an error. */
 :root > * {
   --md-mermaid-node-bg-color: var(--md-code-bg-color);
