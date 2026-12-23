@@ -499,7 +499,7 @@
       if (changed) showBoard();
     }
 
-    /** Place the anvil beside the text, or behind it on a phone. */
+    /** Place the anvil beside the text, or above it on a phone. */
     function layout() {
       width = hero.clientWidth;
       height = hero.clientHeight;
@@ -526,17 +526,22 @@
         (bottom - top) / 2,
       ];
 
-      if (width < 700) {
-        // Only the flat end runs off the screen, so the horn stays in view.
-        const size = width * 1.32;
-        const top = Math.max(100, title.top - size * (HEIGHT / 100) * 0.6);
+      if (matchMedia("(max-width: 899px) and (orientation: portrait)").matches) {
+        // Fill the room that home.css leaves above the heading. Any excess runs off
+        // the flat end, so the horn stays in view.
+        const top = 88;
+        const size = (title.top - 30 - top) / (HEIGHT / 100);
         anvil = { x: width - 8 - size, y: top, scale: size / 100 };
-        bar.x = 45;
-        quiet = { box: box(0, title.top + 36, width, notice.bottom), amount: 0.72 };
+        bar.x = 41;
+        quiet = { box: [0, 0, 0, 0], amount: 0 };
       } else {
-        const size = Math.min((width * 0.985 - title.right) / 0.88, height * 1.45);
+        // The face runs behind the heading, and the base stays clear of the buttons.
+        const edge = width * 0.985;
+        const buttons = bounds(".home-copy").right + 24;
+        const size = Math.min((edge - title.right) / 0.88, (edge - buttons) / 0.837, height * 1.45);
+        const left = Math.max(title.right - size * 0.12, buttons - size * 0.163);
         const top = (height - size * (HEIGHT / 100)) / 2 + 20;
-        anvil = { x: title.right - size * 0.12, y: top, scale: size / 100 };
+        anvil = { x: left, y: top, scale: size / 100 };
         bar.x = 36;
         const right = Math.max(title.right - 30, tagline.right);
         quiet = { box: box(title.left, title.top + 20, right, notice.bottom), amount: 0.6 };

@@ -314,7 +314,8 @@ body:has(.home) .md-main__inner {
   font-size: 14px;
 }
 
-@media (max-width: 699px) {
+/* home.js uses the same query to put the anvil above the heading. */
+@media (max-width: 899px) and (orientation: portrait) {
   .home-hero {
     align-items: flex-start;
     height: auto;
@@ -322,9 +323,36 @@ body:has(.home) .md-main__inner {
     max-height: none;
   }
 
+  /* Room for the header and the anvil. */
   .home-intro {
-    padding-top: clamp(218px, 34svh, 300px);
+    padding-top: calc(min(60.1vw, 34svh) + 118px);
     padding-bottom: 72px;
+  }
+
+  .home h1 {
+    font-size: clamp(50px, 17vw, 120px);
+    font-weight: 500;
+    line-height: 0.96;
+  }
+
+  .home .home-tagline {
+    max-width: 20em;
+    margin: 14px 0 28px;
+    color: #ddd4cb;
+    font-size: clamp(20px, 3vw, 26px);
+    line-height: 1.42;
+  }
+
+  .home-tagline a {
+    color: #fff;
+    text-decoration-color: #8a7d74;
+  }
+}
+
+/* A phone on its side. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .home-hero {
+    min-height: 400px;
   }
 }
 
