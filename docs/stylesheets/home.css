@@ -8,6 +8,7 @@ body:has(.home) {
   --home-fg-lighter: #8a817a;
   --home-line: #221f1d;
   --home-hot: #ff7a3c;
+  --home-mark: #321c12;
   --home-inset: max(clamp(20px, 4vw, 64px), calc((100vw - 1312px) / 2));
 
   background: var(--home-bg);
@@ -138,21 +139,21 @@ body:has(.home) .md-main__inner {
 
 .home h2 {
   color: inherit;
-  font-size: clamp(34px, 5vw, 62px);
+  font-size: clamp(34px, 3.9vw, 56px);
   font-weight: 400;
-  line-height: 1.04;
+  line-height: 1.02;
   letter-spacing: -0.045em;
 }
 
 .home h3 {
   color: inherit;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 
 .home section {
-  padding: clamp(72px, 8vw, 112px) var(--home-inset);
+  padding: clamp(36px, 3.6vw, 52px) var(--home-inset);
 }
 
 .home-actions {
@@ -235,9 +236,9 @@ body:has(.home) .md-main__inner {
   display: flex;
   align-items: center;
   overflow: hidden;
-  height: 100svh;
+  height: 84svh;
   min-height: 640px;
-  max-height: 960px;
+  max-height: 860px;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -308,10 +309,32 @@ body:has(.home) .md-main__inner {
   color: var(--home-fg);
 }
 
-.home .home-notice {
-  margin-top: 20px;
-  color: var(--home-fg-lighter);
-  font-size: 14px;
+.home-notice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  max-width: 458px;
+  margin-top: 24px;
+  padding: 14px 16px;
+  border: 1px solid #7a5313;
+  border-radius: 8px;
+  background: #1f1506f2;
+  color: #e3d3b6;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.home-notice strong {
+  display: block;
+  color: #ffc35c;
+  font-weight: 500;
+}
+
+.home-notice svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: #ffc35c;
 }
 
 /* home.js uses the same query to put the anvil above the heading. */
@@ -357,109 +380,325 @@ body:has(.home) .md-main__inner {
 }
 
 /* ---------------------------------------------------------------------------
- * The model and the client it becomes
+ * Code
  * ------------------------------------------------------------------------- */
 
-.home .home-hero + section {
-  padding-top: clamp(56px, 5vw, 72px);
+.home .highlight pre {
+  color: #e9e1d9;
+  font: 400 13.5px/24px var(--md-code-font-family, monospace);
 }
 
-.home .home-lead {
-  max-width: 33em;
-  margin-top: 18px;
-  color: var(--home-fg-light);
-  font-size: clamp(17px, 1.6vw, 19px);
-}
-
-.home-trace {
-  position: relative;
-  display: grid;
-  margin-top: clamp(40px, 5vw, 72px);
-}
-
-.home-trace pre {
-  min-width: 0;
-  color: #8f867f;
-  font: 400 clamp(10.6px, 3.2vw, 14px)/1.95 var(--md-code-font-family, monospace);
-}
-
-.home-trace button {
-  color: var(--home-fg);
+.home .highlight code {
+  display: block;
+  overflow-x: auto;
+  padding: 16px 0;
+  background: none;
+  color: inherit;
   font: inherit;
-  cursor: pointer;
-  transition: color 0.35s;
-  -webkit-tap-highlight-color: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: #3a3431 transparent;
 }
 
-.home-trace button[aria-pressed="true"] {
-  color: var(--home-hot);
+.home .highlight code > span {
+  display: block;
+  width: fit-content;
+  min-width: 100%;
+  padding: 0 20px;
 }
 
-.home-trace button:focus-visible {
-  outline-offset: 2px;
-  border-radius: 3px;
-}
+.home .highlight :is(.k, .kd, .kn, .kc, .ow) { color: #ff8f66; }
+.home .highlight :is(.nd) { color: #f0a0b4; }
+.home .highlight :is(.nc, .vc, .bp) { color: #93c9dc; }
+.home .highlight :is(.s1, .s2, .sa, .mi) { color: #f2ca78; }
+.home .highlight :is(.nf, .fm, .nl, .n, .nn, .nb, .si) { color: #e9e1d9; }
+.home .highlight :is(.c1, .cm, .gp) { color: #968b83; }
+.home .highlight :is(.p, .o) { color: #a99e96; }
+.home .highlight .go { color: #cfc5bc; }
 
-.home-caption {
-  min-height: 82px;
-  padding: 26px 0;
-  font-size: 19px;
-  letter-spacing: -0.01em;
-}
+/* Only brackets are left unmarked in Smithy. */
+.home .language-smithy code { color: #a99e96; }
 
-.home-trace svg {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.home-trace path {
-  fill: none;
-  stroke: var(--home-hot);
-  stroke-width: 1.25;
-  stroke-linecap: round;
+/* Links to headings and lines would only be extra stops for the Tab key here. */
+.home :is(.headerlink, .md-code__nav, .highlight a) {
+  display: none;
 }
 
 /* ---------------------------------------------------------------------------
- * Features and footer
+ * The model and the client it becomes
  * ------------------------------------------------------------------------- */
 
-.home .home-features,
-.home .home-end {
-  padding-top: 0;
+.home .home-model {
+  padding-top: 8px;
 }
 
-.home-features::before,
-.home-end::before {
-  content: "";
-  display: block;
-  grid-column: 1 / -1;
-  height: 1px;
-  margin-bottom: clamp(34px, 5vw, 64px);
-  background: var(--home-line);
+.home .home-lead {
+  max-width: 36em;
+  margin-top: 12px;
+  color: var(--home-fg-light);
+  text-wrap: pretty;
+  font-size: clamp(17px, 1.6vw, 19px);
 }
 
-.home-features {
+.home-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 24px 0 16px;
+}
+
+.home-parts button {
+  padding: 9px 14px;
+  border: 1px solid var(--home-line);
+  border-radius: 8px;
+  color: var(--home-fg-light);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.25s,
+    border-color 0.25s,
+    color 0.25s;
+}
+
+.home-parts b {
+  color: var(--home-fg);
+  font-weight: 500;
+}
+
+.home-parts button:hover {
+  border-color: #4a423d;
+}
+
+.home-parts button[aria-pressed="true"] {
+  border-color: #a64a22;
+  background: #2b150c;
+  color: #f0c4ae;
+}
+
+.home-trace {
   display: grid;
-  gap: 38px 72px;
+  gap: 16px;
 }
 
-.home .home-features p {
-  max-width: 30em;
-  margin-top: 6px;
+.home-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #2c2623;
+  border-radius: 10px;
+  background: #0e0c0b;
+}
+
+.home .home-panel .filename,
+.home-panel .tabbed-labels {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  margin: 0;
+  padding: 0 20px;
+  border-radius: 0;
+  border-bottom: 1px solid #2c2623;
+  background: #151211;
+  color: var(--home-fg-light);
+  font: 400 13px var(--md-code-font-family, monospace);
+}
+
+/* The marked lines, as one block. home.js sets where, and joins the two blocks. */
+.home .home-panel:first-child code,
+.home .home-panel .tabbed-block code {
+  background:
+    linear-gradient(var(--home-hot) 0 0) 0 var(--mark-top) / 2px var(--mark-height) no-repeat,
+    linear-gradient(var(--home-mark) 0 0) 0 var(--mark-top) / 100% var(--mark-height) no-repeat;
+}
+
+.home-join svg {
+  position: relative;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+}
+
+.home-join path {
+  fill: var(--home-mark);
+}
+
+/* The client's tabs. The theme styles these only inside .md-typeset. */
+.home-panel .tabbed-set {
+  flex: 1;
+}
+
+.home-panel .tabbed-set > input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.home-panel .tabbed-labels {
+  gap: 22px;
+}
+
+.home-panel .tabbed-labels::after {
+  content: "order.py";
+  margin-left: auto;
+}
+
+.home-panel .tabbed-labels label {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  cursor: pointer;
+}
+
+.home-panel .tabbed-block {
+  display: none;
+}
+
+.home-panel input:nth-of-type(1):checked ~ .tabbed-labels label:nth-child(1),
+.home-panel input:nth-of-type(2):checked ~ .tabbed-labels label:nth-child(2) {
+  box-shadow: inset 0 -2px var(--home-hot);
+  color: var(--home-fg);
+}
+
+.home-panel input:nth-of-type(1):checked ~ .tabbed-content .tabbed-block:nth-child(1),
+.home-panel input:nth-of-type(2):checked ~ .tabbed-content .tabbed-block:nth-child(2) {
+  display: block;
+}
+
+.home-panel input:focus-visible ~ .tabbed-labels {
+  outline: 2px solid var(--home-hot);
+  outline-offset: -2px;
+}
+
+.home .home-panel .tabbed-set + .highlight .filename {
+  border-top: 1px solid #2c2623;
+}
+
+/* ---------------------------------------------------------------------------
+ * Features
+ * ------------------------------------------------------------------------- */
+
+.home-cards {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.home-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #2c2623;
+  border-radius: 10px;
+  background: #0e0c0b;
+}
+
+.home-card h3 {
+  padding: 18px 20px 0;
+}
+
+.home-card h3 a {
+  transition: color 0.2s;
+}
+
+.home-card h3 a::after {
+  content: " →";
+  color: var(--home-hot);
+}
+
+.home-card h3 a:hover {
+  color: var(--home-hot);
+}
+
+.home .home-card > p:not(.home-diagnostic) {
+  padding: 4px 20px 16px;
   color: var(--home-fg-light);
 }
 
+.home-card .highlight {
+  flex: 1;
+  border-top: 1px solid var(--home-line);
+}
+
+.home-card--typed .highlight {
+  flex: none;
+}
+
+/* What a type checker says about the wrong argument. */
+.home-card--typed .mi {
+  text-decoration: underline wavy #ff5d57 1.5px;
+  text-underline-offset: 4px;
+}
+
+.home .home-diagnostic {
+  align-self: flex-start;
+  margin: 0 20px 20px;
+  padding: 9px 13px;
+  border: 1px solid #6b2723;
+  border-radius: 6px;
+  background: #230d0c;
+  color: #ffaaa5;
+  font: 400 13px/1.5 var(--md-code-font-family, monospace);
+}
+
+/* ---------------------------------------------------------------------------
+ * The end and footer
+ * ------------------------------------------------------------------------- */
+
 .home-end {
-  text-align: center;
+  display: grid;
+  gap: 36px 72px;
+}
+
+.home .home-end {
+  padding-bottom: clamp(56px, 6vw, 88px);
 }
 
 .home-end .home-actions {
-  justify-content: center;
-  margin-top: 34px;
+  margin-top: 26px;
+}
+
+.home-end nav a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 14px 4px;
+  border-top: 1px solid var(--home-line);
+}
+
+.home-end nav a:last-child {
+  border-bottom: 1px solid var(--home-line);
+}
+
+.home-end nav b {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.home-end nav span {
+  grid-row: 2;
+  color: var(--home-fg-light);
+  font-size: 15px;
+}
+
+.home-end nav svg {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--home-fg-lighter);
+  transition:
+    transform 0.2s,
+    stroke 0.2s;
+}
+
+.home-end nav a:hover svg {
+  stroke: var(--home-hot);
+  transform: translateX(4px);
 }
 
 .home-footer {
@@ -484,21 +723,129 @@ body:has(.home) .md-main__inner {
   color: var(--home-fg);
 }
 
-/* home.js uses the same width to route the line between the two samples. */
 @media (min-width: 920px) {
   .home-trace {
-    grid-template-columns: 1fr 1fr;
-    column-gap: 96px;
+    grid-template-columns: minmax(0, 2fr) 72px minmax(0, 3fr);
+    gap: 0;
   }
 
-  .home-caption {
-    grid-column: 1 / -1;
-    order: 1;
-    padding: 34px 0 0;
+  .home-join p {
+    display: none;
   }
 
-  .home-features {
+  /* As tall as the longer tab, so the page doesn't move when they switch. */
+  .home-panel .tabbed-content {
+    display: grid;
+  }
+
+  .home-panel .tabbed-content .tabbed-block {
+    display: block;
+    grid-area: 1 / 1;
+    min-width: 0;
+    visibility: hidden;
+  }
+
+  .home-panel input:nth-of-type(1):checked ~ .tabbed-content .tabbed-block:nth-child(1),
+  .home-panel input:nth-of-type(2):checked ~ .tabbed-content .tabbed-block:nth-child(2) {
+    visibility: visible;
+  }
+
+  .home-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-end {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* The whole comparison fits on a phone's screen. home.js moves each panel to the
+ * marked lines. */
+@media (max-width: 919.98px) {
+  .home .highlight pre {
+    font-size: 12px;
+    line-height: 21px;
+  }
+
+  .home .highlight code {
+    padding: 12px 0;
+  }
+
+  /* Wrap long lines, with the rest indented. */
+  .home .highlight code > span {
+    width: auto;
+    padding: 0 14px 0 calc(14px + 4ch);
+    overflow-wrap: anywhere;
+    text-indent: -4ch;
+    white-space: pre-wrap;
+  }
+
+  .home-parts {
+    flex-wrap: nowrap;
+    gap: 5px;
+    margin: 20px 0 12px;
+  }
+
+  .home-parts button {
+    flex: 1 1 auto;
+    height: 44px;
+    padding: 0 4px;
+    font-size: clamp(13px, 3.7vw, 15px);
+    text-align: center;
+  }
+
+  .home-parts span,
+  .home-join svg {
+    display: none;
+  }
+
+  .home-trace {
+    gap: 0;
+  }
+
+  .home-join p {
+    padding: 9px 0;
+    color: #f0c4ae;
+    text-align: center;
+  }
+
+  .home-join p::before {
+    content: "↓ ";
+    color: var(--home-hot);
+  }
+
+  /* Half as much indentation. */
+  .home .highlight a + .w {
+    letter-spacing: -0.3em;
+  }
+
+  .home .home-panel .filename,
+  .home-panel .tabbed-labels {
+    padding: 0 14px;
+  }
+
+  .home-card h3 {
+    padding: 16px 14px 0;
+  }
+
+  .home .home-card > p:not(.home-diagnostic) {
+    padding: 4px 14px 14px;
+  }
+
+  .home .home-panel:first-child code,
+  .home .home-panel .tabbed-block code {
+    overflow: hidden;
+    height: calc(11 * 21px + 24px);
+    mask-image: linear-gradient(transparent, #000 12px calc(100% - 12px), transparent);
+  }
+
+  .home .home-panel .tabbed-block code {
+    height: calc(5 * 21px + 24px);
+  }
+
+  .home .home-diagnostic {
+    margin: 0 14px 16px;
+    font-size: 12px;
   }
 }
 

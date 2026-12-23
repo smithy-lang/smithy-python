@@ -1,6 +1,6 @@
 {#-
-  The landing page, which docs/index.md selects. It keeps the theme's header,
-  search, and menu. Its styles are in docs/stylesheets/home.css, and
+  The landing page. docs/index.md selects it, and holds the sections in the middle.
+  It keeps the theme's header, search, and menu. Its styles are in docs/stylesheets/home.css, and
   docs/javascripts/home.js draws the anvil.
 -#}
 {% extends "main.html" %}
@@ -16,6 +16,14 @@
       <span class="md-visually-hidden" role="status"></span>
     </button>
   </div>
+{% endmacro %}
+
+{% macro guide(path, title, summary) %}
+  <a href="{{ path | url }}">
+    <b>{{ title }}</b>
+    <span>{{ summary }}</span>
+    {% include ".icons/lucide/arrow-right.svg" %}
+  </a>
 {% endmacro %}
 
 {% block htmltitle %}
@@ -40,73 +48,30 @@
           <a href="https://smithy.io/">Smithy</a> model, sync and async.
         </p>
         {{ actions() }}
-        <p class="home-notice">In active development. Not recommended for production yet.</p>
+        <div class="home-notice" role="note">
+          {% include ".icons/lucide/triangle-alert.svg" %}
+          <p>
+            <strong>In active development</strong>
+            Interfaces may change between releases, and we don’t recommend it for
+            production use yet.
+          </p>
+        </div>
       </div>
     </div>
 
-    <section>
-      <h2>Write the model.<br>The client follows.</h2>
-      <p class="home-lead">Pick a highlighted name to see what it becomes in Python.</p>
-      <div class="home-trace">
-        <pre>@rpcv2Json
-service <button type="button" data-name="service">CheeseShop</button> {
-    operations: [ListCheeses, OrderCheese]
-}
-
-<button type="button" data-name="paginator">@paginated</button>(items: "cheeses")
-operation ListCheeses { ... }
-
-operation <button type="button" data-name="operation">OrderCheese</button> {
-    input := {
-        @required
-        <button type="button" data-name="input">cheese: String</button>
-    }
-    output := {
-        @required
-        <button type="button" data-name="output">orderId: String</button>
-    }
-    errors: [<button type="button" data-name="error">OutOfStock</button>]
-}</pre>
-        <p class="home-caption" aria-live="polite">A service becomes a client class.</p>
-        <pre>with <button type="button" data-name="service">CheeseShop</button>(endpoint_uri=url) as client:
-
-    cheeses = client.<button type="button" data-name="paginator">paginate_list_cheeses</button>()
-    for cheese in cheeses.items():
-        print(cheese)
-
-    try:
-        order = client.<button type="button" data-name="operation">order_cheese</button>(
-            <button type="button" data-name="input">cheese="Wensleydale"</button>,
-        )
-        print(order.<button type="button" data-name="output">order_id</button>)
-    except <button type="button" data-name="error">OutOfStock</button> as error:
-        print(error.message)</pre>
-        <svg aria-hidden="true"><path/></svg>
-      </div>
-    </section>
-
-    <section class="home-features">
-      <div>
-        <h3>Sync and async</h3>
-        <p>Two clients from one model, with the same methods, inputs, and errors.</p>
-      </div>
-      <div>
-        <h3>Typed throughout</h3>
-        <p>Your editor and type checker know your API, down to each field.</p>
-      </div>
-      <div>
-        <h3>Ready for real services</h3>
-        <p>Retries, auth, endpoints, paginators, waiters, and streaming are built in.</p>
-      </div>
-      <div>
-        <h3>Open to change</h3>
-        <p>Swap the HTTP client, hook into requests, or extend the generator.</p>
-      </div>
-    </section>
+    {{ page.content }}
 
     <section class="home-end">
-      <h2>Strike while it’s hot.</h2>
-      {{ actions() }}
+      <div>
+        <h2>Strike while <br>it’s hot.</h2>
+        {{ actions() }}
+      </div>
+      <nav aria-label="Guides">
+        {{ guide("quickstart/", "Get started", "Generate a client and place an order") }}
+        {{ guide("codegen/", "Code generation", "Every option, and what you get") }}
+        {{ guide("clients/", "Using clients", "Errors, paginators, config, and testing") }}
+        {{ guide("reference/", "API reference", "Every public class and function") }}
+      </nav>
     </section>
 
     {#- In the page, so the theme runs it again after an instant navigation. -#}
@@ -117,9 +82,6 @@ operation <button type="button" data-name="operation">OrderCheese</button> {
 {% block footer %}
   <footer class="home-footer">
     <span>{{ config.copyright }}</span>
-    <a href="{{ 'codegen/' | url }}">Code generation</a>
-    <a href="{{ 'clients/' | url }}">Using clients</a>
-    <a href="{{ 'reference/' | url }}">API reference</a>
     <a href="{{ 'designs/' | url }}">Designs</a>
     <a href="{{ config.repo_url }}">GitHub</a>
   </footer>

@@ -1,4 +1,4 @@
-/* The landing page's anvil, and the line between its two code samples.
+/* The landing page's anvil, and the link between its model and client.
  *
  * A fragment shader draws the anvil and the heat from the last few strikes. The code
  * engraved on it is a split-flap board: each strike turns over the letters it
@@ -217,7 +217,8 @@
     }`;
 
   forge(home.querySelector(".home-hero"));
-  trace(home.querySelector(".home-trace"));
+  tidyCode(home);
+  trace(home.querySelector(".home-model"));
 
   for (const button of home.querySelectorAll(".home-copy")) {
     const command = button.querySelector("code");
@@ -762,87 +763,143 @@
   // The line from the model to the client
   // -------------------------------------------------------------------------
 
+  /** Mark up both languages the same way, where the highlighter doesn't. */
+  function tidyCode(root) {
+    for (const token of root.querySelectorAll(".highlight :is(.n, .nd, .vc)")) {
+      const text = token.textContent;
+      if (token.matches(".n") && /^[A-Z]/.test(text)) token.className = "nc";
+      else if (text === ":=") token.className = "o";
+      else if (text === "input" || text === "output") token.className = "nl";
+    }
+    // Indentation, which home.css narrows on phones.
+    for (const anchor of root.querySelectorAll(".highlight code > span > a")) {
+      const next = anchor.nextSibling;
+      if (next?.nodeType !== Node.TEXT_NODE || !/^ +$/.test(next.data)) continue;
+      const indent = document.createElement("span");
+      indent.className = "w";
+      next.replaceWith(indent);
+      indent.append(next);
+    }
+  }
+
   function trace(root) {
-    const CAPTIONS = {
-      service: "A service becomes a client class.",
-      paginator: "A trait becomes a paginator.",
-      operation: "An operation becomes a method.",
-      input: "An input member becomes a typed argument.",
-      output: "An output member becomes an attribute.",
-      error: "An error becomes an exception.",
-    };
-    const names = Object.keys(CAPTIONS);
-    const buttons = [...root.querySelectorAll("[data-name]")];
-    const caption = root.querySelector(".home-caption");
-    const line = root.querySelector("svg path");
-    let current = names[0];
+    const parts = [...root.querySelectorAll(".home-parts button")];
+    const [model, client] = root.querySelectorAll(".home-panel");
+    const ribbon = root.querySelector(".home-join svg");
+    const caption = root.querySelector(".home-join p");
+    const codes = [model.querySelector("code"), ...client.querySelectorAll(".tabbed-block code")];
+    const tabs = [...client.querySelectorAll(".tabbed-set > input")];
+    let current = parts[0];
+    let blocks = []; // The lines to mark in each of codes.
+    let shape = null; // The top and bottom of the mark in the model, then in the client.
+    let motion = 0;
     let visible = false;
 
-    function route() {
-      const origin = root.getBoundingClientRect();
-      const [from, to] = buttons
-        .filter((button) => button.dataset.name === current)
-        .map((button) => button.getBoundingClientRect());
-      const startX = from.left - origin.left;
-      const startY = from.bottom - origin.top + 2;
-      const endY = to.bottom - origin.top + 2;
-      const sideBySide = matchMedia("(min-width: 920px)").matches;
-      // Between the samples, or down the right edge when they're stacked.
-      const turnX = sideBySide ? origin.width / 2 - 14 : origin.width + 7;
-      const endX = (sideBySide ? to.right : to.left) - origin.left;
-      const down = Math.sign(endY - startY) || 1;
-      const across = sideBySide ? 1 : -1;
-      const radius = Math.min(12, Math.abs(endY - startY) / 2);
-      line.setAttribute(
+    /** The line that contains some text, with its traits and the rest of its block. */
+    function findBlock(code, text) {
+      const lines = [...code.children];
+      const content = lines.map((line) => line.textContent.trimEnd());
+      let first = content.findIndex((line) => line.includes(text));
+      let last = first;
+      const closer = { "{": "}", "(": ")" }[content[first].at(-1)];
+      if (closer) {
+        const end = content[first].match(/^ */)[0] + closer;
+        while (!content[last].startsWith(end)) last++;
+      }
+      while (/^ *(@|\/\/\/)/.test(content[first - 1])) first--;
+      return lines.slice(first, last + 1);
+    }
+
+    /** The model, and whichever of the client's tabs is showing. */
+    const showing = () => [0, 1 + tabs.findIndex((tab) => tab.checked)];
+
+    /** Draw the mark as one shape, from the model's lines across to the client's. */
+    function drawMark() {
+      const { top: origin, width } = ribbon.getBoundingClientRect();
+      const pair = showing().map((i) => codes[i]);
+      // On small screens, each panel is a window that moves to the marked lines.
+      pair.forEach((code, i) => {
+        code.scrollTop = (shape[i * 2] + shape[i * 2 + 1] - code.clientHeight) / 2;
+      });
+      const scrolled = pair.map((code) => code.scrollTop);
+      const offsets = pair.map((code, i) => code.getBoundingClientRect().top - origin - scrolled[i]);
+      const [top, bottom, toTop, toBottom] = shape.map((y, i) => y + offsets[i >> 1]);
+      const middle = width / 2;
+      // Over the panels' borders, which are 1px wide.
+      ribbon.firstElementChild.setAttribute(
         "d",
-        `M${startX} ${startY}H${turnX - radius}` +
-          `Q${turnX} ${startY} ${turnX} ${startY + radius * down}V${endY - radius * down}` +
-          `Q${turnX} ${endY} ${turnX + radius * across} ${endY}H${endX}`,
+        `M-1 ${top}H0C${middle} ${top} ${middle} ${toTop} ${width} ${toTop}H${width + 1}` +
+          `V${toBottom}H${width}C${middle} ${toBottom} ${middle} ${bottom} 0 ${bottom}H-1Z`,
       );
-    }
-
-    function select(name) {
-      current = name;
-      caption.textContent = CAPTIONS[name];
-      for (const button of buttons) {
-        button.setAttribute("aria-pressed", button.dataset.name === name);
-      }
-      route();
-      if (REDUCED_MOTION) return;
-      const length = line.getTotalLength();
-      line.animate(
-        [
-          { strokeDasharray: length, strokeDashoffset: length },
-          { strokeDasharray: length, strokeDashoffset: 0 },
-        ],
-        { duration: 900, easing: "cubic-bezier(.65, 0, .15, 1)" },
-      );
-    }
-
-    // Step through the names until the reader picks one.
-    const timer = setInterval(() => {
-      if (!root.isConnected) clearInterval(timer);
-      else if (visible && !document.hidden && !REDUCED_MOTION) {
-        select(names[(names.indexOf(current) + 1) % names.length]);
-      }
-    }, 3400);
-
-    for (const button of buttons) {
-      const pick = () => {
-        clearInterval(timer);
-        if (current !== button.dataset.name) select(button.dataset.name);
-      };
-      button.addEventListener("click", pick);
-      button.addEventListener("focus", pick);
-      button.addEventListener("pointerenter", (event) => {
-        if (event.pointerType === "mouse") pick();
+      pair.forEach((code, i) => {
+        code.style.setProperty("--mark-top", `${shape[i * 2] - scrolled[i]}px`);
+        code.style.setProperty("--mark-height", `${shape[i * 2 + 1] - shape[i * 2]}px`);
       });
     }
 
-    new ResizeObserver(route).observe(root);
+    /** Move the mark to the current part. */
+    function moveMark(animate) {
+      const target = showing().flatMap((i) => {
+        const origin = codes[i].getBoundingClientRect().top - codes[i].scrollTop;
+        const [first, last] = [blocks[i][0], blocks[i].at(-1)];
+        return [first.getBoundingClientRect().top - origin, last.getBoundingClientRect().bottom - origin];
+      });
+      cancelAnimationFrame(motion);
+      if (!animate || !shape || REDUCED_MOTION) {
+        shape = target;
+        drawMark();
+        return;
+      }
+      const from = shape;
+      const start = performance.now();
+      const move = (time) => {
+        const progress = clamp((time - start) / 450, 0, 1);
+        const eased = 1 - (1 - progress) ** 3;
+        shape = target.map((value, i) => from[i] + (value - from[i]) * eased);
+        drawMark();
+        if (progress < 1) motion = requestAnimationFrame(move);
+      };
+      motion = requestAnimationFrame(move);
+    }
+
+    function select(part) {
+      current = part;
+      for (const other of parts) other.setAttribute("aria-pressed", other === part);
+      const { model: modelText, client: clientText } = part.dataset;
+      blocks = codes.map((code, i) => findBlock(code, i ? clientText : modelText));
+      caption.textContent = part.querySelector("span").textContent;
+      moveMark(true);
+    }
+
+    // Step through the parts until the reader picks one.
+    const timer = setInterval(() => {
+      if (!root.isConnected) clearInterval(timer);
+      else if (visible && !document.hidden && !REDUCED_MOTION) {
+        select(parts[(parts.indexOf(current) + 1) % parts.length]);
+      }
+    }, 3400);
+
+    for (const part of parts) {
+      const pick = () => {
+        clearInterval(timer);
+        if (current !== part) select(part);
+      };
+      part.addEventListener("click", pick);
+      part.addEventListener("focus", pick);
+      part.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "mouse") pick();
+      });
+    }
+    // Reading the code stops it too.
+    for (const panel of [model, client]) {
+      panel.addEventListener("pointerdown", () => clearInterval(timer));
+    }
+    client.addEventListener("change", () => moveMark(false));
+
+    select(current);
+    new ResizeObserver(() => moveMark(false)).observe(root);
     new IntersectionObserver(([entry]) => (visible = entry.isIntersecting), {
       threshold: 0.3,
-    }).observe(root);
-    select(current);
+    }).observe(root.querySelector(".home-trace"));
   }
 })();
