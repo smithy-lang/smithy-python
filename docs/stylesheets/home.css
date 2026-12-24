@@ -247,7 +247,6 @@ body:has(.home) .md-main__inner {
   pointer-events: auto;
 }
 
-/* home.js raises --heat from 0 to 1 with each strike. */
 .home h1 {
   width: fit-content;
   padding-bottom: 0.12em;
@@ -258,22 +257,18 @@ body:has(.home) .md-main__inner {
 }
 
 .home h1 span {
-  background:
-    linear-gradient(transparent, rgb(255 120 40 / calc(var(--heat, 0) * 0.35))),
-    linear-gradient(light-dark(#17100d, #fff), light-dark(#2b1f1a, #ebe4dd));
+  background: linear-gradient(light-dark(#17100d, #fff), light-dark(#2b1f1a, #ebe4dd));
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
 }
 
-/* Hot metal, which a strike heats further. */
+/* Hot metal. */
 .home h1 br + span {
-  background-image:
-    linear-gradient(
-      light-dark(rgb(240 90 20 / var(--heat, 0)), rgb(255 226 170 / var(--heat, 0))),
-      light-dark(rgb(226 60 5 / var(--heat, 0)), rgb(255 160 80 / var(--heat, 0)))
-    ),
-    linear-gradient(light-dark(#d4460e, #ffa265) 20%, light-dark(#ad2b05, #ff5a20) 85%);
+  background-image: linear-gradient(
+    light-dark(#d4460e, #f58350) 20%,
+    light-dark(#ad2b05, #d9441b) 85%
+  );
 }
 
 .home-tagline {

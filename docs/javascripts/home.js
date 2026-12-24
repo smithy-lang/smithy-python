@@ -239,8 +239,8 @@
         float low = smoothstep(10., HEIGHT, metal.y);
         float flicker = .85 + .15 * sin(time * 1.3 + metal.x * .16) * sin(time * .9 - metal.x * .07);
         vec3 c = vec3(.074, .015, .014) + EMBER * .080 * low * low * flicker * (.85 + .15 * breath);
-        c += rim * (up * vec3(1., .36, .28) * .17 + down * vec3(1., .30, .10) * .60 * low);
-        c += rim * (side * mix(RED * .20, EMBER * .34, low) + RED * (.20 + .06 * breath));
+        c += rim * (up * vec3(1., .36, .28) * .10 + down * vec3(1., .30, .10) * .36 * low);
+        c += rim * (side * mix(RED * .12, EMBER * .20, low) + RED * (.20 + .05 * breath));
         c += engraving * mix(vec3(.27, .080, .064), vec3(.46, .12, .05), low * low) * shade;
 
         // The moving flaps catch the light of the strike, and letters glow as they land.
@@ -251,8 +251,8 @@
         c += glow(min(h, .55)) * smoothstep(0., 1., h) * .24;
         c += engraving * hot * (.20 * shade + .95 * smoothstep(0., .9, h));
         c += engraving * vec3(1., .86, .74) * lit * .55 + vec3(1., .8, .65) * lit * .028;
-        c += rim * (up * vec3(1., .90, .82) * .16 + side * vec3(1., .9, .82) * .045);
-        c += rim * up * glow(h + .12) * smoothstep(.02, .6, h) * .8;
+        c += rim * (up * vec3(1., .90, .82) * .11 + side * vec3(1., .9, .82) * .03);
+        c += rim * up * glow(h + .12) * smoothstep(.02, .6, h) * .6;
         c += rim * lit * vec3(1., .85, .7) * .25;
 
         // On a light page, pale metal with red letters and a soft red edge. Heat turns
@@ -369,7 +369,6 @@
     let lamp = { x: 34, y: 20, light: 0, toX: 34, toY: 20, toLight: 0 };
     let recoil = { offset: 0, speed: 0 };
     let shake = 0;
-    let shownHeat = -1;
 
     let holding = false;
     let charge = 0;
@@ -716,17 +715,10 @@
       const shakeX = shake * Math.sin(now * 83);
       const shakeY = shake * Math.cos(now * 67);
       const strikeData = new Float32Array(MAX_STRIKES * 4);
-      let heat = charge * 0.35;
       strikes.forEach(({ x, y, force, time }, i) => {
         const age = now - time;
         strikeData.set([x, y, age, age > 7 ? 0 : force], i * 4);
-        heat += force * Math.exp(-age * 3.2) * 0.8;
       });
-      heat = Math.min(1, heat);
-      if (Math.abs(heat - shownHeat) > 0.004) {
-        shownHeat = heat;
-        heading.style.setProperty("--heat", heat.toFixed(3));
-      }
 
       gl.uniform2f(uniforms.size, width, height);
       gl.uniform1f(uniforms.density, density);
