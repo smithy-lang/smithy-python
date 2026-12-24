@@ -1,30 +1,50 @@
-/* Smithy's brand red. Lighter on dark backgrounds, so text stays readable. */
+/* The colors of the Smithy docs, from the same red and warm neutrals:
+ * https://github.com/smithy-lang/smithy/blob/main/docs/landing/BRAND.md
+ * light-dark() picks a color for the reader's scheme. */
+[data-md-color-scheme] {
+  --md-default-fg-color: light-dark(#1a1714, #dfd8d0);
+  --md-default-fg-color--light: light-dark(#6b6258, #a89f95);
+  --md-default-fg-color--lighter: light-dark(#1a171466, #f4efe966);
+  --md-default-fg-color--lightest: light-dark(#4a321417, #f4efe91a);
+  --md-default-bg-color: light-dark(#faf7f2, #14110f);
+  --md-default-bg-color--light: color-mix(in srgb, var(--md-default-bg-color) 80%, transparent);
+
+  --md-code-fg-color: light-dark(#2a211d, #e9e1d9);
+  --md-code-bg-color: light-dark(#f3ede4, #1d1916);
+  --md-code-bg-color--light: color-mix(in srgb, var(--md-code-bg-color) 90%, transparent);
+  --md-code-bg-color--lighter: color-mix(in srgb, var(--md-code-bg-color) 54%, transparent);
+
+  --md-typeset-table-color: light-dark(#e0d7ca, #f4efe91f);
+  --md-typeset-table-color--light: light-dark(#f3ede480, #f4efe908);
+}
+
+/* The search dialog takes its colors as RGB channels. */
+[data-md-color-scheme="default"] {
+  --color-foreground: 26 23 20;
+  --color-background: 250 247 242;
+  --color-background-subtle: 243 237 228;
+  --color-backdrop: 250 247 242;
+}
+
+[data-md-color-scheme="slate"] {
+  --color-foreground: 244 239 233;
+  --color-background: 29 25 22;
+  --color-background-subtle: 38 32 25;
+  --color-backdrop: 20 17 15;
+}
+
 [data-md-color-primary="custom"],
 [data-md-color-accent="custom"] {
   --md-primary-fg-color: #df231d;
   --md-primary-fg-color--light: #e9544f;
   --md-primary-fg-color--dark: #b31c17;
-  --md-accent-fg-color: #b31c17;
-  --md-accent-fg-color--transparent: #df231d1a;
-  --md-typeset-a-color: #c41f1a;
+  --md-accent-fg-color: light-dark(#b01810, #ff8079);
+  --md-accent-fg-color--transparent: light-dark(#df231d1a, #ff5a511f);
+  --md-typeset-a-color: light-dark(#c41c16, #ff5a51);
 }
 
-[data-md-color-scheme="slate"][data-md-color-primary="custom"] {
-  --md-accent-fg-color: #ff9b96;
-  --md-accent-fg-color--transparent: #ff7a731f;
-  --md-typeset-a-color: #ff7a73;
-}
-
-/* The landing page's warm tones, in place of the theme's blue. The search dialog takes
- * its colors as RGB channels. */
-[data-md-color-scheme="slate"] {
-  --md-hue: 20deg;
-  --md-code-bg-color: #181412;
-  --md-code-bg-color--light: #181412e6;
-
-  --color-background: 22 20 19;
-  --color-background-subtle: 34 31 29;
-  --color-backdrop: 7 6 6;
+::selection {
+  background: light-dark(#df231d2e, #ff5a514d);
 }
 
 /* Code has the same colors as on the landing page. */
@@ -38,8 +58,6 @@
 }
 
 [data-md-color-scheme="default"] {
-  --md-code-fg-color: #2a211d;
-
   color-scheme: light;
 }
 
@@ -69,6 +87,38 @@
 /* Don't break names in the middle of a word. */
 .md-typeset table:not([class]) code {
   word-break: normal;
+}
+
+.md-typeset table:not([class]) th {
+  background: var(--md-code-bg-color);
+}
+
+/* Notes in colors that go with the rest. The theme's are brighter, one per type. */
+.md-typeset :is(.admonition, details)[class] {
+  --note: light-dark(#0f6480, #93c9dc);
+
+  border: 1px solid color-mix(in srgb, var(--note) 38%, transparent);
+  background: color-mix(in srgb, var(--note) 10%, light-dark(#fff, #14110f));
+}
+
+.md-typeset :is(.admonition, details):is(.example, .quote) {
+  --note: light-dark(#6b6258, #a89f95);
+}
+
+.md-typeset :is(.admonition, details).warning {
+  --note: light-dark(#b86e00, #ffc35c);
+}
+
+.md-typeset :is(.admonition, details):is(.danger, .failure, .bug) {
+  --note: light-dark(#c41c16, #ff5a51);
+}
+
+.md-typeset :is(.admonition, details)[class] > :is(.admonition-title, summary)::before {
+  background: var(--note);
+}
+
+.md-typeset details[class] > summary::after {
+  color: var(--note);
 }
 
 /* Underline the header's links on hover. The current section already has a line. */
