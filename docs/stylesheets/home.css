@@ -16,7 +16,7 @@ body:has(.home) {
   --home-control-hover: light-dark(#a8988b, #6b625b);
   --home-code: light-dark(#2a211d, #e9e1d9);
   --home-bracket: light-dark(#6d6058, #a99e96);
-  --home-inset: max(clamp(20px, 4vw, 64px), calc((100vw - 1312px) / 2));
+  --home-inset: calc(max(0px, (100% - 61rem) / 2) + 1rem); /* In line with the header. */
 
   background: var(--home-bg);
 }
@@ -52,9 +52,8 @@ body:has(.home)[data-md-color-scheme="slate"] {
 
 body:has(.home) .md-header {
   position: absolute;
-  padding: 6px calc(var(--home-inset) - 0.6rem);
+  top: 0;
   background: none;
-  box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -63,60 +62,15 @@ body:has(.home) .md-header__title {
   color: var(--home-fg);
 }
 
-body:has(.home) .md-header__topic:first-child {
-  font-weight: 500;
-}
-
-/* The title and logo already lead home. */
-body:has(.home) .md-tabs__item:first-child,
-body:has(.home) .md-header .md-source__repository,
 body:has(.home) .md-sidebar--secondary,
 body:has(.home) .md-top {
   display: none;
-}
-
-body:has(.home) .md-header__source {
-  width: auto;
-  margin-inline: 0.4rem;
 }
 
 body:has(.home) .md-main__inner {
   display: block;
   max-width: none;
   margin: 0;
-}
-
-/* One row, where the theme would put the tabs on a second. */
-@media screen and (min-width: 76.25em) {
-  body:has(.home) .md-header {
-    display: flex;
-    align-items: center;
-  }
-
-  body:has(.home) .md-header__inner {
-    display: contents;
-  }
-
-  body:has(.home) .md-tabs {
-    order: 1;
-    width: auto;
-    margin: 0;
-  }
-
-  /* In the same order as on the other pages. */
-  body:has(.home) .md-header [data-md-component="palette"],
-  body:has(.home) .md-search {
-    order: 2;
-  }
-
-  body:has(.home) .md-header [data-md-component="palette"] {
-    margin-right: 10px;
-  }
-
-  body:has(.home) .md-header__source {
-    order: 3;
-    margin-left: 12px;
-  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -284,7 +238,7 @@ body:has(.home) .md-main__inner {
 .home-intro {
   position: relative;
   width: 100%;
-  padding: 24px var(--home-inset) 0;
+  padding: 60px var(--home-inset) 0; /* Clear of the header. */
   z-index: 1;
   pointer-events: none;
 }
