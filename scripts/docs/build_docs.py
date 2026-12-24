@@ -31,6 +31,7 @@ import sys
 import threading
 import tomllib
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -345,6 +346,7 @@ def _config(groups: dict[str, list[Package]]) -> str:
     for title, packages in groups.items():
         nav.append({title: [{p.name: _package_nav(p)} for p in packages]})
     values = {
+        "$year": str(datetime.now(UTC).year),
         "$reference_nav": _toml(nav),
         "$python_paths": json.dumps(
             [str(path) for path in sorted((ROOT / "packages").glob("*/src"))]
