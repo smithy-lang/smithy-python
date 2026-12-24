@@ -332,11 +332,7 @@ public final class ConfigGenerator implements Runnable {
 
         Symbol defaultResolver = hasAuth
                 ? CodegenUtils.getHttpAuthSchemeResolverSymbol(context.settings())
-                : Symbol.builder()
-                        .name("DefaultAuthResolver")
-                        .namespace("smithy_core.auth", ".")
-                        .addDependency(SmithyPythonDependency.SMITHY_CORE)
-                        .build();
+                : RuntimeTypes.DEFAULT_AUTH_RESOLVER;
         Symbol resolverType = Symbol.builder()
                 .name("AuthSchemeResolver")
                 .namespace("smithy_core.interfaces.auth", ".")

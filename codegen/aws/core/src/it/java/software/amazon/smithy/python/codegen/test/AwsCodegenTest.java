@@ -181,6 +181,41 @@ public class AwsCodegenTest {
     }
 
     @Test
+    public void defaultsAuthForAnonymousServices(@TempDir Path tempDir) throws IOException {
+        var model = Model.assembler()
+                .discoverModels()
+                .addUnparsedModel("anonymous.smithy", """
+                        $version: "2"
+                        namespace example.anonymous
+                        @aws.api#service(sdkId: "Anonymous")
+                        @aws.protocols#restJson1
+                        service Anonymous { version: "1", operations: [GetItem] }
+                        @readonly
+                        @http(method: "GET", uri: "/")
+                        operation GetItem {}
+                        """)
+                .assemble()
+                .unwrap();
+        new PythonClientCodegenPlugin().execute(PluginContext.builder()
+                .fileManifest(FileManifest.create(tempDir))
+                .settings(ObjectNode.builder()
+                        .withMember("service", "example.anonymous#Anonymous")
+                        .withMember("module", "anonymous")
+                        .withMember("moduleVersion", "0.0.1")
+                        .build())
+                .model(model)
+                .build());
+        for (String mode : new String[] {"", "aio/"}) {
+            var config = Files.readString(tempDir.resolve("src/anonymous/" + mode + "config.py"));
+            assertInOrder(config,
+                    "\"auth_schemes\": FieldSpec(",
+                    "default_factory=dict",
+                    "\"auth_scheme_resolver\": FieldSpec(",
+                    "default_factory=DefaultAuthResolver");
+        }
+    }
+
+    @Test
     public void compressionSettingsFollowTheOperationTrait(@TempDir Path tempDir) throws IOException {
         for (boolean compressible : new boolean[] {false, true}) {
             var model = Model.assembler(AwsCodegenTest.class.getClassLoader())

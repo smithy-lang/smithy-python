@@ -259,12 +259,10 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             writer.openBlock("class $L($T, total=False):", overridesTypeName, awsConfigOverridesSymbol);
             writer.write("endpoint_resolver: $T | None", RuntimeTypes.CONFIG_ENDPOINT_RESOLVER);
             writer.write("protocol: $T | None", protocolInputSymbol);
-            if (hasAuth) {
-                writer.write("auth_schemes: dict[$T, $T] | None",
-                        RuntimeTypes.SHAPE_ID,
-                        authSchemeSymbol);
-                writer.write("auth_scheme_resolver: $T | None", authSchemeResolverInterfaceSymbol);
-            }
+            writer.write("auth_schemes: dict[$T, $T] | None",
+                    RuntimeTypes.SHAPE_ID,
+                    authSchemeSymbol);
+            writer.write("auth_scheme_resolver: $T | None", authSchemeResolverInterfaceSymbol);
             for (ConfigProperty property : pluginProperties.values()) {
                 // The client's own parameters shadow a field of the same name.
                 if (!PREDEFINED_CONFIG_FIELDS.contains(property.name())
@@ -306,18 +304,16 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
                     context);
             writer.write("");
 
-            if (hasAuth) {
-                writer.write("auth_schemes: dict[$T, $T] | None = None",
-                        RuntimeTypes.SHAPE_ID,
-                        authSchemeSymbol);
-                writer.writeDocs("A map of auth scheme ids to auth schemes.", context);
-                writer.write("");
+            writer.write("auth_schemes: dict[$T, $T] | None = None",
+                    RuntimeTypes.SHAPE_ID,
+                    authSchemeSymbol);
+            writer.writeDocs("A map of auth scheme ids to auth schemes.", context);
+            writer.write("");
 
-                writer.write("auth_scheme_resolver: $T | None = None", authSchemeResolverInterfaceSymbol);
-                writer.writeDocs("An auth scheme resolver that determines the auth scheme "
-                        + "for each operation.", context);
-                writer.write("");
-            }
+            writer.write("auth_scheme_resolver: $T | None = None", authSchemeResolverInterfaceSymbol);
+            writer.writeDocs("An auth scheme resolver that determines the auth scheme "
+                    + "for each operation.", context);
+            writer.write("");
 
             // Plugin-contributed field declarations (e.g., api_key for @httpApiKeyAuth).
             for (ConfigProperty property : pluginProperties.values()) {
@@ -401,23 +397,26 @@ public class AwsAsyncConfigIntegration implements PythonIntegration {
             writer.dedent();
             writer.write("),");
 
-            // auth_schemes FieldSpec
+            // The runtime reads both fields even when the service models no auth schemes.
+            writer.write("\"auth_schemes\": $T(", fieldSpecSymbol);
+            writer.indent();
             if (hasAuth) {
-                writer.write("\"auth_schemes\": $T(", fieldSpecSymbol);
-                writer.indent();
                 writer.write("default_factory=lambda: ${C|},",
                         writer.consumer(w -> writeAsyncDefaultAuthSchemes(context, w)));
-                writer.dedent();
-                writer.write("),");
-
-                // auth_scheme_resolver FieldSpec
-                writer.write("\"auth_scheme_resolver\": $T(", fieldSpecSymbol);
-                writer.indent();
-                writer.write("default_factory=$T,",
-                        CodegenUtils.getHttpAuthSchemeResolverSymbol(context.settings()));
-                writer.dedent();
-                writer.write("),");
+            } else {
+                writer.write("default_factory=dict,");
             }
+            writer.dedent();
+            writer.write("),");
+
+            writer.write("\"auth_scheme_resolver\": $T(", fieldSpecSymbol);
+            writer.indent();
+            writer.write("default_factory=$T,",
+                    hasAuth
+                            ? CodegenUtils.getHttpAuthSchemeResolverSymbol(context.settings())
+                            : RuntimeTypes.DEFAULT_AUTH_RESOLVER);
+            writer.dedent();
+            writer.write("),");
 
             // transport FieldSpec
             writer.write("\"transport\": $T(", fieldSpecSymbol);

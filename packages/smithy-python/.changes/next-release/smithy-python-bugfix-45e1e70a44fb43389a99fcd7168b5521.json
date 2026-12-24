@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Generated AWS clients can now make requests to services with no modeled authentication schemes."
+}

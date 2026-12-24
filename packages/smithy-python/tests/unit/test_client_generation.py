@@ -1793,6 +1793,33 @@ def test_aws_services_get_named_resolving_clients(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize("aio", [False, True])
+async def test_aws_client_without_auth_sends_an_unsigned_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, aio: bool
+) -> None:
+    shapes = _shapes()
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "Greeter"}
+    name = f"anonymous_greeter_{aio}".lower()
+    _aws_generate(tmp_path, name, shapes)
+    monkeypatch.setattr(sys, "path", [str(tmp_path / "src"), *sys.path])
+    package = importlib.import_module(name)
+    transport = (_AsyncTransport if aio else _Transport)(body=_cbor_map({}))
+    config_type = package.AsyncGreeterConfig if aio else package.GreeterConfig
+    config = config_type.resolve(
+        region="us-west-2",
+        endpoint_uri="https://example.com",
+        transport=transport,
+        config_file_path=str(tmp_path / "config"),
+        credentials_file_path=str(tmp_path / "credentials"),
+    )
+    if aio:
+        await package.AsyncGreeterClient(await config).ping()
+    else:
+        package.GreeterClient(config).ping()
+    (request,) = transport.requests
+    assert "authorization" not in request.fields
+
+
 def test_rest_json_services_use_the_aws_core_protocol(tmp_path: Path) -> None:
     shapes = _shapes()
     shapes["example#Greeter"]["traits"] = {"aws.protocols#restJson1": {}}
