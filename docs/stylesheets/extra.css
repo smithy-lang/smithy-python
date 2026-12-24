@@ -168,3 +168,8 @@
     display: none;
   }
 }
+
+/* A link into a collapsible note opens it. Leave room for the note's title, too. */
+.md-typeset details > :target {
+  scroll-margin-top: 8.5rem;
+}

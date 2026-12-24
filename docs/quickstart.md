@@ -7,6 +7,13 @@ description: Install Smithy Python, generate a client, and call a service.
 In this guide you'll describe a small cheese shop in Smithy, generate a Python
 client for it, and place an order.
 
+??? tip "Why a cheese shop?"
+
+    Python is named after Monty Python, and PyPI is nicknamed the Cheese Shop after
+    [their sketch](https://en.wikipedia.org/wiki/Cheese_Shop_sketch) about a shop with
+    no cheese. Ours has some, just not Red Leicester.
+    { #why-cheese }
+
 ## Install the tools
 
 You need:
