@@ -711,26 +711,6 @@
       draw(elapsed);
     }
 
-    /** Finish a scroll that stops between the hero and the next section. */
-    function settle() {
-      let direction = 0;
-      let timer;
-      addEventListener(
-        "wheel",
-        (event) => {
-          if (event.ctrlKey || !hero.isConnected) return;
-          direction = Math.sign(event.deltaY) || direction;
-          clearTimeout(timer);
-          timer = setTimeout(() => {
-            const next = hero.offsetTop + hero.offsetHeight;
-            if (!hero.isConnected || scrollY <= 0 || scrollY >= next) return;
-            scrollTo({ top: direction > 0 ? next : 0, behavior: "smooth" });
-          }, 140);
-        },
-        { passive: true },
-      );
-    }
-
     function draw(elapsed) {
       moveLines(elapsed);
       const shakeX = shake * Math.sin(now * 83);
@@ -866,7 +846,6 @@
       new IntersectionObserver(([entry]) => (visible = entry.isIntersecting)).observe(hero);
       canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
       canvas.addEventListener("webglcontextrestored", () => compile() && layout());
-      if (!REDUCED_MOTION && matchMedia("(min-width: 900px) and (min-height: 640px)").matches) settle();
       requestAnimationFrame(frame);
     })();
   }
