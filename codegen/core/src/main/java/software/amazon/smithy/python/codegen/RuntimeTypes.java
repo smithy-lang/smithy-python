@@ -80,6 +80,8 @@ public final class RuntimeTypes {
             createSymbol("traits", "APIKeyLocation", SmithyPythonDependency.SMITHY_CORE);
 
     // smithy_core.auth
+    public static final Symbol DEFAULT_AUTH_RESOLVER =
+            createSymbol("auth", "DefaultAuthResolver", SmithyPythonDependency.SMITHY_CORE);
     public static final Symbol AUTH_PARAMS = createSymbol("auth", "AuthParams", SmithyPythonDependency.SMITHY_CORE);
     public static final Symbol AUTH_OPTION = createSymbol("auth", "AuthOption", SmithyPythonDependency.SMITHY_CORE);
 
