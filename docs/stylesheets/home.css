@@ -159,6 +159,7 @@ body:has(.home) .md-main__inner {
   font-weight: 400;
   line-height: 1.02;
   letter-spacing: -0.045em;
+  text-wrap: balance;
 }
 
 .home h3 {

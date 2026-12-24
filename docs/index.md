@@ -10,7 +10,7 @@ hide:
 
 ## Write the model. <br>The client follows.
 
-Each part of a Smithy model has a match in the Python client.
+Pick a part of the model to see what it becomes in Python.
 { .home-lead }
 
 <div class="home-parts">
@@ -107,17 +107,17 @@ I'm afraid we're fresh out of Red Leicester.
 
 <section class="home-features" markdown>
 
-## Ready for real services.
+## The hard parts are handled.
 
-Auth, endpoints, and streaming are built in, too.
+You also get auth, endpoints, and streaming.
 { .home-lead }
 
 <div class="home-cards" markdown>
 <div class="home-card home-card--typed" markdown>
 
-### [Typed throughout](clients/index.md#pass-input)
+### [Catch mistakes as you type](clients/index.md#pass-input)
 
-Your editor and type checker know your API, down to each field.
+Your editor knows your API, down to each field.
 
 ```python
 order = client.order_cheese(
@@ -130,9 +130,9 @@ order = client.order_cheese(
 </div>
 <div class="home-card" markdown>
 
-### [Paginate and wait](clients/index.md#paginate)
+### [Skip the paging and polling](clients/index.md#paginate)
 
-Loop over every page of results, or wait until something is ready.
+Loop over all your results, or wait until something is ready.
 
 ```python
 cheeses = client.paginate_list_cheeses()
