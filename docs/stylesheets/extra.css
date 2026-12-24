@@ -121,20 +121,6 @@
   color: var(--note);
 }
 
-/* Underline the header's links on hover. The current section already has a line. */
-.md-tabs__link {
-  text-decoration: underline transparent 1px;
-  text-underline-offset: 0.4em;
-  transition:
-    opacity 0.25s,
-    text-decoration-color 0.25s;
-  transition-delay: 0s !important;
-}
-
-.md-tabs__item:not(.md-tabs__item--active) > .md-tabs__link:hover {
-  text-decoration-color: currentcolor;
-}
-
 /* ---------------------------------------------------------------------------
  * API reference
  * ------------------------------------------------------------------------- */
