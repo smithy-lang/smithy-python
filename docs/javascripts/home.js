@@ -282,6 +282,20 @@
   tidyCode(home);
   trace(home.querySelector(".home-model"));
 
+  // The steps in a card's picture appear in order, once it's in view.
+  for (const picture of REDUCED_MOTION ? [] : home.querySelectorAll(".home-picture")) {
+    picture.classList.add("home-picture--waiting");
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        picture.classList.remove("home-picture--waiting");
+        observer.disconnect();
+      },
+      { threshold: 0.6 },
+    );
+    observer.observe(picture);
+  }
+
   for (const button of home.querySelectorAll(".home-copy")) {
     const command = button.querySelector("code");
     const status = button.querySelector("[role=status]");
@@ -868,6 +882,11 @@
       if (token.matches(".n") && /^[A-Z]/.test(text)) token.className = "nc";
       else if (text === ":=" || text === "=") token.className = "o";
       else if (text === "input" || text === "output") token.className = "nl";
+      else if (token.matches(".language-python .n")) {
+        const next = token.nextSibling?.textContent ?? "";
+        if (next.startsWith("(")) token.className = "nf"; // A call.
+        else if (next === "=") token.className = "na"; // An argument.
+      }
     }
     // Indentation, which home.css narrows on phones.
     for (const anchor of root.querySelectorAll(".highlight code > span > a")) {

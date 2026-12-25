@@ -113,19 +113,28 @@ You also get auth, endpoints, and streaming.
 { .home-lead }
 
 <div class="home-cards" markdown>
-<div class="home-card home-card--typed" markdown>
+<div class="home-card" markdown>
 
 ### [Catch mistakes as you type](clients/index.md#pass-input)
 
 Your editor knows your API, down to each field.
 
+<div class="home-picture" markdown>
+<div class="home-editor" markdown>
+
 ```python
-order = client.order_cheese(
+client.order_cheese(
     cheese=42,
 )
 ```
 
-<p class="home-diagnostic">"Literal[42]" is not assignable to "str"</p>
+<p>"Literal[42]" is not assignable to "str"</p>
+</div>
+</div>
+
+```python
+client.order_cheese(cheese="Brie")
+```
 
 </div>
 <div class="home-card" markdown>
@@ -134,14 +143,17 @@ order = client.order_cheese(
 
 Loop over all your results, or wait until something is ready.
 
-```python
-cheeses = client.paginate_list_cheeses()
-for cheese in cheeses.items():
-    print(cheese)
+<div class="home-picture">
+<ul class="home-pages">
+<li><b>Page 1</b> Brie <br>Camembert</li>
+<li><b>Page 2</b> Gouda <br>Red Leicester</li>
+<li><b>Page 3</b> Wensleydale</li>
+</ul>
+<p class="home-wait">order-1 <b>WRAPPING</b> → <b>READY</b></p>
+</div>
 
-client.wait_until_order_ready(
-    order_id="order-1", max_wait_time=30
-)
+```python
+for cheese in client.paginate_list_cheeses().items():
 ```
 
 </div>
@@ -151,13 +163,16 @@ client.wait_until_order_ready(
 
 Clients retry timeouts and throttling for you. You set the limits.
 
+<div class="home-picture">
+<ol class="home-attempts">
+<li>Timed out</li>
+<li>Throttled</li>
+<li>Placed</li>
+</ol>
+</div>
+
 ```python
-client = CheeseShop(
-    endpoint_uri="http://localhost:8000",
-    retry_strategy=RetryStrategyOptions(
-        max_attempts=5,
-    ),
-)
+RetryStrategyOptions(max_attempts=5)
 ```
 
 </div>
@@ -167,14 +182,16 @@ client = CheeseShop(
 
 Read or change requests and responses, for one call or all of them.
 
-```python
-def trace(config: Config) -> None:
-    config.interceptors.append(AddTraceId())
+<div class="home-picture">
+<ol class="home-hook">
+<li><b>order_cheese()</b> Your call</li>
+<li><b>trace</b> Your hook</li>
+<li><b>Request</b> + X-Trace-Id</li>
+</ol>
+</div>
 
-client.order_cheese(
-    cheese="Brie",
-    plugins=[trace],
-)
+```python
+client.order_cheese(cheese="Brie", plugins=[trace])
 ```
 
 </div>

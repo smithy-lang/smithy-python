@@ -16,6 +16,8 @@ body:has(.home) {
   --home-control-hover: light-dark(#a8988b, #6b625b);
   --home-code: light-dark(#2a211d, #e9e1d9);
   --home-bracket: light-dark(#6d6058, #a99e96);
+  --home-good: light-dark(#4a6a1c, #b4d08f);
+  --home-bad: light-dark(#a01d16, #ff9d96);
   --home-inset: calc(max(0px, (100% - 61rem) / 2) + 1rem); /* In line with the header. */
 
   background: var(--home-bg);
@@ -528,7 +530,9 @@ body:has(.home) .md-main__inner {
 .home .highlight :is(.nd) { color: light-dark(#a3275c, #f0a0b4); }
 .home .highlight :is(.nc, .vc, .bp) { color: light-dark(#0f6480, #93c9dc); }
 .home .highlight :is(.s1, .s2, .sa, .mi) { color: light-dark(#7d5700, #f2ca78); }
-.home .highlight :is(.nf, .fm, .nl, .n, .nn, .nb, .si) { color: var(--home-code); }
+.home .highlight :is(.nf, .nb) { color: var(--home-good); }
+.home .highlight :is(.na) { color: light-dark(#8a4a2c, #e0b49c); }
+.home .highlight :is(.fm, .nl, .n, .nn, .si) { color: var(--home-code); }
 .home .highlight :is(.c1, .cm, .gp) { color: light-dark(#6b5f56, #968b83); }
 .home .highlight :is(.p, .o) { color: var(--home-bracket); }
 .home .highlight .go { color: light-dark(#453a34, #cfc5bc); }
@@ -773,35 +777,178 @@ body:has(.home) .md-main__inner {
   color: var(--home-hot);
 }
 
-.home .home-card > p:not(.home-diagnostic) {
-  padding: 4px 20px 16px;
+.home .home-card > p {
+  padding: 4px 20px 12px;
   color: var(--home-fg-light);
 }
 
-.home-card .highlight {
-  flex: 1;
-  border-top: 1px solid var(--home-edge);
+.home .home-card > .highlight code {
+  padding: 0 0 18px;
 }
 
-.home-card--typed .highlight {
-  flex: none;
+/* What a feature does, above its title. */
+.home-picture {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  order: -1;
+  min-height: 216px;
+  padding: 24px 28px;
+  border-bottom: 1px solid var(--home-edge);
+  background:
+    radial-gradient(90% 120% at 50% 118%, light-dark(#ffd9c4, #4a1a0c), transparent 70%),
+    var(--home-bar);
+  color: var(--home-fg-light);
+  font: 400 14px/1.6 var(--md-code-font-family, monospace);
 }
 
-/* What a type checker says about the wrong argument. */
-.home-card--typed .mi {
+.home-picture :is(ul, ol) {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-picture b {
+  color: var(--home-code);
+  font-weight: 400;
+}
+
+:is(.home-editor, .home-pages li, .home-hook li) {
+  border: 1px solid var(--home-edge);
+  border-radius: 8px;
+  background: var(--home-panel);
+}
+
+/* A type checker finds the wrong argument. */
+.home-editor {
+  justify-self: center;
+  width: min(100%, 430px);
+}
+
+.home-editor .mi {
   text-decoration: underline wavy light-dark(#d3261f, #ff5d57) 1.5px;
   text-underline-offset: 4px;
 }
 
-.home .home-diagnostic {
-  align-self: flex-start;
-  margin: 0 20px 20px;
+.home .home-editor code {
+  padding: 14px 0 12px;
+}
+
+.home-editor p {
+  padding: 10px 20px;
+  border-top: 1px solid var(--home-edge);
+  color: var(--home-bad);
+  font-size: 13px;
+  text-wrap: balance;
+}
+
+.home-pages {
+  gap: 10px;
+}
+
+.home-pages li {
+  flex: 1 1 auto;
   padding: 9px 13px;
-  border: 1px solid light-dark(#ecb1ab, #6b2723);
-  border-radius: 6px;
-  background: light-dark(#fdeae8, #230d0c);
-  color: light-dark(#a01d16, #ffaaa5);
-  font: 400 13px/1.5 var(--md-code-font-family, monospace);
+  color: var(--home-code);
+  white-space: nowrap;
+}
+
+.home-pages b {
+  display: block;
+  color: var(--home-fg-light);
+}
+
+.home-wait b:last-child {
+  color: var(--home-good);
+}
+
+/* Each attempt, then a line to the next. The waits get longer. */
+.home-attempts {
+  counter-reset: attempt;
+}
+
+.home-attempts li {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: auto 1fr;
+  gap: 8px 0;
+  justify-items: center;
+  color: var(--home-bad);
+  counter-increment: attempt;
+}
+
+.home-attempts li:nth-child(2) {
+  flex-grow: 2.4;
+}
+
+.home-attempts li:last-child {
+  flex-grow: 0;
+  grid-template-columns: auto;
+  color: var(--home-good);
+}
+
+.home-attempts li::before {
+  content: counter(attempt);
+  display: grid;
+  place-items: center;
+  width: 42px;
+  aspect-ratio: 1;
+  border: 1.5px solid;
+  border-radius: 50%;
+  background: var(--home-panel);
+}
+
+.home-attempts li:not(:last-child)::after {
+  content: "";
+  grid-area: 1 / 2;
+  place-self: center stretch;
+  margin: 0 -10px;
+  border-top: 1.5px dashed light-dark(#c9b9ab, #57493f);
+}
+
+/* A line that runs behind the steps. */
+.home-hook {
+  justify-content: space-between;
+  background: linear-gradient(90deg, light-dark(#c9a48f, #6b4a3b) 50%, transparent 0) 0 50% / 8px 1.5px repeat-x;
+}
+
+.home-hook li {
+  padding: 12px 16px;
+}
+
+.home-hook b {
+  display: block;
+}
+
+.home-hook li:nth-child(2) {
+  border-color: var(--home-hot);
+}
+
+.home-hook li:nth-child(2) b {
+  color: var(--home-hot);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-picture li {
+    transition:
+      opacity 0.4s,
+      transform 0.4s;
+  }
+
+  .home-picture li:nth-child(2) {
+    transition-delay: 0.45s;
+  }
+
+  .home-picture li:nth-child(3) {
+    transition-delay: 0.9s;
+  }
+
+  .home-picture--waiting li {
+    opacity: 0;
+    transform: translateY(5px);
+    transition: none;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -948,13 +1095,43 @@ body:has(.home) .md-main__inner {
     padding: 16px 14px 0;
   }
 
-  .home .home-card > p:not(.home-diagnostic) {
-    padding: 4px 14px 14px;
+  .home .home-card > p {
+    padding: 4px 14px 10px;
   }
 
-  .home .home-diagnostic {
-    margin: 0 14px 16px;
+  .home .home-card > .highlight code {
+    padding: 0 0 14px;
+  }
+
+  .home-picture {
+    min-height: 176px;
+    padding: 20px 14px;
     font-size: 12px;
+  }
+
+  .home-editor p {
+    padding: 9px 14px;
+    font-size: 12px;
+  }
+
+  .home-pages {
+    gap: 6px;
+  }
+
+  .home-pages li {
+    padding: 7px 8px;
+  }
+
+  .home-attempts li::before {
+    width: 32px;
+  }
+
+  .home-attempts li::after {
+    margin: 0 -12px;
+  }
+
+  .home-hook li {
+    padding: 8px;
   }
 }
 
@@ -981,6 +1158,11 @@ body:has(.home) .md-main__inner {
 
   .home-cards {
     gap: 12px;
+  }
+
+  .home-card .highlight code > span {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
 }
 
