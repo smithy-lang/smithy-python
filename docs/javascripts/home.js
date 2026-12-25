@@ -341,7 +341,7 @@
     const FACE = 69; // The width of its striking face, up to the horn.
     const MAX_STRIKES = 8; // Matches the shader.
     const BEAT = 1.8; // Seconds.
-    const SPEEDS = [0.7, 4]; // The slowest and fastest a line moves, in letters a second.
+    const SPEEDS = [0.5, 2.4]; // The slowest and fastest a line moves, in letters a second.
 
     // Every letter, with the space first, and the words of both texts. Long names can break
     // too, after a bracket, dot, or underscore.
@@ -440,7 +440,7 @@
     /** Draw the letters, and write both texts on the board's lines. */
     function engrave() {
       const size = clamp(anvil.scale * 1.5, 9, 14.5);
-      const rows = Math.round((HEIGHT * anvil.scale) / (size * 1.55));
+      const rows = Math.round((HEIGHT * anvil.scale) / (size * 1.42));
       // In device pixels, so the letters stay sharp.
       const tileWidth = Math.round(size * 0.7 * density);
       const tileHeight = Math.round((HEIGHT * anvil.scale * density) / rows);
@@ -477,7 +477,7 @@
       lines = Array.from({ length: rows }, (_, row) => {
         pace = (pace + 0.3 + 0.4 * Math.random()) % 1;
         const speed = slowest + (fastest - slowest) * pace;
-        return lines[row] ?? { moved: 0, velocity: row % 2 ? -speed : speed };
+        return lines[row] ?? { moved: Math.random() * columns, velocity: row % 2 ? -speed : speed };
       });
       for (let i = 0; i < columns * rows; i++) {
         const column = i % columns;
@@ -491,29 +491,38 @@
       showBoard();
     }
 
-    /** Fill each line with whole words, and spread the room left over between them. */
+    /** Fill each line with whole words, one space apart. */
     function writeLines(words, columns, rows) {
-      const broken = (word) => /[(._]$/.test(word);
+      const isBroken = (word) => /[(._]$/.test(word);
+      const widthOf = (word) => word.length + (isBroken(word) ? 0 : 1);
+      // Different names that fill a room exactly, if any do.
+      const names = [...new Set(words.filter((word) => /^\w*[a-z]$/i.test(word)))];
+      const fill = (room, line) => {
+        if (room === 0) return line;
+        for (const name of names) {
+          if (widthOf(name) > room || line.slice(-3).includes(name)) continue;
+          const filled = fill(room - widthOf(name), [...line, name]);
+          if (filled) return filled;
+        }
+      };
       let next = 0;
       return Array.from({ length: rows }, () => {
         const line = [];
-        let length = 0;
-        while (length + words[next % words.length].length + 1 <= columns) {
+        let room = columns;
+        while (widthOf(words[next % words.length]) <= room) {
           const word = words[next++ % words.length];
           line.push(word);
-          length += word.length + (broken(word) ? 0 : 1);
+          room -= widthOf(word);
         }
-        const last = line.length - 1;
-        const gaps = line.filter((word, i) => i === last || !broken(word)).length;
-        const room = columns - line.join("").length;
-        let gap = 0;
-        const text = line.map((word, i) => {
-          if (i < last && broken(word)) return word;
-          const spaces = Math.floor((room * (gap + 1)) / gaps) - Math.floor((room * gap) / gaps);
-          gap++;
-          return word + " ".repeat(spaces);
-        });
-        return [...text.join("")].map((c) => LETTERS.indexOf(c));
+        // Each line loops, so names fill what's left at its end.
+        let filled = fill(room, line);
+        while (!filled) {
+          room += widthOf(line.pop());
+          next--;
+          filled = fill(room, line);
+        }
+        const text = filled.map((word) => (isBroken(word) ? word : `${word} `)).join("");
+        return [...text].map((c) => LETTERS.indexOf(c));
       });
     }
 
