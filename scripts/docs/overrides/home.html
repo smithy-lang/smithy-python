@@ -1,0 +1,95 @@
+{#-
+  The landing page. docs/index.md selects it, and holds the sections in the middle.
+  It keeps the theme's header, search, and menu. Its styles are in docs/stylesheets/home.css, and
+  docs/javascripts/home.js draws the anvil.
+-#}
+{% extends "main.html" %}
+
+{% macro actions() %}
+  <div class="home-actions">
+    <a class="home-start" href="{{ 'quickstart/' | url }}">Get started</a>
+    <button class="home-copy" type="button">
+      <span class="md-visually-hidden">Copy</span>
+      <code>uv tool install smithy-python</code>
+      {% include ".icons/lucide/copy.svg" %}
+      {% include ".icons/lucide/check.svg" %}
+      <span class="md-visually-hidden" role="status"></span>
+    </button>
+  </div>
+{% endmacro %}
+
+{% macro guide(path, title, summary) %}
+  <a href="{{ path | url }}">
+    <b>{{ title }}</b>
+    <span>{{ summary }}</span>
+    {% include ".icons/lucide/arrow-right.svg" %}
+  </a>
+{% endmacro %}
+
+{% block htmltitle %}
+  <title>{{ config.site_name }}</title>
+{% endblock %}
+
+{% block preview_title %}{{ config.site_name }}{% endblock %}
+
+{% block extrahead %}
+  {{ super() }}
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..500&amp;display=swap">
+{% endblock %}
+
+{% block container %}
+  <div class="home">
+    <a id="__skip" tabindex="-1"></a>
+    <div class="home-hero">
+      <canvas class="home-anvil" aria-hidden="true"></canvas>
+      <canvas class="home-sparks" aria-hidden="true"></canvas>
+      <div class="home-intro">
+        <h1><span>Smithy in.</span> <br><span>Python out.</span></h1>
+        <p class="home-tagline">
+          Generate typed Python clients from your
+          <a href="https://smithy.io/">Smithy</a> model, sync and async.
+        </p>
+        {{ actions() }}
+        <div class="home-notice" role="note">
+          {% include ".icons/lucide/triangle-alert.svg" %}
+          <p>
+            <strong>In active development</strong>
+            Interfaces may change between releases, and we don’t recommend it for
+            production use yet.
+          </p>
+        </div>
+      </div>
+      {#- home.js shows this once the anvil moves. -#}
+      <button class="home-pause" type="button" hidden>
+        {% include ".icons/lucide/pause.svg" %}
+        {% include ".icons/lucide/play.svg" %}
+      </button>
+    </div>
+
+    {{ page.content }}
+
+    <section class="home-end">
+      <div>
+        <h2>Strike while <br>it’s hot.</h2>
+        {{ actions() }}
+      </div>
+      <nav aria-label="Guides">
+        {{ guide("quickstart/", "Get started", "Go from a model to your first cheese order") }}
+        {{ guide("codegen/", "Code generation", "What gets generated, and how to change it") }}
+        {{ guide("clients/", "Using clients", "Make calls, handle errors, and test your code") }}
+        {{ guide("reference/", "API reference", "Every public class and function") }}
+      </nav>
+    </section>
+
+    {#- In the page, so the theme runs it again after an instant navigation. -#}
+    <script src="{{ 'javascripts/home.js' | url }}"></script>
+  </div>
+{% endblock %}
+
+{% block footer %}
+  <footer class="home-footer">
+    <span>{{ config.copyright }}</span>
+    <a href="{{ 'designs/' | url }}">Designs</a>
+    <a href="{{ config.repo_url }}">GitHub</a>
+  </footer>
+{% endblock %}

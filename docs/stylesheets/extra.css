@@ -1,0 +1,211 @@
+/* The colors of the Smithy docs, from the same red and warm neutrals:
+ * https://github.com/smithy-lang/smithy/blob/main/docs/landing/BRAND.md
+ * light-dark() picks a color for the reader's scheme. */
+[data-md-color-scheme] {
+  --md-default-fg-color: light-dark(#1a1714, #dfd8d0);
+  --md-default-fg-color--light: light-dark(#6b6258, #a89f95);
+  --md-default-fg-color--lighter: light-dark(#1a171466, #f4efe966);
+  --md-default-fg-color--lightest: light-dark(#4a321417, #f4efe91a);
+  --md-default-bg-color: light-dark(#faf7f2, #14110f);
+  --md-default-bg-color--light: color-mix(in srgb, var(--md-default-bg-color) 80%, transparent);
+
+  --md-code-fg-color: light-dark(#2a211d, #e9e1d9);
+  --md-code-bg-color: light-dark(#f3ede4, #1d1916);
+  --md-code-bg-color--light: color-mix(in srgb, var(--md-code-bg-color) 90%, transparent);
+  --md-code-bg-color--lighter: color-mix(in srgb, var(--md-code-bg-color) 54%, transparent);
+
+  --md-typeset-table-color: light-dark(#e0d7ca, #f4efe91f);
+  --md-typeset-table-color--light: light-dark(#f3ede480, #f4efe908);
+}
+
+/* The search dialog takes its colors as RGB channels. */
+[data-md-color-scheme="default"] {
+  --color-foreground: 26 23 20;
+  --color-background: 250 247 242;
+  --color-background-subtle: 243 237 228;
+  --color-backdrop: 250 247 242;
+}
+
+[data-md-color-scheme="slate"] {
+  --color-foreground: 244 239 233;
+  --color-background: 29 25 22;
+  --color-background-subtle: 38 32 25;
+  --color-backdrop: 20 17 15;
+}
+
+[data-md-color-primary="custom"],
+[data-md-color-accent="custom"] {
+  --md-primary-fg-color: #df231d;
+  --md-primary-fg-color--light: #e9544f;
+  --md-primary-fg-color--dark: #b31c17;
+  --md-accent-fg-color: light-dark(#b01810, #ff8079);
+  --md-accent-fg-color--transparent: light-dark(#df231d1a, #ff5a511f);
+  --md-typeset-a-color: light-dark(#c41c16, #ff5a51);
+}
+
+::selection {
+  background: light-dark(#df231d2e, #ff5a514d);
+}
+
+/* Code has the same colors as on the landing page. */
+[data-md-color-scheme] {
+  --md-code-hl-keyword-color: light-dark(#bb3709, #ff8f66);
+  --md-code-hl-string-color: light-dark(#7d5700, #f2ca78);
+  --md-code-hl-number-color: var(--md-code-hl-string-color);
+  --md-code-hl-function-color: light-dark(#0f6480, #93c9dc);
+  --md-code-hl-constant-color: var(--md-code-fg-color);
+  --md-code-hl-comment-color: light-dark(#6b5f56, #968b83);
+}
+
+[data-md-color-scheme="default"] {
+  color-scheme: light;
+}
+
+.highlight .nd {
+  color: light-dark(#a3275c, #f0a0b4);
+}
+
+.highlight .kc {
+  color: var(--md-code-hl-keyword-color);
+}
+
+.highlight :is(.nf, .nl, .nn) {
+  color: var(--md-code-fg-color);
+}
+
+/* Keep diagrams and linked code neutral, since red there reads as an error. */
+:root > * {
+  --md-mermaid-node-bg-color: var(--md-code-bg-color);
+  --md-mermaid-node-fg-color: var(--md-default-fg-color--light);
+}
+
+.md-typeset a code,
+.md-typeset code > a {
+  color: var(--md-code-fg-color);
+}
+
+/* Don't break names in the middle of a word. */
+.md-typeset table:not([class]) code {
+  word-break: normal;
+}
+
+.md-typeset table:not([class]) th {
+  background: var(--md-code-bg-color);
+}
+
+/* Notes in colors that go with the rest. The theme's are brighter, one per type. */
+.md-typeset :is(.admonition, details)[class] {
+  --note: light-dark(#0f6480, #93c9dc);
+
+  border: 1px solid color-mix(in srgb, var(--note) 38%, transparent);
+  background: color-mix(in srgb, var(--note) 10%, light-dark(#fff, #14110f));
+}
+
+.md-typeset :is(.admonition, details):is(.example, .quote) {
+  --note: light-dark(#6b6258, #a89f95);
+}
+
+.md-typeset :is(.admonition, details).warning {
+  --note: light-dark(#b86e00, #ffc35c);
+}
+
+.md-typeset :is(.admonition, details):is(.danger, .failure, .bug) {
+  --note: light-dark(#c41c16, #ff5a51);
+}
+
+.md-typeset :is(.admonition, details)[class] > :is(.admonition-title, summary)::before {
+  background: var(--note);
+}
+
+.md-typeset details[class] > summary::after {
+  color: var(--note);
+}
+
+/* ---------------------------------------------------------------------------
+ * API reference
+ * ------------------------------------------------------------------------- */
+
+.md-typeset h1 > code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.9em;
+}
+
+.md-typeset .module-twin {
+  color: var(--md-default-fg-color--light);
+}
+
+/* Module members stand out, and are separated by a line. */
+.md-typeset .doc-class > .doc-heading,
+.md-typeset .doc-module > .doc-contents > .doc-children > .doc-object > .doc-heading {
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .doc-module > .doc-contents > .doc-children > .doc-object + .doc-object {
+  margin-top: 2rem;
+  padding-top: 0.1rem;
+  border-top: 0.05rem solid var(--md-default-fg-color--lightest);
+}
+
+/* Class members are smaller, with one line down the side for the whole class. */
+.md-typeset .doc-class .doc-children .doc-heading {
+  margin: 1.5rem 0 0.4rem;
+  font-size: 0.8rem;
+}
+
+.md-typeset .doc-class > .doc-contents,
+.md-typeset .doc-children .doc-children .doc-contents {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.md-typeset .doc-children .doc-children {
+  padding-left: 1rem;
+  border-left: 0.05rem solid var(--md-default-fg-color--lightest);
+}
+
+.md-typeset .doc-label {
+  font-size: 0.65rem;
+  opacity: 1;
+}
+
+/* Wrap long signatures. A copy button would cover short ones. */
+.md-typeset .doc-signature {
+  margin: 0.4rem 0;
+}
+
+.md-typeset .doc-signature .md-code__nav {
+  display: none;
+}
+
+.md-typeset .doc-signature pre > code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Fit more of each name in the contents list. */
+.md-nav--secondary .md-ellipsis:has(.doc-symbol) {
+  font-size: 0.6rem;
+}
+
+.md-nav--secondary .md-ellipsis:has(.doc-symbol) * {
+  font-size: inherit;
+}
+
+@media screen and (max-width: 44.984375em) {
+  .md-typeset h1 > code {
+    font-size: 0.75em;
+  }
+
+  .md-typeset .doc-heading .headerlink {
+    display: none;
+  }
+}
+
+/* A link into a collapsible note opens it. Leave room for the note's title, too. */
+.md-typeset details > :target {
+  scroll-margin-top: 8.5rem;
+}

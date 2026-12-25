@@ -1,6 +1,6 @@
 .DEFAULT_GOAL:=help
 
-.PHONY: help defaults-mode check-defaults-mode check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests codegen-java-python-diff check-codegen-output test-codegen-output api-snapshot aio-check changelog-check what-will-release wwr wwr-json pypi-existence canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py clean
+.PHONY: help defaults-mode check-defaults-mode check-imports check-conventions check-api check-dependencies check-packaging check-import-stability install format-java check-java build-java generate-protocol-tests codegen-java-python-diff check-codegen-output test-codegen-output api-snapshot aio-check changelog-check what-will-release wwr wwr-json pypi-existence canonical-imports dunder-all source-order dynamic-imports banned-imports ruff-extra docstrings declared-deps import-cycles dep-specifiers package-metadata version-consistency export-names exception-hierarchy secret-repr import-hygiene import-deprecations import-side-effects import-cost wheel-contents type-completeness optional-deps lowest-bounds gen ci lint-py check-py pyrefly-baseline lint-rust check-rust third-party-licenses test-py test-protocols typecheck-protocols static-analysis test-unit test-functional test-integration benchmark build-py docs docs-serve clean
 
 help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -401,7 +401,19 @@ build-py: ## Builds the python packages.
 	uv build --all-packages 
 
 
+# The site needs only the docs group, not the packages, whose sources it reads.
+DOCS_BUILD := uv run --isolated --only-group docs python scripts/docs/build_docs.py
+
+
+docs: ## Builds the documentation site into ./site.
+	$(DOCS_BUILD)
+
+
+docs-serve: ## Previews the documentation site, reloading as pages change.
+	$(DOCS_BUILD) --serve
+
+
 clean: ## Clean up workspace, generated code, and other artifacts.
 	uv run virtualenv --clear .venv
-	rm -r dist .pytest_cache .ruff_cache || true
+	rm -r dist .pytest_cache .ruff_cache build/docs site || true
 	cd codegen && ./gradlew clean

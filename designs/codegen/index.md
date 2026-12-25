@@ -1,8 +1,8 @@
 # Python Code Generation
 
-Smithy Python currently generates clients with the Java implementation in
-`codegen`. This document describes the Python code generator that will replace
-that implementation over time.
+Smithy Python generates clients with the Python code generator this document
+describes. It replaces the Java implementation in `codegen`, which remains in the
+repository during the migration.
 
 The Python generator is distributed as `smithy-python`. It is separate from the
 runtime packages used by generated code, and is only needed while generating a
@@ -69,10 +69,9 @@ The hooks that exist today change generated clients and are described in
 
 ## Migration
 
-The Java generator remains authoritative while the Python generator is under
-development. Features may be implemented and reviewed incrementally without
-changing the Java path. A generated artifact SHOULD move to the Python generator
-only after the required behavior is supported and tested.
+The Python generator is the main generator, and new features are added to it. The
+Java generator remains while the last artifacts move over. A generated artifact
+SHOULD move only after the behavior it requires is supported and tested.
 
 The Python generator does not need to reproduce Java implementation details or
 byte-for-byte output. It MUST preserve the supported Smithy semantics and public

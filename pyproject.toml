@@ -24,6 +24,10 @@ typing = [
 changelog = [
     "jinja2>=3.1.6"
 ]
+docs = [
+    "mkdocstrings-python>=2.0.12",
+    "zensical>=0.1.7",
+]
 
 [tool.uv]
 required-version = ">=0.7.2"
@@ -85,3 +89,9 @@ classes = ["URI"]
 
 [tool.ruff.format]
 docstring-code-format = true
+exclude = [
+    # The landing page keeps its samples short enough for phones.
+    "docs/index.md",
+    # Formatting breaks the page's snippet include.
+    "docs/quickstart.md",
+]

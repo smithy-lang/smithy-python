@@ -35,6 +35,9 @@ htmlcov
 dist
 .venv
 
+# make docs
+/site/
+
 # make gen
 /workspace/
 
