@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Added support for endpoint rule headers. `HttpClientProtocol.set_service_endpoint` now sets them on the request, replacing any header with the same name."
+}
