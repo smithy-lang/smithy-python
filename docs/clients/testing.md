@@ -24,7 +24,7 @@ Queue the responses you want, and pass the mock as the client's `transport`:
             body=b'{"orderId": "order-1"}',
         )
 
-        with CheeseShop(endpoint_uri="http://test", transport=http) as client:
+        with CheeseShop(endpoint_uri="https://test", transport=http) as client:
             order = client.order_cheese(cheese="Brie")
 
         assert order.order_id == "order-1"
@@ -46,7 +46,7 @@ Queue the responses you want, and pass the mock as the client's `transport`:
             body=b'{"orderId": "order-1"}',
         )
 
-        async with AsyncCheeseShop(endpoint_uri="http://test", transport=http) as client:
+        async with AsyncCheeseShop(endpoint_uri="https://test", transport=http) as client:
             order = await client.order_cheese(cheese="Brie")
 
         assert order.order_id == "order-1"
@@ -86,10 +86,10 @@ def test_out_of_stock() -> None:
         body=b'{"__type": "example.cheeseshop#OutOfStock", "message": "No Brie"}',
     )
 
-    with CheeseShop(endpoint_uri="http://test", transport=http) as client:
+    with CheeseShop(endpoint_uri="https://test", transport=http) as client:
         with pytest.raises(OutOfStock, match="No Brie"):
             client.order_cheese(cheese="Brie")
 ```
 
-A request with no queued response raises
-[`MockHTTPClientError`][smithy_http.testing.MockHTTPClientError].
+A request with no queued response raises a `SmithyError`, with a
+[`MockHTTPClientError`][smithy_http.testing.MockHTTPClientError] as its cause.
