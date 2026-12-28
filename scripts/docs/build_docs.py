@@ -351,7 +351,8 @@ def _config(groups: dict[str, list[Package]], site_url: str) -> str:
     values = {
         "$year": str(datetime.now(UTC).year),
         "$reference_nav": _toml(nav),
-        "$site_url": json.dumps(site_url),
+        # Left out without an address, so no page claims a canonical one.
+        "$site_url": f"site_url = {json.dumps(site_url)}" if site_url else "",
         "$python_paths": json.dumps(
             [str(path) for path in sorted((ROOT / "packages").glob("*/src"))]
         ),
