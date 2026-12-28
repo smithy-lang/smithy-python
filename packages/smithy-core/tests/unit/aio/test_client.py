@@ -24,7 +24,8 @@ from smithy_core.client import ClientCall
 from smithy_core.endpoints import HOST_PREFIX, RESOLVED_ENDPOINT, EndpointAuthScheme
 from smithy_core.exceptions import (
     CallError,
-    ClientTimeoutError,
+    ClientConnectionError,
+    ClientTransportError,
     EndpointResolutionError,
     MissingDependencyError,
     ResourceLifecycleError,
@@ -1256,35 +1257,47 @@ async def test_input_event_stream_is_not_retried() -> None:
     assert harness.transport.send_calls == 1
 
 
-class _ConnectionRefused(TimeoutError):
-    """Mimics transports that raise connection failures as timeouts."""
-
-
-class _TimingOutTransport(NonDuplexTransport):
-    TIMEOUT_EXCEPTIONS = (TimeoutError,)
+def _no_backoff(max_attempts: int) -> SimpleRetryStrategy:
+    return SimpleRetryStrategy(
+        backoff_strategy=ExponentialRetryBackoffStrategy(backoff_scale_value=0),
+        max_attempts=max_attempts,
+    )
 
 
 @pytest.mark.parametrize(
     ("error", "message"),
     [
-        (
-            _ConnectionRefused("Failed to establish a new connection"),
-            "A timeout error occurred (_ConnectionRefused: Failed to establish a new"
-            " connection).",
-        ),
-        (TimeoutError(), "A timeout error occurred (TimeoutError)."),
+        (OSError("Connection refused"), "OSError: Connection refused"),
+        (TimeoutError(), "TimeoutError"),
     ],
 )
-async def test_timeout_errors_name_their_cause(error: Exception, message: str) -> None:
-    transport = _TimingOutTransport()
+async def test_unmapped_transport_errors_are_not_retried(
+    error: Exception, message: str
+) -> None:
+    transport = NonDuplexTransport()
     transport.send = AsyncMock(side_effect=error)  # type: ignore[method-assign]
     harness = pipeline_harness(transport)
 
-    with pytest.raises(ClientTimeoutError) as exc_info:
-        await harness.pipeline(client_call())
+    with pytest.raises(ClientTransportError) as exc_info:
+        await harness.pipeline(retryable_client_call(_no_backoff(max_attempts=2)))
 
+    assert type(exc_info.value) is ClientTransportError
     assert str(exc_info.value) == message
     assert exc_info.value.__cause__ is error
+    assert transport.send.await_count == 1
+
+
+async def test_mapped_transport_errors_are_retried() -> None:
+    error = ClientConnectionError(message="refused")
+    transport = NonDuplexTransport()
+    transport.send = AsyncMock(side_effect=error)  # type: ignore[method-assign]
+    harness = pipeline_harness(transport)
+
+    with pytest.raises(ClientConnectionError) as exc_info:
+        await harness.pipeline(retryable_client_call(_no_backoff(max_attempts=2)))
+
+    assert exc_info.value is error
+    assert transport.send.await_count == 2
 
 
 class _TrackedBody:

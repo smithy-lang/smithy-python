@@ -92,8 +92,6 @@ def test_rpcv2_cbor_projection_can_be_planned_without_emitting_files() -> None:
 
 
 class _Transport:
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self, *bodies: bytes | tuple[int, bytes]) -> None:
         self.bodies = bodies
         self.requests: list[HTTPRequest] = []

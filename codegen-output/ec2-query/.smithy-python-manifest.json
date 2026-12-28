@@ -19,7 +19,7 @@
     "src/ec2query/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "tests/_typecheck.py": "1a3fd32abc9a0c42e0a264e0ed5a59338bf6924752d813596f7c227d4178dda3",
-    "tests/test_ec2query_protocol.py": "fac5fb4ad6c112655b0e911d9899b56cc44a7502a65863a1fe2a86d7cd35d0a9",
+    "tests/test_ec2query_protocol.py": "e92b0126f2ed260324b0ee926471b1b3302563101f593d7cdf7ca1887a97b094",
     "tests/test_model_conformance.py": "70d279781806bc0ec263e9ca205a667ebd67ddf7db1fa1ea870f644c17e92a0c"
   },
   "version": 1

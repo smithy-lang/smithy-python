@@ -238,8 +238,6 @@ class HTTPClient(Protocol):
     Section 5.5 <https://www.rfc-editor.org/rfc/rfc9110#section-5.5>`_.
     """
 
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...]
-
     def __init__(self, *, client_config: HTTPClientConfiguration | None) -> None:
         """
         :param client_config: Configuration that applies to all requests made with this
@@ -262,5 +260,8 @@ class HTTPClient(Protocol):
             precedence over the one found here under
             :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG`.
         :param request_config: Configuration specific to this request.
+        :raises ClientTransportError: If the request can't be sent or the response
+            can't be received, as the most specific subclass that fits. Reading the
+            response body raises the same errors.
         """
         ...

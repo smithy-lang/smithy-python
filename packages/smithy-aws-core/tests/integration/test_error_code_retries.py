@@ -30,8 +30,6 @@ from smithy_http import HTTPResponse, tuples_to_fields
 class _Transport:
     """Answers each request with the next canned response, then with a success."""
 
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self, responses: list[tuple[int, str | None]]) -> None:
         self.attempts = 0
         self._responses = responses

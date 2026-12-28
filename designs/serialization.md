@@ -723,8 +723,6 @@ the same request and response types to handle sending the request.
 
 ```python
 class ClientTransport[I, O](Protocol):
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...]
-
     def send(self, request: I, *, context: TypedProperties) -> O: ...
 ```
 

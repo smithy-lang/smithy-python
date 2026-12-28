@@ -46,8 +46,6 @@ from smithy_http import HTTPResponse, tuples_to_fields
 class _Transport:
     """Records every request and answers each with the same JSON body."""
 
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self, response: bytes = b"{}") -> None:
         self.requests: list[Any] = []
         self.bodies: list[bytes] = []

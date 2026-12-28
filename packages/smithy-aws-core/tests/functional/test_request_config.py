@@ -28,8 +28,6 @@ from smithy_http.interfaces import HTTP_REQUEST_CONFIG, HTTPRequestConfiguration
 class _RecordingTransport:
     """Returns empty responses and records the context of every send."""
 
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self) -> None:
         self.contexts: list[Any] = []
 

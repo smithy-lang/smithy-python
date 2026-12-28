@@ -288,8 +288,6 @@ HTTP_REQUEST_CONFIG = PropertyKey(
 class HTTPClient(Protocol):
     """A synchronous HTTP client interface."""
 
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...]
-
     def __init__(self, *, client_config: HTTPClientConfiguration | None) -> None: ...
 
     def send(

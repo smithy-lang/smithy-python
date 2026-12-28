@@ -256,8 +256,6 @@ class StubAuthResolver:
 class UndeclaredTransport:
     """A transport that does not declare whether it supports duplex streaming."""
 
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = ()
-
     def __init__(self) -> None:
         self.send_calls = 0
         self.contexts: list[Any] = []

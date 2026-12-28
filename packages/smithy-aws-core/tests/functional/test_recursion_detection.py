@@ -34,8 +34,6 @@ _TRACE_ID = (
 class _RecordingTransport:
     """Returns empty responses and records the trace ID of every request."""
 
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self, *, throttle_first: bool = False) -> None:
         self.trace_ids: list[list[str] | None] = []
         self._throttle_first = throttle_first

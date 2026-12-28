@@ -110,7 +110,6 @@ class TestHttpServiceError(ServiceError):
 class RequestTestHTTPClient:
     """An asynchronous HTTP client solely for testing purposes."""
 
-    TIMEOUT_EXCEPTIONS = ()
     SUPPORTS_DUPLEX_STREAMING: bool = True
 
     def __init__(self, *, client_config: HTTPClientConfiguration | None = None):
@@ -130,7 +129,6 @@ class RequestTestHTTPClient:
 class ResponseTestHTTPClient:
     """An asynchronous HTTP client solely for testing purposes."""
 
-    TIMEOUT_EXCEPTIONS = ()
     SUPPORTS_DUPLEX_STREAMING: bool = True
 
     def __init__(

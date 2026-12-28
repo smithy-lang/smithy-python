@@ -70,14 +70,14 @@ class AsyncClientTransport[I: Request, O: Response](Protocol):
     :py:class:`AsyncDuplexClientTransport`.
     """
 
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...]
-
     async def send(self, request: I, *, context: TypedProperties) -> O:
         """Send a request over the transport and receive the response.
 
         :param request: The request to send.
         :param context: The properties of the current call. A transport reads the
             properties it understands, such as its own timeouts, and ignores the rest.
+        :raises ClientTransportError: If the request can't be sent or the response
+            can't be received, as the most specific subclass that fits.
         """
         ...
 
