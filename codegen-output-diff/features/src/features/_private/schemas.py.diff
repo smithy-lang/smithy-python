@@ -6,23 +6,25 @@
  _GTI = "GetThingInput"
  _GTO = "GetThingOutput"
  _GT = "GetThing"
-@@ -163,11 +164,11 @@
+@@ -169,12 +170,12 @@
  _gr = "greeting"
  _TES = "TradeEventStream"
  _FN = "FieldNotes"
 -_aw = "aws.auth#sigv4"
 +_aw = "aws.api#service"
 +_aws = "aws.auth#sigv4"
++_awsa = "aws.auth#sigv4a"
 +_sAKA = "smithy.api#httpApiKeyAuth"
 +_sBA = "smithy.api#httpBearerAuth"
  _sCm = "smithy.protocols#rpcv2Cbor"
+-_aws = "aws.auth#sigv4a"
 -_sAKA = "smithy.api#httpApiKeyAuth"
--_aws = "aws.api#service"
+-_awsa = "aws.api#service"
 -_sBA = "smithy.api#httpBearerAuth"
  
  ATTRIBUTES: StaticSchema = (17, n0, _A, 0, (_k, _v), ((3, 0), (3, 0)))
  
-@@ -357,7 +358,22 @@
+@@ -364,7 +365,22 @@
  
  GET_NOTE_OUTPUT: StaticSchema = (18, n1, _GNO, {_smithy: None}, (_t,), ((3, 0),))
  
@@ -46,7 +48,7 @@
  
  GET_THING_INPUT: StaticSchema = (18, n1, _GTI, {_smith: None}, (_na,), ((3, 0),))
  
-@@ -428,7 +444,22 @@
+@@ -439,7 +455,22 @@
  
  PUT_NOTE_OUTPUT: StaticSchema = (18, n1, _PNO, {_smithy: None}, (_id,), ((3, 0),))
  
@@ -70,7 +72,7 @@
  
  PLUGIN_NAMES: StaticSchema = (16, n1, _PNl, 0, (_m,), ((3, 0),))
  
-@@ -454,8 +485,8 @@
+@@ -465,8 +496,8 @@
      n1,
      _PT,
      {
@@ -80,13 +82,14 @@
      },
      PUT_THING_INPUT,
      PUT_THING_OUTPUT,
-@@ -745,14 +776,14 @@
+@@ -770,15 +801,15 @@
      n1,
      _FN,
      {
 -        _aw: MappingProxyType({"name": "fieldnotes"}),
 +        _aw: MappingProxyType({"sdkId": "Field Notes"}),
 +        _aws: MappingProxyType({"name": "fieldnotes"}),
++        _awsa: MappingProxyType({"name": "fieldnotes"}),
 +        _sAKA: MappingProxyType(
 +            {"name": "Authorization", "in": "header", "scheme": "ApiKey"}
 +        ),
@@ -94,10 +97,11 @@
          _sCm: MappingProxyType(
              {"http": ("h2", "http/1.1"), "eventStreamHttp": ("h2",)}
          ),
+-        _aws: MappingProxyType({"name": "fieldnotes"}),
 -        _sAKA: MappingProxyType(
 -            {"name": "Authorization", "in": "header", "scheme": "ApiKey"}
 -        ),
--        _aws: MappingProxyType({"sdkId": "Field Notes"}),
+-        _awsa: MappingProxyType({"sdkId": "Field Notes"}),
 -        _sBA: None,
      },
  )

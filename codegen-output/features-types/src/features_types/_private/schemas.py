@@ -75,13 +75,16 @@ _LNO = "ListNotesOutput"
 _it = "items"
 _PNI = "PutNoteInput"
 _cA = "checksumAlgorithm"
+_eI = "endpointId"
+_sP = "smithy.rules#contextParam"
 _PNO = "PutNoteOutput"
 _PN = "PluginNames"
 _TT = "ThingTag"
 _PTI = "PutThingInput"
-_sP = "smithy.rules#contextParam"
 _tag = "tag"
 _p = "plugins"
+_UNI = "UploadNoteInput"
+_con = "content"
 n2 = "smithy.python.tests.handwritten"
 _GII = "GetItemInput"
 _IS = "ItemStatus"
@@ -261,8 +264,12 @@ PUT_NOTE_INPUT: StaticSchema = (
     n1,
     _PNI,
     {_smith: None},
-    (_t, _cA),
-    ((3, 0), (CHECKSUM_ALGORITHM, 0)),
+    (_t, _cA, _eI),
+    (
+        (3, 0),
+        (CHECKSUM_ALGORITHM, 0),
+        (3, {_sP: MappingProxyType({"name": "EndpointId"})}),
+    ),
 )
 
 PUT_NOTE_OUTPUT: StaticSchema = (18, n1, _PNO, {_smithy: None}, (_id,), ((3, 0),))
@@ -283,6 +290,8 @@ PUT_THING_INPUT: StaticSchema = (
         (PLUGIN_NAMES, 0),
     ),
 )
+
+UPLOAD_NOTE_INPUT: StaticSchema = (18, n1, _UNI, {_smith: None}, (_con,), ((1, 0),))
 
 GET_ITEM_INPUT: StaticSchema = (18, n2, _GII, {_smith: None}, (_id,), ((3, 1),))
 

@@ -53,6 +53,8 @@ _registry = ModelRegistry(
         "PutThingInput": "PUT_THING_INPUT",
         "PutThingOutput": "PUT_THING_OUTPUT",
         "ThingTag": "THING_TAG",
+        "UploadNoteInput": "UPLOAD_NOTE_INPUT",
+        "UploadNoteOutput": "UPLOAD_NOTE_OUTPUT",
         "Alpha": "ALPHA",
         "DifferentShapeName": "DIFFERENT_SHAPE_NAME",
         "Gamma": "GAMMA",
@@ -149,6 +151,8 @@ _registry = ModelRegistry(
             "TradeEventStreamOutput",
             "TradeEvents",
             "Unit",
+            "UploadNoteInput",
+            "UploadNoteOutput",
         }
     ),
     service_error="ServiceError",
@@ -166,6 +170,7 @@ _operation_names = (
     "PING",
     "PUT_NOTE",
     "PUT_THING",
+    "UPLOAD_NOTE",
     "GET_ITEM",
     "LIST_ITEMS",
     "PUBLISH_EVENTS",
@@ -210,6 +215,8 @@ _model_names: tuple[str, ...] = (
     "PutThingInput",
     "PutThingOutput",
     "ThingTag",
+    "UploadNoteInput",
+    "UploadNoteOutput",
     "Alpha",
     "DifferentShapeName",
     "Gamma",
@@ -294,10 +301,26 @@ _operation_data["PING"] = ("PING", (), ("smithy.api#noAuth",))
 _operation_data["PUT_NOTE"] = (
     "PUT_NOTE",
     (),
-    ("aws.auth#sigv4", "smithy.api#httpApiKeyAuth", "smithy.api#httpBearerAuth"),
+    (
+        "aws.auth#sigv4",
+        "aws.auth#sigv4a",
+        "smithy.api#httpApiKeyAuth",
+        "smithy.api#httpBearerAuth",
+    ),
 )
 
 _operation_data["PUT_THING"] = ("PUT_THING", (), ("smithy.api#noAuth",))
+
+_operation_data["UPLOAD_NOTE"] = (
+    "UPLOAD_NOTE",
+    (),
+    (
+        "aws.auth#sigv4",
+        "aws.auth#sigv4a",
+        "smithy.api#httpApiKeyAuth",
+        "smithy.api#httpBearerAuth",
+    ),
+)
 
 _operation_data["GET_ITEM"] = (
     "GET_ITEM",

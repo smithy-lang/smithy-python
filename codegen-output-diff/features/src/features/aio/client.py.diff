@@ -1,4 +1,4 @@
-@@ -588,12 +588,10 @@
+@@ -590,12 +590,10 @@
          Saves a note, signed with **SigV4**.
  
          - A new `NoteId` creates a note.

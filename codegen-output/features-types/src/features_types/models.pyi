@@ -81,6 +81,7 @@ __all__ = [
     "TradeEventsThrottle",
     "TradeEventsUnknown",
     "Unit",
+    "UploadNoteInput",
 ]
 
 class _SerdeShape:
@@ -316,6 +317,11 @@ class PutNoteInput(_SerdeShape):
 
     text: str | None = ...
     checksum_algorithm: str | None = ...
+    endpoint_id: str | None = ...
+    """
+    Sends the request to a global endpoint, whose rules return a SigV4a auth
+    scheme.
+    """
 
 @dataclass(kw_only=True)
 class PutNoteOutput(_SerdeShape):
@@ -344,6 +350,12 @@ class ThingTag(_SerdeShape):
 
     key: str | None = ...
     value: str | None = ...
+
+@dataclass(kw_only=True)
+class UploadNoteInput(_SerdeShape):
+    """Dataclass for UploadNoteInput structure."""
+
+    content: bytes | None = ...
 
 @dataclass(kw_only=True)
 class Unit(_SerdeShape):

@@ -1,0 +1,27 @@
+@@ -81,6 +81,9 @@
+         if (option := _generate_sigv4_option(auth_parameters)) is not None:
+             auth_options.append(option)
+ 
++        if (option := _generate_sigv4a_option(auth_parameters)) is not None:
++            auth_options.append(option)
++
+         if (option := _generate_api_key_option(auth_parameters)) is not None:
+             auth_options.append(option)
+ 
+@@ -95,6 +98,16 @@
+ ) -> _smithy_core_interfaces_auth_AuthOption | None:
+     return _smithy_core_auth_AuthOption(
+         scheme_id=ShapeID("aws.auth#sigv4"),
++        identity_properties={},  # type: ignore
++        signer_properties={},  # type: ignore
++    )
++
++
++def _generate_sigv4a_option(
++    auth_params: AuthParams[Any, Any],
++) -> _smithy_core_interfaces_auth_AuthOption | None:
++    return _smithy_core_auth_AuthOption(
++        scheme_id=ShapeID("aws.auth#sigv4a"),
+         identity_properties={},  # type: ignore
+         signer_properties={},  # type: ignore
+     )

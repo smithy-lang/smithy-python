@@ -52,6 +52,7 @@ if TYPE_CHECKING:
         PingOutput,
         PutNoteOutput,
         PutThingOutput,
+        UploadNoteOutput,
     )
 
 
@@ -63,8 +64,9 @@ class AsyncFieldNotesClient(AsyncAwsClient[AsyncFieldNotesConfig]):
     An AWS service that uses every client feature the generator supports.
 
     Its endpoint rules read config, input, and operation values. Its
-    operations use [SigV4](https://smithy.io/2.0/aws/aws-auth.html), bearer
-    token auth, API key auth, optional auth, and no auth.
+    operations use [SigV4](https://smithy.io/2.0/aws/aws-auth.html), SigV4a,
+    an unsigned payload, bearer token auth, API key auth, optional auth, and
+    no auth.
     """
 
     _client_plugins = (flexible_checksums_plugin,)
@@ -651,6 +653,47 @@ class AsyncFieldNotesClient(AsyncAwsClient[AsyncFieldNotesConfig]):
         return await self._invoke(
             self._select_input(_models.PUT_THING, args, kwargs),
             _models.PUT_THING,
+            [],
+            plugins,
+        )
+
+    @_overload
+    async def upload_note(
+        self,
+        request: _models.UploadNoteInput | _models.UploadNoteInputDict,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+    ) -> UploadNoteOutput: ...
+
+    @_overload
+    async def upload_note(
+        self,
+        /,
+        *,
+        plugins: list[Plugin] | None = None,
+        **kwargs: _Unpack[_models.UploadNoteInputDict],
+    ) -> UploadNoteOutput:
+        """
+        Uploads note content, signed with SigV4 but without signing the payload.
+
+        Args:
+            plugins:
+                A list of callables that modify the configuration dynamically.
+                Changes made by these plugins only apply for the duration of the
+                operation execution and will not affect any other operation
+                invocations.
+
+        Returns:
+            An instance of `UploadNoteOutput`.
+        """
+
+    async def upload_note(
+        self, /, *args: object, plugins: list[Plugin] | None = None, **kwargs: object
+    ) -> UploadNoteOutput:
+        return await self._invoke(
+            self._select_input(_models.UPLOAD_NOTE, args, kwargs),
+            _models.UPLOAD_NOTE,
             [],
             plugins,
         )

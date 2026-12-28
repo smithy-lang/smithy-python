@@ -59,6 +59,9 @@ from features.models import (
     TradeEventStreamInputDict,
     TradeEventStreamOutput,
     Unit,
+    UploadNoteInput,
+    UploadNoteInputDict,
+    UploadNoteOutput,
 )
 
 
@@ -88,6 +91,8 @@ PutNoteOutput()
 PutThingInput()
 PutThingOutput()
 ThingTag()
+UploadNoteInput()
+UploadNoteOutput()
 Unit()
 Alpha()
 DifferentShapeName()
@@ -117,11 +122,12 @@ _params_6: PingInputDict = {}
 _params_7: PutNoteInputDict = {}
 _params_8: PutThingInputDict = {"name": _}
 _params_9: ThingTagDict = {}
-_params_10: GetItemInputDict = {"id": _}
-_params_11: ListItemsInputDict = {}
-_params_12: PublishEventsInputDict = {}
-_params_13: SubscribeToEventsInputDict = {}
-_params_14: TradeEventStreamInputDict = {}
+_params_10: UploadNoteInputDict = {}
+_params_11: GetItemInputDict = {"id": _}
+_params_12: ListItemsInputDict = {}
+_params_13: PublishEventsInputDict = {}
+_params_14: SubscribeToEventsInputDict = {}
+_params_15: TradeEventStreamInputDict = {}
 
 
 def _request[T](form: type[T]) -> T:
@@ -166,6 +172,10 @@ async def check_async_calls(client: AsyncFieldNotesClient) -> None:
     await client.put_thing(**_request(PutThingInputDict))
     await client.put_thing(_request(PutThingInput))
     await client.put_thing(_request(PutThingInputDict))
+    await client.upload_note()
+    await client.upload_note(**_request(UploadNoteInputDict))
+    await client.upload_note(_request(UploadNoteInput))
+    await client.upload_note(_request(UploadNoteInputDict))
     await client.get_item(id=_)
     await client.get_item(**_request(GetItemInputDict))
     await client.get_item(_request(GetItemInput))
@@ -226,6 +236,10 @@ def check_sync_calls(client: FieldNotesClient) -> None:
     client.put_thing(**_request(PutThingInputDict))
     client.put_thing(_request(PutThingInput))
     client.put_thing(_request(PutThingInputDict))
+    client.upload_note()
+    client.upload_note(**_request(UploadNoteInputDict))
+    client.upload_note(_request(UploadNoteInput))
+    client.upload_note(_request(UploadNoteInputDict))
     client.get_item(id=_)
     client.get_item(**_request(GetItemInputDict))
     client.get_item(_request(GetItemInput))

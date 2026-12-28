@@ -123,6 +123,24 @@ RULES_CASES = [
         id="Region from the built-in",
     ),
     param(
+        {"Region": "us-west-2", "EndpointId": "abcde.veo"},
+        {
+            "endpoint": {
+                "url": "https://abcde.veo.endpoint.fieldnotes.amazonaws.com",
+                "properties": {
+                    "authSchemes": [
+                        {
+                            "name": "sigv4a",
+                            "signingName": "fieldnotes",
+                            "signingRegionSet": ["*"],
+                        }
+                    ]
+                },
+            }
+        },
+        id="Global endpoint from input, with a SigV4a auth scheme",
+    ),
+    param(
         {"Region": "cn-north-1"},
         {
             "endpoint": {
@@ -226,6 +244,26 @@ CLIENT_CASES = [
             }
         },
         id="Region from the built-in",
+    ),
+    param(
+        {"region": "us-west-2"},
+        AsyncFieldNotesClient.put_note,
+        {"endpoint_id": "abcde.veo"},
+        {
+            "endpoint": {
+                "url": "https://abcde.veo.endpoint.fieldnotes.amazonaws.com",
+                "properties": {
+                    "authSchemes": [
+                        {
+                            "name": "sigv4a",
+                            "signingName": "fieldnotes",
+                            "signingRegionSet": ["*"],
+                        }
+                    ]
+                },
+            }
+        },
+        id="Global endpoint from input, with a SigV4a auth scheme",
     ),
     param(
         {"region": "cn-north-1"},

@@ -22,7 +22,7 @@
          "ExampleValueText": "EXAMPLE_VALUE",
          "ExampleValueNumber": "EXAMPLE_VALUE",
          "ExampleValueEmpty": "EXAMPLE_VALUE",
-@@ -93,6 +91,7 @@
+@@ -95,6 +93,7 @@
          "TradeEventStreamInput": "TRADE_EVENT_STREAM_INPUT",
          "TradeEventStreamOutput": "TRADE_EVENT_STREAM_OUTPUT",
      },
@@ -30,7 +30,7 @@
      shape_names=frozenset(
          {
              "Alpha",
-@@ -105,8 +104,8 @@
+@@ -107,8 +106,8 @@
              "EchoInput",
              "EchoOutput",
              "EventStream",
@@ -40,7 +40,7 @@
              "Gamma",
              "GammaPayload",
              "GetExampleInput",
-@@ -138,6 +137,7 @@
+@@ -140,6 +139,7 @@
              "PutNoteOutput",
              "PutThingInput",
              "PutThingOutput",
@@ -48,12 +48,14 @@
              "Status",
              "StreamServiceError",
              "SubscribeEventStream",
-@@ -148,13 +148,14 @@
+@@ -150,15 +150,16 @@
              "TradeEventStreamInput",
              "TradeEventStreamOutput",
              "TradeEvents",
--            "Value",
 +            "Unit",
+             "UploadNoteInput",
+             "UploadNoteOutput",
+-            "Value",
          }
      ),
      service_error="ServiceError",
@@ -66,7 +68,7 @@
  _operation_names = (
      "GET_EXAMPLE",
      "DESCRIBE_NOTE",
-@@ -171,28 +172,97 @@
+@@ -176,28 +177,99 @@
      "SUBSCRIBE_TO_EVENTS",
      "TRADE_EVENT_STREAM",
  )
@@ -113,6 +115,8 @@
 +    "PutThingInput",
 +    "PutThingOutput",
 +    "ThingTag",
++    "UploadNoteInput",
++    "UploadNoteOutput",
 +    "Alpha",
 +    "DifferentShapeName",
 +    "Gamma",
