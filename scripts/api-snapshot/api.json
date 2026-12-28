@@ -7,13 +7,16 @@
     "AsyncSeekable": "protocol[async]"
   },
   "aws_sdk_signers.aio.signers": {
-    "AsyncSigV4Signer": "class[async]"
+    "AsyncSigV4Signer": "class[async]",
+    "AsyncSigV4aSigner": "class[async]"
   },
   "aws_sdk_signers.exceptions": {
     "AWSSDKWarning": "exception",
     "BaseAWSSDKException": "exception",
+    "MissingDependencyException": "exception",
     "MissingExpectedParameterException": "exception",
-    "ResourceLifecycleError": "exception"
+    "ResourceLifecycleError": "exception",
+    "SigningKeyDerivationException": "exception"
   },
   "aws_sdk_signers.interfaces": {},
   "aws_sdk_signers.interfaces.events": {
@@ -39,7 +42,8 @@
   "aws_sdk_signers.signers": {
     "SigV4ChunkSigner": "class",
     "SigV4EventSigner": "class",
-    "SigV4Signer": "class"
+    "SigV4Signer": "class",
+    "SigV4aSigner": "class"
   },
   "smithy_aws_checksums": {
     "CRC32": "class",

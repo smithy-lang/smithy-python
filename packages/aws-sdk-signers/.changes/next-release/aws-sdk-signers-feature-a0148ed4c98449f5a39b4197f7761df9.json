@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `SigV4aSigner`, `AsyncSigV4aSigner`, `SigV4aSigningProperties`, `MissingDependencyException` and `SigningKeyDerivationException`. The signers need the `sigv4a` extra."
+}

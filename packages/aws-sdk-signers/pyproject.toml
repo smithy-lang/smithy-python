@@ -8,7 +8,7 @@ authors = [
 description = "Standalone HTTP Request Signers for Amazon Web Services"
 readme = "README.md"
 license = {text = "Apache License 2.0"}
-keywords = ["aws", "sdk", "amazon", "signing", "sigv4", "http"]
+keywords = ["aws", "sdk", "amazon", "signing", "sigv4", "sigv4a", "http"]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Intended Audience :: Developers",
@@ -32,6 +32,11 @@ classifiers = [
 "Changelog" = "https://github.com/smithy-lang/smithy-python/blob/develop/packages/aws-sdk-signers/CHANGELOG.md"
 "Code" = "https://github.com/smithy-lang/smithy-python/blob/develop/packages/aws-sdk-signers/"
 "Issue tracker" = "https://github.com/smithy-lang/smithy-python/issues"
+
+[project.optional-dependencies]
+sigv4a = [
+    "cryptography>=46.0.0, <52",
+]
 
 [build-system]
 requires = ["hatchling"]

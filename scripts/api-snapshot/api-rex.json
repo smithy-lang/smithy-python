@@ -8,6 +8,8 @@
     "SigV4EventSigner": "rex-class",
     "SigV4Signer": "rex-class",
     "SigV4SigningProperties": "rex-class",
+    "SigV4aSigner": "rex-class",
+    "SigV4aSigningProperties": "rex-class",
     "URI": "rex-class",
     "exceptions": "rex-module",
     "interfaces": "rex-module",
@@ -16,6 +18,7 @@
   "aws_sdk_signers.aio": {
     "AsyncBytesReader": "rex-class[async]",
     "AsyncSigV4Signer": "rex-class[async]",
+    "AsyncSigV4aSigner": "rex-class[async]",
     "interfaces": "rex-module",
     "signers": "rex-module"
   },
@@ -30,6 +33,8 @@
     "ConditionallySeekable": "rex-protocol",
     "SigV4SignerBase": "rex-class",
     "SigV4SigningProperties": "rex-class",
+    "SigV4aSignerBase": "rex-class",
+    "SigV4aSigningProperties": "rex-class",
     "hash_sync_body": "rex-function",
     "run_program_async": "rex-function[async]"
   },
@@ -47,6 +52,8 @@
     "ResourceLifecycleError": "rex-exception",
     "SigV4SignerBase": "rex-class",
     "SigV4SigningProperties": "rex-class",
+    "SigV4aSignerBase": "rex-class",
+    "SigV4aSigningProperties": "rex-class",
     "credential_scope": "rex-function",
     "hash_sync_body": "rex-function",
     "run_program": "rex-function",

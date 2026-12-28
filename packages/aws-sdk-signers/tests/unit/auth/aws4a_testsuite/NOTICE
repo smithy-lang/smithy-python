@@ -1,0 +1,5 @@
+AWS Signature Version 4a Test Suite
+Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+The test cases are from the aws-c-auth signing test suite, version 0.9.0:
+https://github.com/awslabs/aws-c-auth/tree/v0.9.0/tests/aws-signing-test-suite

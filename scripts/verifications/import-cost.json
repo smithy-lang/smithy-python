@@ -1,10 +1,10 @@
 {
-  "aws_sdk_signers": 11,
-  "aws_sdk_signers (all public modules)": 18,
+  "aws_sdk_signers": 12,
+  "aws_sdk_signers (all public modules)": 19,
   "smithy_aws_checksums": 7,
   "smithy_aws_checksums (all public modules)": 7,
   "smithy_aws_core": 1,
-  "smithy_aws_core (all public modules)": 193,
+  "smithy_aws_core (all public modules)": 194,
   "smithy_aws_event_stream": 20,
   "smithy_aws_event_stream (all public modules)": 43,
   "smithy_cbor": 21,

@@ -23,6 +23,7 @@ from ._sigv4 import (
     hash_sync_body,
     signing_key,
 )
+from ._sigv4a import SigV4aSignerBase, SigV4aSigningProperties
 from .exceptions import ResourceLifecycleError
 from .interfaces.identity import AWSCredentialsIdentity as _AWSCredentialsIdentity
 
@@ -41,6 +42,8 @@ __all__ = (
     "SigV4EventSigner",
     "SigV4Signer",
     "SigV4SigningProperties",
+    "SigV4aSigner",
+    "SigV4aSigningProperties",
 )
 
 
@@ -84,6 +87,49 @@ class SigV4Signer(SigV4SignerBase):
             the target service, region, and date.
         :param request:
             An AWSRequest to use for generating a SigV4 signature.
+        """
+        return run_program(self._canonical_request(signing_properties, request))
+
+    def _hash_body(self, request: AWSRequest) -> str:
+        return hash_sync_body(request)
+
+
+class SigV4aSigner(SigV4aSignerBase):
+    """Request signer for applying the AWS Signature Version 4a algorithm.
+
+    SigV4a signatures can be valid in more than one region. Requires the
+    ``aws-sdk-signers[sigv4a]`` extra.
+    """
+
+    def sign(
+        self,
+        *,
+        request: AWSRequest,
+        identity: _AWSCredentialsIdentity,
+        properties: SigV4aSigningProperties,
+    ) -> AWSRequest:
+        """Generate and apply a SigV4a Signature to a copy of the supplied request.
+
+        :param request: An AWSRequest to sign prior to sending to the service.
+        :param identity: A set of credentials representing an AWS Identity or role
+            capacity.
+        :param properties: SigV4aSigningProperties to define signing primitives such
+            as the target service, region set, and date.
+        """
+        return run_program(self._sign(request, identity, properties))
+
+    def canonical_request(
+        self, *, signing_properties: SigV4aSigningProperties, request: AWSRequest
+    ) -> str:
+        """Build the canonical request, which is the same as SigV4's.
+
+        See :py:meth:`aws_sdk_signers.SigV4Signer.canonical_request`.
+
+        :param signing_properties:
+            SigV4aSigningProperties to define signing primitives such as
+            the target service, region set, and date.
+        :param request:
+            An AWSRequest to use for generating a SigV4a signature.
         """
         return run_program(self._canonical_request(signing_properties, request))
 

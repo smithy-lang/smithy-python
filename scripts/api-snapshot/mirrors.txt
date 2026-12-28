@@ -6,7 +6,8 @@ Dual-mode symbols (async in aio, sync twin outside):
           AsyncByteStream  ByteStream
           AsyncSeekable    Seekable
       signers.py
-        AsyncSigV4Signer  SigV4Signer
+        AsyncSigV4Signer   SigV4Signer
+        AsyncSigV4aSigner  SigV4aSigner
   smithy_aws_core/
     aio/
       auth/
@@ -123,4 +124,4 @@ Dual-mode symbols (async in aio, sync twin outside):
       http_record.py
         AsyncHTTPRecorder  HTTPRecorder
         instrument_async   instrument
-62 dual-mode symbol(s).
+63 dual-mode symbol(s).
