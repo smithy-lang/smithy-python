@@ -136,7 +136,6 @@ class _TestWriter:
                 '"""An asynchronous HTTP client solely for testing purposes."""'
             )
             writer.line()
-            writer.line("TIMEOUT_EXCEPTIONS = ()")
             writer.line("SUPPORTS_DUPLEX_STREAMING: bool = True")
             writer.line()
             writer.line(
@@ -169,7 +168,6 @@ class _TestWriter:
                 '"""An asynchronous HTTP client solely for testing purposes."""'
             )
             writer.line()
-            writer.line("TIMEOUT_EXCEPTIONS = ()")
             writer.line("SUPPORTS_DUPLEX_STREAMING: bool = True")
             writer.line()
             writer.line("def __init__(")

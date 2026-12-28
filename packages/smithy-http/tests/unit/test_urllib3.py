@@ -1,5 +1,6 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
+import socket
 import threading
 import tracemalloc
 from collections.abc import Iterator
@@ -11,14 +12,21 @@ from unittest.mock import Mock
 import pytest
 import urllib3
 from smithy_core import URI
-from smithy_core.exceptions import ClientTimeoutError
+from smithy_core.exceptions import (
+    ClientConnectionError,
+    ClientTimeoutError,
+    ClientTransportError,
+)
 from smithy_core.interfaces import is_bytes_reader
 from smithy_core.types import TypedProperties
 from smithy_core.utils import read_streaming_blob
 from smithy_http import Field, Fields, HTTPRequest
-from smithy_http.exceptions import SmithyHTTPError
 from smithy_http.interfaces import HTTP_REQUEST_CONFIG, HTTPRequestConfiguration
-from smithy_http.urllib3 import Urllib3HTTPClient, Urllib3HTTPClientConfig
+from smithy_http.urllib3 import (
+    Urllib3HTTPClient,
+    Urllib3HTTPClientConfig,
+    _map_error,  # pyright: ignore[reportPrivateUsage]
+)
 
 from ._local_server import LocalHTTPServer, Reply
 
@@ -253,12 +261,13 @@ def test_empty_body_reads_as_empty(server: LocalHTTPServer) -> None:
     assert server.ports[0] == server.ports[1]
 
 
-def test_truncated_body_raises_http_error(server: LocalHTTPServer) -> None:
+def test_truncated_body_raises_connection_error(server: LocalHTTPServer) -> None:
     server.replies = [Reply(body=b"short", truncate=True)]
     body = _local_body(Urllib3HTTPClient(), server)
 
-    with pytest.raises(SmithyHTTPError, match="Failed to read the response body"):
+    with pytest.raises(ClientConnectionError) as exc_info:
         body.read()
+    assert isinstance(exc_info.value.__cause__, urllib3.exceptions.ProtocolError)
 
 
 def test_stalled_body_raises_client_timeout(server: LocalHTTPServer) -> None:
@@ -486,3 +495,51 @@ def test_request_config_takes_precedence_over_the_call_context() -> None:
     )
 
     assert timeout.read_timeout == 2.0
+
+
+_NO_CONNECTION: Any = None
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            urllib3.exceptions.NewConnectionError(_NO_CONNECTION, "refused"),
+            ClientConnectionError,
+        ),
+        (
+            urllib3.exceptions.NameResolutionError(
+                "host", _NO_CONNECTION, socket.gaierror()
+            ),
+            ClientConnectionError,
+        ),
+        (urllib3.exceptions.ConnectTimeoutError("timed out"), ClientTimeoutError),
+        (
+            urllib3.exceptions.ReadTimeoutError(_NO_CONNECTION, "/", "timed out"),
+            ClientTimeoutError,
+        ),
+        (
+            urllib3.exceptions.ProtocolError("Connection aborted."),
+            ClientConnectionError,
+        ),
+        (urllib3.exceptions.SSLError("bad certificate"), ClientConnectionError),
+        (urllib3.exceptions.LocationParseError("bad"), ClientTransportError),
+    ],
+)
+def test_errors_map_to_transport_errors(
+    error: urllib3.exceptions.HTTPError, expected: type[ClientTransportError]
+) -> None:
+    mapped = _map_error(error)
+
+    assert type(mapped) is expected
+    assert str(mapped) == f"{type(error).__name__}: {error}"
+
+
+def test_refused_connection_raises_connection_error() -> None:
+    with LocalHTTPServer() as server:
+        uri = URI(host="127.0.0.1", port=server.port, scheme="http")
+    client = Urllib3HTTPClient()
+
+    with pytest.raises(ClientConnectionError) as exc_info:
+        client.send(HTTPRequest(method="GET", destination=uri, fields=Fields()))
+    assert isinstance(exc_info.value.__cause__, urllib3.exceptions.NewConnectionError)

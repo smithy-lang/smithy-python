@@ -127,8 +127,6 @@ _HEADERS = [("Content-Type", "application/cbor"), ("smithy-protocol", "rpc-v2-cb
 
 
 class _Transport:
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(
         self,
         status: int = 200,

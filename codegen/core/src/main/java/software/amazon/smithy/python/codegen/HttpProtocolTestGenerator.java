@@ -787,7 +787,6 @@ public final class HttpProtocolTestGenerator implements Runnable {
                 class $4L:
                     ""\"An asynchronous HTTP client solely for testing purposes.""\"
 
-                    TIMEOUT_EXCEPTIONS = ()
                     SUPPORTS_DUPLEX_STREAMING: bool = True
 
                     def __init__(self, *, client_config: $5T | None = None):
@@ -807,7 +806,6 @@ public final class HttpProtocolTestGenerator implements Runnable {
                 class $8L:
                     ""\"An asynchronous HTTP client solely for testing purposes.""\"
 
-                    TIMEOUT_EXCEPTIONS = ()
                     SUPPORTS_DUPLEX_STREAMING: bool = True
 
                     def __init__(

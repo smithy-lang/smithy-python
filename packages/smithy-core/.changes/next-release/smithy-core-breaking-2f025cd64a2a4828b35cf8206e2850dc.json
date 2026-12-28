@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Transports now raise `ClientTransportError` or one of its subclasses, the new `ClientConnectionError` and `ClientTimeoutError`, for transport failures. The pipeline wraps any other error a transport raises as a `ClientTransportError`, which is not retried. Removed `TIMEOUT_EXCEPTIONS` from `ClientTransport` and `AsyncClientTransport`."
+}

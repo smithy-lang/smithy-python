@@ -29,7 +29,7 @@ from .endpoints._standard_library import (
     _is_valid_host_label,  # pyright: ignore[reportPrivateUsage]
 )
 from .exceptions import (
-    ClientTimeoutError,
+    ClientTransportError,
     EndpointResolutionError,
     RetryError,
     SmithyError,
@@ -487,10 +487,11 @@ class RequestPipelineBase[TRequest, TResponse]:
                 transport_response = yield lambda: self._transmit(
                     to_send, request_future
                 )
-            except Exception as e:
-                if isinstance(e, self.transport.TIMEOUT_EXCEPTIONS):
-                    raise ClientTimeoutError(message=_timeout_message(e)) from e
+            except SmithyError:
                 raise
+            except Exception as e:
+                # Transports should map their own errors; this covers those that don't.
+                raise ClientTransportError(message=_cause_message(e)) from e
 
             self._logger.debug("Received response: %s", transport_response)
 
@@ -681,12 +682,9 @@ class RequestPipelineBase[TRequest, TResponse]:
         return output_context
 
 
-def _timeout_message(error: Exception) -> str:
-    # Some transports raise connection failures as timeouts, such as urllib3's
-    # NewConnectionError, so name the cause.
+def _cause_message(error: Exception) -> str:
     detail = str(error)
-    cause = f"{type(error).__name__}: {detail}" if detail else type(error).__name__
-    return f"A timeout error occurred ({cause})."
+    return f"{type(error).__name__}: {detail}" if detail else type(error).__name__
 
 
 def _close(stream: Any) -> Any:
