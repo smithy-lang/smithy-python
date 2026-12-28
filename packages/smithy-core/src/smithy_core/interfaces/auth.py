@@ -115,7 +115,13 @@ class AuthScheme[R, I: Identity, IP: Mapping[str, Any], SP: Mapping[str, Any]](
         ...
 
     def signer(self) -> Signer[R, I, SP]:
-        """Get a signer for the request."""
+        """Get a signer for the request.
+
+        It may be called for each candidate scheme while one is chosen, so it
+        should be cheap and have no side effects. If the scheme needs an
+        optional dependency that isn't installed, it should raise
+        ``MissingDependencyError``, and the next candidate is tried.
+        """
         ...
 
     def event_signer(self, *, request: R) -> EventSigner[I, SP] | None:

@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "`auth_scheme_preference` now takes precedence over the auth schemes an endpoint lists."
+}

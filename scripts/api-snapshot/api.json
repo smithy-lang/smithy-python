@@ -440,6 +440,7 @@
     "AuthOption": "class",
     "AuthParams": "class",
     "DefaultAuthResolver": "class",
+    "EndpointAuthResolver": "class",
     "NoAuthResolver": "class",
     "RESOLVED_IDENTITY": "PropertyKey"
   },

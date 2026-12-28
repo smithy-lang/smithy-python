@@ -16,7 +16,8 @@ from functools import partial
 from typing import Any, ClassVar, Protocol
 
 from . import URI
-from .auth import RESOLVED_IDENTITY, AuthParams
+from .auth import RESOLVED_IDENTITY, AuthParams, EndpointAuthResolver
+from .auth import AuthOption as _AuthOption
 from .deserializers import DeserializeableShape
 from .endpoints import (
     HOST_PREFIX,
@@ -31,6 +32,7 @@ from .endpoints._standard_library import (
 from .exceptions import (
     ClientTransportError,
     EndpointResolutionError,
+    MissingDependencyError,
     RetryError,
     SmithyError,
     UnsupportedAuthSchemeError,
@@ -419,15 +421,26 @@ class RequestPipelineBase[TRequest, TResponse]:
                 )
 
             endpoint = yield from self._resolve_endpoint(call, request_context)
-            if signing is not None and not _allows(endpoint, signing[1].scheme_id):
-                # The endpoint's auth schemes take precedence, so the request is
-                # signed with the next candidate the endpoint allows, if any.
-                fallback = next(
-                    (c for c in candidates if _allows(endpoint, c[1].scheme_id)), None
-                )
-                if fallback is not None:
+            # A scheme the auth scheme preference names takes precedence over the
+            # endpoint's auth schemes.
+            endpoint_chooses = isinstance(
+                call.auth_scheme_resolver, EndpointAuthResolver
+            ) and not (
+                signing is not None
+                and signing[1].scheme_id.name in call.auth_scheme_preference
+            )
+            if endpoint_chooses:
+                # The endpoint's auth schemes take precedence, in the endpoint's
+                # order, so the request is signed with the first one the client
+                # can use, if any. That includes a scheme the resolver offered no
+                # option for, such as for an operation without modeled auth, as
+                # in other AWS SDKs.
+                choice = _endpoint_choice(call, endpoint, candidates)
+                if choice is not None and (
+                    signing is None or choice[0] is not signing[0]
+                ):
                     signing = yield from self._resolve_identity(
-                        call, request_context, *fallback
+                        call, request_context, *choice
                     )
                     # Endpoint rules can read the identity, which has changed.
                     endpoint = yield from self._resolve_endpoint(call, request_context)
@@ -455,7 +468,7 @@ class RequestPipelineBase[TRequest, TResponse]:
                 )
                 signer_properties.update(option.signer_properties)
                 endpoint_auth_scheme = self._endpoint_auth_scheme(
-                    call, endpoint, scheme.scheme_id
+                    call, endpoint, scheme.scheme_id, required=endpoint_chooses
                 )
                 if endpoint_auth_scheme is not None:
                     signer_properties.update(endpoint_auth_scheme.properties)
@@ -572,13 +585,29 @@ class RequestPipelineBase[TRequest, TResponse]:
     def _auth_candidates[I: SerializeableShape, O: DeserializeableShape](
         self, call: CallLike[Any, Any], params: AuthParams[I, O]
     ) -> list[tuple[AuthOption, Any]]:
-        """The supported auth options in the order they're tried."""
+        """The supported auth options in the order they're tried.
+
+        A scheme that needs a missing optional dependency is skipped, so the next
+        one is tried. If that leaves none, the scheme's error is raised rather than
+        sending the request unsigned.
+        """
         options = call.auth_scheme_resolver.resolve_auth_scheme(auth_parameters=params)
-        return [
-            (option, scheme)
-            for option in _prefer(options, call.auth_scheme_preference)
-            if (scheme := call.supported_auth_schemes.get(option.scheme_id)) is not None
-        ]
+        candidates: list[tuple[AuthOption, Any]] = []
+        missing: MissingDependencyError | None = None
+        for option in _prefer(options, call.auth_scheme_preference):
+            scheme = call.supported_auth_schemes.get(option.scheme_id)
+            if scheme is None:
+                continue
+            try:
+                scheme.signer()
+            except MissingDependencyError as e:
+                self._logger.debug("Skipping auth scheme %s: %s", option.scheme_id, e)
+                missing = missing or e
+                continue
+            candidates.append((option, scheme))
+        if not candidates and missing is not None:
+            raise missing
+        return candidates
 
     def _resolve_identity(
         self,
@@ -616,18 +645,32 @@ class RequestPipelineBase[TRequest, TResponse]:
         return endpoint
 
     def _endpoint_auth_scheme(
-        self, call: CallLike[Any, Any], endpoint: Endpoint, scheme_id: ShapeID
+        self,
+        call: CallLike[Any, Any],
+        endpoint: Endpoint,
+        scheme_id: ShapeID,
+        *,
+        required: bool,
     ) -> EndpointAuthScheme | None:
         """The endpoint's entry for the auth scheme signing the request.
 
         An endpoint that lists no auth schemes has none. One that lists auth schemes
-        but not the resolved scheme raises.
+        but not the resolved scheme raises if the endpoint's auth schemes are
+        required, and otherwise has none.
         """
         if not endpoint.auth_schemes:
             return None
         for auth_scheme in endpoint.auth_schemes:
             if auth_scheme.scheme_id == scheme_id:
                 return auth_scheme
+        if not required:
+            return None
+        for auth_scheme in endpoint.auth_schemes:
+            # A scheme the client has but offered no option for may say why, such
+            # as a missing optional dependency.
+            supported = call.supported_auth_schemes.get(auth_scheme.scheme_id)
+            if supported is not None:
+                supported.signer()
         listed = ", ".join(
             str(auth_scheme.scheme_id) for auth_scheme in endpoint.auth_schemes
         )
@@ -814,8 +857,27 @@ def _prefer(
     return [*preferred, *(option for option in options if option not in preferred)]
 
 
-def _allows(endpoint: Endpoint, scheme_id: ShapeID) -> bool:
-    """Whether an endpoint allows signing with a scheme."""
-    return not endpoint.auth_schemes or any(
-        auth_scheme.scheme_id == scheme_id for auth_scheme in endpoint.auth_schemes
-    )
+def _endpoint_choice(
+    call: CallLike[Any, Any],
+    endpoint: Endpoint,
+    candidates: Sequence[tuple[AuthOption, Any]],
+) -> tuple[AuthOption, Any] | None:
+    """The option for the first of the endpoint's auth schemes the client can use.
+
+    A scheme the resolver offered an option for uses that option. Another scheme
+    the client supports gets an option with no properties of its own, unless it
+    needs a missing optional dependency.
+    """
+    for auth_scheme in endpoint.auth_schemes:
+        for candidate in candidates:
+            if candidate[1].scheme_id == auth_scheme.scheme_id:
+                return candidate
+        scheme = call.supported_auth_schemes.get(auth_scheme.scheme_id)
+        if scheme is None:
+            continue
+        try:
+            scheme.signer()
+        except MissingDependencyError:
+            continue
+        return _AuthOption(scheme_id=auth_scheme.scheme_id), scheme
+    return None
