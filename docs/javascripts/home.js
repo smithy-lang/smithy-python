@@ -656,6 +656,11 @@
         quiet = { focus, amount: light ? 0.5 : 0.6 };
       }
 
+      // A short, narrow window has no room for it.
+      const fits = anvil.scale >= 1.2;
+      canvas.hidden = sparkCanvas.hidden = !fits;
+      if (!fits) return;
+
       // On whole device pixels, so the letters stay sharp.
       anvil.x = Math.round(anvil.x * density) / density;
       anvil.y = Math.round(anvil.y * density) / density;
@@ -805,7 +810,7 @@
       const elapsed = clamp(time - lastFrame, 0.001, 0.05);
       lastFrame = time;
       if (light !== isLight()) layout();
-      if (visible && !document.hidden && !gl.isContextLost()) step(elapsed);
+      if (visible && !canvas.hidden && !document.hidden && !gl.isContextLost()) step(elapsed);
       requestAnimationFrame(frame);
     }
 
@@ -829,7 +834,7 @@
       if (event.pointerType === "mouse" || holding) aim(event);
     });
     hero.addEventListener("pointerdown", (event) => {
-      if (event.button || event.target.closest("a, button")) return;
+      if (canvas.hidden || event.button || event.target.closest("a, button")) return;
       holding = true;
       charge = 0;
       aim(event);
