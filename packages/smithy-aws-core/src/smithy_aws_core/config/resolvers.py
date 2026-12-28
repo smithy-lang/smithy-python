@@ -37,6 +37,8 @@ __all__ = [
     "resolve_response_checksum_validation_program",
     "resolve_retry_mode",
     "resolve_sdk_ua_app_id",
+    "resolve_sigv4a_signing_region_set",
+    "resolve_sigv4a_signing_region_set_program",
     "resolve_use_dualstack_endpoint",
     "resolve_use_dualstack_endpoint_program",
     "resolve_use_fips_endpoint",
@@ -188,6 +190,17 @@ def resolve_account_id_endpoint_mode(ctx: SharedConfigContext) -> Resolved[str |
     return run_program(resolve_account_id_endpoint_mode_program(ctx))
 
 
+def resolve_sigv4a_signing_region_set(
+    ctx: SharedConfigContext,
+) -> Resolved[list[str] | None]:
+    """Resolve the SigV4a signing region set from the environment or config file.
+
+    :param ctx: The shared resolution context.
+    :returns: Resolved region set with source.
+    """
+    return run_program(resolve_sigv4a_signing_region_set_program(ctx))
+
+
 def resolve_request_checksum_calculation(
     ctx: SharedConfigContext,
 ) -> Resolved[str | None]:
@@ -305,6 +318,29 @@ def resolve_account_id_endpoint_mode_program(
     if result.value is UNSET:
         return result
     return Resolved(value=result.value.lower(), source=result.source)
+
+
+def resolve_sigv4a_signing_region_set_program(
+    ctx: Any,
+) -> Program[Resolved[list[str] | None]]:
+    """Resolve the SigV4a signing region set as a program.
+
+    The value is a comma-separated list of regions. The space around each is
+    removed and empty entries are dropped. A value with no regions leaves the
+    region set unset.
+
+    :param ctx: The shared resolution context, sync or async.
+    """
+    result = yield from _resolve_str(
+        ctx,
+        env_vars=("AWS_SIGV4A_SIGNING_REGION_SET",),
+        profile_keys=("sigv4a_signing_region_set",),
+    )
+    if result.value is UNSET:
+        return result  # type: ignore[return-value]
+    stripped = (region.strip() for region in result.value.split(","))
+    regions = [region for region in stripped if region]
+    return Resolved(value=regions or None, source=result.source)
 
 
 def resolve_request_checksum_calculation_program(

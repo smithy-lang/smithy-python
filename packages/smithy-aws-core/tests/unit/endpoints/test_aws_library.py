@@ -275,10 +275,17 @@ def test_unsigned_requests_disable_account_id_endpoint_mode(
                 "signingName": "s3",
                 "signingRegionSet": ("*",),
                 "disableDoubleEncoding": True,
+                "disableNormalizePath": True,
             },
             "aws.auth#sigv4a",
-            {},
+            {
+                "service": "s3",
+                "endpoint_region_set": ["*"],
+                "uri_encode_path": False,
+                "normalize_path": False,
+            },
         ),
+        ({"name": "sigv4a"}, "aws.auth#sigv4a", {}),
         (
             {"name": "sigv4-s3express", "signingName": "s3express"},
             "aws.auth#sigv4S3express",

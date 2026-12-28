@@ -4,6 +4,7 @@
 
 Drives the generated awsJson1.0 client (``codegen-output/aws-json-1-0``) and checks
 the ``m/`` section of the User-Agent the SDK sends for the features each call uses.
+The SigV4a tests use the generated features client (``codegen-output/features``).
 """
 
 import os
@@ -22,10 +23,13 @@ from awsjson10.client import JSONRPC10Client
 from awsjson10.config import JSONRPC10Config
 from awsjson10.models import GREETING_WITH_ERRORS, GreetingWithErrorsInput
 from smithy_aws_core.aio.identity.process import AsyncProcessCredentialsResolver
+from smithy_aws_core.auth import sigv4a
 from smithy_aws_core.identity.process import ProcessCredentialsResolver
 from smithy_core import waiters
 from smithy_core.aio import waiters as async_waiters
 from smithy_core.aio.pagination import AsyncPaginator
+from smithy_core.aio.types import AsyncBytesReader
+from smithy_core.auth import EndpointAuthResolver
 from smithy_core.pagination import Paginator
 from smithy_http import HTTPResponse, tuples_to_fields
 from smithy_test import HTTPMockController, mock
@@ -444,3 +448,124 @@ async def test_reports_profile_credential_process(sync: bool, tmp_path: Path) ->
         sync, tmp_path, _transport(sync), config_file
     )
     assert _business_metrics(user_agents[0]) == ["m/E,v,w"]
+
+
+# The awsJson1.0 test service has no SigV4a, so SigV4a is checked through the
+# generated features client (codegen-output/features), which has both traits and
+# a global endpoint whose rules return only SigV4a.
+class _CborTransport(_RecordingTransport):
+    def __init__(self) -> None:
+        super().__init__()
+        self.authorizations: list[str] = []
+
+    def send(
+        self, request: Any, *, context: Any = None, request_config: Any = None
+    ) -> HTTPResponse:
+        self.user_agents.append(request.fields["User-Agent"].as_string())
+        self.authorizations.append(request.fields["Authorization"].as_string())
+        return HTTPResponse(
+            status=200,
+            fields=tuples_to_fields(
+                [
+                    ("Content-Type", "application/cbor"),
+                    ("smithy-protocol", "rpc-v2-cbor"),
+                ]
+            ),
+            # CBOR {"id": "n1"}
+            body=b"\xa1\x62id\x62n1",
+        )
+
+
+class _AsyncCborTransport(_CborTransport):
+    async def send(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, request: Any, *, context: Any = None, request_config: Any = None
+    ) -> HTTPResponse:
+        response = super().send(request, request_config=request_config, context=context)
+        return replace(response, body=AsyncBytesReader(response.body))
+
+
+async def _put_note(sync: bool, tmp_path: Path, **overrides: Any) -> _CborTransport:
+    features = pytest.importorskip("features")
+    transport = _CborTransport() if sync else _AsyncCborTransport()
+    missing = str(tmp_path / "missing")
+    endpoint_id = overrides.pop("endpoint_id", None)
+    config: dict[str, Any] = {
+        "config_file_path": missing,
+        "credentials_file_path": missing,
+        "region": "us-west-2",
+        "aws_access_key_id": "AKID",
+        "aws_secret_access_key": "secret",
+        "transport": transport,
+        **overrides,
+    }
+    if sync:
+        client = features.FieldNotesClient(
+            config=features.FieldNotesConfig.resolve(**config)
+        )
+        client.put_note(text="hi", endpoint_id=endpoint_id)
+        client.put_note(text="hi", endpoint_id=endpoint_id)
+    else:
+        async_client = features.AsyncFieldNotesClient(
+            config=await features.AsyncFieldNotesConfig.resolve(**config)
+        )
+        await async_client.put_note(text="hi", endpoint_id=endpoint_id)
+        await async_client.put_note(text="hi", endpoint_id=endpoint_id)
+    return transport
+
+
+def _endpoint_auth_resolver() -> EndpointAuthResolver:
+    auth = pytest.importorskip("features.auth")
+    return EndpointAuthResolver(auth.HTTPAuthSchemeResolver())
+
+
+@pytest.mark.parametrize(
+    "overrides,algorithm,metrics",
+    [
+        pytest.param({}, "AWS4-HMAC-SHA256", "m/E,e,Z,W,M", id="sigv4-by-default"),
+        pytest.param(
+            {"auth_scheme_preference": ["sigv4a"]},
+            "AWS4-ECDSA-P256-SHA256",
+            "m/E,e,Z,W,S,M",
+            id="sigv4a-by-preference",
+        ),
+        pytest.param(
+            {"endpoint_id": "abcde.veo", "auth_scheme_resolver": "endpoint"},
+            "AWS4-ECDSA-P256-SHA256",
+            "m/E,e,Z,W,S,M",
+            id="sigv4a-by-endpoint",
+        ),
+        pytest.param(
+            {"endpoint_id": "abcde.veo"},
+            "AWS4-HMAC-SHA256",
+            "m/E,e,Z,W,M",
+            id="endpoint-sigv4a-ignored-by-modeled-resolver",
+        ),
+    ],
+)
+async def test_reports_sigv4a_signing(
+    sync: bool,
+    tmp_path: Path,
+    overrides: dict[str, Any],
+    algorithm: str,
+    metrics: str,
+) -> None:
+    if overrides.get("auth_scheme_resolver") == "endpoint":
+        overrides = {**overrides, "auth_scheme_resolver": _endpoint_auth_resolver()}
+    transport = await _put_note(sync, tmp_path, **overrides)
+    assert [a.split(" ")[0] for a in transport.authorizations] == [algorithm] * 2
+    # Every call reports it, once.
+    assert [_business_metrics(ua) for ua in transport.user_agents] == [[metrics]] * 2
+
+
+async def test_sigv4a_fallback_to_sigv4_does_not_report_sigv4a_signing(
+    sync: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Without cryptography, the preferred SigV4a is skipped and SigV4 signs.
+    monkeypatch.setattr(sigv4a, "_HAS_SIGV4A", False)
+    transport = await _put_note(sync, tmp_path, auth_scheme_preference=["sigv4a"])
+    assert [a.split(" ")[0] for a in transport.authorizations] == [
+        "AWS4-HMAC-SHA256"
+    ] * 2
+    assert [_business_metrics(ua) for ua in transport.user_agents] == [
+        ["m/E,e,Z,W,M"]
+    ] * 2

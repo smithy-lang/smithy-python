@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Report the SIGV4A_SIGNING (`S`) business metric in the User-Agent for requests signed with SigV4a."
+}

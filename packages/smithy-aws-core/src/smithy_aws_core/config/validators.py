@@ -31,6 +31,7 @@ __all__ = [
     "validate_response_checksum_validation",
     "validate_retry_mode",
     "validate_sdk_ua_app_id",
+    "validate_sigv4a_signing_region_set",
 ]
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -81,6 +82,28 @@ def validate_auth_scheme_preference(value: object) -> None:
         raise ConfigValidationError(
             f"Invalid value for 'auth_scheme_preference': {value!r}. "
             "Must be a list of auth scheme names."
+        )
+
+
+def validate_sigv4a_signing_region_set(value: object) -> None:
+    """Validate that the SigV4a signing region set is None or a list of regions.
+
+    :param value: The resolved region set.
+    :raises ConfigValidationError: If the value is an empty list, isn't a list, or
+        holds a value that isn't a non-empty string.
+    """
+    if value is None:
+        return
+    if (
+        not isinstance(value, list)
+        or not value
+        or not all(
+            isinstance(region, str) and region for region in cast(list[object], value)
+        )
+    ):
+        raise ConfigValidationError(
+            f"Invalid value for 'sigv4a_signing_region_set': {value!r}. "
+            "Must be a non-empty list of non-empty region names."
         )
 
 

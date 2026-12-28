@@ -2,6 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 from dataclasses import dataclass
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from smithy_aws_core.aio.auth.sigv4 import AsyncSigV4AuthScheme
@@ -12,7 +13,9 @@ from smithy_aws_core.business_metrics import (
     add_feature_id,
     register_feature_id,
 )
+from smithy_aws_core.traits import UnsignedPayloadTrait
 from smithy_core import URI
+from smithy_core.client import OPERATION
 from smithy_core.types import TypedProperties
 from smithy_http import Field, Fields
 from smithy_http.aio import HTTPRequest
@@ -23,6 +26,7 @@ class _Config:
     aws_access_key_id: str | None = None
     aws_secret_access_key: str | None = None
     aws_session_token: str | None = None
+    region: str | None = "us-west-2"
 
 
 _SCHEMES = pytest.mark.parametrize(
@@ -95,3 +99,24 @@ def test_events_are_signed_when_sigv4_signed_the_request() -> None:
     )
 
     assert AsyncSigV4AuthScheme(service="svc").event_signer(request=request) is not None
+
+
+@_SCHEMES
+@pytest.mark.parametrize("unsigned", [True, False], ids=["unsigned", "signed"])
+def test_unsigned_payload_trait_disables_payload_signing(
+    scheme_type: Any, unsigned: bool
+) -> None:
+    operation = Mock()
+    operation.schema.get_trait.return_value = (
+        UnsignedPayloadTrait() if unsigned else None
+    )
+    context = TypedProperties({"config": _Config()})
+    context[OPERATION] = operation
+
+    properties = scheme_type(service="svc").signer_properties(context=context)
+
+    assert ("payload_signing_enabled" in properties) is unsigned
+    assert ("content_checksum_enabled" in properties) is unsigned
+    if unsigned:
+        assert properties["payload_signing_enabled"] is False
+        assert properties["content_checksum_enabled"] is True

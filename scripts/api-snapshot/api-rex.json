@@ -74,6 +74,16 @@
     "SigV4Signer": "rex-type_alias",
     "SigV4SigningProperties": "rex-class"
   },
+  "smithy_aws_core.aio.auth.sigv4a": {
+    "AWSCredentialsIdentity": "rex-class",
+    "AWSIdentityProperties": "rex-class",
+    "AsyncAWSCredentialsResolver": "rex-type_alias",
+    "AsyncAuthScheme": "rex-protocol",
+    "AsyncSigV4aSigner": "rex-class[async]",
+    "AsyncSigner": "rex-protocol[async]",
+    "HTTPRequest": "rex-protocol",
+    "SigV4aSigningProperties": "rex-class"
+  },
   "smithy_aws_core.aio.checksums": {
     "AsyncBytesReader": "rex-class[async]",
     "ChecksumValidator": "rex-class",
@@ -179,13 +189,15 @@
   },
   "smithy_aws_core.auth": {
     "SigV4AuthScheme": "rex-class",
-    "sigv4": "rex-module"
+    "SigV4aAuthScheme": "rex-class",
+    "sigv4": "rex-module",
+    "sigv4a": "rex-module"
   },
   "smithy_aws_core.auth.sigv4": {
+    "AWSCredentialsAuthSchemeBase": "rex-class",
     "AWSCredentialsIdentity": "rex-class",
     "AWSCredentialsResolver": "rex-type_alias",
     "AWSIdentityProperties": "rex-class",
-    "AWS_IDENTITY_CONFIG": "rex-PropertyKey",
     "AuthScheme": "rex-protocol",
     "HTTPRequest": "rex-protocol",
     "ShapeID": "rex-class",
@@ -194,7 +206,26 @@
     "SigV4Trait": "rex-class",
     "Signer": "rex-protocol",
     "SmithyIdentityError": "rex-exception",
-    "get_feature_ids": "rex-function"
+    "unsigned_payload": "rex-function"
+  },
+  "smithy_aws_core.auth.sigv4a": {
+    "AWSCredentialsAuthSchemeBase": "rex-class",
+    "AWSCredentialsIdentity": "rex-class",
+    "AWSCredentialsResolver": "rex-type_alias",
+    "AWSIdentityProperties": "rex-class",
+    "AuthScheme": "rex-protocol",
+    "AwsFeatureId": "rex-class",
+    "HTTPRequest": "rex-protocol",
+    "MissingDependencyError": "rex-exception",
+    "RESOLVED_ENDPOINT": "rex-PropertyKey",
+    "ShapeID": "rex-class",
+    "SigV4aSigner": "rex-class",
+    "SigV4aSigningProperties": "rex-class",
+    "SigV4aTrait": "rex-class",
+    "Signer": "rex-protocol",
+    "SmithyIdentityError": "rex-exception",
+    "register_feature_id": "rex-function",
+    "unsigned_payload": "rex-function"
   },
   "smithy_aws_core.business_metrics": {
     "PropertyKey": "rex-class",

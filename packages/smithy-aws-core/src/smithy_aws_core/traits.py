@@ -26,6 +26,8 @@ __all__ = [
     "RestXmlTrait",
     "S3UnwrappedXmlOutputTrait",
     "SigV4Trait",
+    "SigV4aTrait",
+    "UnsignedPayloadTrait",
 ]
 
 
@@ -190,6 +192,25 @@ class SigV4Trait(Trait, id=ShapeID("aws.auth#sigv4")):
     def name(self) -> str:
         """The signing name of the service."""
         return self.document_value["name"]  # type: ignore
+
+
+@dataclass(init=False, frozen=True)
+class SigV4aTrait(Trait, id=ShapeID("aws.auth#sigv4a")):
+    """Configures SigV4a signing for a service."""
+
+    def __post_init__(self) -> None:
+        assert isinstance(self.document_value, Mapping)
+        assert isinstance(self.document_value["name"], str)
+
+    @property
+    def name(self) -> str:
+        """The signing name of the service."""
+        return self.document_value["name"]  # type: ignore
+
+
+@dataclass(init=False, frozen=True)
+class UnsignedPayloadTrait(Trait, id=ShapeID("aws.auth#unsignedPayload")):
+    """Marks an operation whose payload isn't signed."""
 
 
 def _parse_http_protocol_values(

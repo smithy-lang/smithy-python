@@ -64,6 +64,9 @@
     "AsyncSigV4Config": "protocol",
     "SIGV4_CONFIG": "PropertyKey"
   },
+  "smithy_aws_core.aio.auth.sigv4a": {
+    "AsyncSigV4aAuthScheme": "class"
+  },
   "smithy_aws_core.aio.checksums": {
     "AsyncChecksumStream": "class[async]"
   },
@@ -118,6 +121,9 @@
   "smithy_aws_core.auth": {},
   "smithy_aws_core.auth.sigv4": {
     "SigV4AuthScheme": "class"
+  },
+  "smithy_aws_core.auth.sigv4a": {
+    "SigV4aAuthScheme": "class"
   },
   "smithy_aws_core.business_metrics": {
     "AwsFeatureId": "class",
@@ -197,6 +203,8 @@
     "resolve_response_checksum_validation_program": "function",
     "resolve_retry_mode": "function",
     "resolve_sdk_ua_app_id": "function",
+    "resolve_sigv4a_signing_region_set": "function",
+    "resolve_sigv4a_signing_region_set_program": "function",
     "resolve_use_dualstack_endpoint": "function",
     "resolve_use_dualstack_endpoint_program": "function",
     "resolve_use_fips_endpoint": "function",
@@ -223,7 +231,8 @@
     "validate_request_min_compression_size_bytes": "function",
     "validate_response_checksum_validation": "function",
     "validate_retry_mode": "function",
-    "validate_sdk_ua_app_id": "function"
+    "validate_sdk_ua_app_id": "function",
+    "validate_sigv4a_signing_region_set": "function"
   },
   "smithy_aws_core.endpoints": {},
   "smithy_aws_core.identity": {
@@ -311,7 +320,9 @@
     "RestJson1Trait": "class",
     "RestXmlTrait": "class",
     "S3UnwrappedXmlOutputTrait": "class",
-    "SigV4Trait": "class"
+    "SigV4Trait": "class",
+    "SigV4aTrait": "class",
+    "UnsignedPayloadTrait": "class"
   },
   "smithy_aws_core.utils": {
     "parse_document_discriminator": "function",

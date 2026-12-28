@@ -1172,6 +1172,9 @@ eventstream = [
 json = [
     { name = "smithy-json" },
 ]
+sigv4a = [
+    { name = "aws-sdk-signers", extra = ["sigv4a"] },
+]
 xml = [
     { name = "smithy-xml" },
 ]
@@ -1179,6 +1182,7 @@ xml = [
 [package.metadata]
 requires-dist = [
     { name = "aws-sdk-signers", editable = "packages/aws-sdk-signers" },
+    { name = "aws-sdk-signers", extras = ["sigv4a"], marker = "extra == 'sigv4a'", editable = "packages/aws-sdk-signers" },
     { name = "smithy-aws-checksums", marker = "extra == 'checksums'", editable = "packages/smithy-aws-checksums" },
     { name = "smithy-aws-event-stream", marker = "extra == 'eventstream'", editable = "packages/smithy-aws-event-stream" },
     { name = "smithy-core", editable = "packages/smithy-core" },
@@ -1186,7 +1190,7 @@ requires-dist = [
     { name = "smithy-json", marker = "extra == 'json'", editable = "packages/smithy-json" },
     { name = "smithy-xml", marker = "extra == 'xml'", editable = "packages/smithy-xml" },
 ]
-provides-extras = ["checksums", "eventstream", "json", "xml"]
+provides-extras = ["checksums", "eventstream", "json", "sigv4a", "xml"]
 
 [[package]]
 name = "smithy-aws-event-stream"
