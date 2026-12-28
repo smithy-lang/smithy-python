@@ -24,6 +24,7 @@ from ..integrations import ClientMode, ClientNames, CodegenIntegration, ConfigPl
 from ..symbols import TypeReference
 from ._checksums import checksum_fields
 from ._dependencies import SMITHY_AWS_CORE
+from ._endpoint_auth import ENDPOINT_AUTH_SDK_IDS
 from ._endpoints import BuiltinField, builtin_fields, static_credentials
 
 if TYPE_CHECKING:
@@ -64,6 +65,7 @@ class AwsConfigIntegration(CodegenIntegration):
             _BASE_FIELDS
             | {name for name, *_ in REQUEST_COMPRESSION_FIELDS}
             | {field.name for _, field in builtin_fields(service)}
+            | {name for name, *_ in _SIGV4A_FIELDS if service.has_trait(_SIGV4A)}
         )
 
     def write_config(self, writer: PythonWriter, config: ConfigPlan) -> bool:
@@ -217,6 +219,7 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
             for definition, field in builtin_fields(service)
         ),
         *(_sigv4_fields(sync) if service.has_trait(_SIGV4) else ()),
+        *(_SIGV4A_FIELDS if service.has_trait(_SIGV4A) else ()),
         *(
             (field.name, (field.type, " | None"), field.documentation, field.spec)
             for field in checksum_fields(config.plan)
@@ -356,7 +359,7 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                     '"auth_scheme_resolver": ',
                     _FIELD_SPEC,
                     "(default_factory=",
-                    auth_scheme_resolver(config),
+                    *_default_auth_scheme_resolver(config),
                     "),",
                 )
             writer.line(
@@ -470,6 +473,26 @@ def _sigv4_fields(
     )
 
 
+_SIGV4A_FIELDS: Final[
+    tuple[tuple[str, tuple[Part, ...], str, tuple[Part, ...]], ...]
+] = (
+    (
+        "sigv4a_signing_region_set",
+        ("list[str] | None",),
+        "The regions a SigV4a signature is valid in. Defaults to the region set of "
+        "the endpoint, else the configured region. Set it in code, with the "
+        "AWS_SIGV4A_SIGNING_REGION_SET environment variable, or with "
+        "sigv4a_signing_region_set in the config file, as a comma-separated list.",
+        (
+            "default=None, resolver=",
+            _aws("resolve_sigv4a_signing_region_set_program", "config.resolvers"),
+            ", validator=",
+            _aws("validate_sigv4a_signing_region_set", "config.validators"),
+        ),
+    ),
+)
+
+
 def _docstring(writer: PythonWriter, value: str) -> None:
     _models._write_docstring(writer, value)  # pyright: ignore[reportPrivateUsage]
 
@@ -499,6 +522,15 @@ def _builtin_field(
     if field.validator is not None:
         spec.extend((", validator=", field.validator))
     return (field.name, (python_type, " | None"), docs, tuple(spec))
+
+
+def _default_auth_scheme_resolver(config: ConfigPlan) -> tuple[Part, ...]:
+    resolver = auth_scheme_resolver(config)
+    if _sdk_id(config.service) not in ENDPOINT_AUTH_SDK_IDS:
+        return (resolver,)
+    # These services' endpoint rules choose the auth scheme, and a resolver the
+    # user sets in place of this one turns that off.
+    return ("lambda: ", _ENDPOINT_AUTH_RESOLVER, "(", resolver, "())")
 
 
 def _default_auth_schemes(config: ConfigPlan) -> tuple[Part, ...]:
@@ -535,6 +567,12 @@ def _join(references: tuple[TypeReference, ...]) -> tuple[Part, ...]:
 
 _SERVICE: Final = _model.ShapeId("aws.api", "service")
 _SIGV4: Final = _model.ShapeId("aws.auth", "sigv4")
+_SIGV4A: Final = _model.ShapeId("aws.auth", "sigv4a")
+_ENDPOINT_AUTH_RESOLVER: Final = TypeReference(
+    "EndpointAuthResolver",
+    "smithy_core.auth",
+    dependencies=(_dependencies.SMITHY_CORE,),
+)
 # The fields AwsConfig and AsyncAwsConfig declare, and those every generated AWS
 # config adds.
 _BASE_FIELDS: Final = frozenset(

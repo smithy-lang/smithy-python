@@ -1504,7 +1504,8 @@
     "REST_JSON": "rex-ProtocolContribution",
     "REST_XML": "rex-ProtocolContribution",
     "S3ConfigIntegration": "rex-class",
-    "SMITHY_AWS_CORE": "rex-Dependency"
+    "SMITHY_AWS_CORE": "rex-Dependency",
+    "SigV4aBackfillIntegration": "rex-class"
   },
   "smithy_python.cli": {
     "CodegenError": "rex-exception",

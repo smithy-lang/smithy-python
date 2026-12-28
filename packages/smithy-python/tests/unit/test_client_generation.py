@@ -2316,6 +2316,176 @@ def test_sigv4_services_sign_with_the_signing_name(tmp_path: Path) -> None:
     assert '"aws.auth#sigv4",' in models
 
 
+def test_unsigned_payload_operations_keep_the_trait(tmp_path: Path) -> None:
+    # The SigV4 auth schemes read the trait from the operation's schema.
+    shapes = _shapes()
+    _add_sigv4(shapes)
+    shapes["example#Greet"]["traits"]["aws.auth#unsignedPayload"] = {}
+    _aws_generate(tmp_path, "greeter_unsigned_payload", shapes)
+    schemas = (
+        tmp_path / "src/greeter_unsigned_payload/_private/schemas.py"
+    ).read_text()
+    assert "'aws.auth#unsignedPayload'" in schemas
+
+
+def _add_sigv4a(shapes: dict[str, Any]) -> None:
+    _add_sigv4(shapes)
+    shapes["example#Greeter"]["traits"]["aws.auth#sigv4a"] = {"name": "greeter"}
+
+
+def test_sigv4a_services_sign_with_the_signing_name(tmp_path: Path) -> None:
+    shapes = _shapes()
+    _add_sigv4a(shapes)
+    _aws_generate(tmp_path, "greeter_sigv4a", shapes)
+    source = tmp_path / "src/greeter_sigv4a"
+    config = (source / "aio/config.py").read_text()
+    assert 'ShapeID("aws.auth#sigv4a"): AsyncSigV4aAuthScheme(service="greeter")' in (
+        config
+    )
+    assert '"sigv4a_signing_region_set": FieldSpec(' in config
+    assert "resolver=resolve_sigv4a_signing_region_set_program" in config
+    # The option is always offered. Without the sigv4a extra the pipeline skips
+    # it, so another scheme signs.
+    auth = (source / "auth.py").read_text()
+    assert "def _generate_sigv4a_option(" in auth
+    assert "HAS_SIGV4A" not in auth
+    assert (
+        f"smithy-aws-core[sigv4a]{_aws.SMITHY_AWS_CORE.specifier}"
+        in _runtime_dependencies(tmp_path)
+    )
+    # The sigv4 trait brings the credentials chain.
+    client = (source / "aio/client.py").read_text()
+    assert client.count("await AsyncIdentityChain.create(") == 1
+
+
+def test_sigv4a_only_operations_offer_the_sigv4a_option(tmp_path: Path) -> None:
+    # The pipeline raises MissingDependencyError for such an operation when the
+    # sigv4a extra is missing, rather than sending it unsigned.
+    shapes = _shapes()
+    _add_sigv4a(shapes)
+    shapes["example#Greet"]["traits"]["smithy.api#auth"] = ["aws.auth#sigv4a"]
+    _aws_generate(tmp_path, "greeter_sigv4a_only", shapes)
+    auth = (tmp_path / "src/greeter_sigv4a_only/auth.py").read_text()
+    greet = auth[auth.index('== "example#Greet"') :]
+    greet = greet[: greet.index("return auth_options")]
+    assert "_generate_sigv4a_option(auth_parameters)" in greet
+    assert "_generate_sigv4_option(" not in greet
+
+
+@pytest.mark.parametrize(
+    ("sdk_id", "backfilled"),
+    [
+        ("CloudFront KeyValueStore", True),
+        ("EventBridge", True),
+        ("S3", True),
+        ("SESv2", True),
+        ("Greeter", False),
+    ],
+)
+def test_endpoint_auth_services_get_the_sigv4a_trait(
+    tmp_path: Path, sdk_id: str, backfilled: bool
+) -> None:
+    shapes = _shapes()
+    _add_sigv4(shapes)
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": sdk_id}
+    _aws_generate(tmp_path, "greeter_backfill", shapes)
+    source = tmp_path / "src/greeter_backfill"
+    config = (source / "config.py").read_text()
+    assert (
+        'ShapeID("aws.auth#sigv4a"): SigV4aAuthScheme(service="greeter")' in config
+    ) is backfilled
+    # SigV4 stays the model default.
+    auth = (source / "auth.py").read_text()
+    if backfilled:
+        assert auth.index("_generate_sigv4_option(auth_parameters)") < auth.index(
+            "_generate_sigv4a_option(auth_parameters)"
+        )
+    else:
+        assert "_generate_sigv4a_option" not in auth
+
+
+def test_the_sigv4a_backfill_keeps_the_service_auth_order(tmp_path: Path) -> None:
+    shapes = _shapes()
+    _add_sigv4(shapes)
+    _add_bearer(shapes)
+    traits = shapes["example#Greeter"]["traits"]
+    traits["aws.api#service"] = {"sdkId": "S3"}
+    traits["smithy.api#auth"] = ["smithy.api#httpBearerAuth", "aws.auth#sigv4"]
+    _aws_generate(tmp_path, "greeter_backfill_order", shapes)
+    auth = (tmp_path / "src/greeter_backfill_order/auth.py").read_text()
+    calls = [
+        auth.index(f"_generate_{name}_option(auth_parameters)")
+        for name in ("bearer", "sigv4", "sigv4a")
+    ]
+    assert calls == sorted(calls)
+
+
+def test_the_sigv4a_backfill_adds_sigv4a_to_the_auth_trait(tmp_path: Path) -> None:
+    # The service already has the trait, but its auth trait leaves it out.
+    shapes = _shapes()
+    _add_sigv4a(shapes)
+    traits = shapes["example#Greeter"]["traits"]
+    traits["aws.api#service"] = {"sdkId": "S3"}
+    traits["smithy.api#auth"] = ["aws.auth#sigv4"]
+    _aws_generate(tmp_path, "greeter_backfill_auth", shapes)
+    auth = (tmp_path / "src/greeter_backfill_auth/auth.py").read_text()
+    assert auth.index("_generate_sigv4_option(auth_parameters)") < auth.index(
+        "_generate_sigv4a_option(auth_parameters)"
+    )
+
+
+def test_sigv4a_configs_resolve_the_signing_region_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shapes = _shapes()
+    _add_sigv4a(shapes)
+    _aws_generate(tmp_path, "greeter_region_set", shapes)
+    monkeypatch.setattr(sys, "path", [str(tmp_path / "src"), *sys.path])
+    config_type = importlib.import_module("greeter_region_set.config").GreeterConfig
+    kwargs: dict[str, Any] = {
+        "region": "us-west-2",
+        "config_file_path": str(tmp_path / "config"),
+        "credentials_file_path": str(tmp_path / "credentials"),
+    }
+    monkeypatch.delenv("AWS_SIGV4A_SIGNING_REGION_SET", raising=False)
+    assert config_type.resolve(**kwargs).sigv4a_signing_region_set is None
+    monkeypatch.setenv("AWS_SIGV4A_SIGNING_REGION_SET", "us-west-2, us-east-1")
+    config = config_type.resolve(**kwargs)
+    assert config.sigv4a_signing_region_set == ["us-west-2", "us-east-1"]
+    config = config_type.resolve(**kwargs, sigv4a_signing_region_set=["*"])
+    assert config.sigv4a_signing_region_set == ["*"]
+
+
+def test_sigv4a_trait_needs_a_signing_name(tmp_path: Path) -> None:
+    shapes = _shapes()
+    _add_sigv4a(shapes)
+    shapes["example#Greeter"]["traits"]["aws.auth#sigv4a"] = {}
+    with pytest.raises(CodegenError, match=r"aws\.auth#sigv4a trait: needs a name"):
+        _aws_generate(tmp_path, "greeter_no_sigv4a_name", shapes)
+
+
+@pytest.mark.parametrize(
+    ("sdk_id", "endpoint_chooses"),
+    [("EventBridge", True), ("Greeter", False)],
+    ids=["endpoint-auth-service", "other-service"],
+)
+def test_only_the_endpoint_auth_services_let_the_endpoint_choose(
+    tmp_path: Path, sdk_id: str, endpoint_chooses: bool
+) -> None:
+    shapes = _shapes()
+    _add_sigv4a(shapes)
+    shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": sdk_id}
+    _aws_generate(tmp_path, "greeter_endpoint_auth", shapes)
+    config = (tmp_path / "src/greeter_endpoint_auth/config.py").read_text()
+    assert (
+        "default_factory=lambda: EndpointAuthResolver(HTTPAuthSchemeResolver())"
+        in config
+    ) is endpoint_chooses
+    assert ("default_factory=HTTPAuthSchemeResolver)" in config) is not (
+        endpoint_chooses
+    )
+
+
 def test_aws_bearer_auth_falls_back_to_the_token_chain(tmp_path: Path) -> None:
     shapes = _shapes()
     shapes["example#Greeter"]["traits"]["aws.api#service"] = {"sdkId": "Greeter"}

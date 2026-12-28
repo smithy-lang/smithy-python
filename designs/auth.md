@@ -100,6 +100,19 @@ The resolver itself is stored in the service's [configuration](#configuration)
 object, and may be replaced with a custom implemenatation. Default
 implementations are generated based on the modeled auth traits.
 
+A config can also have an `auth_scheme_preference` field. It is a list of scheme
+names, such as `["sigv4a"]`. The client moves the options with those names to
+the front of the resolver's list, in the field's order. It ignores names it has
+no scheme for and logs a warning for each one. The preference also wins when an
+endpoint picks the scheme. The
+[endpoints design](endpoints.md#endpoint-auth-schemes) explains when an endpoint
+does that.
+
+An auth scheme can need an optional package. If the package is missing, the
+scheme's `signer()` raises `MissingDependencyError`. The error names the extra
+to install. The client skips that option and tries the next one. If no option is
+left, the client raises the error instead of sending the request unsigned.
+
 ## Identity
 
 Each auth scheme is associated with an identity type, such as an API key or

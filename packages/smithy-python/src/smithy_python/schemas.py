@@ -387,6 +387,8 @@ _INCLUDED_TRAITS: Final = frozenset(
             "aws.protocols#ec2QueryName",
             # The flexible checksums interceptor reads this from operations.
             "aws.protocols#httpChecksum",
+            # The SigV4 and SigV4a auth schemes read this from operations.
+            "aws.auth#unsignedPayload",
             # restXml reads this to take an output from its root element's text.
             "aws.customizations#s3UnwrappedXmlOutput",
             # The waiter runtime reads an operation's waiters from its schema.

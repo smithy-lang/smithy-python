@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""SigV4 and bearer token auth, with the default AWS identity chains."""
+"""SigV4, SigV4a and bearer token auth, with the default AWS identity chains."""
 
 from __future__ import annotations
 
@@ -23,15 +23,16 @@ if TYPE_CHECKING:
     from ..integrations import Part
     from ..writer import PythonWriter
 
-__all__ = ["AWS_HTTP_BEARER_AUTH", "SIGV4", "AwsIdentityIntegration"]
+__all__ = ["AWS_HTTP_BEARER_AUTH", "SIGV4", "SIGV4A", "AwsIdentityIntegration"]
 
 
 class AwsIdentityIntegration(CodegenIntegration):
-    """Identity resolution for AWS services with ``aws.auth#sigv4`` or
-    ``smithy.api#httpBearerAuth``.
+    """Identity resolution for AWS services with ``aws.auth#sigv4``,
+    ``aws.auth#sigv4a`` or ``smithy.api#httpBearerAuth``.
 
-    Configs default ``auth_schemes`` to the SigV4 scheme for the trait's signing
-    name, the bearer scheme, or both. The credential fields come from
+    Configs default ``auth_schemes`` to the SigV4 and SigV4a schemes for the traits'
+    signing names, the bearer scheme, or both. A client with SigV4a depends on the
+    ``sigv4a`` extra of smithy-aws-core. The credential fields come from
     ``AwsConfig``; the bearer fields are ``token`` and ``token_identity_resolver``.
     A client's ``_post_setup`` fills each identity resolver the config leaves
     unset: the default AWS credentials chain, and for bearer auth the static
@@ -156,19 +157,41 @@ def _http(name: str, module: str) -> TypeReference:
     return TypeReference(name, f"smithy_http.{module}", dependencies=(SMITHY_HTTP,))
 
 
-def _signing_name(trait: _model.Node) -> str:
+def _signing_name(trait: _model.Node, trait_id: str) -> str:
     name = trait.get("name") if isinstance(trait, Mapping) else None
     if not isinstance(name, str) or not name:
-        raise _exceptions.CodegenError("Invalid aws.auth#sigv4 trait: needs a name")
+        raise _exceptions.CodegenError(f"Invalid {trait_id} trait: needs a name")
     return name
 
 
-def _scheme(reference: TypeReference) -> Callable[[_model.Node], tuple[Part, ...]]:
+def _scheme(
+    reference: TypeReference, trait_id: str
+) -> Callable[[_model.Node], tuple[Part, ...]]:
     def build(trait: _model.Node) -> tuple[Part, ...]:
-        quoted = _models._quote(_signing_name(trait))  # pyright: ignore[reportPrivateUsage]
+        quoted = _models._quote(_signing_name(trait, trait_id))  # pyright: ignore[reportPrivateUsage]
         return (reference, f"(service={quoted})")
 
     return build
+
+
+def _signer_properties(trait: _model.Node, trait_id: str) -> str:
+    # S3 signs the URI path exactly as it's sent, so it must not be encoded a
+    # second time or normalized, and it requires the X-Amz-Content-SHA256 header.
+    return (
+        '{"uri_encode_path": False, "normalize_path": False, '
+        '"content_checksum_enabled": True}'
+        if _signing_name(trait, trait_id) == "s3"
+        else "{}"
+    )
+
+
+def _sigv4a(name: str, module: str) -> TypeReference:
+    # The SigV4a signer needs the cryptography package, from the sigv4a extra.
+    return TypeReference(
+        name,
+        f"smithy_aws_core.{module}",
+        dependencies=(replace(SMITHY_AWS_CORE, extras=("sigv4a",)),),
+    )
 
 
 _SERVICE: Final = _model.ShapeId("aws.api", "service")
@@ -180,21 +203,30 @@ _TOKEN_IDENTITY: Final = _http("TokenIdentity", "identity")
 
 SIGV4: Final = AuthContribution(
     scheme_id=_model.ShapeId("aws.auth", "sigv4"),
-    scheme=_scheme(_aws("SigV4AuthScheme", "auth.sigv4")),
-    async_scheme=_scheme(_aws("AsyncSigV4AuthScheme", "aio.auth.sigv4")),
-    option_generator="_generate_sigv4_option",
-    signer_properties=lambda trait: (
-        # S3 signs the URI path exactly as it's sent, so it must not be encoded a
-        # second time or normalized, and it requires the X-Amz-Content-SHA256 header.
-        '{"uri_encode_path": False, "normalize_path": False, '
-        '"content_checksum_enabled": True}'
-        if _signing_name(trait) == "s3"
-        else "{}"
+    scheme=_scheme(_aws("SigV4AuthScheme", "auth.sigv4"), "aws.auth#sigv4"),
+    async_scheme=_scheme(
+        _aws("AsyncSigV4AuthScheme", "aio.auth.sigv4"), "aws.auth#sigv4"
     ),
+    option_generator="_generate_sigv4_option",
+    signer_properties=lambda trait: _signer_properties(trait, "aws.auth#sigv4"),
     # AwsConfig declares the credential fields and the credentials resolver.
     fields=(),
 )
 """SigV4 auth, from the ``aws.auth#sigv4`` trait."""
+
+SIGV4A: Final = AuthContribution(
+    scheme_id=_model.ShapeId("aws.auth", "sigv4a"),
+    scheme=_scheme(_sigv4a("SigV4aAuthScheme", "auth.sigv4a"), "aws.auth#sigv4a"),
+    async_scheme=_scheme(
+        _sigv4a("AsyncSigV4aAuthScheme", "aio.auth.sigv4a"), "aws.auth#sigv4a"
+    ),
+    option_generator="_generate_sigv4a_option",
+    signer_properties=lambda trait: _signer_properties(trait, "aws.auth#sigv4a"),
+    # The sigv4 trait a sigv4a service must have brings the credential fields, and
+    # the config integration adds the region set field.
+    fields=(),
+)
+"""SigV4a auth, from the ``aws.auth#sigv4a`` trait."""
 
 AWS_HTTP_BEARER_AUTH: Final = replace(
     _CORE_BEARER_AUTH,
@@ -209,4 +241,4 @@ AWS_HTTP_BEARER_AUTH: Final = replace(
 )
 """Bearer token auth for AWS services, which fall back to the token chain."""
 
-_SCHEMES: Final = (SIGV4, AWS_HTTP_BEARER_AUTH)
+_SCHEMES: Final = (SIGV4, SIGV4A, AWS_HTTP_BEARER_AUTH)

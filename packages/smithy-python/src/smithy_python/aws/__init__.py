@@ -11,7 +11,9 @@ services whose rules use AWS functions or built-ins, resolve endpoints with the
 AWS rules extension. S3 and S3 Control clients name and resolve their client
 context fields as botocore does. API Gateway clients send
 ``Accept: application/json``. DynamoDB and DynamoDB Streams clients use
-DynamoDB's retry defaults.
+DynamoDB's retry defaults. S3, EventBridge, SESv2 and CloudFront KeyValueStore
+get the ``aws.auth#sigv4a`` trait their models lack, and their endpoints choose
+the auth scheme.
 Clients may also use the AWS protocols ``aws.protocols#restJson1``,
 ``awsJson1_0``, ``awsJson1_1``, ``restXml``, ``awsQuery`` and ``ec2Query``.
 """
@@ -25,6 +27,7 @@ from ._checksums import AwsChecksumsIntegration
 from ._config import AwsConfigIntegration
 from ._dependencies import SMITHY_AWS_CORE
 from ._dynamodb import DynamoDbRetryIntegration
+from ._endpoint_auth import SigV4aBackfillIntegration
 from ._endpoints import AwsEndpointsIntegration
 from ._identity import AwsIdentityIntegration
 from ._protocols import (
@@ -55,9 +58,11 @@ __all__ = [
     "AwsIdentityIntegration",
     "DynamoDbRetryIntegration",
     "S3ConfigIntegration",
+    "SigV4aBackfillIntegration",
 ]
 
 AWS_INTEGRATIONS: Final = (
+    SigV4aBackfillIntegration(),
     AwsIdentityIntegration(),
     AwsConfigIntegration(),
     AwsEndpointsIntegration(),

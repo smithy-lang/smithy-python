@@ -397,13 +397,16 @@ The generated package depends on `smithy-aws-core`. A client context field may
 not take an `AwsConfig` field name.
 
 `AwsIdentityIntegration` matches a service that has `aws.api#service` and at
-least one of `aws.auth#sigv4` and `smithy.api#httpBearerAuth`, and follows the
-Java generator:
+least one of `aws.auth#sigv4`, `aws.auth#sigv4a`, and
+`smithy.api#httpBearerAuth`, and follows the Java generator:
 
 * Both configs default `auth_schemes` to one scheme per auth trait the service
   has: `SigV4AuthScheme` (`AsyncSigV4AuthScheme`) for the trait's signing name,
-  and `BearerAuthScheme` (`AsyncBearerAuthScheme`). `AwsConfig` already declares
-  the credential fields and `aws_credentials_identity_resolver`. The bearer
+  `SigV4aAuthScheme` (`AsyncSigV4aAuthScheme`) for `aws.auth#sigv4a`, and
+  `BearerAuthScheme` (`AsyncBearerAuthScheme`). SigV4a needs `cryptography`, so
+  a client with SigV4a depends on the `sigv4a` extra of `smithy-aws-core`.
+  `AwsConfig` already declares the credential fields and
+  `aws_credentials_identity_resolver`. The bearer
   fields are the generic generator's `token` and `token_identity_resolver`,
   except that the resolver has no default.
 * A client's `_post_setup` fills each resolver the config leaves unset. The
@@ -412,10 +415,41 @@ Java generator:
   otherwise the default AWS token provider chain. Both chains read the config's
   region and transport, and take the parsed config file and profile override
   from a `_profile_overrides` helper.
-* A service with `aws.auth#sigv4` but not `aws.api#service` fails generation,
-  because SigV4 needs the AWS config. A service with `smithy.api#httpBearerAuth`
-  but not `aws.api#service` gets the generic generator's bearer auth, whose
-  resolver defaults to the static resolver.
+* A service with `aws.auth#sigv4` or `aws.auth#sigv4a` but not `aws.api#service`
+  fails generation, because both need the AWS config. A service with
+  `smithy.api#httpBearerAuth` but not `aws.api#service` gets the generic
+  generator's bearer auth, whose resolver defaults to the static resolver.
+
+`AwsConfig` also reads `auth_scheme_preference` from
+`AWS_AUTH_SCHEME_PREFERENCE` and the `auth_scheme_preference` profile key. The
+[auth design](../auth.md#auth-scheme-resolution) describes how the client uses
+it.
+
+SigV4a uses the same AWS credentials as SigV4. Its signature is valid in a set
+of regions, which it sends in the `X-Amz-Region-Set` header. The client uses the
+first of these that is set:
+
+1. The `sigv4a_signing_region_set` config field. Clients with SigV4a have it.
+   It is also read from `AWS_SIGV4A_SIGNING_REGION_SET` and the
+   `sigv4a_signing_region_set` profile key, as a comma-separated list. Empty
+   entries in that list are dropped. A list with no regions leaves the field
+   unset.
+2. The endpoint's `signingRegionSet`.
+3. The config's `region`.
+
+The S3, SESv2, EventBridge, and CloudFront KeyValueStore models don't have the
+`aws.auth#sigv4a` trait. The generator adds it to them after SigV4, so SigV4
+stays the default.
+
+SigV4a doesn't sign `aws-chunked` payloads yet. When SigV4a signs an upload
+with a trailing checksum, the client sends it as
+`STREAMING-UNSIGNED-PAYLOAD-TRAILER`. It does this over HTTP too, where SigV4
+would sign each chunk.
+
+An operation with the `aws.auth#unsignedPayload` trait doesn't sign its payload
+over HTTPS. SigV4 and SigV4a then use `UNSIGNED-PAYLOAD` as the payload hash.
+It goes in the canonical request and in the `X-Amz-Content-SHA256` header. Over
+HTTP the payload is still signed.
 
 S3 signing properties come later with S3 support.
 
