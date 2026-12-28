@@ -1,0 +1,1262 @@
+/* The landing page, scripts/docs/overrides/home.html. Every rule applies only while
+ * the page holds .home. light-dark() picks a color for the reader's scheme. */
+
+body:has(.home) {
+  --home-bg: light-dark(#f9f5f0, #070606);
+  --home-fg: light-dark(#1d1613, #f5f0eb);
+  --home-fg-light: light-dark(#62564e, #a39a92);
+  --home-fg-lighter: light-dark(#75685f, #8a817a);
+  --home-line: light-dark(#e3d9cf, #221f1d);
+  --home-hot: light-dark(#c8400f, #ff7a3c);
+  --home-mark: light-dark(#fddfcd, #3b1d11);
+  --home-panel: light-dark(#fffdfa, #0e0c0b);
+  --home-bar: light-dark(#f3ece4, #151211);
+  --home-edge: light-dark(#dfd4c9, #2c2623);
+  --home-control: light-dark(#d3c6ba, #3a3431);
+  --home-control-hover: light-dark(#a8988b, #6b625b);
+  --home-code: light-dark(#2a211d, #e9e1d9);
+  --home-bracket: light-dark(#6d6058, #a99e96);
+  --home-good: light-dark(#4a6a1c, #b4d08f);
+  --home-bad: light-dark(#a01d16, #ff9d96);
+  --home-inset: calc(max(0px, (100% - 61rem) / 2) + 1rem); /* In line with the header. */
+
+  background: var(--home-bg);
+}
+
+html:has(.home) {
+  background: #070606;
+}
+
+html:has([data-md-color-scheme="default"] .home) {
+  background: #f9f5f0;
+}
+
+/* ---------------------------------------------------------------------------
+ * The theme's header and layout
+ * ------------------------------------------------------------------------- */
+
+/* Colors for the header and menu. */
+body:has(.home)[data-md-color-scheme] {
+  --md-default-fg-color: var(--home-fg);
+  --md-default-fg-color--light: var(--home-fg-light);
+  --md-default-bg-color: var(--home-bg);
+
+  color-scheme: light;
+}
+
+body:has(.home)[data-md-color-scheme="slate"] {
+  --md-default-fg-color--lighter: #ffffff24;
+  --md-default-fg-color--lightest: #ffffff14;
+  --md-default-bg-color--light: #0706068a;
+
+  color-scheme: dark;
+}
+
+body:has(.home) .md-header {
+  position: absolute;
+  top: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body:has(.home) .md-header__title {
+  color: var(--home-fg);
+}
+
+body:has(.home) .md-sidebar--secondary,
+body:has(.home) .md-top {
+  display: none;
+}
+
+body:has(.home) .md-main__inner {
+  display: block;
+  max-width: none;
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * Shared
+ * ------------------------------------------------------------------------- */
+
+.home,
+.home-footer {
+  color: var(--home-fg);
+  font: 400 17px/1.55 "Host Grotesk", var(--md-text-font-family, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+.home {
+  overflow-x: clip;
+}
+
+.home *,
+.home ::before {
+  box-sizing: border-box;
+}
+
+.home :where(h1, h2, h3, p, pre) {
+  margin: 0;
+}
+
+.home :focus-visible,
+.home-footer :focus-visible {
+  outline: 2px solid var(--home-hot);
+  outline-offset: 4px;
+}
+
+:is(.home-tagline, .home-card h3, .home-end nav, .home-footer) a {
+  border-radius: 4px;
+}
+
+.home h2 {
+  color: inherit;
+  font-size: clamp(34px, 3.9vw, 56px);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.home h3 {
+  color: inherit;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.home section {
+  padding: clamp(36px, 3.6vw, 52px) var(--home-inset);
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.home-start,
+.home-copy {
+  display: inline-flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 8px;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+
+.home-start {
+  background: var(--home-fg);
+  color: light-dark(#fff, #0b0909);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.home-start:hover {
+  background: light-dark(#000, #fff);
+}
+
+.home-copy {
+  position: relative;
+  gap: 14px;
+  border: 1px solid var(--home-control);
+  background: light-dark(#fffdfae6, #0c0a0acc);
+  color: light-dark(#3c322c, #d8d0c8);
+  font: 400 14px var(--md-code-font-family, monospace);
+  cursor: pointer;
+}
+
+.home-copy:hover {
+  border-color: var(--home-control-hover);
+}
+
+.home-copy code {
+  font: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* The copy and check icons share one spot. */
+.home-copy svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--home-fg-lighter);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.home-copy svg + svg {
+  margin-left: -29px;
+  stroke: var(--home-hot);
+}
+
+.home-copy:not(.home-copy--done) svg + svg,
+.home-copy--done svg:first-of-type {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+/* ---------------------------------------------------------------------------
+ * The anvil and introduction
+ * ------------------------------------------------------------------------- */
+
+.home-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  height: 100svh;
+  min-height: 640px;
+  max-height: 1200px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.home-hero canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* The anvil's light fades into the page. */
+.home-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 90px;
+  background: linear-gradient(transparent, var(--home-bg));
+  pointer-events: none;
+}
+
+/* Strikes pass through the text to the anvil, except on links and buttons. */
+.home-intro {
+  position: relative;
+  width: 100%;
+  padding: 60px var(--home-inset) 0; /* Clear of the header. */
+  z-index: 1;
+  pointer-events: none;
+}
+
+.home-intro :is(a, button) {
+  pointer-events: auto;
+}
+
+.home h1 {
+  width: fit-content;
+  padding-bottom: 0.12em;
+  font-size: clamp(50px, 8.2vw, 132px);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.028em;
+}
+
+.home h1 span {
+  background: linear-gradient(light-dark(#17100d, #fff), light-dark(#2b1f1a, #ebe4dd));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+/* Hot metal. */
+.home h1 br + span {
+  background-image: linear-gradient(
+    light-dark(#d4460e, #f58350) 20%,
+    light-dark(#ad2b05, #d9441b) 85%
+  );
+}
+
+.home-tagline {
+  max-width: 23em;
+  color: light-dark(#4d423b, #ddd4cb);
+  font-size: clamp(18px, 1.65vw, 24px);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.home .home-tagline {
+  margin: 18px 0 32px;
+}
+
+.home-tagline a {
+  text-decoration: underline;
+  text-decoration-color: light-dark(#b5a598, #5a514b);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color 0.2s;
+}
+
+.home-tagline a:hover {
+  color: var(--home-fg);
+}
+
+.home-notice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  max-width: 458px;
+  margin-top: 24px;
+  padding: 14px 16px;
+  border: 1px solid light-dark(#dba543, #7a5313);
+  border-radius: 8px;
+  background: light-dark(#fff3d9f2, #1f1506f2);
+  color: light-dark(#5a4418, #e3d3b6);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.home-notice strong {
+  display: block;
+  color: light-dark(#8a5a00, #ffc35c);
+  font-weight: 500;
+}
+
+.home-notice svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: light-dark(#a86f00, #ffc35c);
+}
+
+/* Pauses what moves by itself. */
+.home-pause {
+  position: absolute;
+  right: var(--home-inset);
+  bottom: 20px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--home-control);
+  border-radius: 8px;
+  background: light-dark(#fffdfae6, #0c0a0acc);
+  z-index: 1;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.home-pause[hidden] {
+  display: none;
+}
+
+.home-pause:hover {
+  border-color: var(--home-control-hover);
+}
+
+.home-pause svg {
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--home-fg-light);
+}
+
+.home-pause:not(.home-pause--paused) svg + svg,
+.home-pause--paused svg:first-child {
+  visibility: hidden;
+}
+
+/* The hero fades as its end scrolls up the screen. The browser runs this in step with
+ * the scroll, which a script can't. Where it isn't supported, the hero only scrolls. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .home-hero {
+      view-timeline: --hero;
+    }
+
+    .home-hero > * {
+      animation: home-fade linear both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 90%;
+    }
+
+    .home-hero > .home-intro {
+      animation-range: exit 0% exit 65%;
+    }
+
+    .home-hero > .home-pause {
+      animation-range: exit 0% exit 50%;
+    }
+  }
+
+  /* On larger screens, it also falls behind. */
+  @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+    .home-hero > :is(canvas, .home-intro) {
+      animation-name: home-fade, home-drift;
+    }
+  }
+}
+
+@keyframes home-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes home-drift {
+  to {
+    translate: 0 16%;
+  }
+}
+
+/* Too narrow for the anvil beside the text, and tall enough for it above. home.js uses
+ * the same query. */
+@media (max-width: 899px) and ((orientation: portrait) or (min-height: 700px)) {
+  .home-hero {
+    align-items: flex-start;
+    height: auto;
+    min-height: 100svh;
+    max-height: none;
+  }
+
+  /* Room for the header and the anvil. */
+  .home-intro {
+    padding-top: calc(min(60.1vw, 34svh) + 118px);
+    padding-bottom: 72px;
+  }
+
+  .home h1 {
+    font-size: clamp(50px, 17vw, 120px);
+    font-weight: 500;
+    line-height: 0.96;
+    letter-spacing: -0.03em;
+  }
+
+  .home h2 {
+    font-size: clamp(34px, 6vw, 52px);
+  }
+
+  .home .home-tagline {
+    max-width: 20em;
+    margin: 14px 0 28px;
+    color: light-dark(#4d423b, #ddd4cb);
+    font-size: clamp(20px, 3vw, 26px);
+    line-height: 1.42;
+  }
+
+  .home-tagline a {
+    color: light-dark(#1d1613, #fff);
+    text-decoration-color: light-dark(#b5a598, #8a7d74);
+  }
+}
+
+/* Phones, whose browsers' toolbars leave less room. home.js uses the same width. */
+@media (max-width: 599px) and (orientation: portrait) {
+  .home .home-model {
+    padding-top: 8px;
+  }
+
+  .home-intro {
+    padding-top: calc(min(54vw, 28svh) + 104px);
+  }
+
+  .home-pause {
+    bottom: 14px;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* One column of buttons, as wide as the notice below them. */
+@media (max-width: 519px) {
+  .home-actions {
+    flex-direction: column;
+    max-width: 458px;
+  }
+
+  .home-start {
+    justify-content: center;
+  }
+
+  .home-copy {
+    padding: 0 16px;
+  }
+
+  .home-copy code {
+    margin-right: auto;
+  }
+}
+
+/* A phone on its side. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .home-hero {
+    height: auto;
+    min-height: 400px;
+    max-height: none;
+  }
+
+  /* Room for the header. */
+  .home-intro {
+    padding-top: 76px;
+    padding-bottom: 32px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Code
+ * ------------------------------------------------------------------------- */
+
+.home .highlight pre {
+  color: var(--home-code);
+  font: 400 13.5px/24px var(--md-code-font-family, monospace);
+}
+
+.home .highlight code {
+  display: block;
+  overflow-x: auto;
+  padding: 16px 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  scrollbar-width: thin;
+  scrollbar-color: light-dark(#d3c6ba, #3a3431) transparent;
+}
+
+.home .highlight code > span {
+  display: block;
+  width: fit-content;
+  min-width: 100%;
+  padding: 0 20px;
+}
+
+.home .highlight :is(.k, .kd, .kn, .kc, .ow) { color: light-dark(#bb3709, #ff8f66); }
+.home .highlight :is(.nd) { color: light-dark(#a3275c, #f0a0b4); }
+.home .highlight :is(.nc, .vc, .bp) { color: light-dark(#0f6480, #93c9dc); }
+.home .highlight :is(.s1, .s2, .sa, .mi) { color: light-dark(#7d5700, #f2ca78); }
+.home .highlight :is(.nf, .nb) { color: var(--home-good); }
+.home .highlight :is(.na) { color: light-dark(#8a4a2c, #e0b49c); }
+.home .highlight :is(.fm, .nl, .n, .nn, .si) { color: var(--home-code); }
+.home .highlight :is(.c1, .cm, .gp) { color: light-dark(#6b5f56, #968b83); }
+.home .highlight :is(.p, .o) { color: var(--home-bracket); }
+.home .highlight .go { color: light-dark(#453a34, #cfc5bc); }
+
+/* Only brackets are left unmarked in Smithy. */
+.home .language-smithy code { color: var(--home-bracket); }
+
+/* Links to headings and lines would only be extra stops for the Tab key here. */
+.home :is(.headerlink, .md-code__nav, .highlight a) {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * The model and the client it becomes
+ * ------------------------------------------------------------------------- */
+
+.home .home-model {
+  padding-top: clamp(56px, 9svh, 96px);
+}
+
+.home .home-lead {
+  max-width: 36em;
+  margin-top: 12px;
+  color: var(--home-fg-light);
+  text-wrap: pretty;
+  font-size: clamp(17px, 1.6vw, 19px);
+}
+
+.home-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 24px 0 16px;
+}
+
+.home-parts button {
+  padding: 9px 14px;
+  border: 1px solid var(--home-control);
+  border-radius: 8px;
+  background: var(--home-panel);
+  color: var(--home-fg-light);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.25s,
+    border-color 0.25s,
+    color 0.25s;
+}
+
+.home-parts b {
+  color: var(--home-fg);
+  font-weight: 500;
+}
+
+.home-parts button:hover {
+  border-color: var(--home-control-hover);
+}
+
+.home-parts button[aria-pressed="true"] {
+  border-color: light-dark(#d9632f, #a64a22);
+  background: var(--home-mark);
+  color: light-dark(#8a2f0c, #f0c4ae);
+}
+
+.home-trace {
+  display: grid;
+  gap: 16px;
+}
+
+.home-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--home-edge);
+  border-radius: 10px;
+  background: var(--home-panel);
+}
+
+.home .home-panel .filename,
+.home-panel .tabbed-labels {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  margin: 0;
+  padding: 0 20px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--home-edge);
+  background: var(--home-bar);
+  color: var(--home-fg-light);
+  font: 400 13px var(--md-code-font-family, monospace);
+}
+
+/* Shows the rest of a panel's code, on phones. */
+.home-expand {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: none;
+  height: 44px;
+  padding: 0 14px 3px;
+  color: var(--home-fg);
+  font: 400 13px var(--md-code-font-family, monospace);
+  text-decoration: underline;
+  text-decoration-color: var(--home-fg-lighter);
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+
+.home .home-expand:focus-visible {
+  outline-offset: -4px;
+}
+
+/* The marked lines, as one block. home.js sets where, and joins the two blocks. */
+.home .home-panel:first-child code,
+.home .home-panel .tabbed-block code {
+  background:
+    linear-gradient(var(--home-hot) 0 0) 0 var(--mark-top) / 2px var(--mark-height) no-repeat,
+    linear-gradient(var(--home-mark) 0 0) 0 var(--mark-top) / 100% var(--mark-height) no-repeat;
+}
+
+.home-join svg {
+  position: relative;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+}
+
+.home-join path {
+  fill: var(--home-mark);
+}
+
+/* The client's tabs. The theme styles these only inside .md-typeset. */
+.home-panel .tabbed-set {
+  flex: 1;
+}
+
+.home-panel .tabbed-set > input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.home-panel .tabbed-labels {
+  gap: 22px;
+}
+
+.home-panel .tabbed-labels::after {
+  content: "order.py";
+  margin-left: auto;
+}
+
+.home-panel .tabbed-labels label {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  cursor: pointer;
+}
+
+.home-panel .tabbed-block {
+  display: none;
+}
+
+.home-panel input:nth-of-type(1):checked ~ .tabbed-labels label:nth-child(1),
+.home-panel input:nth-of-type(2):checked ~ .tabbed-labels label:nth-child(2) {
+  box-shadow: inset 0 -2px var(--home-hot);
+  color: var(--home-fg);
+}
+
+.home-panel input:nth-of-type(1):checked ~ .tabbed-content .tabbed-block:nth-child(1),
+.home-panel input:nth-of-type(2):checked ~ .tabbed-content .tabbed-block:nth-child(2) {
+  display: block;
+}
+
+.home-panel input:focus-visible ~ .tabbed-labels {
+  outline: 2px solid var(--home-hot);
+  outline-offset: -2px;
+}
+
+.home .home-panel .tabbed-set + .highlight .filename {
+  border-top: 1px solid var(--home-edge);
+}
+
+/* ---------------------------------------------------------------------------
+ * Features
+ * ------------------------------------------------------------------------- */
+
+.home-cards {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.home-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--home-edge);
+  border-radius: 10px;
+  background: var(--home-panel);
+  transition: border-color 0.2s;
+}
+
+.home-card:has(h3 a:hover) {
+  border-color: var(--home-control-hover);
+}
+
+.home-card h3 {
+  padding: 18px 20px 0;
+}
+
+/* The link covers its card. */
+.home-card h3 a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.home-card h3 a {
+  transition: color 0.2s;
+}
+
+.home-card h3 a::after {
+  content: "→";
+  display: inline-block;
+  margin-left: 0.3em;
+  color: var(--home-hot);
+  transition: transform 0.2s;
+}
+
+.home-card h3 a:is(:hover, :focus-visible)::after {
+  transform: translateX(4px);
+}
+
+.home-card h3 a:hover {
+  color: var(--home-hot);
+}
+
+.home .home-card > p {
+  padding: 4px 20px 12px;
+  color: var(--home-fg-light);
+}
+
+.home .home-card > .highlight code {
+  padding: 0 0 18px;
+}
+
+/* What a feature does, above its title. */
+.home-picture {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  order: -1;
+  min-height: 216px;
+  padding: 24px 28px;
+  border-bottom: 1px solid var(--home-edge);
+  background:
+    radial-gradient(90% 120% at 50% 118%, light-dark(#ffd9c4, #4a1a0c), transparent 70%),
+    var(--home-bar);
+  color: var(--home-fg-light);
+  font: 400 14px/1.6 var(--md-code-font-family, monospace);
+}
+
+.home-picture :is(ul, ol) {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-picture b {
+  color: var(--home-code);
+  font-weight: 400;
+}
+
+:is(.home-editor, .home-pages li, .home-hook li) {
+  border: 1px solid var(--home-edge);
+  border-radius: 8px;
+  background: var(--home-panel);
+}
+
+/* A type checker finds the wrong argument. */
+.home-editor {
+  justify-self: center;
+  width: min(100%, 430px);
+}
+
+.home-editor .mi {
+  text-decoration: underline wavy light-dark(#d3261f, #ff5d57) 1.5px;
+  text-underline-offset: 4px;
+}
+
+.home .home-editor code {
+  padding: 14px 0 12px;
+}
+
+.home-editor p {
+  padding: 10px 20px;
+  border-top: 1px solid var(--home-edge);
+  color: var(--home-bad);
+  font-size: 13px;
+  text-wrap: balance;
+}
+
+.home-pages {
+  gap: 10px;
+}
+
+.home-pages li {
+  flex: 1 1 auto;
+  padding: 9px 13px;
+  color: var(--home-code);
+  white-space: nowrap;
+}
+
+.home-pages b {
+  display: block;
+  color: var(--home-fg-light);
+}
+
+.home-wait b:last-child {
+  color: var(--home-good);
+}
+
+/* Each attempt, then a line to the next. The waits get longer. */
+.home-attempts {
+  counter-reset: attempt;
+}
+
+.home-attempts li {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: auto 1fr;
+  gap: 8px 0;
+  justify-items: center;
+  color: var(--home-bad);
+  counter-increment: attempt;
+}
+
+.home-attempts li:nth-child(2) {
+  flex-grow: 2.4;
+}
+
+.home-attempts li:last-child {
+  flex-grow: 0;
+  grid-template-columns: auto;
+  color: var(--home-good);
+}
+
+.home-attempts li::before {
+  content: counter(attempt);
+  display: grid;
+  place-items: center;
+  width: 42px;
+  aspect-ratio: 1;
+  border: 1.5px solid;
+  border-radius: 50%;
+  background: var(--home-panel);
+}
+
+.home-attempts li:not(:last-child)::after {
+  content: "";
+  grid-area: 1 / 2;
+  place-self: center stretch;
+  margin: 0 -10px;
+  border-top: 1.5px dashed light-dark(#c9b9ab, #57493f);
+}
+
+/* A line that runs behind the steps. */
+.home-hook {
+  justify-content: space-between;
+  background: linear-gradient(90deg, light-dark(#c9a48f, #6b4a3b) 50%, transparent 0) 0 50% / 8px 1.5px repeat-x;
+}
+
+.home-hook li {
+  padding: 12px 16px;
+}
+
+.home-hook b {
+  display: block;
+}
+
+.home-hook li:nth-child(2) {
+  border-color: var(--home-hot);
+}
+
+.home-hook li:nth-child(2) b {
+  color: var(--home-hot);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-picture li {
+    transition:
+      opacity 0.4s,
+      transform 0.4s;
+  }
+
+  .home-picture li:nth-child(2) {
+    transition-delay: 0.45s;
+  }
+
+  .home-picture li:nth-child(3) {
+    transition-delay: 0.9s;
+  }
+
+  .home-picture--waiting li {
+    opacity: 0;
+    transform: translateY(5px);
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * The end and footer
+ * ------------------------------------------------------------------------- */
+
+.home-end {
+  display: grid;
+  gap: 36px 16px;
+}
+
+.home .home-end {
+  padding-bottom: clamp(56px, 6vw, 88px);
+}
+
+.home-end .home-actions {
+  margin-top: 26px;
+}
+
+.home-end nav a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--home-line);
+}
+
+.home-end nav a:last-child {
+  border-bottom: 1px solid var(--home-line);
+}
+
+.home-end nav b {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.home-end nav span {
+  grid-row: 2;
+  color: var(--home-fg-light);
+  font-size: 15px;
+}
+
+.home-end nav svg {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--home-fg-lighter);
+  transition:
+    transform 0.2s,
+    stroke 0.2s;
+}
+
+.home-end nav a:hover svg {
+  stroke: var(--home-hot);
+  transform: translateX(4px);
+}
+
+.home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  padding: 28px var(--home-inset) 44px;
+  border-top: 1px solid var(--home-line);
+  color: var(--home-fg-lighter);
+  font-size: 15px;
+}
+
+.home-footer span {
+  margin-right: auto;
+}
+
+.home-footer a {
+  color: var(--home-fg-light);
+  text-decoration: underline;
+  text-decoration-color: light-dark(#b5a598, #5a514b);
+  text-underline-offset: 0.2em;
+  transition: color 0.2s;
+}
+
+.home-footer a:hover {
+  color: var(--home-fg);
+}
+
+@media (min-width: 768px) {
+  .home-trace {
+    grid-template-columns: minmax(0, 2fr) 72px minmax(0, 3fr);
+    gap: 0;
+  }
+
+  .home-join p {
+    display: none;
+  }
+
+  /* As tall as the longer tab, so the page doesn't move when they switch. */
+  .home-panel .tabbed-content {
+    display: grid;
+  }
+
+  .home-panel .tabbed-content .tabbed-block {
+    display: block;
+    grid-area: 1 / 1;
+    min-width: 0;
+    visibility: hidden;
+  }
+
+  .home-panel input:nth-of-type(1):checked ~ .tabbed-content .tabbed-block:nth-child(1),
+  .home-panel input:nth-of-type(2):checked ~ .tabbed-content .tabbed-block:nth-child(2) {
+    visibility: visible;
+  }
+
+  .home-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-end {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Smaller code on phones and tablets. */
+@media (max-width: 919.98px) {
+  .home .highlight pre {
+    font-size: 12px;
+    line-height: 21px;
+  }
+
+  .home .highlight code {
+    padding: 12px 0;
+  }
+
+  .home .highlight code > span {
+    padding: 0 14px;
+  }
+
+  .home .home-panel .filename,
+  .home-panel .tabbed-labels {
+    padding: 0 14px;
+    font-size: 12px;
+  }
+
+  .home-card h3 {
+    padding: 16px 14px 0;
+  }
+
+  .home .home-card > p {
+    padding: 4px 14px 10px;
+  }
+
+  .home .home-card > .highlight code {
+    padding: 0 0 14px;
+  }
+
+  .home-picture {
+    min-height: 176px;
+    padding: 20px 14px;
+    font-size: 12px;
+  }
+
+  .home-editor p {
+    padding: 9px 14px;
+    font-size: 12px;
+  }
+
+  .home-pages {
+    gap: 6px;
+  }
+
+  .home-pages li {
+    padding: 7px 8px;
+  }
+
+  .home-attempts li::before {
+    width: 32px;
+  }
+
+  .home-attempts li::after {
+    margin: 0 -12px;
+  }
+
+  .home-hook li {
+    padding: 8px;
+  }
+}
+
+/* Tablets have room for the panels side by side, and for one row of parts. */
+@media (min-width: 768px) and (max-width: 919.98px) {
+  .home-trace {
+    grid-template-columns: minmax(0, 2fr) 40px minmax(0, 3fr);
+  }
+
+  .home-parts {
+    flex-wrap: nowrap;
+  }
+
+  .home-parts button {
+    flex: 1 1 auto;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  .home-parts b {
+    display: block;
+    font-size: 15px;
+  }
+
+  .home-cards {
+    gap: 12px;
+  }
+
+  .home-card .highlight code > span {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
+/* The whole comparison fits on a phone's screen. Each panel is a window, which home.js
+ * moves to the marked lines. */
+@media (max-width: 767.98px) {
+  /* Wrap long lines, with the rest indented. */
+  .home .highlight code > span {
+    width: auto;
+    padding: 0 14px 0 calc(14px + 4ch);
+    overflow-wrap: anywhere;
+    text-indent: -4ch;
+    white-space: pre-wrap;
+  }
+
+  .home-parts {
+    flex-wrap: nowrap;
+    gap: 5px;
+    margin: 20px 0 12px;
+  }
+
+  .home-parts button {
+    position: relative;
+    flex: 1 1 auto;
+    height: 44px;
+    padding: 0 4px;
+    font-size: clamp(13px, 3.7vw, 15px);
+    text-align: center;
+  }
+
+  .home-join svg {
+    display: none;
+  }
+
+  /* The line between the panels says this instead, but not to screen readers. */
+  .home-parts span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .home-trace {
+    gap: 0;
+  }
+
+  .home-join p {
+    padding: 9px 0;
+    color: light-dark(#8a2f0c, #f0c4ae);
+    text-align: center;
+  }
+
+  .home-join p::before {
+    content: "↓ ";
+    color: var(--home-hot);
+  }
+
+  /* Half as much indentation. */
+  .home .highlight a + .w {
+    letter-spacing: -0.3em;
+  }
+
+  .home-expand {
+    display: block;
+  }
+
+  .home-panel .tabbed-labels::after {
+    content: none;
+  }
+
+  /* Whole lines, with the first and last faded. */
+  .home .home-panel:first-child code,
+  .home .home-panel .tabbed-block code {
+    overflow: hidden;
+    height: calc(13 * 21px);
+    padding: 21px 0;
+    mask-image: linear-gradient(transparent, #000 21px calc(100% - 21px), transparent);
+  }
+
+  .home .home-panel .tabbed-block code {
+    height: calc(7 * 21px);
+  }
+
+  .home .home-panel--open :is(.highlight:first-child, .tabbed-block) code {
+    height: auto;
+    mask-image: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home *,
+  .home-footer * {
+    transition: none;
+  }
+}
