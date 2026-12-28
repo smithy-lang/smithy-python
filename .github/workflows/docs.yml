@@ -1,12 +1,13 @@
 # Builds the documentation site on pull requests, and publishes it to GitHub Pages from
-# develop. Run it by hand to publish again. The repository's Pages settings must have
-# GitHub Actions as the source. Based on https://zensical.org/docs/publish-your-site/.
+# main, which only changes on a release, so the site matches the packages on PyPI. Run it
+# by hand to publish again. The repository's Pages settings must have GitHub Actions as
+# the source. Based on https://zensical.org/docs/publish-your-site/.
 name: Documentation
 
 on:
   pull_request:
   push:
-    branches: ["develop"]
+    branches: ["main"]
   workflow_dispatch:
 
 # A new commit replaces a pull request's build, but a running deployment always finishes.

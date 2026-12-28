@@ -46,7 +46,7 @@ DOCUMENTED = PROJECT / "documented.json"
 SITE = ROOT / "site"
 # The zensical command installed alongside this Python.
 ZENSICAL = Path(sys.executable).with_name("zensical")
-REPO_URL = "https://github.com/smithy-lang/smithy-python/blob/develop"
+REPO_URL = "https://github.com/smithy-lang/smithy-python/blob/main"
 
 # The packages in reading order, under the sidebar's headings, with what each holds.
 PACKAGE_GROUPS = {

@@ -24,7 +24,7 @@ Add it to a projection in `smithy-build.json`, on its own or next to a client:
 
 After `smithy build`, install `build/smithy/client/python-types` and import the
 models. This example uses the
-[full cheese shop model](https://github.com/smithy-lang/smithy-python/tree/develop/examples/cheeseshop):
+[full cheese shop model](https://github.com/smithy-lang/smithy-python/tree/main/examples/cheeseshop):
 
 ```python
 from cheeseshop_types.models import Wrapping
