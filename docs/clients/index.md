@@ -88,7 +88,11 @@ Each error in the model is a Python exception in the package's `models` module:
 
 ```python
 from cheeseshop.models import OutOfStock, ServiceError
-from smithy_core.exceptions import ClientTimeoutError, SmithyError
+from smithy_core.exceptions import (
+    ClientConnectionError,
+    ClientTimeoutError,
+    SmithyError,
+)
 
 try:
     client.order_cheese(cheese="Red Leicester")
@@ -96,8 +100,10 @@ except OutOfStock as error:
     print(error.message)
 except ServiceError as error:
     print("Another error from the model:", error)
+except ClientConnectionError:
+    print("Couldn't connect, or the connection was lost")
 except ClientTimeoutError:
-    print("Couldn't connect, or no answer in time")
+    print("No answer in time")
 except SmithyError as error:
     print("Anything else that went wrong:", error)
 ```
@@ -105,13 +111,21 @@ except SmithyError as error:
 Catch a class higher in this tree to handle more errors:
 
 ```text
-SmithyError                  Everything Smithy Python raises
-└── CallError                A call that failed
-    ├── ClientTimeoutError   Couldn't connect, or no answer in time
+SmithyError                        Everything Smithy Python raises
+└── CallError                      A call that failed
+    ├── ClientTransportError       Couldn't send the request or read the response
+    │   ├── ClientConnectionError  Couldn't connect, or the connection was lost
+    │   └── ClientTimeoutError     No answer in time
     └── ModeledError
-        └── ServiceError     Any error in this service's model
-            └── OutOfStock   One specific error
+        └── ServiceError           Any error in this service's model
+            └── OutOfStock         One specific error
 ```
+
+!!! warning "Needs smithy-core newer than 0.16.0"
+
+    Version 0.16.0 doesn't have `ClientTransportError` or `ClientConnectionError`. A
+    failed connection raises `ClientTimeoutError` in sync clients, and `SmithyError` in
+    async ones.
 
 Setup problems, such as a missing token or endpoint, raise other `SmithyError`
 subclasses. Invalid input, such as a missing required member, raises `TypeError`.
