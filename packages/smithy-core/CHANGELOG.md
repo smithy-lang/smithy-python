@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.17.0
+
+### Breaking Changes
+* Transports now raise `ClientTransportError` or one of its subclasses, the new `ClientConnectionError` and `ClientTimeoutError`, for transport failures. The pipeline wraps any other error a transport raises as a `ClientTransportError`, which is not retried. Removed `TIMEOUT_EXCEPTIONS` from `ClientTransport` and `AsyncClientTransport`.
+* Added a required `context` keyword argument to `ClientTransport.send` and `AsyncClientTransport.send`. Clients pass the properties of the call, so a transport can read the ones it understands, such as the HTTP request configuration. A custom transport whose `send` only takes `request` must accept `context`.
+
 ## v0.16.0
 
 ### Features

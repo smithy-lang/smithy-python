@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "type": "enhancement",
+      "description": "Made the mock and recording HTTP clients accept the `context` argument of `send` and pass it on."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-core` from `~=0.16.0` to `~=0.17.0`."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-http` from `~=0.13.0` to `~=0.14.0`."
+    },
+    {
+      "type": "dependency",
+      "description": "Bump `smithy-aws-core` from `~=0.19.0` to `~=0.20.0`."
+    }
+  ]
+}

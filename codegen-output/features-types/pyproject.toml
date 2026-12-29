@@ -24,7 +24,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "smithy-core~=0.16.0"
+    "smithy-core~=0.17.0"
 ]
 
 [build-system]

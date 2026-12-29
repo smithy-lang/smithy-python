@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.10.0
+
+### Enhancements
+* Generated protocol test transports no longer declare `TIMEOUT_EXCEPTIONS`.
+* Generated protocol-test HTTP clients now accept the `context` argument that transports receive.
+
+### Dependencies
+* Bump the dependencies of generated packages: `smithy-core` to `0.17.0`, `smithy-cbor` to `0.9.0`, `smithy-http` to `0.14.0`, `smithy-aws-core` to `0.20.0`, `smithy-test` to `0.9.0`.
+
 ## v0.9.0
 
 ### Features

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.9.0
+
+### Enhancements
+* Made the mock and recording HTTP clients accept the `context` argument of `send` and pass it on.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.16.0` to `~=0.17.0`.
+* Bump `smithy-http` from `~=0.13.0` to `~=0.14.0`.
+* Bump `smithy-aws-core` from `~=0.19.0` to `~=0.20.0`.
+
 ## v0.8.0
 
 ### Dependencies

@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.14.0
+
+### Breaking Changes
+* The urllib3, aiohttp and AWS CRT clients now map their errors to `ClientConnectionError`, `ClientTimeoutError` or `ClientTransportError`, including while reading the response body, so failed connections, TLS errors and connections closed before the response arrives are retried. Removed `TIMEOUT_EXCEPTIONS` from the HTTP clients.
+* Added an optional `context` argument to `HTTPClient.send` and `AsyncHTTPClient.send`. Clients now pass it on every call, so a custom HTTP client's `send` must accept it.
+
+### Bug fixes
+* Made `AIOHTTPClient` raise `ClientTimeoutError` when reading a response body times out, as the urllib3 client does. It raised aiohttp's own error, which the pipeline reported as a generic `SmithyError` that isn't retryable.
+* Made `AIOHTTPClient` apply `HTTPRequestConfiguration.read_timeout`, which it accepted but ignored, so an async request to a silent server no longer waits for aiohttp's 300 second default. The CRT client still ignores it.
+* Made the urllib3 and aiohttp clients apply the `http_request_config` of a Smithy HTTP client's config, so a `read_timeout` set on a client's config takes effect. The client puts it in the call context under the new `HTTP_REQUEST_CONFIG` property, which the HTTP clients read and an interceptor can set to change one call. A `request_config` passed to `send` takes precedence. The CRT client still ignores it.
+
+### Dependencies
+* Bump `smithy-core` from `~=0.16.0` to `~=0.17.0`.
+* Bump `smithy-cbor` from `~=0.8.0` to `~=0.9.0`.
+* Bump `smithy-json` from `~=0.10.0` to `~=0.11.0`.
+* Bump `smithy-aws-event-stream` from `~=0.10.0` to `~=0.11.0`.
+
 ## v0.13.0
 
 ### Features

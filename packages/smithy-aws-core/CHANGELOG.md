@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.20.0
+
+### Dependencies
+* Bump `smithy-core` from `~=0.16.0` to `~=0.17.0`.
+* Bump `smithy-http` from `~=0.13.0` to `~=0.14.0`.
+* Bump `smithy-aws-event-stream` from `~=0.10.0` to `~=0.11.0`.
+* Bump `smithy-json` from `~=0.10.0` to `~=0.11.0`.
+* Bump `smithy-xml` from `~=0.9.0` to `~=0.10.0`.
+
 ## v0.19.0
 
 ### Breaking Changes
