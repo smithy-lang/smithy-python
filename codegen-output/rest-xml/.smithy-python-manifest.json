@@ -1,7 +1,7 @@
 {
   "files": {
     "README.md": "caaf6349ef0c5211fe349e9b0c93922d6ae1530d0468cf2bbe8962cc1b83e2e9",
-    "pyproject.toml": "914fec164aac1f8fc28cce5973aecfbae8e4ff29a6b865b462b9b394c50498c4",
+    "pyproject.toml": "6e812754c15416b0dc334a599d3490b2889494d812e995236c5f5e522278330b",
     "src/restxml/__init__.py": "9ac1802babb77e8c7decda5e22cd625cb6936ca463769c1fb48a3987aad87ad6",
     "src/restxml/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "src/restxml/_private/endpoints.py": "f4bb71892b8aa18f3d10638e81bb19ed571e8dd52ddbd36543fa87052af53494",
@@ -21,7 +21,7 @@
     "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "tests/_typecheck.py": "95b0eb95235eab2f8d23371427e076c4321e269581ee4e2a4e03e9e9027c16c0",
     "tests/test_model_conformance.py": "7c03565f5cf8f91f86e38ba8637822543ed5d243ae0dbf251093781488f1d13d",
-    "tests/test_restxml_protocol.py": "cc0d915ac3161798fedbea0c7e74a0aa2688cd4ce9e98c035881abc5407b8bb9"
+    "tests/test_restxml_protocol.py": "1f5d73a0cd62a31780330b0993c0cb091115616270524f7e78ece4dfa9e44235"
   },
   "version": 1
 }

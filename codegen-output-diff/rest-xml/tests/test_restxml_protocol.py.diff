@@ -1,4 +1,4 @@
-@@ -1628,6 +1628,32 @@
+@@ -1629,6 +1629,32 @@
          assert deep_equal(actual, expected)
  
  
@@ -31,7 +31,7 @@
  async def test_invalid_greeting_error_error_greeting_with_errors() -> None:
      """Parses simple XML errors"""
      client = AsyncRestXmlProtocolClient(
-@@ -1652,32 +1678,6 @@
+@@ -1653,32 +1679,6 @@
          if type(err).__name__ != "InvalidGreeting":
              fail(
                  f"Expected 'InvalidGreeting' exception to be thrown, but received {type(err).__name__}: {err}"

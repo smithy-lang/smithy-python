@@ -34,13 +34,13 @@ _TRACE_ID = (
 class _RecordingTransport:
     """Returns empty responses and records the trace ID of every request."""
 
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self, *, throttle_first: bool = False) -> None:
         self.trace_ids: list[list[str] | None] = []
         self._throttle_first = throttle_first
 
-    def send(self, request: Any, *, request_config: Any = None) -> HTTPResponse:
+    def send(
+        self, request: Any, *, context: Any = None, request_config: Any = None
+    ) -> HTTPResponse:
         if _TRACE_ID_HEADER in request.fields:
             self.trace_ids.append(request.fields[_TRACE_ID_HEADER].values)
         else:
@@ -60,9 +60,9 @@ class _RecordingTransport:
 
 class _AsyncRecordingTransport(_RecordingTransport):
     async def send(  # pyright: ignore[reportIncompatibleMethodOverride]
-        self, request: Any, *, request_config: Any = None
+        self, request: Any, *, context: Any = None, request_config: Any = None
     ) -> HTTPResponse:
-        return super().send(request, request_config=request_config)
+        return super().send(request, request_config=request_config, context=context)
 
 
 class _StaticTraceIdInterceptor(Interceptor[Any, Any, HTTPRequest, None]):

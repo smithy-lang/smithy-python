@@ -30,13 +30,13 @@ from smithy_http import HTTPResponse, tuples_to_fields
 class _Transport:
     """Answers each request with the next canned response, then with a success."""
 
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self, responses: list[tuple[int, str | None]]) -> None:
         self.attempts = 0
         self._responses = responses
 
-    def send(self, request: Any, *, request_config: Any = None) -> HTTPResponse:
+    def send(
+        self, request: Any, *, context: Any = None, request_config: Any = None
+    ) -> HTTPResponse:
         self.attempts += 1
         if not self._responses:
             return HTTPResponse(status=200, fields=tuples_to_fields([]), body=b"")
@@ -56,9 +56,9 @@ class _Transport:
 
 class _AsyncTransport(_Transport):
     async def send(  # pyright: ignore[reportIncompatibleMethodOverride]
-        self, request: Any, *, request_config: Any = None
+        self, request: Any, *, context: Any = None, request_config: Any = None
     ) -> HTTPResponse:
-        return super().send(request, request_config=request_config)
+        return super().send(request, request_config=request_config, context=context)
 
 
 @pytest.fixture(params=[True, False], ids=["sync", "async"])

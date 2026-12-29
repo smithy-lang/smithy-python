@@ -24,7 +24,8 @@ from smithy_core.client import ClientCall
 from smithy_core.endpoints import HOST_PREFIX, RESOLVED_ENDPOINT, EndpointAuthScheme
 from smithy_core.exceptions import (
     CallError,
-    ClientTimeoutError,
+    ClientConnectionError,
+    ClientTransportError,
     EndpointResolutionError,
     MissingDependencyError,
     ResourceLifecycleError,
@@ -200,7 +201,7 @@ class _BodyTransport(DuplexTransport):
         super().__init__()
         self.response = _BodyResponse()
 
-    async def send(self, request: Any) -> Any:
+    async def send(self, request: Any, *, context: Any = None) -> Any:
         self.send_calls += 1
         return self.response
 
@@ -319,7 +320,7 @@ async def test_response_metadata_kept_when_retry_times_out_waiting_for_send_toke
 async def test_response_metadata_empty_when_no_response_received() -> None:
     harness = pipeline_harness(NonDuplexTransport())
 
-    async def fail_to_send(**kwargs: Any) -> Any:
+    async def fail_to_send(*args: Any, **kwargs: Any) -> Any:
         raise CallError("Connection failed")
 
     harness.transport.send = fail_to_send  # type: ignore[method-assign]
@@ -790,9 +791,9 @@ class BodyRecordingTransport(NonDuplexTransport):
         super().__init__()
         self.bodies: list[bytes] = []
 
-    async def send(self, request: Any) -> Any:
+    async def send(self, request: Any, *, context: Any = None) -> Any:
         self.bodies.append(await AsyncBytesReader(request.body).read())
-        return await super().send(request)
+        return await super().send(request, context=context)
 
 
 async def _chunks() -> AsyncIterator[bytes]:
@@ -953,8 +954,8 @@ async def test_set_idempotency_token_is_sent_unchanged(
 
 
 class _FailingTwiceTransport(BodyRecordingTransport):
-    async def send(self, request: Any) -> Any:
-        response = await super().send(request)
+    async def send(self, request: Any, *, context: Any = None) -> Any:
+        response = await super().send(request, context=context)
         if self.send_calls <= 2:
             raise CallError("Service unavailable", is_retry_safe=True)
         return response
@@ -1256,35 +1257,47 @@ async def test_input_event_stream_is_not_retried() -> None:
     assert harness.transport.send_calls == 1
 
 
-class _ConnectionRefused(TimeoutError):
-    """Mimics transports that raise connection failures as timeouts."""
-
-
-class _TimingOutTransport(NonDuplexTransport):
-    TIMEOUT_EXCEPTIONS = (TimeoutError,)
+def _no_backoff(max_attempts: int) -> SimpleRetryStrategy:
+    return SimpleRetryStrategy(
+        backoff_strategy=ExponentialRetryBackoffStrategy(backoff_scale_value=0),
+        max_attempts=max_attempts,
+    )
 
 
 @pytest.mark.parametrize(
     ("error", "message"),
     [
-        (
-            _ConnectionRefused("Failed to establish a new connection"),
-            "A timeout error occurred (_ConnectionRefused: Failed to establish a new"
-            " connection).",
-        ),
-        (TimeoutError(), "A timeout error occurred (TimeoutError)."),
+        (OSError("Connection refused"), "OSError: Connection refused"),
+        (TimeoutError(), "TimeoutError"),
     ],
 )
-async def test_timeout_errors_name_their_cause(error: Exception, message: str) -> None:
-    transport = _TimingOutTransport()
+async def test_unmapped_transport_errors_are_not_retried(
+    error: Exception, message: str
+) -> None:
+    transport = NonDuplexTransport()
     transport.send = AsyncMock(side_effect=error)  # type: ignore[method-assign]
     harness = pipeline_harness(transport)
 
-    with pytest.raises(ClientTimeoutError) as exc_info:
-        await harness.pipeline(client_call())
+    with pytest.raises(ClientTransportError) as exc_info:
+        await harness.pipeline(retryable_client_call(_no_backoff(max_attempts=2)))
 
+    assert type(exc_info.value) is ClientTransportError
     assert str(exc_info.value) == message
     assert exc_info.value.__cause__ is error
+    assert transport.send.await_count == 1
+
+
+async def test_mapped_transport_errors_are_retried() -> None:
+    error = ClientConnectionError(message="refused")
+    transport = NonDuplexTransport()
+    transport.send = AsyncMock(side_effect=error)  # type: ignore[method-assign]
+    harness = pipeline_harness(transport)
+
+    with pytest.raises(ClientConnectionError) as exc_info:
+        await harness.pipeline(retryable_client_call(_no_backoff(max_attempts=2)))
+
+    assert exc_info.value is error
+    assert transport.send.await_count == 2
 
 
 class _TrackedBody:
@@ -1303,7 +1316,7 @@ class _TrackedBodyTransport(NonDuplexTransport):
         super().__init__()
         self.bodies: list[_TrackedBody] = []
 
-    async def send(self, request: Any) -> Any:
+    async def send(self, request: Any, *, context: Any = None) -> Any:
         self.send_calls += 1
         body = _TrackedBody()
         self.bodies.append(body)
@@ -1455,3 +1468,26 @@ def test_host_prefix_and_label_field_names_are_cached() -> None:
     )
     assert operation.__dict__["_host_prefix"] is first
     assert UNARY_OPERATION._host_prefix is None  # pyright: ignore[reportPrivateUsage]
+
+
+async def test_unary_call_passes_the_call_context_to_the_transport() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    config = object()
+    call = replace(client_call(), context=TypedProperties({"config": config}))
+
+    await harness.pipeline(call)
+
+    [context] = harness.transport.contexts
+    assert context["config"] is config
+
+
+async def test_event_stream_call_passes_the_call_context_to_the_transport() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    config = object()
+    call = replace(client_call(), context=TypedProperties({"config": config}))
+
+    stream = await harness.pipeline.input_stream(call, StubEvent)
+    await stream.await_output()
+
+    [context] = harness.transport.contexts
+    assert context["config"] is config

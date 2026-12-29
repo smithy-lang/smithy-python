@@ -1,12 +1,14 @@
-# Abstract
+# Shapes
+
+## Abstract
 
 This document will describe how [simple shapes](https://smithy.io/2.0/spec/simple-types.html)
 and [aggregate shapes](https://smithy.io/2.0/spec/aggregate-types.html)
 are generated into python types and type hints from a Smithy model.
 
-# Specification
+## Specification
 
-## Simple shapes
+### Simple shapes
 
 | Shape Type | Python Type |
 |------------|-------------|
@@ -24,9 +26,9 @@ are generated into python types and type hints from a Smithy model.
 | timestamp | datetime.datetime |
 | document | smithy_core.documents.Document |
 
-## Trait-influenced shapes
+### Trait-influenced shapes
 
-### enum
+#### enum
 
 ```python
 class StringEnum(UnknownEnumMixin, StrEnum):
@@ -50,7 +52,7 @@ that would harm forwards compatibility. While each value inherits from the base
 string class, there are notable differences that could cause code to break,
 such as return values for `repr` and `type` changing.
 
-#### Alternative: target the generated enums
+##### Alternative: target the generated enums
 
 In this alternative, members targeting StrEnums would reference the generated
 classes. This wasn't chosen for both forwards and backwards compatibility reasons.
@@ -58,7 +60,7 @@ While one can mostly use StrEnums and strings interchangeably, the types *are*
 different. Type checking would fail if you provided a base str, known or
 unknown.
 
-#### Alternative: native enums with generated accessors and unknown variant
+##### Alternative: native enums with generated accessors and unknown variant
 
 ```python
 class MyEnum(StrEnum):
@@ -98,7 +100,7 @@ We also have to generate getters/setters to make sure they stay in sync, which
 dramatically increases the amount of code generated since these need to
 appear in every referencing structure.
 
-### intEnums
+#### intEnums
 
 ```python
 class MyIntEnum(UnknownEnumMixin, IntEnum):
@@ -118,7 +120,7 @@ discoverability.
 This is essentially identical to the solution for string enums, including the
 handling of unknown values.
 
-### streaming blobs
+#### streaming blobs
 
 A blob with the streaming trait will continue to support `bytes` as input.
 Additionally, it will support passing in a `BytesReader` which is any class that
@@ -149,7 +151,7 @@ type StreamingBlob = (
 The type signature of members targeting blobs with the streaming trait will be
 `smithy_core.aio.interfaces.StreamingBlob`.
 
-### mediaType
+#### mediaType
 
 Python is very generous in allowing subtyping of built in types, so a string or
 blob modeled with the mediaType can accept or return helper classes. These can
@@ -211,14 +213,14 @@ returned_json = client.get_json().as_json()
 By default only json helpers will be supported. More can be added later by
 demand. Additionally, more can be be added with plugins to the code generators.
 
-## Simple aggregate shapes
+### Simple aggregate shapes
 
 | Shape Type | Python Type | Type Hint |
 |------------|-------------|-----------|
 | list | list | list[str] |
 | map | dict | dict[str, str] |
 
-## Structures
+### Structures
 
 Structures are simple dataclasses that only allow keyword arguments.
 
@@ -236,7 +238,7 @@ updates add additional structure members.
 Using dataclasses removes the need to generate things like `__repr__`,
 `__eq__`, and a number of other methods we would otherwise have to generate.
 
-### Alternative: Plain dicts
+#### Alternative: Plain dicts
 
 Rather than generating dataclasses, plain dicts could be used:
 
@@ -271,7 +273,7 @@ print(example_dict.get("OptionalParam"))  # None
 This is a small example of a minor annoyance, but one that you must always be
 aware of when using dicts.
 
-### Default Values
+#### Default Values
 
 Default values use python's built-in default values system. Shapes that have
 immutable defaults, such as integers, have their values directly assigned.
@@ -285,7 +287,7 @@ class StructWithDefaults:
     default_list: list[int] = field(default_factory=list)
 ```
 
-### Sensitive Members
+#### Sensitive Members
 
 Sensitive members will make use of dataclass `field`s, which have a toggle to
 remove a given property from the generated `__repr__` method.
@@ -304,7 +306,7 @@ print(StructWithSensitiveMembers(not_sensitive="foo", sensitive="bar"))
 Customers will still be able to print out those values if they wish, but they
 will have to explitictly do so.
 
-## Errors
+### Errors
 
 Modeled errors are specialized structures that have a `fault` and `message`.
 
@@ -364,7 +366,7 @@ Modeled errors will differ from normal structures in three respects:
   with a name case-insensitively matching `message`, `error_message`, or
   `errormessage`.
 
-### Alternative: ServiceError wraps SmithyError
+#### Alternative: ServiceError wraps SmithyError
 
 In this alternative, the generated `ServiceError` would not inherit from
 `SmithyError`. Instead it would have a subclass that wraps it.
@@ -394,7 +396,7 @@ of `SmithyError` in the normal way. Instead, they'd have to first catch the
 wrapped error and then manually access the `error` property to dispatch,
 remembering to re-raise if it isn't what they're looking for.
 
-## Unions
+### Unions
 
 Unions are separate dataclasses grouped by a `Union` type hint.
 
@@ -454,7 +456,7 @@ def handle_with_match(my_union: MyUnion):
         #    raise Exception(f"Unhandled union type: {my_union}")
 ```
 
-### Alternative: inheritance
+#### Alternative: inheritance
 
 In this alternative, unions are classes with a typed `value` property grouped
 by a parent class.
@@ -521,9 +523,9 @@ except ImportError:
 The only advantage this has over using native unions is the ability to use
 isinstance checks against the parent class.
 
-# FAQs
+## FAQs
 
-## Why not use built-in class subtypes for unions?
+### Why not use built-in class subtypes for unions?
 
 Unions can have multiple members targeting the same shape, so there would be
 no way to automatically determine what a users intent was if they passed in

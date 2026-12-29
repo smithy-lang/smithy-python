@@ -1,9 +1,11 @@
-# Abstract
+# HTTP Interfaces
+
+## Abstract
 
 This document will go over the proposed interfaces required for making HTTP
 requests in the context of Smithy generated service clients.
 
-# Motivation
+## Motivation
 
 The HTTP interfaces and data classes defined in this document will serve as the
 basis for all SDK clients built on top of smithy-python and will therefore aim
@@ -14,9 +16,9 @@ interfaces will serve as guidance and should not require any specific HTTP
 library, concurrency paradigm, or require a runtime dependency on the
 smithy-python package to implement.
 
-# Specification
+## Specification
 
-## Requests and Responses
+### Requests and Responses
 
 Requests and responses are represented by minimal, async-compatible interfaces.
 Since Smithy clients are expected to be capable of using non-HTTP transport protocols,
@@ -86,7 +88,7 @@ class HTTPResponse(Response, Protocol):
         ...
 ```
 
-## URI
+### URI
 
 URIs are represented by an explicit interface rather than an arbitrary string. This
 avoids joining and splitting an endpoint multiple times in the request/response
@@ -133,7 +135,7 @@ class URI(Protocol):
         ...
 ```
 
-## Fields
+### Fields
 
 Most HTTP users will be familiar with the concept of headers. These were introduced in
 HTTP/1.0 and have since evolved through HTTP 1.1/2/3 to include things like trailers
@@ -250,7 +252,7 @@ class Fields(Protocol):
         ...
 ```
 
-## HTTP client interface
+### HTTP client interface
 
 HTTP clients are represented by a simple interface that defines a single `send` method,
 which takes a request and some configuration and returns a response. The sync
@@ -280,10 +282,13 @@ class HTTPRequestConfiguration:
     read_timeout: float | None = None
 
 
+HTTP_REQUEST_CONFIG = PropertyKey(
+    key="http_request_config", value_type=HTTPRequestConfiguration
+)
+
+
 class HTTPClient(Protocol):
     """A synchronous HTTP client interface."""
-
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...]
 
     def __init__(self, *, client_config: HTTPClientConfiguration | None) -> None: ...
 
@@ -291,11 +296,15 @@ class HTTPClient(Protocol):
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse:
         """Send HTTP request over the wire and return the response.
 
         :param request: The request including destination URI, fields, payload.
+        :param context: The properties of the call the request belongs to. If
+            ``request_config`` isn't passed, the configuration under
+            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
         :param request_config: Configuration specific to this request.
         """
         ...
@@ -310,13 +319,22 @@ class AsyncHTTPClient(AsyncClientTransport[HTTPRequest, HTTPResponse], Protocol)
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse: ...
 ```
 
-# FAQs
+A Smithy HTTP client puts its config's `http_request_config` in the call context
+under `HTTP_REQUEST_CONFIG`, with an interceptor its request plugin adds, and the
+HTTP client reads it from the `context` passed to `send`. Because the interceptor
+reads the call's own config, a plugin passed to one operation changes only that
+call, and an interceptor can set the property itself to do the same. A
+`request_config` passed to `send` directly takes precedence, for code that calls
+an HTTP client without a Smithy client.
 
-## Why use protocols instead of just defining base classes, etc.?
+## FAQs
+
+### Why use protocols instead of just defining base classes, etc.?
 
 Protocols allow us to define an interface that can be implemented without
 requiring implementations to have a runtime dependency on the interfaces.
@@ -324,7 +342,7 @@ Validation that an implemenation meets the interfaces can happen as a step
 during testing, or at the point the implementation is used under a context
 where one of these protocols is expected.
 
-## What if we need to add additional fields to these interfaces?
+### What if we need to add additional fields to these interfaces?
 
 Adding new fields to these interfaces is presumably being done to support some
 end feature in the SDKs, which will effectively require the new field.  This
@@ -338,7 +356,7 @@ creating custom implementations that these interfaces may grow over time and
 that using custom HTTP client implementations are not always guaranteed to be
 forwards compatible.
 
-## What about exceptions and handling exceptions?
+### What about exceptions and handling exceptions?
 
 Different implementations of these interfaces will raise different exceptions
 in the same logical scenarios. This will potentially be problematic down the

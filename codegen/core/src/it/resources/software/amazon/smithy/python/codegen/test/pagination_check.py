@@ -409,8 +409,6 @@ def check_typing():
 class Transport:
     """Answers each request with the next response body, and fails past the last."""
 
-    TIMEOUT_EXCEPTIONS = ()
-
     def __init__(self, *bodies):
         self.bodies = [json.dumps(body).encode() for body in bodies]
         self.requests = []
@@ -432,7 +430,7 @@ class Transport:
         fields = tuples_to_fields([("Content-Type", "application/json")])
         return HTTPResponse(status=200, fields=fields, body=self.bodies.pop(0))
 
-    def send(self, request, *, request_config=None):
+    def send(self, request, *, context=None, request_config=None):
         body = request.body
         if hasattr(body, "read"):
             body = body.read()
@@ -440,7 +438,7 @@ class Transport:
 
 
 class AsyncTransport(Transport):
-    async def send(self, request, *, request_config=None):
+    async def send(self, request, *, context=None, request_config=None):
         body = request.body
         if hasattr(body, "read"):
             body = body.read()

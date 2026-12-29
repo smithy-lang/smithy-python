@@ -18,7 +18,7 @@
 +    "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
 +    "tests/_typecheck.py": "1f60740cbf88896fb86f56ffd6ae639fc6c8fe1ce1d0ef6b468b4d681dafc902",
 +    "tests/test_model_conformance.py": "e5e25f3b09a65e76b6ad10b4b40e66cc83e58c8adb57a0e176aaecbf0e025100",
-+    "tests/test_rpcv2json_protocol.py": "b05e4ecafa9ee913b5733df777019cc956619dd586fcd4675c396435d99eb148"
++    "tests/test_rpcv2json_protocol.py": "a48cb21883bf18ad5b19081808f1a0fbc50f50b10d248d105f28c3e85bc38300"
 +  },
 +  "version": 1
 +}

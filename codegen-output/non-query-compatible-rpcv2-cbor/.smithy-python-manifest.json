@@ -1,7 +1,7 @@
 {
   "files": {
     "README.md": "3102ee3b582b5dfa449216f3aef29c41d010d48182a4d33acdaf7af04e6b0e10",
-    "pyproject.toml": "ce82e29ebe946baa048b74395c4659be1d94a217d648f70c1f4afd8dae3cf56a",
+    "pyproject.toml": "cdd8b60dc4c0f0f3900d54dc836c48f396a036ab9888bdcbcd1df9ad93dcacbb",
     "src/nonquerycompatiblerpcv2cbor/__init__.py": "c448587ec8ad1ebceee0dc2bc494984650d8c655c96d1187e0195365b98c16f3",
     "src/nonquerycompatiblerpcv2cbor/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "src/nonquerycompatiblerpcv2cbor/_private/endpoints.py": "3130a19fa2bb05063a43a27deab991bab3c0d7ac7a4c1bcd8c79c2e6e3673b6b",
@@ -18,7 +18,7 @@
     "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "tests/_typecheck.py": "ad3b3b7e49253963f044267440854f23fd09977a2f479fdb6f0a01645a21eeb9",
     "tests/test_model_conformance.py": "b3175dd7f5e42120c7ebcd003424be6e10ccdda22f5f0efa4d4f25013af2caa3",
-    "tests/test_rpcv2cbor_protocol.py": "5b088f54f7abb1e9844f7ce1445b051cf4ba78eccf7550d71ca79e21a58da4c9"
+    "tests/test_rpcv2cbor_protocol.py": "0931acc9086accd4ce43a33d50b52d6826c2a7e84eccd8af0a13c8cd5042234d"
   },
   "version": 1
 }

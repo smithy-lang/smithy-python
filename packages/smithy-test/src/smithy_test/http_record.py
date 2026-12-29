@@ -8,6 +8,7 @@ from types import TracebackType
 from typing import Any, Self
 
 from smithy_core.client import Client
+from smithy_core.interfaces import TypedProperties
 from smithy_core.utils import read_streaming_blob
 from smithy_http import HTTPResponse
 from smithy_http.interfaces import HTTPRequest, HTTPRequestConfiguration
@@ -139,6 +140,7 @@ class _RecordingTransport:
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponse:
         if self._inner is None:
@@ -146,7 +148,9 @@ class _RecordingTransport:
                 "The recording transport has no transport to send with."
             )
         self._log.learn(_header_values(request))
-        response = self._inner.send(request, request_config=request_config)
+        response = self._inner.send(
+            request, request_config=request_config, context=context
+        )
         headers = [
             (field.name, value)
             for field in response.fields

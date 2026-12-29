@@ -22,8 +22,13 @@ except ImportError:
 
 from smithy_core.aio.interfaces import StreamingBlob
 from smithy_core.aio.types import AsyncBytesReader
-from smithy_core.exceptions import MissingDependencyError
-from smithy_core.interfaces import URI
+from smithy_core.exceptions import (
+    ClientConnectionError,
+    ClientTimeoutError,
+    ClientTransportError,
+    MissingDependencyError,
+)
+from smithy_core.interfaces import TypedProperties, URI
 
 from smithy_http import HTTPResponse
 from smithy_http.interfaces import HTTPRequest
@@ -31,6 +36,8 @@ from smithy_http.interfaces import HTTPResponse as HTTPResponseInterface
 
 from .. import tuples_to_fields
 from .._private.client_config import specialize
+from .._private.errors import transport_error
+from .._private.request_config import resolve_request_config
 from ..exceptions import SmithyHTTPError
 from ..interfaces import (
     HTTPClientConfiguration,
@@ -52,8 +59,6 @@ class AIOHTTPClientConfig(HTTPClientConfiguration):
 
 class AIOHTTPClient(AsyncHTTPClient):
     """Implementation of :py:class:`.interfaces.AsyncHTTPClient` using aiohttp."""
-
-    TIMEOUT_EXCEPTIONS: tuple[type[Exception], ...] = (TimeoutError,)
 
     # aiohttp has no HTTP/2 support, so it can never interleave request and
     # response data.
@@ -110,11 +115,15 @@ class AIOHTTPClient(AsyncHTTPClient):
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> HTTPResponseInterface:
         """Send HTTP request using aiohttp client.
 
         :param request: The request including destination URI, fields, payload.
+        :param context: The properties of the call the request belongs to. If
+            ``request_config`` isn't passed, the configuration under
+            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
         :param request_config: Configuration specific to this request.
         """
         if self._closed:
@@ -122,7 +131,7 @@ class AIOHTTPClient(AsyncHTTPClient):
                 "Cannot send a request after the HTTP client has been closed."
             )
 
-        request_config = request_config or HTTPRequestConfiguration()
+        request_config = resolve_request_config(request_config, context)
 
         # aiohttp chunks a body itself when asked with chunked=True, and rejects a
         # Transfer-Encoding: chunked header, so the header becomes that flag.
@@ -148,15 +157,34 @@ class AIOHTTPClient(AsyncHTTPClient):
         elif not isinstance(body, AsyncBytesReader):
             body = AsyncBytesReader(body)
 
-        resp = await self._session.request(
-            method=request.method,
-            url=self._serialize_uri(request.destination),
-            headers=headers_list,
-            data=_upload_data(request.body, body),
-            chunked=True if chunked else None,
-            allow_redirects=False,
-            skip_auto_headers={"Content-Type"},
-        )
+        # A timeout passed to a request replaces the session's whole timeout, so
+        # start from the session's and override only the read timeout. With no
+        # per-request value, pass nothing and the session's timeout applies. Keeping
+        # the session's ``sock_connect`` matters because the connect timeout sets it.
+        timeout: dict[str, Any] = {}
+        if request_config.read_timeout is not None:
+            session_timeout = self._session.timeout
+            timeout["timeout"] = aiohttp.ClientTimeout(
+                total=session_timeout.total,
+                connect=session_timeout.connect,
+                sock_connect=session_timeout.sock_connect,
+                sock_read=request_config.read_timeout,
+                ceil_threshold=session_timeout.ceil_threshold,
+            )
+
+        try:
+            resp = await self._session.request(
+                method=request.method,
+                url=self._serialize_uri(request.destination),
+                headers=headers_list,
+                data=_upload_data(request.body, body),
+                chunked=True if chunked else None,
+                allow_redirects=False,
+                skip_auto_headers={"Content-Type"},
+                **timeout,
+            )
+        except (aiohttp.ClientError, TimeoutError) as e:
+            raise _map_error(e) from e
         try:
             return self._marshal_response(resp)
         except BaseException:
@@ -225,6 +253,16 @@ def _upload_data(source: Any, body: AsyncBytesReader | None) -> Any:
     return body.iter_chunks(_UPLOAD_CHUNK_SIZE)
 
 
+def _map_error(error: "aiohttp.ClientError | TimeoutError") -> ClientTransportError:
+    match error:
+        case TimeoutError():
+            return transport_error(ClientTimeoutError, error)
+        case aiohttp.ClientConnectionError() | aiohttp.ClientPayloadError():
+            return transport_error(ClientConnectionError, error)
+        case _:
+            return transport_error(ClientTransportError, error)
+
+
 def _assert_aiohttp() -> None:
     if not HAS_AIOHTTP:
         raise MissingDependencyError(
@@ -240,14 +278,21 @@ class _AIOHTTPStreamingBody(AsyncIterable[bytes]):
         self._reader: AsyncBytesReader | None = None
 
     def __aiter__(self) -> AsyncIterator[bytes]:
-        # The reader iterates by line, so use iter_any to get raw chunks.
-        return self._response.content.iter_any()
+        return self._chunks()
 
     async def read(self, size: int = -1) -> bytes:
         if self._reader is None:
-            self._reader = AsyncBytesReader(self._response.content.iter_any())
+            self._reader = AsyncBytesReader(self._chunks())
         return await self._reader.read(size)
 
     async def close(self) -> None:
         # Pools the connection if the body was read to completion, closes it if not.
         self._response.release()
+
+    async def _chunks(self) -> AsyncIterator[bytes]:
+        try:
+            # The reader iterates by line, so use iter_any to get raw chunks.
+            async for chunk in self._response.content.iter_any():
+                yield chunk
+        except (aiohttp.ClientError, TimeoutError) as e:
+            raise _map_error(e) from e

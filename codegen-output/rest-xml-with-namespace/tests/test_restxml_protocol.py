@@ -5,6 +5,7 @@ from urllib.parse import parse_qsl
 from pytest import fail, raises
 from smithy_aws_core.aio.identity.static import AsyncStaticCredentialsResolver
 from smithy_core.aio.types import AsyncBytesReader
+from smithy_core.interfaces import TypedProperties
 from smithy_core.retries import SimpleRetryStrategy
 from smithy_http import HTTPResponse as _smithy_http_HTTPResponse, tuples_to_fields
 from smithy_http.interfaces import (
@@ -160,7 +161,6 @@ class TestHttpServiceError(ServiceError):
 class RequestTestHTTPClient:
     """An asynchronous HTTP client solely for testing purposes."""
 
-    TIMEOUT_EXCEPTIONS = ()
     SUPPORTS_DUPLEX_STREAMING: bool = True
 
     def __init__(self, *, client_config: HTTPClientConfiguration | None = None):
@@ -170,6 +170,7 @@ class RequestTestHTTPClient:
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> _smithy_http_interfaces_HTTPResponse:
         # Raise the exception with the request object to bypass actual request handling
@@ -179,7 +180,6 @@ class RequestTestHTTPClient:
 class ResponseTestHTTPClient:
     """An asynchronous HTTP client solely for testing purposes."""
 
-    TIMEOUT_EXCEPTIONS = ()
     SUPPORTS_DUPLEX_STREAMING: bool = True
 
     def __init__(
@@ -199,6 +199,7 @@ class ResponseTestHTTPClient:
         self,
         request: HTTPRequest,
         *,
+        context: TypedProperties | None = None,
         request_config: HTTPRequestConfiguration | None = None,
     ) -> _smithy_http_HTTPResponse:
         # Pre-construct the response from the request and return it

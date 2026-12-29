@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from smithy_http.aio.client import AsyncHttpClient
 from smithy_http.client import HttpClient
+from smithy_http.interceptors.request_config import RequestConfigInterceptor
 from smithy_http.interceptors.user_agent import UserAgentInterceptor
 from smithy_http.plugins import smithy_request_plugin
 
@@ -38,6 +39,7 @@ def test_http_client_runs_smithy_request_plugin_after_clients_own(
     )
     assert config.interceptors[0] == "client"
     assert type(config.interceptors[1]) is UserAgentInterceptor
+    assert type(config.interceptors[2]) is RequestConfigInterceptor
 
 
 def test_subclass_gets_one_smithy_request_plugin(base: type[Any]) -> None:

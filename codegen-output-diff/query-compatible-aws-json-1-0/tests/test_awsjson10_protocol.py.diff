@@ -1,4 +1,4 @@
-@@ -97,35 +97,6 @@
+@@ -98,35 +98,6 @@
          fail(
              f"Expected 'TestHttpServiceError' exception to be thrown, but received {type(err).__name__}: {err}"
          )
@@ -34,7 +34,7 @@
  
  
  async def test_query_compatible_aws_json10_custom_code_error_error_query_compatible_operation() -> (
-@@ -160,6 +131,35 @@
+@@ -161,6 +132,35 @@
              )
  
  

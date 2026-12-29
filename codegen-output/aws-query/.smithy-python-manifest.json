@@ -1,7 +1,7 @@
 {
   "files": {
     "README.md": "ab0f80a0500ff116800f46e2aaa0de52fa86c16fedebc35317329537ea13b21c",
-    "pyproject.toml": "b65da1d2ed9bd18231165cde2ef483080076dbb66f36dbe61305aceccaf9bb78",
+    "pyproject.toml": "81c7c7ca6d55385fdd371bf7bcc3fc597f839a3d2c6f762c8b3821014c88e68e",
     "src/awsquery/__init__.py": "66ebd6856bbc4b29459e06188e71d80a6bdca1fd5367baa59847251884a6633c",
     "src/awsquery/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "src/awsquery/_private/endpoints.py": "22d819df426be3209f38a1381b8da828f5a12ce58c3b174618996148bf193aaf",
@@ -19,7 +19,7 @@
     "src/awsquery/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "tests/_typecheck.py": "a55866ba84a4a8e6233d41731fac369e6e8e999c347c2e62bfce0552782fd6f4",
-    "tests/test_awsquery_protocol.py": "d0fb9358d1dd74f1bdc663292e8a6ebde7d1a9491fa63489488526396d09d933",
+    "tests/test_awsquery_protocol.py": "8c7b390120132ddc2bee79d7302836d813655576c567540900a7994303100137",
     "tests/test_model_conformance.py": "a9654d3e58def36692aa6e48bb727abd2b88ac82f46dbfa145018a5ef80380a4"
   },
   "version": 1

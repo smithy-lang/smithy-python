@@ -1,4 +1,4 @@
-@@ -2191,36 +2191,6 @@
+@@ -2192,36 +2192,6 @@
          assert deep_equal(actual, expected)
  
  
@@ -35,7 +35,7 @@
  async def test_rest_json_complex_error_with_no_message_error_greeting_with_errors() -> (
      None
  ):
-@@ -2658,6 +2628,36 @@
+@@ -2659,6 +2629,36 @@
          if type(err).__name__ != "FooError":
              fail(
                  f"Expected 'FooError' exception to be thrown, but received {type(err).__name__}: {err}"

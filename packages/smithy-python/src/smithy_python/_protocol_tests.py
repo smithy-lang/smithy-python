@@ -136,7 +136,6 @@ class _TestWriter:
                 '"""An asynchronous HTTP client solely for testing purposes."""'
             )
             writer.line()
-            writer.line("TIMEOUT_EXCEPTIONS = ()")
             writer.line("SUPPORTS_DUPLEX_STREAMING: bool = True")
             writer.line()
             writer.line(
@@ -149,13 +148,11 @@ class _TestWriter:
             writer.line()
             writer.line("async def send(")
             with writer.indent():
-                writer.line(
-                    "self, request: ",
-                    request,
-                    ", *, request_config: ",
-                    request_config,
-                    " | None = None",
-                )
+                writer.line("self,")
+                writer.line("request: ", request, ",")
+                writer.line("*,")
+                writer.line("context: ", _TYPED_PROPERTIES, " | None = None,")
+                writer.line("request_config: ", request_config, " | None = None,")
             writer.line(") -> ", response, ":")
             with writer.indent():
                 writer.line(
@@ -171,7 +168,6 @@ class _TestWriter:
                 '"""An asynchronous HTTP client solely for testing purposes."""'
             )
             writer.line()
-            writer.line("TIMEOUT_EXCEPTIONS = ()")
             writer.line("SUPPORTS_DUPLEX_STREAMING: bool = True")
             writer.line()
             writer.line("def __init__(")
@@ -193,13 +189,11 @@ class _TestWriter:
             writer.line()
             writer.line("async def send(")
             with writer.indent():
-                writer.line(
-                    "self, request: ",
-                    request,
-                    ", *, request_config: ",
-                    request_config,
-                    " | None = None",
-                )
+                writer.line("self,")
+                writer.line("request: ", request, ",")
+                writer.line("*,")
+                writer.line("context: ", _TYPED_PROPERTIES, " | None = None,")
+                writer.line("request_config: ", request_config, " | None = None,")
             writer.line(") -> ", response_impl, ":")
             with writer.indent():
                 writer.line(
@@ -1094,6 +1088,11 @@ _RESPONSE_CLIENT: Final = "ResponseTestHTTPClient"
 _ANY: Final = TypeReference("Any", "typing")
 _DOCUMENT: Final = TypeReference(
     "Document", "smithy_core.documents", dependencies=(_dependencies.SMITHY_CORE,)
+)
+_TYPED_PROPERTIES: Final = TypeReference(
+    "TypedProperties",
+    "smithy_core.interfaces",
+    dependencies=(_dependencies.SMITHY_CORE,),
 )
 _BYTES_READER: Final = TypeReference(
     "AsyncBytesReader",

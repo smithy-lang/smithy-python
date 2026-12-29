@@ -1,7 +1,7 @@
 {
   "files": {
     "README.md": "2f11c2b791d5ebc0cf46f9711a9eab5009ea2cbc344b13a527ada14c7a25e441",
-    "pyproject.toml": "f6a29a8e9e645ff3cfd0e7eed1eb720ec9e8eb3c0019d71379cc56ceeb2a417e",
+    "pyproject.toml": "919c21a3c2b844370feb5da182281b0e16d7da35abbe1381e6164e0c320c1068",
     "src/restjson/__init__.py": "dfd517b99136dc97100a06d516c6e3f89a9be6abf1050b9b7b441b5b397f9605",
     "src/restjson/_private/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "src/restjson/_private/endpoints.py": "75011088ff515426cc53e4f6c8224c7d069ef263df60994b8f10fa867fcdddfd",
@@ -25,7 +25,7 @@
     "tests/__init__.py": "0f1b09ab8d9ad0a7d0bfdcf32eba93d09569a17ad1f880c86051ae25ee20d467",
     "tests/_typecheck.py": "7fb7b2ded880ba0519ff62072cac00e8e1dea26ed4ac228f86f10b0075ab4491",
     "tests/test_model_conformance.py": "d317f60e6a3e5df2469441c0202e51baa7411b9ec60aba202f3ebb637cbcc7fd",
-    "tests/test_restjson_protocol.py": "0e580448cedbe4e6350507bb05e9bdee1d38d43d4fd63921d74d724b5cc403b9"
+    "tests/test_restjson_protocol.py": "ed45e25c9fc9120b7c5d472f798b31c44a782d7332366516c0ae017a72e3e6cb"
   },
   "version": 1
 }
