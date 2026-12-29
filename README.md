@@ -1,9 +1,8 @@
-# <img alt="" src="docs/assets/smithy-anvil.svg" width="40"> Smithy Python
+<div align="center">
 
-[![PyPI version](https://img.shields.io/pypi/v/smithy-python.svg)](https://pypi.org/project/smithy-python/)
-[![Python versions](https://img.shields.io/pypi/pyversions/smithy-python.svg)](https://pypi.org/project/smithy-python/)
-[![CI](https://github.com/smithy-lang/smithy-python/actions/workflows/ci.yml/badge.svg)](https://github.com/smithy-lang/smithy-python/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+<img alt="Smithy" src="docs/assets/smithy-anvil.svg" width="180">
+
+# Smithy Python
 
 Generate typed Python clients from your [Smithy](https://smithy.io/) model, sync and async.
 
@@ -13,26 +12,35 @@ Generate typed Python clients from your [Smithy](https://smithy.io/) model, sync
 [API reference](https://smithy-lang.github.io/smithy-python/reference/) ·
 [Changelog](packages/smithy-python/CHANGELOG.md)
 
+[![PyPI version](https://img.shields.io/pypi/v/smithy-python.svg)](https://pypi.org/project/smithy-python/)
+[![Python versions](https://img.shields.io/pypi/pyversions/smithy-python.svg)](https://pypi.org/project/smithy-python/)
+[![CI](https://github.com/smithy-lang/smithy-python/actions/workflows/ci.yml/badge.svg)](https://github.com/smithy-lang/smithy-python/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
+</div>
+
 > [!WARNING]
 > Smithy Python is in active development. Interfaces may change between releases,
 > and we don't recommend it for production use yet.
 
 ## Features
 
-- **Sync and async**: Every generated package has [both clients](https://smithy-lang.github.io/smithy-python/clients/#create-a-client), with the same methods.
-- **Typed throughout**: Editors and type checkers know your API, down to each field.
-- **Ready for real services**: [Retries](https://smithy-lang.github.io/smithy-python/clients/configuration/#retries),
-  [auth](https://smithy-lang.github.io/smithy-python/clients/configuration/#authentication), [pagination](https://smithy-lang.github.io/smithy-python/clients/#paginate),
-  [waiters](https://smithy-lang.github.io/smithy-python/clients/#wait-for-something), and [streaming](https://smithy-lang.github.io/smithy-python/clients/#streaming) are built in.
-- **Customizable**: [Hook into any call](https://smithy-lang.github.io/smithy-python/clients/interceptors/),
-  [swap the HTTP client](https://smithy-lang.github.io/smithy-python/clients/configuration/#http-clients), or
-  [extend the generator](https://smithy-lang.github.io/smithy-python/codegen/extending/).
+- [**Catch mistakes as you type**](https://smithy-lang.github.io/smithy-python/clients/#pass-input): Your editor knows your API, down to each field.
+- [**Skip the paging and polling**](https://smithy-lang.github.io/smithy-python/clients/#paginate): Loop over all your results, or wait until something is ready.
+- [**Retry what's worth retrying**](https://smithy-lang.github.io/smithy-python/clients/configuration/#retries): Clients retry timeouts, throttling, and server errors. You set the limits.
+- [**Hook into any call**](https://smithy-lang.github.io/smithy-python/clients/interceptors/): Read or change requests and responses, for one call or all of them.
+
+You also get [sync and async clients](https://smithy-lang.github.io/smithy-python/clients/#create-a-client),
+[auth](https://smithy-lang.github.io/smithy-python/clients/configuration/#authentication), and
+[streaming](https://smithy-lang.github.io/smithy-python/clients/#streaming). If you need more, you can
+[swap the HTTP client](https://smithy-lang.github.io/smithy-python/clients/configuration/#http-clients) or
+[extend the generator](https://smithy-lang.github.io/smithy-python/codegen/extending/).
 
 ## Quick start
 
 You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), and the
 [Smithy CLI](https://smithy.io/2.0/guides/smithy-cli/cli_installation.html), version
-1.70 or later. To use pip, or to get a service to call, follow
+1.70 or later. To use pip, follow
 [Get started](https://smithy-lang.github.io/smithy-python/quickstart/) instead.
 
 Install the generator and create a project:
@@ -117,7 +125,11 @@ smithy build
 uv add --editable ./build/smithy/client/python-client
 ```
 
-Then call your service:
+The client needs a service to call. Save the example
+[`server.py`](examples/cheeseshop/server.py) in your project, and run it in a second
+terminal with `uv run server.py`.
+
+Then save this as `order.py`, and run it with `uv run order.py`:
 
 ```python
 from cheeseshop import CheeseShop
@@ -163,8 +175,10 @@ Looking for AWS service clients? See the
 
 ## Development
 
-You need [uv](https://docs.astral.sh/uv/) and JDK 17 or later. The JDK is only for the
-protocol test build and the original Java generator in [`codegen`](codegen).
+You need [uv](https://docs.astral.sh/uv/) and JDK 17. The JDK is for the protocol
+tests and the original Java generator in [`codegen`](codegen). To work on only the
+Python packages, run `uv sync --all-packages --all-extras` instead of `make install`,
+and skip the JDK.
 
 ```bash
 make install     # Set up the workspace
