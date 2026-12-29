@@ -6,7 +6,7 @@ description: Call operations, handle errors, paginate, wait, and stream.
 
 This guide covers what you can do with a generated client. The examples use the
 full cheese shop in
-[`examples/cheeseshop`](https://github.com/smithy-lang/smithy-python/tree/develop/examples/cheeseshop),
+[`examples/cheeseshop`](https://github.com/smithy-lang/smithy-python/tree/main/examples/cheeseshop),
 which has more operations than the one in [Get started](../quickstart.md).
 
 To run them, start with your project from Get started. Replace its `model`
