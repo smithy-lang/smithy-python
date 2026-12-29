@@ -37,7 +37,6 @@ class ModelGenerator:
         _validate_member_names(context)
         import_name = context.settings.import_name
         directory = import_name.replace(".", "/")
-        context.dependencies.add(_dependencies.SMITHY_CORE)
         _write_runtime(
             context.files.python_module(
                 f"src/{directory}/models.py",
@@ -76,12 +75,11 @@ class ModelGenerator:
 
 
 def _core_reference(name: str, module: str) -> _symbols.TypeReference:
-    return _symbols.TypeReference(
-        name, f"smithy_core.{module}", dependencies=(_dependencies.SMITHY_CORE,)
-    )
+    return _dependencies.SMITHY_CORE.module(f"smithy_core.{module}").symbol(name)
 
 
 _API_OPERATION: Final = _core_reference("APIOperation", "schemas")
+_MODEL_REGISTRY: Final = _core_reference("ModelRegistry", "_dynamic_models")
 _MODELED_ERROR: Final = _core_reference("ModeledError", "exceptions")
 _SHAPE_SERIALIZER: Final = _core_reference("ShapeSerializer", "serializers")
 _SHAPE_DESERIALIZER: Final = _core_reference("ShapeDeserializer", "deserializers")
@@ -173,8 +171,8 @@ def _write_runtime(
 ) -> None:
     plan = context.plan.models
     writer.line("from ._private import schemas as _schemas")
-    writer.line("from smithy_core._dynamic_models import ModelRegistry")
-    writer.line("from smithy_core.exceptions import ModeledError")
+    writer.inline_import(_MODEL_REGISTRY)
+    writer.inline_import(_MODELED_ERROR)
     writer.line()
     writer.line()
     writer.line("class ServiceError(ModeledError):")

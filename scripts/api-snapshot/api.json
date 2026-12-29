@@ -926,7 +926,6 @@
     "normalize_client_model": "function"
   },
   "smithy_python.dependencies": {
-    "Dependency": "class",
     "DependencySet": "class",
     "HATCHLING": "Dependency",
     "PYTEST": "Dependency",
@@ -997,8 +996,7 @@
   },
   "smithy_python.symbols": {
     "ClientSymbolProvider": "class",
-    "SymbolProvider": "class",
-    "TypeReference": "class"
+    "SymbolProvider": "class"
   },
   "smithy_python.types": {
     "TypesGenerator": "class"

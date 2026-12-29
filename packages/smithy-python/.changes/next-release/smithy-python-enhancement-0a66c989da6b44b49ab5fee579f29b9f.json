@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Finalize `pyproject.toml` at render time, including late requests and `PythonWriter.final_line()` references. Pass a zero-argument callable to `FileManifest.text_file()` to generate text once per render. Use `PythonWriter.inline_import()` to import an external symbol inside a function or conditional and record its dependency. Inspect recorded requirements with `DependencySet.for_source()`. Use a fresh set per package. Subclasses that override `add()` should override `add_all()` to see writer requests."
+}

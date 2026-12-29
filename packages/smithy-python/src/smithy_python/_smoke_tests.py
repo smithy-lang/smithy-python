@@ -58,13 +58,13 @@ def write_smoke_tests(
     ]
     if not operations:
         return
-    context.dependencies.add(_dependencies.PYTEST_ASYNCIO)
     service = plan.selection.service
     assert service is not None  # noqa: S101 - ClientPlan requires a service
     context.files.python_module("tests/smoke/__init__.py", "tests.smoke")
     writer = context.files.python_module(
         "tests/smoke/test_smoke.py", "tests.smoke.test_smoke"
     )
+    writer.add_dependency(_dependencies.PYTEST_ASYNCIO)
     writer.first_party(plan.settings.import_name)
     writer.line(f"# Smoke tests from the smokeTests traits of {service.id}.")
     writer.line()

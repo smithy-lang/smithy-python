@@ -27,8 +27,6 @@ def write_conformance_tests(
 ) -> None:
     """Register the package's test modules that check the generated models."""
     package = client.features.plan.settings.import_name
-    context.dependencies.add(_dependencies.SMITHY_TEST)
-    context.dependencies.add(_dependencies.PYTEST)
     context.files.python_module("tests/__init__.py", "tests")
     _write_conformance_test(context, package)
     _TypecheckWriter(context, client).write()
@@ -40,6 +38,7 @@ def _write_conformance_test(
     writer = context.files.python_module(
         "tests/test_model_conformance.py", "tests.test_model_conformance"
     )
+    writer.add_dependency(_dependencies.PYTEST)
     writer.first_party(package)
     writer.alias(package, "models", "_models")
     writer.alias(f"{package}._private", "schemas", "_schemas")

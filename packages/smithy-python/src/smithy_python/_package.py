@@ -8,7 +8,7 @@ import json
 import textwrap
 from collections.abc import Callable, Iterable
 
-from . import _docs
+from . import _docs, _imports
 from . import dependencies as _dependencies
 from . import files as _files
 from . import generation as _generation
@@ -87,7 +87,7 @@ def write_metadata(
     *,
     customize_readme: Callable[[str], str] | None = None,
 ) -> None:
-    """Write the README and pyproject after all writers have recorded dependencies."""
+    """Run README hooks once and reserve the project file for each snapshot."""
     settings = context.settings
     kind = "client" if isinstance(settings, _generation.ClientSettings) else "types"
     target = service.title if service is not None else settings.package
@@ -96,10 +96,11 @@ def write_metadata(
     if customize_readme is not None:
         readme = customize_readme(readme)
 
-    context.dependencies.add(_dependencies.HATCHLING)
+    dependencies = context.dependencies
     context.files.text_file(
         "pyproject.toml",
-        _render_pyproject(settings, context.dependencies, description),
+        lambda: _render_pyproject(settings, dependencies, description),
+        dependencies=(_dependencies.HATCHLING,),
     )
     context.files.text_file("README.md", f"{_GENERATED_MARKDOWN_COMMENT}\n\n{readme}")
 
@@ -184,10 +185,12 @@ def _optional_dependencies(
 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
     # Let users opt into the CRT transport with smithy-http's own awscrt extra,
     # unless awscrt is already required.
+    name = _dependencies.SMITHY_HTTP.package
     http = next(
-        (d for d in runtime if d.package == _dependencies.SMITHY_HTTP.package), None
+        (d for d in runtime if _imports.canonical_name(d.package) == name),
+        None,
     )
-    if http is None or "awscrt" in http.extras:
+    if http is None or any(_imports.canonical_name(e) == "awscrt" for e in http.extras):
         return ()
     return (("awscrt", (f"{http.package}[awscrt]{http.specifier}",)),)
 

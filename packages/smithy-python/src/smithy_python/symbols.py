@@ -5,11 +5,12 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
+from . import _imports
 from . import dependencies as _dependencies
+from ._imports import ExternalModule, TypeReference
 from .exceptions import ModelError
 from .model import (
     DECLARATION_TYPES,
@@ -26,26 +27,7 @@ from .model import (
 )
 from .selection import Selection
 
-__all__ = ["ClientSymbolProvider", "SymbolProvider", "TypeReference"]
-
-
-@dataclass(frozen=True, slots=True)
-class TypeReference:
-    """A symbolic name, its public module, and ordered generic arguments.
-
-    ``module=None`` denotes the None literal. ``nullable`` permits None in
-    addition to this reference, and is used only for sparse collection entries.
-    ``type_checking`` imports the name only under ``if TYPE_CHECKING:``, for a
-    reference used in annotations alone. Dependencies are recorded when a writer
-    consumes the reference. No imports or annotation rendering are performed here.
-    """
-
-    name: str
-    module: str | None = None
-    arguments: tuple[TypeReference, ...] = ()
-    nullable: bool = False
-    dependencies: tuple[_dependencies.Dependency, ...] = ()
-    type_checking: bool = False
+__all__ = ["ClientSymbolProvider", "ExternalModule", "SymbolProvider", "TypeReference"]
 
 
 class SymbolProvider:
@@ -59,10 +41,7 @@ class SymbolProvider:
         package: str,
         reserved_member_names: Callable[[Shape], Collection[str]] | None = None,
     ) -> None:
-        if not _DISTRIBUTION_NAME.fullmatch(package) or any(
-            not part.isidentifier() or unicodedata.normalize("NFKC", part) in _KEYWORDS
-            for part in package.split(".")
-        ):
+        if not _DISTRIBUTION_NAME.fullmatch(package) or not _imports.is_module(package):
             raise ValueError(
                 f"Invalid Python package or distribution name: {package!r}"
             )
@@ -440,14 +419,6 @@ _CLIENT_METHOD_NAMES = frozenset(
 )
 
 
-# Union of Python 3.12-3.15 hard keywords, independent of the host interpreter.
-# Soft keywords (match, case, type, lazy, _) remain ordinary identifiers here.
-# Update this when adding support for another Python version.
-_KEYWORDS = frozenset(
-    "False None True and as assert async await break class continue def del "
-    "elif else except finally for from global if import in is lambda nonlocal "
-    "not or pass raise return try while with yield".split()
-)
 _ENUMS = frozenset({ShapeType.ENUM, ShapeType.INT_ENUM})
 # The names generated client methods use besides their input members: the
 # parameters they declare, and the models module alias their bodies reference.
@@ -531,7 +502,7 @@ def _name(
     if result.startswith("__") and not result.endswith("__"):
         result += "___"
     elif (
-        result in _KEYWORDS
+        result in _imports.KEYWORDS
         or result in reserved
         or (constant and result.upper() in reserved)
     ):

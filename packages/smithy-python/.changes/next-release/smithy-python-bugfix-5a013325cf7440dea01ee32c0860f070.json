@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Treat equivalent distribution names such as `Smithy_Core` and `smithy-core` as one dependency per group. `DependencySet` now merges their extras and rejects conflicting version specifiers."
+}

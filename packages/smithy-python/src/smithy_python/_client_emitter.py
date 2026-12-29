@@ -57,11 +57,6 @@ def write_client(
         features.endpoints,
         service,
     )
-    if any(streams != (None, None) for streams in features.streams):
-        # The event stream codec comes with smithy-aws-core's eventstream extra.
-        context.dependencies.add(
-            replace(_dependencies.SMITHY_AWS_CORE, extras=("eventstream",))
-        )
     if features.auth_schemes:
         _write_auth(
             context.files.python_module(
@@ -114,13 +109,7 @@ def write_client(
         ),
     )
     _conformance_tests.write_conformance_tests(context, client)
-    _protocol_tests.write_protocol_tests(
-        context,
-        plan,
-        client.protocol,
-        aio.client_ref,
-        aio.factory,
-    )
+    _protocol_tests.write_protocol_tests(context, client)
     _smoke_tests.write_smoke_tests(
         context,
         plan,
@@ -188,6 +177,7 @@ _CAST: Final = _typing("cast")
 _OVERLOAD: Final = _typing("overload")
 _UNPACK: Final = _typing("Unpack")
 _TYPED_DICT: Final = _typing("TypedDict")
+_INTERCEPTOR: Final = _core("Interceptor", "interceptors")
 _INPUT_STREAM: Final = _core("AsyncInputEventStream", "aio.eventstream")
 _OUTPUT_STREAM: Final = _core("AsyncOutputEventStream", "aio.eventstream")
 _SYNC_OUTPUT_STREAM: Final = _core("OutputEventStream", "eventstream")
@@ -352,7 +342,7 @@ def _write_interceptor_type(writer: PythonWriter, config: ConfigPlan) -> None:
     )
     writer.line("if ", _TYPE_CHECKING, ":")
     with writer.indent():
-        writer.line("from smithy_core.interceptors import Interceptor")
+        writer.inline_import(_INTERCEPTOR)
         if names:
             writer.line("from ", models, " import (")
             with writer.indent():
@@ -768,6 +758,11 @@ def _write_client(
     integrations: Sequence[CodegenIntegration],
 ) -> None:
     plan, service = client.config.plan, client.config.service
+    if any(method.streams != (None, None) for method in client.methods):
+        # The event stream codec is required only by modes with streaming methods.
+        writer.add_dependency(
+            replace(_dependencies.SMITHY_AWS_CORE, extras=("eventstream",))
+        )
     mode = client.mode
     config_module = f"{client.module}.config"
     config = client.config_ref

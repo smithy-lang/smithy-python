@@ -40,11 +40,13 @@ class Node:
 
 ## Writing a module
 
-`PythonWriter(module, *, dependencies=None, stub=False)` takes the destination
-module name, an optional shared `DependencySet`, and whether the module is a
-`.pyi` stub, which puts one blank line after the imports instead of two.
-`FileManifest.python_module()` sets `stub` for `.pyi` paths. `render()` finds
-the names bound by the written lines and follows Python's scoping rules.
+Create a `PythonWriter` with the destination module name and an optional
+`DependencySet`. `FileManifest.python_module()` supplies the output path as
+`source` and sets `stub` for `.pyi` paths, which puts one blank line after the
+imports instead of two.
+
+`render()` finds the names bound by the written lines and follows Python's
+scoping rules.
 Module-level names, such as classes, functions, assignments, imports and
 `global` assignments, apply to every reference. A local name, such as a field,
 parameter or local variable, applies only to references that can see it. A
@@ -121,7 +123,8 @@ classes defined later.
 
 Imports are deduplicated by module and name, then grouped into standard-library,
 third-party and relative sections separated by blank lines. A module is
-third-party when a reference to its top-level package carries dependencies.
+third-party if its root is outside the supported Python standard library or
+a reference to that root carries dependencies.
 Within a section, imports are sorted by module, name and alias. Referenced
 packages don't have to be installed in the generator's environment.
 For example, rendering a reference to `smithy_core.documents.Document` does not
@@ -129,19 +132,110 @@ import `smithy_core`.
 
 ## Dependencies
 
-When a dependency set is provided, `line()` records dependencies from each
-`TypeReference` and its nested arguments. Recording happens when the reference
-is written so package metadata can be generated before source rendering.
-Repeated dependency records are deduplicated by `DependencySet`.
+A package writer records the distribution for each external symbol when
+`line()`, `final_line()` or `inline_import()` consumes it. Declare the import path
+and distribution together, since they can have different names.
 
-Imports and package requirements remain separate. A module name controls the
-generated import, while a dependency record controls the generated package
-metadata. Annotation-only references still contribute dependencies because
-type checking a generated package must resolve them.
+```python
+from smithy_python.dependencies import Dependency
+from smithy_python.files import FileManifest
+
+yaml = Dependency("PyYAML", ">=6").module("yaml")
+load = yaml.symbol("safe_load")
+files = FileManifest(package="books")
+writer = files.python_module("src/books/reader.py", "books.reader")
+writer.line("read = ", load)
+```
+
+The writer imports `safe_load` from `yaml` and records `PyYAML>=6` for
+`src/books/reader.py`. Creating a symbol or setting an alias has no effect
+until the writer uses it. Several modules can share one `Dependency`.
+
+To defer an import until a function runs, use `inline_import()` inside the
+function body. For example, using `files` and `load` from above gives another
+module its own `PyYAML` requirement.
+
+```python
+reader = files.python_module("src/books/lazy.py", "books.lazy")
+reader.line("def read(text):")
+with reader.indent():
+    name = reader.inline_import(load)
+    reader.line("return ", name, "(text)")
+```
+
+This writes `from yaml import safe_load` at the current indentation and returns
+the string `"safe_load"`. Use that name within the block. Passing the symbol
+to `line()` again would also request a module-level import. Inline imports use
+the original name without aliasing. Choose a name that is free in that scope.
+
+Reuse an existing requirement the same way. For example,
+`SMITHY_HTTP.module("smithy_http.interfaces").symbol("HTTPRequest")`
+uses the generator's HTTP version constraint. The default group is
+`"runtime"`. Pass `group="test"` for a test tool, even when writing a test file.
+
+Pass each reference as a separate argument, as in `writer.line("read = ", load)`.
+Passing the module itself to `line()`, `final_line()` or `inline_import()` raises
+`TypeError` before the writer records any code or dependencies.
+Direct formatting, such as `f"read = {load}"` or `"{}".format(load)`, raises
+`TypeError`. Conversions such as `str(load)`, `%s`, `!s` and `!r` still work for
+logging and debugging. Never use their output as generated code. The writer
+sees only text and cannot recover the import or requirement.
+
+`dependency.module(path)` returns the same `ExternalModule` as
+`ExternalModule(path, dependency)`. The returned object's `.module` attribute
+is the import path string. Existing integrations can also supply
+`TypeReference(..., dependencies=(requirement,))`.
+Each external reference, including a nested argument, must supply a requirement
+even if a previous line or another file already requested it. A missing
+requirement raises `CodegenError` before the writer records any part of the line.
+
+A reference declares which distribution provides an import. The writer checks
+the declaration and tracks the requirement for the file. It does not load the
+distribution or verify that the module or symbol exists. Test the generated
+package in a clean environment with its declared dependencies.
+
+Imports within the generated package need no requirement. Clients and types
+packages set the full dotted package name. For a standalone manifest, set
+`package="acme.books"` or the writer uses its top-level module. From
+`acme.books.reader`, `.models` is local, while `..shared` and `acme.shared`
+both require a dependency. The writer keeps an absolute import of a sibling
+package absolute. Only generated files under `tests/` treat test helpers as local
+outside the generated package. For example, use `FileManifest(package="acme")`
+when `tests.test_books` imports `acme.models.Book`. Calling
+`writer.first_party("acme")` only affects import grouping.
+
+Builtins and common standard library modules need no requirement.
+`writer.import_module()` accepts standard library modules only. To keep output
+consistent across hosts, the writer sorts imports using the combined list of
+standard library roots from Python 3.12 through 3.15. It rejects bare references
+to version-specific roots such as `annotationlib` and known platform-specific
+roots such as `winreg`. Use a symbol bound to a backport or write a guarded
+import for a narrower target. The check covers module roots and cannot verify
+that a particular submodule or symbol is available.
+
+Use `writer.add_dependency()` for a requirement without a matching reference,
+such as a test runner. Handwritten imports in strings bypass symbol checks.
+Supply their requirements explicitly, for example with `dependencies=` on
+`FileManifest.text_file()`.
+
+`DependencySet` compares distribution names within each group using Python
+packaging rules. For example, `Smithy_Core` and `smithy-core` must have the
+same version specifier. The merged requirement keeps the original spelling
+when all requests agree and uses the normalized name when they differ.
+
+Subclasses of `DependencySet` should override `add_all()` to observe or validate
+all requests. `add()` delegates to it, and writers call it directly so a
+conflict rejects the entire line or file. Pass the source path through to
+`super().add_all()`. Record successful requests only after that call returns.
+
+A `TYPE_CHECKING` guard changes where an import is emitted. It leaves the
+dependency group and extras unchanged.
 
 Writers created by `FileManifest.python_module()` share the generation
-context's dependency set. A standalone writer without a dependency set renders
-without recording dependencies.
+context's dependency set. A standalone `PythonWriter` with a `source` path
+validates external symbols even without a dependency set. Omit `source` for
+a snippet that can use bare references. Only writers with a dependency set
+record requirements.
 
 ## Names that collide
 
