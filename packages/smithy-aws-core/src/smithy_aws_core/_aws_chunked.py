@@ -1,25 +1,29 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-"""``aws-chunked`` encoding of request payloads with a trailing checksum.
+"""`aws-chunked` encoding of request payloads with a trailing checksum.
 
 The payload is sent as a series of chunks, each its length in hex, CRLF, the data,
 and CRLF. A zero-length chunk ends the payload, followed by the checksum trailer and
-a final CRLF::
+a final CRLF:
 
-    10000\\r\\n<65536 bytes>\\r\\n
-    a\\r\\n<10 bytes>\\r\\n
-    0\\r\\n
-    x-amz-checksum-crc64nvme:<base64 checksum>\\r\\n
-    \\r\\n
+```text
+10000\\r\\n<65536 bytes>\\r\\n
+a\\r\\n<10 bytes>\\r\\n
+0\\r\\n
+x-amz-checksum-crc64nvme:<base64 checksum>\\r\\n
+\\r\\n
+```
 
 When the payload is signed as it's sent, each chunk's length is followed by its
-signature, and the trailer by its own::
+signature, and the trailer by its own:
 
-    10000;chunk-signature=<hex signature>\\r\\n<65536 bytes>\\r\\n
-    0;chunk-signature=<hex signature>\\r\\n
-    x-amz-checksum-crc64nvme:<base64 checksum>\\r\\n
-    x-amz-trailer-signature:<hex signature>\\r\\n
-    \\r\\n
+```text
+10000;chunk-signature=<hex signature>\\r\\n<65536 bytes>\\r\\n
+0;chunk-signature=<hex signature>\\r\\n
+x-amz-checksum-crc64nvme:<base64 checksum>\\r\\n
+x-amz-trailer-signature:<hex signature>\\r\\n
+\\r\\n
+```
 
 The checksum is calculated as the payload is read, so the payload is read only once.
 Exactly the declared decoded length is sent. A longer payload is cut off at that
@@ -54,7 +58,7 @@ class ChunkSigner(Protocol):
 
 
 class AwsChunkedEncoder:
-    """Frames data into ``aws-chunked`` chunks and writes the checksum trailer."""
+    """Frames data into `aws-chunked` chunks and writes the checksum trailer."""
 
     def __init__(
         self,
@@ -88,7 +92,8 @@ class AwsChunkedEncoder:
 
         Data past the decoded length is dropped.
 
-        :raises SmithyError: If the payload ended before the decoded length was read.
+        Raises:
+            SmithyError: If the payload ended before the decoded length was read.
         """
         if not data:
             raise SmithyError(
@@ -126,7 +131,7 @@ class AwsChunkedEncoder:
         self.done = True
 
     def take(self, size: int) -> bytes:
-        """Remove and return up to ``size`` encoded bytes, or all if it's negative."""
+        """Remove and return up to `size` encoded bytes, or all if it's negative."""
         if size < 0 or size >= len(self.encoded):
             data = bytes(self.encoded)
             self.encoded.clear()
@@ -151,16 +156,17 @@ class AwsChunkedEncoder:
 class AwsChunkedReader(io.RawIOBase):
     """Encodes a synchronous payload as it's read.
 
-    :param source: The payload, as bytes or a synchronous reader.
-    :param decoded_length: The payload's length before it's encoded. Exactly this
-        many bytes are read from it.
-    :param checksum_algorithm: The algorithm of the trailing checksum.
-    :param checksum: A digest to send rather than calculating one, such as on a
-        retry.
-    :param on_checksum: Called with the calculated digest once the payload has been
-        read to the end.
-    :param chunk_signer: Signs each chunk and the trailer, for a payload that's
-        signed as it's sent.
+    Args:
+        source: The payload, as bytes or a synchronous reader.
+        decoded_length: The payload's length before it's encoded. Exactly this
+            many bytes are read from it.
+        checksum_algorithm: The algorithm of the trailing checksum.
+        checksum: A digest to send rather than calculating one, such as on a
+            retry.
+        on_checksum: Called with the calculated digest once the payload has been
+            read to the end.
+        chunk_signer: Signs each chunk and the trailer, for a payload that's
+            signed as it's sent.
     """
 
     def __init__(

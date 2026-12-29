@@ -154,11 +154,11 @@ inventories = ["https://docs.python.org/3/objects.inv"]
 paths = $python_paths
 
 [project.plugins.mkdocstrings.handlers.python.options]
-docstring_style = "sphinx"
-extensions = [
-    { $griffe_roles = { documented = $documented } },
-    $griffe_attributes,
-]
+docstring_style = "google"
+# A Returns section describes the one returned value, as in the Google style guide,
+# so its lines aren't read as one item per tuple element or as "name: description".
+docstring_options = { returns_multiple_items = false, returns_named_value = false }
+extensions = [$griffe_attributes]
 group_by_category = false
 heading_level = 2
 inherited_members = true

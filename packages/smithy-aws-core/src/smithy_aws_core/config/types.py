@@ -52,7 +52,6 @@ class FieldSpec:
 
     Carries everything the resolution pipeline needs to resolve,
     validate, and default a field.
-
     """
 
     default: Any = UNSET
@@ -64,15 +63,17 @@ class FieldSpec:
     default_from: Callable[[Any], Any] | None = None
     """Derives the default from the config's fields that resolve before this one.
 
-    It returns the value, or a :py:data:`smithy_core.program.Program` of it.
+    It returns the value, or a
+    [`smithy_core.program.Program`][smithy_core.program.Program] of it.
     """
 
     resolver: Callable[..., Any] | None = None
     """Function that resolves the field from env/profile/etc.
 
-    It returns a :py:data:`smithy_core.program.Program` of a ``Resolved`` value,
-    which both sync and async configs drive. Sync configs also take a function that
-    returns ``Resolved``; async configs also take one that returns an awaitable.
+    It returns a [`smithy_core.program.Program`][smithy_core.program.Program] of a
+    `Resolved` value, which both sync and async configs drive. Sync configs also take a
+    function that returns `Resolved`; async configs also take one that returns an
+    awaitable.
     """
 
     skip_resolver: Callable[[Any], bool] | None = None
@@ -84,7 +85,7 @@ class FieldSpec:
     converter: Callable[[Any], Any] | None = None
     """Normalizes an explicit override value before it is set.
 
-    Applied only to ``overrides`` values, not to resolver or default values.
+    Applied only to `overrides` values, not to resolver or default values.
     """
 
     def __post_init__(self) -> None:
@@ -103,9 +104,9 @@ class FieldSpec:
 type RequestChecksumCalculation = Literal["when_supported", "when_required"]
 """When to calculate checksums of request payloads.
 
-* ``when_supported``: calculate a checksum for the request payload of every
+* `when_supported`: calculate a checksum for the request payload of every
   operation that supports request checksums.
-* ``when_required``: only calculate a checksum when the operation requires one, or
+* `when_required`: only calculate a checksum when the operation requires one, or
   when the caller chose a checksum algorithm on the request.
 
 Values from the environment and shared config files are case-insensitive.
@@ -115,10 +116,10 @@ Values from the environment and shared config files are case-insensitive.
 type ResponseChecksumValidation = Literal["when_supported", "when_required"]
 """When to validate the checksums of response payloads.
 
-* ``when_supported``: validate the response payload of every operation that models
+* `when_supported`: validate the response payload of every operation that models
   response checksums, as long as one of the modeled algorithms is supported.
-* ``when_required``: only validate a response payload when the caller enabled
-  validation on the request, such as by setting ``checksum_mode`` to ``ENABLED``.
+* `when_required`: only validate a response payload when the caller enabled
+  validation on the request, such as by setting `checksum_mode` to `ENABLED`.
 
 Values from the environment and shared config files are case-insensitive.
 """

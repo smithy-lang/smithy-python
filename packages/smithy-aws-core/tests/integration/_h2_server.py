@@ -71,15 +71,15 @@ class ServerStream:
 class H2BidiServer:
     """A localhost HTTP/2 server that runs a referee over one duplex event stream.
 
-    After the client's ``initial-request`` arrives, the referee is opened (``None``)
+    After the client's `initial-request` arrives, the referee is opened (`None`)
     and thereafter handed each client event frame, deciding what to send back. The
-    ``initial-request`` itself is recorded in ``received_event_types`` but not passed
-    to the referee -- it is request setup, not a game move. ``received_event_types``
-    records every client frame's ``:event-type`` for post-hoc assertions, and
-    ``received_content_types`` its ``:content-type``.
+    `initial-request` itself is recorded in `received_event_types` but not passed
+    to the referee -- it is request setup, not a game move. `received_event_types`
+    records every client frame's `:event-type` for post-hoc assertions, and
+    `received_content_types` its `:content-type`.
 
-    ``payload_content_type`` is the ``:content-type`` of the event frames the server
-    sends, and ``smithy_protocol`` the ``Smithy-Protocol`` response header value; both
+    `payload_content_type` is the `:content-type` of the event frames the server
+    sends, and `smithy_protocol` the `Smithy-Protocol` response header value; both
     default to rpcv2Cbor.
     """
 
@@ -204,7 +204,7 @@ class H2BidiServer:
 class _FrameDecoder:
     """Decodes whole event-stream frames out of a growing byte buffer.
 
-    ``Event.decode`` needs a complete frame; feeding it a half-arrived frame raises.
+    `Event.decode` needs a complete frame; feeding it a half-arrived frame raises.
     This buffers bytes across reads and yields only frames whose prelude-declared
     length has fully landed, leaving any trailing partial frame for the next read.
     """

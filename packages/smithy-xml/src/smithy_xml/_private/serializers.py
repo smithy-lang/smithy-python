@@ -4,7 +4,7 @@
 
 Output is accumulated as string fragments in one shared list and encoded once when
 the root element closes. A structure reserves a slot for its start tag and fills it
-on close, so ``@xmlAttribute`` members can be written in any member order without
+on close, so `@xmlAttribute` members can be written in any member order without
 buffering the structure's children.
 """
 
@@ -36,8 +36,8 @@ from .traits import direct_trait, member_xml_name, root_xml_name
 class XMLShapeSerializer(ShapeSerializer):
     """Serializes a top-level shape as an XML document.
 
-    The root element is named by the shape's ``@xmlName`` or shape name and carries
-    the shape's ``@xmlNamespace``, falling back to the codec's default namespace.
+    The root element is named by the shape's `@xmlName` or shape name and carries
+    the shape's `@xmlNamespace`, falling back to the codec's default namespace.
     The document is written to the sink when the root element closes.
     """
 
@@ -132,10 +132,10 @@ class _Element(NamedTuple):
     """Precomputed XML rendering of a member schema."""
 
     start: str
-    """The unterminated start tag, e.g. ``<name xmlns="..."``."""
+    """The unterminated start tag, e.g. `<name xmlns="..."`."""
 
     end: str
-    """The end tag, e.g. ``</name>``."""
+    """The end tag, e.g. `</name>`."""
 
     name: str
     is_attribute: bool
@@ -154,7 +154,7 @@ def _member_element(schema: Schema) -> _Element:
 
 
 _ELEMENT_EXTENSION = SchemaExtension(_member_element)
-"""The ``_Element`` rendering of a member schema."""
+"""The `_Element` rendering of a member schema."""
 
 
 class _Context:
@@ -178,8 +178,8 @@ class _Context:
 class _ValueWriter(ShapeSerializer):
     """Base writer for values nested inside some element.
 
-    Subclasses decide which element (``_element``) wraps a nested shape, and
-    implement the scalar ``write_*`` methods directly so each value costs one
+    Subclasses decide which element (`_element`) wraps a nested shape, and
+    implement the scalar `write_*` methods directly so each value costs one
     element lookup and one append.
     """
 
@@ -351,9 +351,9 @@ class _ListWriter(_ValueWriter):
 
 
 class _MapWriter(MapSerializer):
-    """Writes map entries as ``<entry><key>..</key><value>..</value></entry>``.
+    """Writes map entries as `<entry><key>..</key><value>..</value></entry>`.
 
-    Flattened maps use the member's element in place of ``entry`` and omit the
+    Flattened maps use the member's element in place of `entry` and omit the
     wrapping element.
     """
 

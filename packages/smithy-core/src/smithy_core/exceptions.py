@@ -47,7 +47,8 @@ If None, then there was not enough information to determine fault.
 class CallError(SmithyError):
     """Base exception to be used in application-level errors.
 
-    Implements :py:class:`.interfaces.retries.ErrorRetryInfo`.
+    Implements
+    [`interfaces.retries.ErrorRetryInfo`][smithy_core.interfaces.retries.ErrorRetryInfo].
     """
 
     fault: Fault = None
@@ -88,7 +89,7 @@ class CallError(SmithyError):
     """Metadata about the response that produced this error, including its code.
 
     Members of the metadata are individually optional, and an
-    ``http_status_code`` of ``None`` indicates that no response
+    `http_status_code` of `None` indicates that no response
     was received at all.
 
     This is always set, so it is safe to access without a null check.
@@ -151,9 +152,10 @@ class DiscriminatorError(SmithyError):
 class RetryError(SmithyError):
     """Base exception type for all exceptions raised in retry strategies.
 
-    :param retry_after: An optional delay in seconds that could apply to the
-        next attempt. Long-polling operations use this to back off before giving up
-        on retries.
+    Args:
+        retry_after: An optional delay in seconds that could apply to the
+            next attempt. Long-polling operations use this to back off before giving up
+            on retries.
     """
 
     def __init__(self, message: str = "", *, retry_after: float | None = None) -> None:
@@ -240,7 +242,7 @@ class WaiterFailureError(WaiterError):
     """A waiter reached its failure state.
 
     A failure acceptor matched or an attempt raised an error no acceptor matched.
-    That error is in ``last_error``.
+    That error is in `last_error`.
     """
 
 

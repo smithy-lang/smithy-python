@@ -59,10 +59,10 @@ _PARTITION_CACHE_SIZE = 512
 
 
 def _partition(region: str | None) -> dict[str, Any] | None:
-    """``aws.partition``: the partition of a region, memoized per region.
+    """`aws.partition`: the partition of a region, memoized per region.
 
     Known regions come first, then the first partition whose region pattern
-    matches, then the ``aws`` partition. The returned record is shared and must not
+    matches, then the `aws` partition. The returned record is shared and must not
     be mutated.
     """
     if region is None:
@@ -88,7 +88,7 @@ _ARN_RESOURCE_SEPARATOR = re.compile(r"[:/]")
 
 
 def _parse_arn(value: str | None) -> dict[str, Any] | None:
-    """``aws.parseArn``: the parts of an ARN, or None when it is not one."""
+    """`aws.parseArn`: the parts of an ARN, or None when it is not one."""
     if value is None or len(value) < 8 or not value.startswith("arn:"):
         return None
     parts = value.split(":", 5)
@@ -118,7 +118,7 @@ _IPV4 = re.compile(r"(?:[0-9]|[1-9][0-9]{1,2})(?:\.(?:[0-9]|[1-9][0-9]{1,2})){3}
 def _is_virtual_hostable_s3_bucket(
     value: str | None, allow_sub_domains: bool
 ) -> bool | None:
-    """``aws.isVirtualHostableS3Bucket``: whether a bucket can be a host label."""
+    """`aws.isVirtualHostableS3Bucket`: whether a bucket can be a host label."""
     if value is None:
         return None
     if not 3 <= len(value) <= 63:
@@ -131,7 +131,7 @@ def _is_virtual_hostable_s3_bucket(
 
 
 def _account_id(config: Any, context: _TypedProperties) -> str | None:
-    """``AWS::Auth::AccountId``: the account ID of the identity resolved for the call."""
+    """`AWS::Auth::AccountId`: the account ID of the identity resolved for the call."""
     return getattr(context.get(RESOLVED_IDENTITY), "account_id", None)
 
 
@@ -146,7 +146,7 @@ _ACCOUNT_ID_MODE_FEATURE_IDS = {
 
 
 def _account_id_endpoint_mode(config: Any, context: _TypedProperties) -> str | None:
-    """``AWS::Auth::AccountIdEndpointMode``: the configured mode, or ``disabled`` when
+    """`AWS::Auth::AccountIdEndpointMode`: the configured mode, or `disabled` when
     the request is unsigned."""
     scheme = context.get(AUTH_SCHEME)
     if scheme is None or scheme.scheme_id == _NO_AUTH:

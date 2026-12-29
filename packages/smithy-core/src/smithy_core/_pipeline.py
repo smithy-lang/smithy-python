@@ -2,7 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The request pipeline shared by the sync and async clients.
 
-Every step is a :py:data:`~smithy_core.program.Program`, so the sync pipeline and the
+Every step is a [`Program`][smithy_core.program.Program], so the sync pipeline and the
 async pipeline run identical logic and differ only in how effects are driven and in
 the few hooks below.
 """
@@ -114,7 +114,7 @@ class RequestPipelineBase[TRequest, TResponse]:
         raise NotImplementedError
 
     def _sleep(self, delay: float) -> Any:
-        """Effect: wait ``delay`` seconds."""
+        """Effect: wait `delay` seconds."""
         raise NotImplementedError
 
     def _transmit(
@@ -706,7 +706,8 @@ def _seek(stream: Any, offset: int, whence: int = 0) -> Any:
 def _rewind_position(body: Any) -> Program[int | None]:
     """Find where a request body is rewound to before it's resent.
 
-    :returns: The body's current position, or None if it can't be rewound.
+    Returns:
+        The body's current position, or None if it can't be rewound.
     """
     if body is None or isinstance(body, bytes | bytearray):
         return 0
@@ -760,7 +761,8 @@ def _expand_host_prefix(
 
     Returns None if the operation has no host prefix or the config disables it.
 
-    :raises EndpointResolutionError: If a host label value isn't a valid host label.
+    Raises:
+        EndpointResolutionError: If a host label value isn't a valid host label.
     """
     host_prefix = operation._host_prefix  # pyright: ignore[reportPrivateUsage]
     if host_prefix is None or getattr(

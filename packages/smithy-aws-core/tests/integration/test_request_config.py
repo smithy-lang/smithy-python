@@ -1,11 +1,11 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-"""A client config's ``http_request_config`` applied over a real connection.
+"""A client config's `http_request_config` applied over a real connection.
 
 The generated ec2Query client sends over the real urllib3 (sync) and aiohttp
 (async) clients to a loopback server that stalls on cue. These cover what the
 per-client unit tests can't: a timeout while reading the body, which happens after
-``send`` returns, being retried, and a plugin's timeout applying to its call only.
+`send` returns, being retried, and a plugin's timeout applying to its call only.
 """
 
 import inspect
@@ -56,9 +56,9 @@ Behavior = Literal["ok", "stall_body"] | tuple[Literal["slow_ok"], float]
 class _Server:
     """A loopback HTTP/1.1 server answering each request with the next behavior.
 
-    ``ok`` responds at once, ``slow_ok`` after a delay, and ``stall_body`` sends the
+    `ok` responds at once, `slow_ok` after a delay, and `stall_body` sends the
     headers and part of the body, then never sends the rest. Once the behaviors run
-    out it responds ``ok``. Each response closes its connection, so every attempt
+    out it responds `ok`. Each response closes its connection, so every attempt
     is a new one.
     """
 

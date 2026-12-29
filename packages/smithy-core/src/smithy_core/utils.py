@@ -33,10 +33,10 @@ __all__ = [
 ]
 
 RFC3339 = "%Y-%m-%dT%H:%M:%SZ"
-"""``strftime`` format for RFC 3339 timestamps in whole seconds."""
+"""`strftime` format for RFC 3339 timestamps in whole seconds."""
 # Same as RFC3339, but with microsecond precision.
 RFC3339_MICRO = "%Y-%m-%dT%H:%M:%S.%fZ"
-"""``strftime`` format for RFC 3339 timestamps with microseconds."""
+"""`strftime` format for RFC 3339 timestamps with microseconds."""
 
 
 def ensure_utc(value: datetime) -> datetime:
@@ -45,8 +45,11 @@ def ensure_utc(value: datetime) -> datetime:
     If the datetime isn't timezone-aware, its timezone is set to UTC. If it is aware,
     it's replaced with the equivalent datetime under UTC.
 
-    :param value: A datetime object that may or may not be timezone-aware.
-    :returns: A UTC timezone-aware equivalent datetime.
+    Args:
+        value: A datetime object that may or may not be timezone-aware.
+
+    Returns:
+        A UTC timezone-aware equivalent datetime.
     """
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
@@ -64,10 +67,15 @@ def limited_parse_float(value: Any) -> float:
     """Asserts a value is a float or a limited set of non-numerical strings and returns
     it as a float.
 
-    :param value: An object that is expected to be a float.
-    :returns: The given value as a float.
-    :raises SmithyError: If the value is not a float or one of the strings ``NaN``,
-        ``Infinity``, or ``-Infinity``.
+    Args:
+        value: An object that is expected to be a float.
+
+    Returns:
+        The given value as a float.
+
+    Raises:
+        SmithyError: If the value is not a float or one of the strings `NaN`,
+            `Infinity`, or `-Infinity`.
     """
     # TODO: add limited bounds checking
     if isinstance(value, str) and value in _NON_NUMERICAL_FLOATS:
@@ -79,8 +87,8 @@ def limited_parse_float(value: Any) -> float:
 def epoch_seconds_to_datetime(value: int | float) -> datetime:
     """Parse numerical epoch timestamps (seconds since 1970) into a datetime in UTC.
 
-    Falls back to using ``timedelta`` when ``fromtimestamp`` raises ``OverflowError``.
-    From Python's ``fromtimestamp`` documentation: "This may raise OverflowError, if the
+    Falls back to using `timedelta` when `fromtimestamp` raises `OverflowError`.
+    From Python's `fromtimestamp` documentation: "This may raise OverflowError, if the
     timestamp is out of the range of values supported by the platform C localtime()
     function, and OSError on localtime() failure. It's common for this to be restricted
     to years from 1970 through 2038." This affects 32-bit systems.
@@ -108,13 +116,18 @@ def expect_type(typ: UnionType | type, value: Any) -> Any:
     """Asserts a value is of the given type and returns it unchanged.
 
     This performs both a runtime assertion and type narrowing during type checking
-    similar to ``typing.cast``. If the runtime assertion is not needed, ``typing.cast``
+    similar to `typing.cast`. If the runtime assertion is not needed, `typing.cast`
     should be preferred.
 
-    :param typ: The expected type.
-    :param value: The value which is expected to be the given type.
-    :returns: The given value cast as the given type.
-    :raises SmithyError: If the value does not match the type.
+    Args:
+        typ: The expected type.
+        value: The value which is expected to be the given type.
+
+    Returns:
+        The given value cast as the given type.
+
+    Raises:
+        SmithyError: If the value does not match the type.
     """
     if not isinstance(value, typ):
         raise ExpectationNotMetError(f"Expected {typ}, found {type(value)}: {value}")
@@ -124,10 +137,13 @@ def expect_type(typ: UnionType | type, value: Any) -> Any:
 def split_every(given: str, split_char: str, n: int) -> list[str]:
     """Splits a string every nth instance of the given character.
 
-    :param given: The string to split.
-    :param split_char: The character to split on.
-    :param n: The number of instances of split_char to see before each split.
-    :returns: A list of strings.
+    Args:
+        given: The string to split.
+        split_char: The character to split on.
+        n: The number of instances of split_char to see before each split.
+
+    Returns:
+        A list of strings.
     """
     split = given.split(split_char)
     return [split_char.join(split[i : i + n]) for i in range(0, len(split), n)]
@@ -136,9 +152,14 @@ def split_every(given: str, split_char: str, n: int) -> list[str]:
 def strict_parse_bool(given: str) -> bool:
     """Strictly parses a boolean from string.
 
-    :param given: A string that is expected to contain either "true" or "false".
-    :returns: The given string parsed to a boolean.
-    :raises ExpectationNotMetError: if the given string is neither "true" nor "false".
+    Args:
+        given: A string that is expected to contain either "true" or "false".
+
+    Returns:
+        The given string parsed to a boolean.
+
+    Raises:
+        ExpectationNotMetError: if the given string is neither "true" nor "false".
     """
     match given:
         case "true":
@@ -176,9 +197,14 @@ def strict_parse_float(given: str) -> float:
     Unlike float(), this forbids the use of "inf" and case-sensitively matches Infinity
     and NaN.
 
-    :param given: A string that is expected to contain a float.
-    :returns: The given string parsed to a float.
-    :raises ExpectationNotMetError: If the given string isn't a float.
+    Args:
+        given: A string that is expected to contain a float.
+
+    Returns:
+        The given string parsed to a float.
+
+    Raises:
+        ExpectationNotMetError: If the given string isn't a float.
     """
     if _FLOAT_REGEX.fullmatch(given):
         return float(given)
@@ -191,8 +217,11 @@ def serialize_float(given: float | Decimal) -> str:
     This ensures non-numeric floats are serialized correctly, and ensures that there is
     a fractional part.
 
-    :param given: A float or Decimal to be serialized.
-    :returns: The string representation of the given float.
+    Args:
+        given: A float or Decimal to be serialized.
+
+    Returns:
+        The string representation of the given float.
     """
     if isnan(given):
         return "NaN"
@@ -213,8 +242,11 @@ def limited_serialize_float(given: float) -> str | float:
 
     Numeric floats are returned without alteration.
 
-    :param given: A float to be conditionally serialized.
-    :returns: The given float as a float or string.
+    Args:
+        given: A float to be conditionally serialized.
+
+    Returns:
+        The given float as a float or string.
     """
     if isnan(given):
         return "NaN"
@@ -227,10 +259,13 @@ def limited_serialize_float(given: float) -> str | float:
 def serialize_rfc3339(given: datetime) -> str:
     """Serializes a datetime into an RFC3339 string representation.
 
-    If ``microseconds`` is 0, no fractional part is serialized.
+    If `microseconds` is 0, no fractional part is serialized.
 
-    :param given: The datetime to serialize.
-    :returns: An RFC3339 formatted timestamp.
+    Args:
+        given: The datetime to serialize.
+
+    Returns:
+        An RFC3339 formatted timestamp.
     """
     if given.microsecond != 0:
         return given.strftime(RFC3339_MICRO)
@@ -241,10 +276,13 @@ def serialize_rfc3339(given: datetime) -> str:
 def serialize_epoch_seconds(given: datetime) -> float:
     """Serializes a datetime into a string containing the epoch seconds.
 
-    If ``microseconds`` is 0, no fractional part is serialized.
+    If `microseconds` is 0, no fractional part is serialized.
 
-    :param given: The datetime to serialize.
-    :returns: A string containing the seconds since the UNIX epoch.
+    Args:
+        given: The datetime to serialize.
+
+    Returns:
+        A string containing the seconds since the UNIX epoch.
     """
     result = given.timestamp()
     if given.microsecond == 0:
@@ -253,13 +291,16 @@ def serialize_epoch_seconds(given: datetime) -> float:
 
 
 def remove_dot_segments(path: str, remove_consecutive_slashes: bool = False) -> str:
-    """Removes dot segments from a path per :rfc:`3986#section-5.2.4`.
+    """Removes dot segments from a path per [RFC 3986 §5.2.4](https://www.rfc-editor.org/rfc/rfc3986#section-5.2.4).
 
     Optionally removes consecutive slashes.
 
-    :param path: The path to modify.
-    :param remove_consecutive_slashes: Whether to remove consecutive slashes.
-    :returns: The path with dot segments removed.
+    Args:
+        path: The path to modify.
+        remove_consecutive_slashes: Whether to remove consecutive slashes.
+
+    Returns:
+        The path with dot segments removed.
     """
     output: list[str] = []
     for segment in path.split("/"):
@@ -282,8 +323,11 @@ def remove_dot_segments(path: str, remove_consecutive_slashes: bool = False) -> 
 def parse_uri(url: str) -> _URI:
     """Parse an absolute URI, keeping the host as written.
 
-    :param url: The URI to parse.
-    :raises ExpectationNotMetError: If it has no scheme or host, or an invalid port.
+    Args:
+        url: The URI to parse.
+
+    Raises:
+        ExpectationNotMetError: If it has no scheme or host, or an invalid port.
     """
     # An http or https URL with a host of unreserved characters and no port, query
     # or fragment is split directly: urlsplit would return it unchanged.
@@ -325,8 +369,11 @@ def parse_uri(url: str) -> _URI:
 def read_streaming_blob(body: AnyStreamingBlob) -> bytes:
     """Synchronously reads a streaming blob into bytes.
 
-    :param body: The streaming blob to read from.
-    :raises AsyncBodyError: If the body is an async type.
+    Args:
+        body: The streaming blob to read from.
+
+    Raises:
+        AsyncBodyError: If the body is an async type.
     """
     match body:
         case bytes():

@@ -26,8 +26,11 @@ def resolve_static_uri(
 ) -> _URI | None:
     """Attempt to resolve a static URI from the endpoint resolver params.
 
-    :param properties: A TypedProperties bag or EndpointResolverParams to search.
-    :raises EndpointResolutionError: If the configured endpoint URI is invalid.
+    Args:
+        properties: A TypedProperties bag or EndpointResolverParams to search.
+
+    Raises:
+        EndpointResolutionError: If the configured endpoint URI is invalid.
     """
     properties = (
         properties.context
@@ -61,9 +64,10 @@ class BddEndpointResolver(_EndpointResolver):
     ) -> None:
         """Create a resolver for an endpoint BDD.
 
-        :param bdd: The service's endpoint binary decision diagram.
-        :param extensions: Functions and built-in bindings beyond the rules standard
-            library, which is always included.
+        Args:
+            bdd: The service's endpoint binary decision diagram.
+            extensions: Functions and built-in bindings beyond the rules standard
+                library, which is always included.
         """
         self._engine = RulesEngine(bdd, extensions)
         self._plan = ParamPlan(bdd.parameters, extensions)

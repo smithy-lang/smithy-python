@@ -33,7 +33,7 @@ class ModelGenerator:
     """Emit lazy runtime models and the complete static model stub."""
 
     def generate(self, context: GenerationContext[ModelArtifactSettings]) -> None:
-        """Register ``models.py`` and ``models.pyi`` with the file manifest."""
+        """Register `models.py` and `models.pyi` with the file manifest."""
         _validate_member_names(context)
         import_name = context.settings.import_name
         directory = import_name.replace(".", "/")
@@ -845,9 +845,10 @@ def _documentation(
 ) -> str | None:
     """A shape's documentation as Markdown.
 
-    :param html: Whether the documentation is HTML, as AWS services' is.
-    :param model: Given for a member, which takes its target's documentation
-        when it has none of its own.
+    Args:
+        html: Whether the documentation is HTML, as AWS services' is.
+        model: Given for a member, which takes its target's documentation
+            when it has none of its own.
     """
     value = shape.get_trait("documentation")
     if not isinstance(value, str) and model is not None:

@@ -5,8 +5,8 @@
 CRC32, CRC32C, CRC64NVME, XXHash64, XXHash3, and XXHash128 use a native extension when
 one is available for the platform and fall back to pure Python otherwise. The
 fallback produces identical results but is orders of magnitude slower, except for
-CRC32, which uses :mod:`zlib`. SHA-1, SHA-256, SHA-512, and MD5 are available
-through :func:`new` and always use :mod:`hashlib`.
+CRC32, which uses `zlib`. SHA-1, SHA-256, SHA-512, and MD5 are available
+through [`new`][smithy_aws_checksums.new] and always use `hashlib`.
 """
 
 import hashlib
@@ -44,12 +44,12 @@ pure Python.
 class Checksum(Protocol):
     """A streaming checksum.
 
-    Objects returned by :mod:`hashlib` also satisfy this protocol.
+    Objects returned by `hashlib` also satisfy this protocol.
     """
 
     @property
     def name(self) -> str:
-        """The lowercase name of the algorithm, such as ``crc32c``."""
+        """The lowercase name of the algorithm, such as `crc32c`."""
         ...
 
     @property
@@ -60,15 +60,16 @@ class Checksum(Protocol):
     def update(self, data: Buffer, /) -> None:
         """Feeds bytes to the checksum.
 
-        :param data: The bytes to add. Buffers that aren't C-contiguous are rejected.
+        Args:
+            data: The bytes to add. Buffers that aren't C-contiguous are rejected.
         """
         ...
 
     def digest(self) -> bytes:
-        """Returns the checksum of the data passed to :meth:`update` so far.
+        """Returns the checksum of the data passed to `update` so far.
 
         The digest is big-endian, the byte order used by checksum headers such as
-        ``x-amz-checksum-crc32c``. Calling this doesn't reset the checksum.
+        `x-amz-checksum-crc32c`. Calling this doesn't reset the checksum.
         """
         ...
 
@@ -91,12 +92,13 @@ class _BaseChecksum:
     def update(self, data: Buffer, /) -> None:
         """Feeds bytes to the checksum.
 
-        :param data: The bytes to add. Buffers that aren't C-contiguous are rejected.
+        Args:
+            data: The bytes to add. Buffers that aren't C-contiguous are rejected.
         """
         self._impl.update(_as_byte_view(data))
 
     def digest(self) -> bytes:
-        """Returns the big-endian checksum of the data passed to :meth:`update` so far.
+        """Returns the big-endian checksum of the data passed to `update` so far.
 
         Calling this doesn't reset the checksum.
         """
@@ -173,12 +175,15 @@ def new(name: str) -> Checksum:
     """Creates a checksum from the name of its algorithm.
 
     Names are case-insensitive, so the values of a checksum algorithm enum such as
-    ``CRC64NVME`` or ``SHA256`` can be passed directly.
+    `CRC64NVME` or `SHA256` can be passed directly.
 
-    :param name: One of ``crc32``, ``crc32c``, ``crc64nvme``, ``xxhash64``,
-        ``xxhash3``, ``xxhash128``, ``sha1``, ``sha256``, ``sha512``, or ``md5``.
-    :raises ValueError: If the algorithm isn't supported, or isn't available in this
-        Python build.
+    Args:
+        name: One of `crc32`, `crc32c`, `crc64nvme`, `xxhash64`,
+            `xxhash3`, `xxhash128`, `sha1`, `sha256`, `sha512`, or `md5`.
+
+    Raises:
+        ValueError: If the algorithm isn't supported, or isn't available in this
+            Python build.
     """
     key = name.lower()
     if (checksum := _CHECKSUMS.get(key)) is not None:

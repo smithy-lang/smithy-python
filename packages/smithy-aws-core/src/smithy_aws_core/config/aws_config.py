@@ -67,10 +67,10 @@ _CREDENTIAL_FIELDS = ("aws_access_key_id", "aws_secret_access_key", "aws_session
 """The SigV4 credential fields, which must be overridden together."""
 
 _SECRET_FIELDS = (*_CREDENTIAL_FIELDS, "token", "api_key")
-"""Fields holding secrets: hidden from ``repr`` and frozen after resolution.
+"""Fields holding secrets: hidden from `repr` and frozen after resolution.
 
-``token`` and ``api_key`` are generated onto the configs of services with
-``httpBearerAuth`` and ``httpApiKeyAuth``.
+`token` and `api_key` are generated onto the configs of services with
+`httpBearerAuth` and `httpApiKeyAuth`.
 """
 
 _SECRET_RESOLVERS = {
@@ -191,9 +191,9 @@ class _AwsConfigBase:
 
         Defined on the base class so that every subclass inherits the
         filtering, rather than relying on each subclass to mark its own
-        credential fields ``repr=False``. Subclasses must be declared with
-        ``@dataclass(repr=False)`` so they inherit this instead of generating
-        their own ``__repr__``.
+        credential fields `repr=False`. Subclasses must be declared with
+        `@dataclass(repr=False)` so they inherit this instead of generating
+        their own `__repr__`.
         """
         rendered = ", ".join(
             f"{f.name}={getattr(self, f.name)!r}"
@@ -213,7 +213,7 @@ class _AwsConfigBase:
         """Guard and track config fields set after resolution.
 
         Rejects unknown field names, blocks credential mutation, validates the
-        new value, and records the field as an override so ``source_of()``
+        new value, and records the field as an override so `source_of()`
         stays accurate when plugins customize a config per request.
         """
         # Reject unknown fields
@@ -262,8 +262,11 @@ class _AwsConfigBase:
     def source_of(self, field_name: str) -> ConfigSource | None:
         """Get the source that provided a field's value.
 
-        :param field_name: The config field name.
-        :returns: The ConfigSource, or None if not tracked.
+        Args:
+            field_name: The config field name.
+
+        Returns:
+            The ConfigSource, or None if not tracked.
         """
         return self._sources.get(field_name)
 
@@ -371,7 +374,7 @@ class _AwsConfigBase:
         self._sources[field_name] = ConfigSource.DEFAULT
 
     def _defaults_mode_values(self) -> Program[Mapping[str, Any]]:
-        """The defaults of the config's defaults mode, detecting ``auto`` once."""
+        """The defaults of the config's defaults mode, detecting `auto` once."""
         if self._mode_defaults is None:
             mode = self.defaults_mode
             if mode == "auto":
@@ -383,6 +386,7 @@ class _AwsConfigBase:
         """Validate in-code credentials and auto-wire StaticCredentialsResolver.
 
         Rules:
+
         - If both aws_access_key_id and aws_secret_access_key are overridden,
           auto-set aws_credentials_identity_resolver to a
           StaticCredentialsResolver (unless the caller already provided one).
@@ -474,18 +478,18 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
     defaults_mode: str = "standard"
     """The set of defaults to apply to fields that aren't set.
 
-    One of ``standard``, ``in-region``, ``cross-region``, ``mobile``, ``auto`` or
-    ``legacy``. ``auto`` picks one of the others from the environment the client
-    runs in, which can query the EC2 instance metadata service. ``legacy`` keeps
+    One of `standard`, `in-region`, `cross-region`, `mobile`, `auto` or
+    `legacy`. `auto` picks one of the others from the environment the client
+    runs in, which can query the EC2 instance metadata service. `legacy` keeps
     each field's own default. The defaults of a mode can change between SDK
     versions.
     """
 
     retry_mode: RetryStrategyType | None = None
-    """The retry mode to use. Accepted overrides are ``standard`` and ``adaptive``.
+    """The retry mode to use. Accepted overrides are `standard` and `adaptive`.
 
-    ``legacy`` is rejected when set here; when it comes from the environment or a
-    config file it warns and falls back to ``standard``.
+    `legacy` is rejected when set here; when it comes from the environment or a
+    config file it warns and falls back to `standard`.
     """
 
     max_attempts: int | None = None
@@ -495,14 +499,14 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
     ignore_configured_endpoint_urls: bool = False
     """Whether to ignore endpoint URLs set in the environment and config files.
 
-    An ``endpoint_uri`` set in code still applies.
+    An `endpoint_uri` set in code still applies.
     """
 
     endpoint_uri: "str | URI | None" = None
     """A static URI to route requests to."""
 
     auth_scheme_preference: list[str] | None = None
-    """Auth scheme names, such as ``sigv4`` or ``sigv4a``, to try first, in order.
+    """Auth scheme names, such as `sigv4` or `sigv4a`, to try first, in order.
 
     Schemes the operation doesn't support are ignored.
     """
@@ -510,29 +514,29 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
     aws_access_key_id: str | None = field(default=None, repr=False)
     """The identifier for a secret access key.
 
-    Set this together with ``aws_secret_access_key`` to supply credentials in
+    Set this together with `aws_secret_access_key` to supply credentials in
     code. Cannot be modified after resolution; see
-    ``aws_credentials_identity_resolver`` to supply credentials dynamically.
+    `aws_credentials_identity_resolver` to supply credentials dynamically.
     """
 
     aws_secret_access_key: str | None = field(default=None, repr=False)
     """A secret access key that can be used to sign requests.
 
-    Must be set together with ``aws_access_key_id``.
+    Must be set together with `aws_access_key_id`.
     """
 
     aws_session_token: str | None = field(default=None, repr=False)
     """The session token used with temporary AWS credentials.
 
-    Set this together with ``aws_access_key_id`` and ``aws_secret_access_key``
+    Set this together with `aws_access_key_id` and `aws_secret_access_key`
     when supplying temporary credentials in code.
     """
 
     aws_credentials_identity_resolver: TCredentialsResolver | None = None
     """Resolves AWS Credentials.
 
-    Set automatically to a ``StaticCredentialsResolver`` when
-    ``aws_access_key_id`` and ``aws_secret_access_key`` are supplied in code.
+    Set automatically to a `StaticCredentialsResolver` when
+    `aws_access_key_id` and `aws_secret_access_key` are supplied in code.
     """
 
     sdk_ua_app_id: str | None = None
@@ -549,7 +553,7 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
     connect_timeout: float | None = None
     """How long, in seconds, the default transport waits for a connection.
 
-    Defaults to the value of ``defaults_mode``, or to the transport's own default.
+    Defaults to the value of `defaults_mode`, or to the transport's own default.
     """
 
     http_request_config: "HTTPRequestConfiguration | None" = None
@@ -574,7 +578,8 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
     def resolution_context(self) -> TContext | None:
         """Get the resolution context used to create this config.
 
-        :returns: The resolution context, or None if not available.
+        Returns:
+            The resolution context, or None if not available.
         """
         return self._ctx
 
@@ -602,13 +607,18 @@ class AwsConfig(
 
         This is the only supported way to create a config instance.
 
-        :param overrides: Explicit field values that skip resolution, and the
-            ``profile``, ``fs``, ``config_file_path`` and ``credentials_file_path``
-            that locate the config files.
-        :returns: A fully-resolved config instance.
-        :raises ProfileNotFoundError: If a profile is requested via ``profile`` or
-            the ``AWS_PROFILE`` environment variable but is not defined in the
-            config files.
+        Args:
+            overrides: Explicit field values that skip resolution, and the
+                `profile`, `fs`, `config_file_path` and `credentials_file_path`
+                that locate the config files.
+
+        Returns:
+            A fully-resolved config instance.
+
+        Raises:
+            ProfileNotFoundError: If a profile is requested via `profile` or
+                the `AWS_PROFILE` environment variable but is not defined in the
+                config files.
         """
         return cls._resolve(overrides=overrides)
 
@@ -630,7 +640,8 @@ class AwsConfig(
 def http_client_config(config: Any) -> "HTTPClientConfiguration":
     """Build the client configuration of an HTTP transport from a config's fields.
 
-    :param config: A resolved AWS config.
+    Args:
+        config: A resolved AWS config.
     """
     from smithy_http.interfaces import HTTPClientConfiguration
 
@@ -668,7 +679,7 @@ _MOBILE_PLATFORMS = ("ios", "android")
 
 
 def _detect_defaults_mode(region: str | None, ctx: Any) -> Program[str]:
-    """Pick the defaults mode that ``auto`` stands for."""
+    """Pick the defaults mode that `auto` stands for."""
     if sys.platform in _MOBILE_PLATFORMS:
         return "mobile"
     current: str | None = None

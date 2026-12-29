@@ -6,7 +6,7 @@
 Customers see each package's metadata on PyPI and in their resolver: a package
 claiming a different Python floor, license, or supported versions than its
 siblings is either wrong or an undeclared policy split. A package missing
-``py.typed`` silently drops type information for everyone who installs it. Each
+`py.typed` silently drops type information for everyone who installs it. Each
 field is compared against the value most packages use, so a deliberate outlier
 is a visible, reviewable exception rather than drift.
 """

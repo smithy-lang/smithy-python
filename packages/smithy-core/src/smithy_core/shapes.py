@@ -19,7 +19,8 @@ class ShapeID:
     def __init__(self, id: str) -> None:
         """Initialize a ShapeID.
 
-        :param id: The string representation of the ID.
+        Args:
+            id: The string representation of the ID.
         """
         self._id = id
         if "#" not in id:
@@ -67,8 +68,11 @@ class ShapeID:
     def expect_member(self) -> str:
         """Assert the member name is set and get it.
 
-        :raises ExpectationNotMetException: If member wasn't set.
-        :returns: Returns the member name.
+        Returns:
+            Returns the member name.
+
+        Raises:
+            ExpectationNotMetException: If member wasn't set.
         """
         if self.member is None:
             raise ExpectationNotMetError("Expected member to be set, but was None.")
@@ -77,7 +81,8 @@ class ShapeID:
     def with_member(self, member: str) -> "ShapeID":
         """Create a new shape id from the current id with the given member name.
 
-        :param member: The member name to use on the new shape id.
+        Args:
+            member: The member name to use on the new shape id.
         """
         return ShapeID.from_parts(
             namespace=self.namespace,
@@ -91,9 +96,10 @@ class ShapeID:
     ) -> Self:
         """Initialize a ShapeID from component parts instead of a string whole.
 
-        :param namesapce: The shape's namespace.
-        :param name: The shape's individual name.
-        :param member: The shape member's name. Only set for member shapes.
+        Args:
+            namespace: The shape's namespace.
+            name: The shape's individual name.
+            member: The shape member's name. Only set for member shapes.
         """
         if member is not None:
             return cls(f"{namespace}#{name}${member}")

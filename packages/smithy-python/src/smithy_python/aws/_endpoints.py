@@ -47,8 +47,8 @@ class BuiltinField:
 class AwsEndpointsIntegration(CodegenIntegration):
     """The AWS rules extension, for AWS services and rules that use AWS parts.
 
-    The default endpoint resolver gets ``AWS_RULES_EXTENSION``, which adds the
-    ``aws.*`` functions and binds the ``AWS::*`` built-ins to config fields. In
+    The default endpoint resolver gets `AWS_RULES_EXTENSION`, which adds the
+    `aws.*` functions and binds the `AWS::*` built-ins to config fields. In
     generated endpoint tests of AWS services, those built-ins set their fields.
     """
 
@@ -83,7 +83,8 @@ def builtin_fields(
 ) -> tuple[tuple[Mapping[str, _model.Node], BuiltinField], ...]:
     """The config field of each built-in the service's rules declare.
 
-    :returns: Each rules parameter definition with its field, in trait order.
+    Returns:
+        Each rules parameter definition with its field, in trait order.
     """
     trait = _endpoint_trait(service)
     parameters = trait.get("parameters") if isinstance(trait, Mapping) else None
@@ -208,7 +209,7 @@ AWS_RULES_EXTENSION: Final = RulesExtension(
     ),
     default_bdd=default_endpoint_bdd,
 )
-"""``smithy_aws_core.endpoints.AWS_RULES_EXTENSION``."""
+"""`smithy_aws_core.endpoints.AWS_RULES_EXTENSION`."""
 
 # Keep in sync with AWS_RULES_EXTENSION in smithy_aws_core.endpoints, and with
 # AwsEndpointRulesIntegration.BUILT_IN_FIELDS in the Java generator.
@@ -231,4 +232,4 @@ BUILTIN_FIELDS: Final[Mapping[str, BuiltinField]] = {
         _aws("validate_account_id_endpoint_mode", "config.validators"),
     ),
 }
-"""The config fields AWS configs add for built-ins, besides ``region``."""
+"""The config fields AWS configs add for built-ins, besides `region`."""

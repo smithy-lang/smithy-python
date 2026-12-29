@@ -35,7 +35,7 @@ async def _chunks(data: bytes, step: int = 1000) -> AsyncIterator[bytes]:
 
 
 def _encode(payload: bytes, source: Any = None, **kwargs: Any) -> bytes:
-    """Encode ``payload``, read from ``source`` if given."""
+    """Encode `payload`, read from `source` if given."""
     return AwsChunkedReader(
         payload if source is None else source,
         decoded_length=len(payload),

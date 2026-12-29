@@ -1,13 +1,13 @@
 #!/usr/bin/env python
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Ensures objects holding secrets never render them in ``repr`` or ``str``.
+"""Ensures objects holding secrets never render them in `repr` or `str`.
 
 Credentials, tokens and keys end up in reprs through logging, tracebacks, debugger
 output and error messages, where they are copied into log stores and tickets.
 Dataclasses render every field by default, so a new secret field leaks unless
 someone remembers to opt it out. Each of our classes with a secret-named
-constructor parameter is built with sentinel values, and its ``repr`` and ``str``
+constructor parameter is built with sentinel values, and its `repr` and `str`
 must not contain any of them.
 """
 

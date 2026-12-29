@@ -3,11 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Ensures every symbol in each package's public API is fully typed.
 
-Shipping ``py.typed`` promises customers that our public API is typed. Pyright's
+Shipping `py.typed` promises customers that our public API is typed. Pyright's
 strict mode on our own sources doesn't verify that promise: inferred return
 types, unannotated public attributes and partially unknown types type-check
-internally but show up as ``Unknown`` in a customer's editor and type checker.
-``pyright --verifytypes`` measures the public surface the way a consumer sees it.
+internally but show up as `Unknown` in a customer's editor and type checker.
+`pyright --verifytypes` measures the public surface the way a consumer sees it.
 
 It only resolves installed (non-editable) packages, so the wheels are built and
 installed into a temporary venv first.

@@ -44,7 +44,7 @@ def make_operation(
     members: Mapping[str, tuple[Any, Mapping[str, Any] | int]] | None = None,
     traits: Mapping[str, Any] | None = None,
 ) -> APIOperation[Any, Any]:
-    """An operation with input members ``{name: (target schema, member traits)}``."""
+    """An operation with input members `{name: (target schema, member traits)}`."""
     members = members or {}
     input_schema = (
         ShapeType.STRUCTURE.value,
@@ -83,8 +83,9 @@ def resolve(
 ) -> Endpoint:
     """Resolve an endpoint for a call.
 
-    :param parameters: Values by rules name, set under ``ENDPOINT_PARAMETERS``.
-    :param config: The client config; one with no fields by default.
+    Args:
+        parameters: Values by rules name, set under `ENDPOINT_PARAMETERS`.
+        config: The client config; one with no fields by default.
     """
     context = TypedProperties()
     context[STATIC_ENDPOINT_CONFIG] = Config() if config is None else config

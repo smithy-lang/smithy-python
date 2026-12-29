@@ -8,7 +8,7 @@ from xml.dom.minidom import Element, Node, parseString
 
 
 def deep_equal(a: object, b: object) -> bool:
-    """Structural equality for deserialized shapes that treats ``NaN == NaN``."""
+    """Structural equality for deserialized shapes that treats `NaN == NaN`."""
     if isinstance(a, float) and isinstance(b, float):
         return a == b or (math.isnan(a) and math.isnan(b))
     if dataclasses.is_dataclass(a) and dataclasses.is_dataclass(b):

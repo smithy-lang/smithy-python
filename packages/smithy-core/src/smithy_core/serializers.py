@@ -30,7 +30,7 @@ class ShapeSerializer(Protocol):
     """Protocol for serializing shapes based on the Smithy data model.
 
     If used as a base class, all non-float number methods default to calling
-    ``write_integer`` and ``write_double`` defaults to calling ``write_float``.
+    `write_integer` and `write_double` defaults to calling `write_float`.
     These extra numeric methods are for types in the Smithy data model that
     don't have Python equivalents, but may have equivalents in the format
     being written.
@@ -48,8 +48,11 @@ class ShapeSerializer(Protocol):
         out the member name as well as any additional data needed between the member
         name and value and between members.
 
-        :param schema: The schema of the structure.
-        :returns: A context manager containing a member serializer.
+        Args:
+            schema: The schema of the structure.
+
+        Returns:
+            A context manager containing a member serializer.
         """
         ...
 
@@ -59,8 +62,9 @@ class ShapeSerializer(Protocol):
         This method is primarily intended to be used to serialize members that target
         structure or union shapes.
 
-        :param schema: The member schema of the structure.
-        :param struct: The structure to serialize.
+        Args:
+            schema: The member schema of the structure.
+            struct: The structure to serialize.
         """
         with self.begin_struct(schema=schema) as struct_serializer:
             struct.serialize_members(struct_serializer)
@@ -76,9 +80,12 @@ class ShapeSerializer(Protocol):
         The shape serializer contained in the context manager is responsible for
         inserting any data needed between elements.
 
-        :param schema: The schema of the list.
-        :param size: The size of the list.
-        :returns: A context manager containing an element serializer.
+        Args:
+            schema: The schema of the list.
+            size: The size of the list.
+
+        Returns:
+            A context manager containing an element serializer.
         """
         ...
 
@@ -94,120 +101,137 @@ class ShapeSerializer(Protocol):
         out any additional data needed between the entry name and value as well as any
         data needed between entries.
 
-        :param schema: The schema of the map.
-        :param size: The size of the map.
-        :returns: A context manager containing a map serializer.
+        Args:
+            schema: The schema of the map.
+            size: The size of the map.
+
+        Returns:
+            A context manager containing a map serializer.
         """
         ...
 
     def write_null(self, schema: "Schema") -> None:
         """Write a null value to the output.
 
-        :param schema: The shape's schema.
+        Args:
+            schema: The shape's schema.
         """
         ...
 
     def write_boolean(self, schema: "Schema", value: bool) -> None:
         """Write a boolean value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The boolean value to write.
+        Args:
+            schema: The shape's schema.
+            value: The boolean value to write.
         """
         ...
 
     def write_byte(self, schema: "Schema", value: int) -> None:
         """Write a byte (8-bit integer) value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The byte value to write.
+        Args:
+            schema: The shape's schema.
+            value: The byte value to write.
         """
         self.write_integer(schema, value)
 
     def write_short(self, schema: "Schema", value: int) -> None:
         """Write a short (16-bit integer) value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The short value to write.
+        Args:
+            schema: The shape's schema.
+            value: The short value to write.
         """
         self.write_integer(schema, value)
 
     def write_integer(self, schema: "Schema", value: int) -> None:
         """Write an integer (32-bit) value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The integer value to write.
+        Args:
+            schema: The shape's schema.
+            value: The integer value to write.
         """
         ...
 
     def write_long(self, schema: "Schema", value: int) -> None:
         """Write a long (64-bit integer) value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The long value to write.
+        Args:
+            schema: The shape's schema.
+            value: The long value to write.
         """
         self.write_integer(schema, value)
 
     def write_float(self, schema: "Schema", value: float) -> None:
         """Write a float (32-bit) value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The float value to write.
+        Args:
+            schema: The shape's schema.
+            value: The float value to write.
         """
         ...
 
     def write_double(self, schema: "Schema", value: float) -> None:
         """Write a double (64-bit float) value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The double value to write.
+        Args:
+            schema: The shape's schema.
+            value: The double value to write.
         """
         self.write_float(schema, value)
 
     def write_big_integer(self, schema: "Schema", value: int) -> None:
         """Write a big integer (arbirtrarily large integer) value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The big integer value to write.
+        Args:
+            schema: The shape's schema.
+            value: The big integer value to write.
         """
         self.write_integer(schema, value)
 
     def write_big_decimal(self, schema: "Schema", value: Decimal) -> None:
         """Write a big decimal (arbitrarily large float) value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The big decimal value to write.
+        Args:
+            schema: The shape's schema.
+            value: The big decimal value to write.
         """
         ...
 
     def write_string(self, schema: "Schema", value: str) -> None:
         """Write a string value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The string value to write.
+        Args:
+            schema: The shape's schema.
+            value: The string value to write.
         """
         ...
 
     def write_blob(self, schema: "Schema", value: bytes) -> None:
         """Write a blob value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The blob value to write.
+        Args:
+            schema: The shape's schema.
+            value: The blob value to write.
         """
         ...
 
     def write_timestamp(self, schema: "Schema", value: datetime.datetime) -> None:
         """Write a timestamp value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The timestamp value to write.
+        Args:
+            schema: The shape's schema.
+            value: The timestamp value to write.
         """
         ...
 
     def write_document(self, schema: "Schema", value: "Document") -> None:
         """Write a document value to the output.
 
-        :param schema: The shape's schema.
-        :param value: The document value to write.
+        Args:
+            schema: The shape's schema.
+            value: The document value to write.
         """
         ...
 
@@ -222,8 +246,9 @@ class ShapeSerializer(Protocol):
         Data streams are only supported at the top-level input and output for
         operations.
 
-        :param schema: The shape's schema.
-        :param value: The streaming value to write.
+        Args:
+            schema: The shape's schema.
+            value: The streaming value to write.
         """
         if isinstance(value, bytes | bytearray):
             self.write_blob(schema, bytes(value))
@@ -249,8 +274,9 @@ class MapSerializer(Protocol):
     def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]) -> None:
         """Write a map entry.
 
-        :param key: The entry's key.
-        :param value_writer: A callable that accepts a shape serializer to write values.
+        Args:
+            key: The entry's key.
+            value_writer: A callable that accepts a shape serializer to write values.
         """
         ...
 
@@ -264,12 +290,12 @@ class InterceptingSerializer(ShapeSerializer, metaclass=ABCMeta):
 
     @abstractmethod
     def before(self, schema: "Schema") -> ShapeSerializer:
-        """Write any data needed before the value of ``schema`` and return its serializer."""
+        """Write any data needed before the value of `schema` and return its serializer."""
         ...
 
     @abstractmethod
     def after(self, schema: "Schema") -> None:
-        """Write any data needed after the value of ``schema``."""
+        """Write any data needed after the value of `schema`."""
         ...
 
     @contextmanager
@@ -448,7 +474,8 @@ class SerializeableShape(Protocol):
     def serialize(self, serializer: ShapeSerializer) -> None:
         """Serialize the shape using the given serializer.
 
-        :param serializer: The serializer to write shape data to.
+        Args:
+            serializer: The serializer to write shape data to.
         """
         ...
 
@@ -460,6 +487,7 @@ class SerializeableStruct(SerializeableShape, Protocol):
     def serialize_members(self, serializer: ShapeSerializer) -> None:
         """Serialize structure members using the given serializer.
 
-        :param serializer: The serializer to write member data to.
+        Args:
+            serializer: The serializer to write member data to.
         """
         ...

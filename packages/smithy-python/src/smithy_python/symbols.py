@@ -33,9 +33,9 @@ __all__ = ["ClientSymbolProvider", "SymbolProvider", "TypeReference"]
 class TypeReference:
     """A symbolic name, its public module, and ordered generic arguments.
 
-    ``module=None`` denotes the None literal. ``nullable`` permits None in
+    `module=None` denotes the None literal. `nullable` permits None in
     addition to this reference, and is used only for sparse collection entries.
-    ``type_checking`` imports the name only under ``if TYPE_CHECKING:``, for a
+    `type_checking` imports the name only under `if TYPE_CHECKING:`, for a
     reference used in annotations alone. Dependencies are recorded when a writer
     consumes the reference. No imports or annotation rendering are performed here.
     """

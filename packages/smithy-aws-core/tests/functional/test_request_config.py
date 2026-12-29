@@ -1,10 +1,11 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-"""A client config's ``http_request_config`` reaching the transport.
+"""A client config's `http_request_config` reaching the transport.
 
-The client puts it in the call context under ``HTTP_REQUEST_CONFIG``, where the
-HTTP clients read it. Drives the generated awsJson1.0 client (``codegen-output/aws-json-1-0``) and checks
-what the pipeline hands the transport's ``send``.
+The client puts it in the call context under `HTTP_REQUEST_CONFIG`, where the
+HTTP clients read it. Drives the generated awsJson1.0 client
+(`codegen-output/aws-json-1-0`) and checks what the pipeline hands the transport's
+`send`.
 """
 
 import inspect

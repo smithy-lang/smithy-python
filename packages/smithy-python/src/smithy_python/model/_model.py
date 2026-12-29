@@ -16,9 +16,9 @@ from ._shapes import MemberShape, Node, ServiceShape, Shape, ShapeType
 class Model:
     """A loaded, mixin-flattened Smithy model.
 
-    ``shapes`` holds top-level shapes (never members) in input order followed
+    `shapes` holds top-level shapes (never members) in input order followed
     by any embedded prelude shapes the input did not define. Members are
-    reachable via their container or ``get_shape`` with a member ID.
+    reachable via their container or `get_shape` with a member ID.
     """
 
     __slots__ = ("_metadata", "_shapes", "_smithy_version")
@@ -44,7 +44,7 @@ class Model:
 
     @property
     def smithy_version(self) -> str:
-        """The ``smithy`` version string from the JSON AST."""
+        """The `smithy` version string from the JSON AST."""
         return self._smithy_version
 
     @property
@@ -73,7 +73,7 @@ class Model:
         return shape
 
     def expect_shape[T: Shape](self, shape_id: ShapeId | str, kind: type[T]) -> T:
-        """Return the shape with this ID, requiring it to be a ``kind``."""
+        """Return the shape with this ID, requiring it to be a `kind`."""
         shape = self.get_shape(shape_id)
         if not isinstance(shape, kind):
             raise ModelError(
@@ -114,9 +114,9 @@ class Model:
     ) -> Iterator[Shape]:
         """Iterate top-level shapes in model order, optionally filtered.
 
-        ``kind`` may be a shape class or a ShapeType. Prelude shapes are
-        skipped unless ``include_prelude`` is set. Mixin shapes are included;
-        filter with ``Shape.is_mixin``.
+        `kind` may be a shape class or a ShapeType. Prelude shapes are
+        skipped unless `include_prelude` is set. Mixin shapes are included;
+        filter with `Shape.is_mixin`.
         """
         for shape in self._shapes.values():
             if not include_prelude and self.is_prelude(shape):

@@ -125,7 +125,7 @@ class _Xxh3Base(PureChecksum):
         self._buffer = bytes(data)
 
     def _consume(self, data: bytes | bytearray) -> bytes | bytearray:
-        """Consumes every complete stripe in ``data`` that has at least one byte after it."""
+        """Consumes every complete stripe in `data` that has at least one byte after it."""
         stripes = (len(data) - 1) // _STRIPE_LEN
         if not stripes:
             return data
@@ -289,7 +289,7 @@ _SPREAD_SIZE = 65536
 
 
 def _xxh64_stripes(acc: list[int], data: memoryview) -> list[int]:
-    """Returns the accumulators after hashing ``data``, a whole number of stripes."""
+    """Returns the accumulators after hashing `data`, a whole number of stripes."""
     if len(data) < _MIN_SPREAD:
         v1, v2, v3, v4 = acc
         for l1, l2, l3, l4 in _U64X4.iter_unpack(data):

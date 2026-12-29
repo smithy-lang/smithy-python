@@ -68,7 +68,7 @@ class ClientCall[I: SerializeableShape, O: DeserializeableShape]:
 
     endpoint_resolver: EndpointResolver | Any
     """The endpoint resolver for the operation. Async clients also accept an
-    ``AsyncEndpointResolver``."""
+    `AsyncEndpointResolver`."""
 
     retry_strategy: RetryStrategy
     """The retry strategy to use for the operation."""
@@ -77,7 +77,7 @@ class ClientCall[I: SerializeableShape, O: DeserializeableShape]:
     """The retry scope for the operation."""
 
     auth_scheme_preference: Sequence[str] = ()
-    """Auth scheme names, such as ``sigv4``, to try first, in order."""
+    """Auth scheme names, such as `sigv4`, to try first, in order."""
 
     def retryable(self) -> bool:
         """Whether the operation can be retried.
@@ -112,7 +112,8 @@ class RequestPipeline[TRequest, TResponse](RequestPipelineBase[TRequest, TRespon
     ) -> O:
         """Invoke an operation synchronously.
 
-        :param call: The operation to invoke and associated context.
+        Args:
+            call: The operation to invoke and associated context.
         """
         output, _ = run_program(self._execute(call, None))
         return output
@@ -130,9 +131,10 @@ class RequestPipeline[TRequest, TResponse](RequestPipelineBase[TRequest, TRespon
     ) -> OutputEventStream[E, O]:
         """Invoke an output stream operation synchronously.
 
-        :param call: The operation to invoke and associated context.
-        :param event_type: The event type to receive in the output stream.
-        :param event_deserializer: The method used to deserialize events.
+        Args:
+            call: The operation to invoke and associated context.
+            event_type: The event type to receive in the output stream.
+            event_deserializer: The method used to deserialize events.
         """
         protocol = self._event_stream_protocol()
         output, output_context = run_program(self._execute(call, None))
@@ -178,7 +180,7 @@ class Client[C](_ClientBase[C]):
     """Shared sync client machinery: lifecycle, setup gating, and call dispatch.
 
     Generated clients subclass this with their config type and supply
-    ``_new_config``, plus ``_post_setup`` when setup needs more than plugins.
+    `_new_config`, plus `_post_setup` when setup needs more than plugins.
     """
 
     _pipeline_type = RequestPipeline

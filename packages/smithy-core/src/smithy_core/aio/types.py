@@ -32,7 +32,8 @@ class AsyncBytesReader:
 
         Data is read from the source on an as-needed basis and is not buffered.
 
-        :param data: The source data to read from.
+        Args:
+            data: The source data to read from.
         """
         self._remainder: bytes | memoryview = b""
 
@@ -56,8 +57,9 @@ class AsyncBytesReader:
     async def read(self, size: int = -1) -> bytes:
         """Read a number of bytes from the stream.
 
-        :param size: The maximum number of bytes to read. If less than 0, all bytes will
-            be read.
+        Args:
+            size: The maximum number of bytes to read. If less than 0, all bytes will
+                be read.
         """
         if self._closed or not self._data:
             raise ValueError("I/O operation on closed file.")
@@ -91,9 +93,12 @@ class AsyncBytesReader:
 
         * 2 => The offset is relative to the end of the stream.
 
-        :param offset: The amount of movement to be done relative to whence.
-        :param whence: The location the offset is relative to.
-        :returns: Returns the new position of the cursor.
+        Args:
+            offset: The amount of movement to be done relative to whence.
+            whence: The location the offset is relative to.
+
+        Returns:
+            Returns the new position of the cursor.
         """
         if not self._seekable:
             raise NotImplementedError
@@ -118,8 +123,9 @@ class AsyncBytesReader:
     ) -> AsyncIterator[bytes]:
         """Iterate over the reader in chunks of a given size.
 
-        :param chunk_size: The maximum size of each chunk. If less than 0, the entire
-            reader will be read into one chunk.
+        Args:
+            chunk_size: The maximum size of each chunk. If less than 0, the entire
+                reader will be read into one chunk.
         """
         return _AsyncByteStreamIterator(self.read, chunk_size)
 
@@ -186,7 +192,8 @@ class AsyncSeekableBytesReader:
     def __init__(self, data: StreamingBlob):
         """Initializes self.
 
-        :param data: The source data to read from.
+        Args:
+            data: The source data to read from.
         """
         # pylint: disable-next=isinstance-second-argument-not-valid-type
         if isinstance(data, bytes | bytearray):
@@ -207,8 +214,9 @@ class AsyncSeekableBytesReader:
     async def read(self, size: int = -1) -> bytes:
         """Read a number of bytes from the stream.
 
-        :param size: The maximum number of bytes to read. If less than 0, all bytes will
-            be read.
+        Args:
+            size: The maximum number of bytes to read. If less than 0, all bytes will
+                be read.
         """
         if self._data_source is None or size == 0:
             return self._buffer.read(size)
@@ -236,9 +244,12 @@ class AsyncSeekableBytesReader:
 
         * 2 => The offset is relative to the end of the stream.
 
-        :param offset: The amount of movement to be done relative to whence.
-        :param whence: The location the offset is relative to.
-        :returns: Returns the new position of the cursor.
+        Args:
+            offset: The amount of movement to be done relative to whence.
+            whence: The location the offset is relative to.
+
+        Returns:
+            Returns the new position of the cursor.
         """
         if self._data_source is None:
             return self._buffer.seek(offset, whence)
@@ -270,8 +281,9 @@ class AsyncSeekableBytesReader:
     ) -> AsyncIterator[bytes]:
         """Iterate over the reader in chunks of a given size.
 
-        :param chunk_size: The maximum size of each chunk. If less than 0, the entire
-            reader will be read into one chunk.
+        Args:
+            chunk_size: The maximum size of each chunk. If less than 0, the entire
+                reader will be read into one chunk.
         """
         return _AsyncByteStreamIterator(self.read, chunk_size)
 
@@ -322,10 +334,11 @@ class AsyncBytesProvider:
     ) -> None:
         """Initialize the AsyncBytesProvider.
 
-        :param initial_data: An initial chunk of bytes to make available.
-        :param max_buffered_chunks: The maximum number of chunks of data to buffer.
-            Calls to ``write`` will block until the number of chunks is less than this
-            number. Default is 16.
+        Args:
+            initial_data: An initial chunk of bytes to make available.
+            max_buffered_chunks: The maximum number of chunks of data to buffer.
+                Calls to `write` will block until the number of chunks is less than this
+                number. Default is 16.
         """
         self._data = deque[bytes]()
         if intial_data is not None:
@@ -374,7 +387,7 @@ class AsyncBytesProvider:
         await self.close(flush=True)
 
     async def write(self, data: bytes) -> None:
-        """Buffer ``data``, waiting while the buffer is full."""
+        """Buffer `data`, waiting while the buffer is full."""
         if self._closed:
             raise SmithyError("Attempted to write to a closed provider.")
 
@@ -427,8 +440,9 @@ class AsyncBytesProvider:
         Pending writing tasks queued after this will fail, so such tasks should be
         awaited before this. Write tasks queued before this may succeed, however.
 
-        :param flush: Whether to flush buffered data before closing. If false, all
-            buffered data will be lost. Default is False.
+        Args:
+            flush: Whether to flush buffered data before closing. If false, all
+                buffered data will be lost. Default is False.
         """
         if self._closed:
             return
@@ -464,9 +478,10 @@ class _AsyncByteStreamIterator:
     def __init__(self, read: Callable[[int], Awaitable[bytes]], chunk_size: int):
         """Initializes self.
 
-        :param read: An async callable that reads a given number of bytes from some
-            source.
-        :param chunk_size: The number of bytes to read in each iteration.
+        Args:
+            read: An async callable that reads a given number of bytes from some
+                source.
+            chunk_size: The number of bytes to read in each iteration.
         """
         self._read = read
         self._chunk_size = chunk_size

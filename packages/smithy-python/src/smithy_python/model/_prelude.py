@@ -43,7 +43,7 @@ _PRIMITIVE: Final = (
 
 
 def prelude_ast() -> Mapping[str, Mapping[str, Any]]:
-    """Return a fresh JSON AST ``shapes`` mapping for the embedded prelude."""
+    """Return a fresh JSON AST `shapes` mapping for the embedded prelude."""
     shapes: dict[str, Mapping[str, Any]] = {}
     for name, type_name in _SIMPLE:
         shapes[_P + name] = {"type": type_name}

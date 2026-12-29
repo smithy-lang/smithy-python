@@ -102,10 +102,11 @@ class _UserAgentBuilder:
         with prefix "md" and the raw platform name.
 
         String representations of example return values:
-         * ``os/macos#10.13.6``
-         * ``os/linux``
-         * ``os/other``
-         * ``os/other md/foobar#1.2.3``
+
+        - `os/macos#10.13.6`
+        - `os/linux`
+        - `os/other`
+        - `os/other md/foobar#1.2.3`
         """
         if self._platform_name in (None, ""):
             return [UserAgentComponent("os", "other")]
@@ -144,7 +145,7 @@ class _UserAgentBuilder:
         separate metadata component with prefix "md" and name "pyimpl".
 
         String representation of an example return value:
-        ``lang/python#3.10.4 md/pyimpl#CPython``
+        `lang/python#3.10.4 md/pyimpl#CPython`
         """
         lang_md = [
             UserAgentComponent("lang", "python", self._python_version),

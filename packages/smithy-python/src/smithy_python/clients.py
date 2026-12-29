@@ -41,9 +41,10 @@ class ClientGenerator:
         The generator copies the protocol registry and integration sequence.
         Create a new generator if registrations or planning inputs change.
 
-        :param protocols: The protocol contributions by protocol ID.
-        :param integrations: Integrations that may change the generated clients.
-            Those that match the service apply, in order.
+        Args:
+            protocols: The protocol contributions by protocol ID.
+            integrations: Integrations that may change the generated clients.
+                Those that match the service apply, in order.
         """
         self._plan = plan
         self._protocols = dict(protocols)
@@ -90,7 +91,8 @@ class ClientGenerator:
         plugins and operation plans. The client and its generated tests
         use the same default config factory.
 
-        :raises CodegenError: If the service needs an unsupported feature.
+        Raises:
+            CodegenError: If the service needs an unsupported feature.
         """
         return self._resolve(self._plan.settings).protocol
 
@@ -105,9 +107,10 @@ class ClientGenerator:
     ) -> None:
         """Register every file and dependency in the generation context.
 
-        :raises CodegenError: If no supported protocol can be selected, the
-            service's endpoint rules are unsupported, or the service needs another
-            feature client generation does not support yet.
+        Raises:
+            CodegenError: If no supported protocol can be selected, the
+                service's endpoint rules are unsupported, or the service needs another
+                feature client generation does not support yet.
         """
         client = self._resolve(context.settings)
         _schemas.SchemaGenerator().generate(context)
@@ -193,9 +196,10 @@ class ClientPlan:
     ) -> ClientPlan:
         """Resolve a service, normalize its I/O, and plan in deterministic order.
 
-        :param protocols: The IDs of the protocols the client may use, whose
-            traits the service schema keeps.
-        :param integrations: Integrations whose ``preprocess_model`` applies first.
+        Args:
+            protocols: The IDs of the protocols the client may use, whose
+                traits the service schema keeps.
+            integrations: Integrations whose `preprocess_model` applies first.
         """
         selection = _selection.select_shapes(
             model, service_id=service_id, require_service=True
@@ -389,11 +393,11 @@ def _effective_auth_schemes(
     service: _model.ServiceShape,
     operation: _model.OperationShape,
 ) -> tuple[_model.ShapeId, ...]:
-    """Smithy's effective auth schemes in ``NO_AUTH_AWARE`` mode.
+    """Smithy's effective auth schemes in `NO_AUTH_AWARE` mode.
 
-    Service schemes are ordered by shape ID unless an ``auth`` trait on the
-    operation, or else the service, orders them. ``noAuth`` is appended when no
-    scheme applies or the operation has ``optionalAuth``.
+    Service schemes are ordered by shape ID unless an `auth` trait on the
+    operation, or else the service, orders them. `noAuth` is appended when no
+    scheme applies or the operation has `optionalAuth`.
     """
     supported = sorted(
         (
@@ -452,7 +456,7 @@ def _input_dict_names(
     """Name the dictionary forms of shapes reachable from operation inputs.
 
     A form is its model's name, then underscores until the name is free, then
-    ``Dict``. Shapes are named in shape ID order and union members follow their
+    `Dict`. Shapes are named in shape ID order and union members follow their
     union, so adding a shape renames no other form.
 
     CAUTION: smithy_core._dynamic_models.ModelRegistry._is_dict_name resolves
@@ -505,7 +509,7 @@ def _streaming_dict_names(
     """Name the async forms of operation inputs that have a streaming blob.
 
     CAUTION: smithy_core._dynamic_models.ModelRegistry._is_dict_name resolves
-    these names at runtime by taking the ``Async`` prefix back off.
+    these names at runtime by taking the `Async` prefix back off.
     """
     return MappingProxyType(
         {

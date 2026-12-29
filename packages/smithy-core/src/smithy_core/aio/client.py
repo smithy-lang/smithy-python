@@ -55,7 +55,8 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
     protocol: ClientProtocol[TRequest, TResponse]
     """The protocol to use to serialize the request and deserialize the response.
 
-    Event stream operations need an :py:class:`AsyncClientProtocol`.
+    Event stream operations need an
+    [`AsyncClientProtocol`][smithy_core.aio.interfaces.AsyncClientProtocol].
     """
 
     transport: AsyncClientTransport[TRequest, TResponse]
@@ -77,7 +78,8 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
     ) -> O:
         """Invoke an operation asynchronously.
 
-        :param call: The operation to invoke and associated context.
+        Args:
+            call: The operation to invoke and associated context.
         """
         output, _ = await self._execute_request(call, None)
         return output
@@ -91,8 +93,9 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
     ) -> AsyncInputEventStream[E, O]:
         """Invoke an input stream operation asynchronously.
 
-        :param call: The operation to invoke and associated context.
-        :param event_type: The event type to send in the input stream.
+        Args:
+            call: The operation to invoke and associated context.
+            event_type: The event type to send in the input stream.
         """
         protocol = self._event_stream_protocol()
         request_future = Future[RequestContext[I, TRequest]]()
@@ -119,9 +122,10 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
     ) -> AsyncOutputEventStream[E, O]:
         """Invoke an output stream operation asynchronously.
 
-        :param call: The operation to invoke and associated context.
-        :param event_type: The event type to receive in the output stream.
-        :param event_deserializer: The method used to deserialize events.
+        Args:
+            call: The operation to invoke and associated context.
+            event_type: The event type to receive in the output stream.
+            event_deserializer: The method used to deserialize events.
         """
         protocol = self._event_stream_protocol()
         output, output_context = await self._execute_request(call, None)
@@ -158,10 +162,11 @@ class AsyncRequestPipeline[TRequest: Request, TResponse: Response](
     ) -> AsyncDuplexEventStream[IE, OE, O]:
         """Invoke a duplex stream operation asynchronously.
 
-        :param call: The operation to invoke and associated context.
-        :param input_event_type: The event type to send in the input stream.
-        :param output_event_type: The event type to receive in the output stream.
-        :param event_deserializer: The method used to deserialize events.
+        Args:
+            call: The operation to invoke and associated context.
+            input_event_type: The event type to send in the input stream.
+            output_event_type: The event type to receive in the output stream.
+            event_deserializer: The method used to deserialize events.
         """
         # The transport is assumed not to support duplex streaming unless it
         # explicitly declares otherwise.
@@ -315,7 +320,7 @@ class AsyncClient[C](_ClientBase[C]):
     """Shared async client machinery: lifecycle, setup gating, and call dispatch.
 
     Generated clients subclass this with their config type and supply
-    ``_new_config``, plus ``_post_setup`` when setup needs more than plugins.
+    `_new_config`, plus `_post_setup` when setup needs more than plugins.
     """
 
     _pipeline_type = AsyncRequestPipeline

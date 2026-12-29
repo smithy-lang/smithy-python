@@ -18,11 +18,11 @@ type Node = bool | int | float | str | tuple[Node, ...] | Mapping[str, Node] | N
 type JsonValue = (
     bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
 )
-"""A mutable JSON value, as produced by :func:`to_json`."""
+"""A mutable JSON value, as produced by [`to_json`][smithy_python.model.to_json]."""
 
 
 def to_json(node: Node) -> JsonValue:
-    """Return a mutable copy of a node, e.g. for ``json.dumps`` or editing."""
+    """Return a mutable copy of a node, e.g. for `json.dumps` or editing."""
     if isinstance(node, Mapping):
         return {k: to_json(v) for k, v in node.items()}
     if isinstance(node, tuple):
@@ -95,10 +95,11 @@ _EMPTY_MEMBERS: Final[Mapping[str, MemberShape]] = MappingProxyType({})
 class Shape:
     """Base class of every shape.
 
-    Shapes are already mixin-flattened: ``members`` and ``traits`` include
+    Shapes are already mixin-flattened: `members` and `traits` include
     everything inherited from mixins, in a deterministic order. Instances are
-    immutable; trait values are deeply frozen :data:`Node` values (use
-    :func:`to_json` for a mutable copy). Equality is identity.
+    immutable; trait values are deeply frozen [`Node`][smithy_python.model.Node] values
+    (use [`to_json`][smithy_python.model.to_json] for a mutable copy). Equality is
+    identity.
     """
 
     id: ShapeId
@@ -124,7 +125,7 @@ class Shape:
 
     @property
     def is_mixin(self) -> bool:
-        """Whether the shape is marked with ``@mixin``."""
+        """Whether the shape is marked with `@mixin`."""
         return MIXIN_TRAIT in self.traits
 
 
@@ -154,7 +155,7 @@ class MemberShape(Shape):
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class ListShape(Shape):
-    """A list shape; ``members`` contains exactly ``member``."""
+    """A list shape; `members` contains exactly `member`."""
 
     @property
     def member(self) -> MemberShape:
@@ -163,7 +164,7 @@ class ListShape(Shape):
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class MapShape(Shape):
-    """A map shape; ``members`` contains ``key`` then ``value``."""
+    """A map shape; `members` contains `key` then `value`."""
 
     @property
     def key(self) -> MemberShape:
@@ -186,12 +187,12 @@ class UnionShape(Shape):
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class EnumShape(Shape):
-    """A string enum; member values live in ``smithy.api#enumValue``."""
+    """A string enum; member values live in `smithy.api#enumValue`."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class IntEnumShape(Shape):
-    """An integer enum; member values live in ``smithy.api#enumValue``."""
+    """An integer enum; member values live in `smithy.api#enumValue`."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
@@ -206,7 +207,7 @@ class ServiceShape(Shape):
 
     @property
     def title(self) -> str:
-        """The service's ``@title``, or its shape name when it has none."""
+        """The service's `@title`, or its shape name when it has none."""
         title = self.get_trait("title")
         return title if isinstance(title, str) and title.strip() else self.id.name
 
@@ -236,7 +237,7 @@ class ResourceShape(Shape):
 class OperationShape(Shape):
     """An operation shape.
 
-    An absent ``input`` or ``output`` is ``smithy.api#Unit``, matching Smithy's
+    An absent `input` or `output` is `smithy.api#Unit`, matching Smithy's
     semantic model; explicit and implicit Unit are indistinguishable.
     """
 

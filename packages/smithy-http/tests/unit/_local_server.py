@@ -12,14 +12,14 @@ from typing import Any, Self
 
 @dataclass
 class Reply:
-    """A response for :py:class:`LocalHTTPServer` to send."""
+    """A response for `LocalHTTPServer` to send."""
 
     status: int = 200
     body: bytes = b""
     headers: dict[str, str] = field(default_factory=dict[str, str])
 
     chunked: bool = False
-    """Send the body with ``Transfer-Encoding: chunked`` rather than a length."""
+    """Send the body with `Transfer-Encoding: chunked` rather than a length."""
 
     chunk_size: int = 64 * 1024
     """The size of each chunk of a chunked body."""
@@ -103,7 +103,7 @@ class LocalHTTPServer:
 
         self._httpd = _QuietServer(("127.0.0.1", 0), Handler)
         self.port: int = self._httpd.server_address[1]
-        """The port the server listens on, on ``127.0.0.1``."""
+        """The port the server listens on, on `127.0.0.1`."""
 
         self._thread = threading.Thread(
             target=self._httpd.serve_forever, args=(0.01,), daemon=True

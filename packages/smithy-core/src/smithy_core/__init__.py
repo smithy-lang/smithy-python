@@ -31,10 +31,10 @@ class HostType(Enum):
 
 @dataclass(kw_only=True, frozen=True)
 class URI(interfaces.URI):
-    """Universal Resource Identifier, target location for a :py:class:`HTTPRequest`."""
+    """Universal Resource Identifier, target location for a `HTTPRequest`."""
 
     scheme: str = "https"
-    """For example ``http`` or ``https``."""
+    """For example `http` or `https`."""
 
     username: str | None = None
     """Username part of the userinfo URI component."""
@@ -43,7 +43,7 @@ class URI(interfaces.URI):
     """Password part of the userinfo URI component."""
 
     host: str
-    """The hostname, for example ``amazonaws.com``."""
+    """The hostname, for example `amazonaws.com`."""
 
     port: int | None = None
     """An explicit port number."""
@@ -85,11 +85,12 @@ class URI(interfaces.URI):
 
     @property
     def netloc(self) -> str:
-        """Construct netloc string in format ``{username}:{password}@{host}:{port}``
+        """Construct netloc string in format `{username}:{password}@{host}:{port}`
 
-        ``username``, ``password``, and ``port`` are only included if set. ``password``
-        is ignored, unless ``username`` is also set. Add square brackets around the host
-        if it is a valid IPv6 endpoint URI per :rfc:`3986#section-3.2.2`.
+        `username`, `password`, and `port` are only included if set. `password`
+        is ignored, unless `username` is also set. Add square brackets around the host
+        if it is a valid IPv6 endpoint URI per
+        [RFC 3986 §3.2.2](https://www.rfc-editor.org/rfc/rfc3986#section-3.2.2).
         """
         return self._netloc
 
@@ -102,7 +103,7 @@ class URI(interfaces.URI):
         """Construct URI string representation.
 
         Validate host. Returns a string of the form
-        ``{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}``
+        `{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}`
         """
         components = (
             self.scheme,

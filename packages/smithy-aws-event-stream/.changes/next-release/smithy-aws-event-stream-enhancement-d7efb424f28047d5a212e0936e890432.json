@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Converted docstrings to Google style with Markdown, which editors and the API reference render."
+}

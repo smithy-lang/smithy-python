@@ -15,7 +15,7 @@ class ByteStream(Protocol):
     """A file-like object with a read method that returns bytes."""
 
     def read(self, size: int | None = -1, /) -> bytes:
-        """Read up to ``size`` bytes, or all remaining bytes if ``size`` is negative."""
+        """Read up to `size` bytes, or all remaining bytes if `size` is negative."""
         ...
 
 
@@ -40,5 +40,5 @@ class ConditionallySeekable(Protocol):
     """
 
     def seekable(self) -> bool:
-        """Return whether the stream supports ``seek`` and ``tell``."""
+        """Return whether the stream supports `seek` and `tell`."""
         ...

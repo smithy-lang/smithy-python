@@ -87,12 +87,12 @@ class HTTPMemberBindingMetadata:
     """Whether the bound member targets a list."""
 
     media_type: str | None
-    """Resolved ``@mediaType`` value, if present."""
+    """Resolved `@mediaType` value, if present."""
 
 
 @dataclass(frozen=True, slots=True)
 class HTTPPayloadMetadata:
-    """Precomputed handling information for an ``@httpPayload`` member."""
+    """Precomputed handling information for an `@httpPayload` member."""
 
     member: Schema
     """The payload member schema."""
@@ -104,10 +104,10 @@ class HTTPPayloadMetadata:
     """Effective payload media type, including raw-payload defaults."""
 
     requires_length: bool
-    """Whether the payload carries ``@requiresLength``."""
+    """Whether the payload carries `@requiresLength`."""
 
     is_streaming: bool
-    """Whether the payload carries ``@streaming``."""
+    """Whether the payload carries `@streaming`."""
 
     is_event_stream: bool
     """Whether the payload is a streaming union."""
@@ -143,7 +143,7 @@ class HTTPResponseBindingMetadata:
     has_body: bool
     payload: HTTPPayloadMetadata | None
     streaming_member: Schema | None
-    """The first response member carrying ``@streaming``, if present."""
+    """The first response member carrying `@streaming`, if present."""
 
     event_stream_member: Schema | None
     bound_members: tuple[HTTPMemberBindingMetadata, ...]
@@ -163,7 +163,7 @@ class HTTPBindingSchemaMetadata:
     """Precomputed request and response HTTP binding metadata for a schema."""
 
     members: tuple[HTTPMemberBindingMetadata, ...]
-    """Per-member binding metadata indexed by ``Schema.member_index``."""
+    """Per-member binding metadata indexed by `Schema.member_index`."""
 
     request: HTTPRequestBindingMetadata
     """Request-direction binding plan."""
@@ -239,7 +239,7 @@ class HTTPOperationSchemaMetadata:
     """Precomputed HTTP binding metadata for an operation schema."""
 
     http_trait: HTTPTrait
-    """The operation's resolved ``@http`` trait."""
+    """The operation's resolved `@http` trait."""
 
     method: str
     """The operation's HTTP method."""
@@ -251,7 +251,7 @@ class HTTPOperationSchemaMetadata:
     """The static operation URI query string."""
 
     query_literal_names: frozenset[str]
-    """Raw static query names used for ``@httpQueryParams`` precedence."""
+    """Raw static query names used for `@httpQueryParams` precedence."""
 
     response_status: int
     """The operation's default HTTP response status."""
@@ -261,7 +261,7 @@ class HTTPOperationSchemaMetadata:
 
     @classmethod
     def from_traits(cls, http_trait: HTTPTrait) -> "HTTPOperationSchemaMetadata":
-        """Build operation metadata from an already-resolved ``@http`` trait."""
+        """Build operation metadata from an already-resolved `@http` trait."""
         query = http_trait.query
         query_literal_names: frozenset[str] = (
             frozenset(unquote(entry.partition("=")[0]) for entry in query.split("&"))

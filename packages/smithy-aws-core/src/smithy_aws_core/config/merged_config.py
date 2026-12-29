@@ -24,8 +24,9 @@ class MergedConfig:
     ):
         """Initialize with standardized data from both files.
 
-        :param config_data: Standardized output from the config file.
-        :param credentials_data: Standardized output from the credentials file.
+        Args:
+            config_data: Standardized output from the config file.
+            credentials_data: Standardized output from the credentials file.
         """
         self._profiles = self._merge_profiles(
             config_data.profiles,
@@ -37,9 +38,12 @@ class MergedConfig:
     def get(self, profile_name: str, key: str) -> str | None:
         """Get a property value for a specific profile.
 
-        :param profile_name: The profile name to look up.
-        :param key: The property key (case-insensitive, stored lowercase).
-        :returns: The property value, or None if not found.
+        Args:
+            profile_name: The profile name to look up.
+            key: The property key (case-insensitive, stored lowercase).
+
+        Returns:
+            The property value, or None if not found.
         """
         profile = self._profiles.get(profile_name)
         if profile is None:
@@ -51,15 +55,21 @@ class MergedConfig:
         """Get a sub-property value for a specific profile.
 
         For properties like:
-            s3 =
-              max_concurrent_requests = 20
 
-        Usage: get_sub_property("default", "s3", "max_concurrent_requests")
+        ```ini
+        s3 =
+          max_concurrent_requests = 20
+        ```
 
-        :param profile_name: The profile name.
-        :param key: The parent property key.
-        :param sub_key: The sub-property key.
-        :returns: The sub-property value, or None if not found.
+        Usage: `get_sub_property("default", "s3", "max_concurrent_requests")`
+
+        Args:
+            profile_name: The profile name.
+            key: The parent property key.
+            sub_key: The sub-property key.
+
+        Returns:
+            The sub-property value, or None if not found.
         """
         profile = self._profiles.get(profile_name)
         if profile is None:
@@ -72,16 +82,22 @@ class MergedConfig:
     def get_profile(self, profile_name: str) -> Section | None:
         """Get all properties for a profile.
 
-        :param profile_name: The profile name.
-        :returns: Section object, or None if profile doesn't exist.
+        Args:
+            profile_name: The profile name.
+
+        Returns:
+            Section object, or None if profile doesn't exist.
         """
         return self._profiles.get(profile_name)
 
     def get_sso_session(self, session_name: str) -> Section | None:
         """Get properties for an SSO session.
 
-        :param session_name: The SSO session name.
-        :returns: Section object, or None if session doesn't exist.
+        Args:
+            session_name: The SSO session name.
+
+        Returns:
+            Section object, or None if session doesn't exist.
         """
         return self._sso_sessions.get(session_name)
 
@@ -109,20 +125,25 @@ class MergedConfig:
         the service-specific sub-property within it.
 
         For a config file like:
-            [profile default]
-            services = my-services
 
-            [services my-services]
-            bedrock_runtime =
-              endpoint_url = http://localhost:5678
+        ```ini
+        [profile default]
+        services = my-services
 
-        Usage: get_service_config("default", "bedrock_runtime", "endpoint_url")
+        [services my-services]
+        bedrock_runtime =
+          endpoint_url = http://localhost:5678
+        ```
 
-        :param profile_name: The profile name to look up.
-        :param service_id: The service identifier (lowercase, underscored).
-        :param key: The property key within the service section.
+        Usage: `get_service_config("default", "bedrock_runtime", "endpoint_url")`
 
-        :returns: The value, or None if not found.
+        Args:
+            profile_name: The profile name to look up.
+            service_id: The service identifier (lowercase, underscored).
+            key: The property key within the service section.
+
+        Returns:
+            The value, or None if not found.
         """
         # Get the services section name from the profile
         profile = self._profiles.get(profile_name)

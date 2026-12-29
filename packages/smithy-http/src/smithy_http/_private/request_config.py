@@ -11,14 +11,15 @@ def resolve_request_config(
 ) -> HTTPRequestConfiguration:
     """Get the configuration that applies to a request.
 
-    A configuration passed to ``send`` directly wins. Otherwise a request sent
+    A configuration passed to `send` directly wins. Otherwise a request sent
     through a client uses the one in the call context under
-    :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG`, which a Smithy HTTP
-    client sets from its config's ``http_request_config``. With neither, the
+    [`HTTP_REQUEST_CONFIG`][smithy_http.interfaces.HTTP_REQUEST_CONFIG], which a Smithy
+    HTTP client sets from its config's `http_request_config`. With neither, the
     defaults apply.
 
-    :param request_config: The configuration passed to ``send``, if any.
-    :param context: The properties of the call the request belongs to, if any.
+    Args:
+        request_config: The configuration passed to `send`, if any.
+        context: The properties of the call the request belongs to, if any.
     """
     if request_config is not None:
         return request_config

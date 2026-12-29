@@ -4,9 +4,9 @@
 """Ensures every shipped module imports alone in a fresh interpreter, without optional deps at top level.
 
 The test suite imports modules in whatever order the tests happen to, so a module
-that only imports after a sibling has warmed ``sys.modules`` passes CI and fails
+that only imports after a sibling has warmed `sys.modules` passes CI and fails
 for the customer who imports it first. An unguarded top-level import of an
-optional dependency turns a missing extra into an ``ImportError`` for anyone who
+optional dependency turns a missing extra into an `ImportError` for anyone who
 imports a module that pulls it in. A module nothing else imports is the extra's
 own integration point: only a customer who chose that extra imports it, and
 optional-deps checks that it fails clearly without the extra.

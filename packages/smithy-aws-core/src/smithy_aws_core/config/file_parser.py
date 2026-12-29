@@ -65,15 +65,19 @@ def standardize(
     """Standardize raw parsed sections into a normalized profile map.
 
     Handles:
+
     - Stripping 'profile ' prefix (config files only)
     - [default] vs [profile default] precedence
     - Invalid profile/property name filtering
     - Duplicate profile merging
     - Separating profiles, sso-sessions, and services
 
-    :param raw_sections: Raw sections from parse_config_file().
-    :param file_type: Whether this is a config or credentials file.
-    :returns: StandardizedOutput with profiles, sso_sessions, and services.
+    Args:
+        raw_sections: Raw sections from parse_config_file().
+        file_type: Whether this is a config or credentials file.
+
+    Returns:
+        StandardizedOutput with profiles, sso_sessions, and services.
     """
     profiles: SectionMap = {}
     sso_sessions: SectionMap = {}
@@ -112,10 +116,15 @@ def standardize(
 def parse_config_file(file_path: str, filesystem: "FileSystem") -> RawParsedSections:
     """Parse an AWS config or credentials file.
 
-    :param file_path: Resolved path to the file.
-    :param filesystem: FileSystem object to use.
-    :returns: Raw sections dict {section_name: {key: value}}.
-    :raises ConfigParseError: If the file has invalid syntax.
+    Args:
+        file_path: Resolved path to the file.
+        filesystem: FileSystem object to use.
+
+    Returns:
+        Raw sections dict {section_name: {key: value}}.
+
+    Raises:
+        ConfigParseError: If the file has invalid syntax.
     """
     return run_program(_parse_config_file(file_path, filesystem))
 
@@ -133,9 +142,14 @@ def _parse_config_file(file_path: str, filesystem: Any) -> Program[RawParsedSect
 def _parse_content(content: str) -> RawParsedSections:  # type: ignore[reportUnusedFunction]
     """Parse config file content from a string into raw sections.
 
-    :param content: The raw config file content as a string.
-    :returns: Raw sections dict {section_name: {key: value}}.
-    :raises ConfigParseError: If the content has invalid syntax.
+    Args:
+        content: The raw config file content as a string.
+
+    Returns:
+        Raw sections dict {section_name: {key: value}}.
+
+    Raises:
+        ConfigParseError: If the content has invalid syntax.
     """
     sections: RawParsedSections = {}
     current_section: str | None = None

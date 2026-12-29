@@ -77,7 +77,7 @@ class DynamicTrait:
     """A component that can be attached to a schema to describe additional information
     about it.
 
-    Typed traits can be used by creating a :py:class:`Trait` subclass.
+    Typed traits can be used by creating a [`Trait`][smithy_core.traits.Trait] subclass.
     """
 
     id: ShapeID
@@ -98,7 +98,7 @@ class Trait:
 
     This is a base class that registers subclasses. Any known subclasses will
     automatically be used when constructing schemas. Any unknown traits may instead be
-    created as a :py:class:`DynamicTrait`.
+    created as a [`DynamicTrait`][smithy_core.traits.DynamicTrait].
 
     The `id` property of subclasses is set during subclass creation by
     `__init_subclass__`, so it is not necessary for subclasses to set it manually.
@@ -140,9 +140,11 @@ class Trait:
         """Dynamically create a new trait of the given ID.
 
         If the ID corresponds to a known Trait class, that class will be instantiated
-        and returned. Otherwise, a :py:class:`DynamicTrait` will be returned.
+        and returned. Otherwise, a [`DynamicTrait`][smithy_core.traits.DynamicTrait]
+        will be returned.
 
-        :returns: A trait of the given ID with the given value.
+        Returns:
+            A trait of the given ID with the given value.
         """
         if (cls := Trait._REGISTRY.get(id, None)) is not None:
             return cls(value)
@@ -223,7 +225,7 @@ class RequiredTrait(Trait, id=ShapeID("smithy.api#required")):
 
 @dataclass(init=False, frozen=True)
 class ClientOptionalTrait(Trait, id=ShapeID("smithy.api#clientOptional")):
-    """Marks a member as optional to clients even if it is ``@required``."""
+    """Marks a member as optional to clients even if it is `@required`."""
 
     def __post_init__(self) -> None:
         assert self.document_value is None
@@ -551,7 +553,7 @@ class HTTPBearerAuthTrait(Trait, id=ShapeID("smithy.api#httpBearerAuth")):
 
 @dataclass(init=False, frozen=True)
 class RpcV2CborTrait(Trait, id=ShapeID("smithy.protocols#rpcv2Cbor")):
-    """The ``smithy.protocols#rpcv2Cbor`` protocol trait."""
+    """The `smithy.protocols#rpcv2Cbor` protocol trait."""
 
     http: Sequence[str] = field(
         repr=False, hash=False, compare=False, default_factory=tuple
@@ -569,7 +571,7 @@ class RpcV2CborTrait(Trait, id=ShapeID("smithy.protocols#rpcv2Cbor")):
 
 @dataclass(init=False, frozen=True)
 class RpcV2JsonTrait(Trait, id=ShapeID("smithy.protocols#rpcv2Json")):
-    """The ``smithy.protocols#rpcv2Json`` protocol trait."""
+    """The `smithy.protocols#rpcv2Json` protocol trait."""
 
     http: Sequence[str] = field(
         repr=False, hash=False, compare=False, default_factory=tuple
@@ -705,10 +707,10 @@ class WaitableTrait(Trait, id=ShapeID("smithy.waiters#waitable")):
 def _parse_http_protocol_values(
     value: "DocumentValue",
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Parse ``{"http": [...], "eventStreamHttp": [...]}`` into (http, eventStreamHttp).
+    """Parse `{"http": [...], "eventStreamHttp": [...]}` into (http, eventStreamHttp).
 
-    A missing ``eventStreamHttp`` defaults to the ``http`` versions; a missing ``http``
-    defaults to ``("http/1.1",)``.
+    A missing `eventStreamHttp` defaults to the `http` versions; a missing `http`
+    defaults to `("http/1.1",)`.
     """
     document_value = value or {}
     assert isinstance(document_value, Mapping)

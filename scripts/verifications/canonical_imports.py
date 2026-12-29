@@ -7,10 +7,10 @@ Importing through a re-export makes the importer depend on the re-exporting
 module's import order and contents, which is how import cycles and accidental
 public-surface dependencies creep in. It also hides where a symbol lives from
 readers and refactoring tools. A re-export import is accepted under a private
-local name (``import X as _X``), which marks it as a deliberate, module-internal
+local name (`import X as _X`), which marks it as a deliberate, module-internal
 choice, and when the defining module is private, since the re-export is then the
 symbol's public home. An import from another package's root is also accepted
-when that root lists the symbol in ``__all__``, since the root's declared
+when that root lists the symbol in `__all__`, since the root's declared
 surface is that package's public contract.
 
 Covers package sources and the generated test clients.

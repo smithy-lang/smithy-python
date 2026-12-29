@@ -102,7 +102,7 @@ class PythonWriter:
         return module
 
     def final_line(self, *parts: str | TypeReference) -> None:
-        """Append one module-level line that renders after the lines of ``line``."""
+        """Append one module-level line that renders after the lines of `line`."""
         self._final_lines.append(parts)
 
     def module_docstring(self, text: str) -> None:
@@ -119,7 +119,7 @@ class PythonWriter:
         self._first_party = _module_root(package)
 
     def alias(self, module: str, name: str, alias: str) -> None:
-        """Import ``name`` from ``module`` under ``alias`` when it is referenced."""
+        """Import `name` from `module` under `alias` when it is referenced."""
         _validate_identifier(alias, "import alias")
         self._aliases[(module, name)] = alias
 
@@ -404,7 +404,7 @@ class PythonWriter:
 
 @dataclass(frozen=True, slots=True)
 class _Import:
-    """One planned import. ``name=None`` imports the module itself."""
+    """One planned import. `name=None` imports the module itself."""
 
     module: str
     name: str | None
@@ -537,12 +537,12 @@ def _validate_module(module: str, *, relative: bool) -> None:
 
 
 def _is_local(name: str, shadows: Iterable[frozenset[str]]) -> bool:
-    """Return whether any of the visible local-name sets binds ``name``."""
+    """Return whether any of the visible local-name sets binds `name`."""
     return any(name in names for names in shadows)
 
 
 def _placeholder_prefix(text: str) -> str:
-    """Return a prefix that no identifier in ``text`` can start with."""
+    """Return a prefix that no identifier in `text` can start with."""
     prefix = "_smithy_reference_"
     text = _binding(text)
     while prefix in text:

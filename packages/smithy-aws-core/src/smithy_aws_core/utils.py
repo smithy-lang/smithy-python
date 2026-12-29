@@ -21,18 +21,18 @@ _RETRY_AFTER_HEADER = "x-amz-retry-after"
 _REQUEST_ID_HEADERS = ("x-amzn-requestid", "x-amz-request-id")
 """Headers that may carry the request ID, in order of preference.
 
-Most services send ``x-amzn-requestid``. Services in the Amazon S3 lineage send
-``x-amz-request-id`` instead.
+Most services send `x-amzn-requestid`. Services in the Amazon S3 lineage send
+`x-amz-request-id` instead.
 """
 
 _EXTENDED_REQUEST_ID_HEADER = "x-amz-id-2"
 
 
 def parse_retry_after(response: HTTPResponse) -> float | None:
-    """Parse the ``x-amz-retry-after`` header into a backoff duration in seconds.
+    """Parse the `x-amz-retry-after` header into a backoff duration in seconds.
 
     The header value is an integer number of milliseconds. Invalid or missing
-    values are ignored (return ``None``) so they fall back to exponential backoff.
+    values are ignored (return `None`) so they fall back to exponential backoff.
     """
     if _RETRY_AFTER_HEADER not in response.fields:
         return None
@@ -56,8 +56,8 @@ def parse_response_metadata(response: HTTPResponse) -> ResponseMetadata:
     """Extract AWS response metadata from an HTTP response.
 
     The request ID is read from the first present header in
-    ``_REQUEST_ID_HEADERS``. The extended request ID comes from
-    ``x-amz-id-2`` and is only sent by some services.
+    `_REQUEST_ID_HEADERS`. The extended request ID comes from
+    `x-amz-id-2` and is only sent by some services.
 
     Absent or empty headers are left unset rather than raising, since this
     information is diagnostic and must never fail a call.
@@ -83,7 +83,7 @@ def parse_response_metadata(response: HTTPResponse) -> ResponseMetadata:
 def parse_document_discriminator(
     document: Document, default_namespace: str | None
 ) -> ShapeID | None:
-    """Return the shape ID named by a map document's ``__type`` or ``code`` member."""
+    """Return the shape ID named by a map document's `__type` or `code` member."""
     if document.shape_type is ShapeType.MAP:
         map_document = document.as_map()
         code = map_document.get("__type")
@@ -96,7 +96,7 @@ def parse_document_discriminator(
 
 
 def parse_error_code(code: str, default_namespace: str | None) -> ShapeID | None:
-    """Parse an AWS error code into a shape ID, qualified by ``default_namespace`` if needed."""
+    """Parse an AWS error code into a shape ID, qualified by `default_namespace` if needed."""
     if not code:
         return None
 
@@ -114,6 +114,6 @@ def _first_value(field: Field) -> str | None:
     """The field's first value, or None if it has none or the first is empty.
 
     Identifiers are single opaque tokens, so a repeated header is read as its
-    first value rather than joined the way ``as_string`` would.
+    first value rather than joined the way `as_string` would.
     """
     return field.values[0] or None if field.values else None

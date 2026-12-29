@@ -5,8 +5,8 @@
 
 The lockfile pins recent versions, so a lower bound that is too low is never
 exercised: code starts using a newer API, the bound stays put, and a customer
-whose environment holds an older release gets an ``AttributeError`` at runtime.
-This installs every package with ``--resolution lowest-direct`` into a temporary
+whose environment holds an older release gets an `AttributeError` at runtime.
+This installs every package with `--resolution lowest-direct` into a temporary
 venv, imports every shipped module, and type-checks the sources against it.
 Requirements with no lower bound at all are reported directly, since the lowest
 resolution of an unbounded requirement is an arbitrary ancient release.

@@ -3,36 +3,36 @@
 # SPDX-License-Identifier: Apache-2.0
 """Enforces aio naming and separation in package source trees.
 
-A package source root is each directory under a ``src`` directory. Its optional
-``aio`` subfolder holds all async code; everything else must be sync.
+A package source root is each directory under a `src` directory. Its optional
+`aio` subfolder holds all async code; everything else must be sync.
 
-Inside ``<root>/aio``:
-  - classes must be async, and public ones must be named ``Async*``, except the
-    transports with no sync twin in ``_NO_TWIN_NAMES``. A class is
+Inside `<root>/aio`:
+  - classes must be async, and public ones must be named `Async*`, except the
+    transports with no sync twin in `_NO_TWIN_NAMES`. A class is
     async when it has an async method, own or inherited, or its annotations or
-    base class arguments name an ``Async*`` type. A class holding only data (no
+    base class arguments name an `Async*` type. A class holding only data (no
     methods besides dunders) also qualifies, since it serves the async code
     beside it.
-  - public functions (not methods) must be async and be named ``*_async``; an
-    ``async_*`` name is accepted with a warning.
+  - public functions (not methods) must be async and be named `*_async`; an
+    `async_*` name is accepted with a warning.
 
 Outside it:
-  - no imports from an ``aio`` package, including under ``TYPE_CHECKING``.
-  - public classes must not be named ``Async*``.
-  - functions and methods must not be named ``async_*`` or ``*_async``.
-  - no ``async def``.
+  - no imports from an `aio` package, including under `TYPE_CHECKING`.
+  - public classes must not be named `Async*`.
+  - functions and methods must not be named `async_*` or `*_async`.
+  - no `async def`.
 
 Public members a sync twin shares with its aio counterpart must take the same
 argument names, so code switching calling styles keeps its keyword arguments.
 Members on only one side are allowed, since some capabilities (input and duplex
-event streams) are async-only by design. Only twins under ``packages/`` are
+event streams) are async-only by design. Only twins under `packages/` are
 compared, since that requires importing them.
 
 A symbol is private when its name, an enclosing class, or a module path segment
-is ``_``-prefixed, or it is nested in a function.
+is `_`-prefixed, or it is nested in a function.
 
 Output starts with each public aio symbol that has a sync twin
-(``AsyncFoo``/``Foo``, ``foo_async``/``foo``) as a tree by folder, followed by
+(`AsyncFoo`/`Foo`, `foo_async`/`foo`) as a tree by folder, followed by
 the findings.
 """
 
@@ -130,7 +130,7 @@ def dual_mode_tree(modules: "list[_Module]") -> str:
     """Render the public aio symbols that have a sync twin, as a tree by folder.
 
     Each aio symbol is listed under its module with its sync twin, which is shown
-    with its module when that isn't the aio module's mirror outside ``aio``.
+    with its module when that isn't the aio module's mirror outside `aio`.
     """
     rows: dict[tuple[str, ...], list[tuple[str, str]]] = {}
     for pair in _twin_pairs(modules):

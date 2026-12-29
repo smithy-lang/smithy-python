@@ -269,17 +269,19 @@ class Event:
     def decode(cls, source: BytesReader) -> Self | None:
         """Decode an event from a byte stream.
 
-        :param source: An object to read event bytes from. It must have a `read` method
-            that accepts a number of bytes to read.
+        Args:
+            source: An object to read event bytes from. It must have a `read` method
+                that accepts a number of bytes to read.
 
-        :returns: An Event representing the next event on the source, or None if no
+        Returns:
+            An Event representing the next event on the source, or None if no
             data can be read from the source.
         """
         return run_program(cls._decode(source.read))
 
     @classmethod
     def _decode(cls, read: Callable[[int], Any]) -> Program[Self | None]:
-        """Decode the next event, yielding each read of ``size`` bytes as an effect."""
+        """Decode the next event, yielding each read of `size` bytes as an effect."""
         prelude_bytes = yield lambda: read(8)
         if not prelude_bytes:
             # If nothing can be read from the source, return None. If bytes are missing
@@ -338,10 +340,12 @@ class EventHeaderEncoder:
     def encode_headers(self, headers: HEADERS_DICT) -> None:
         """Encode a map of headers.
 
-        :param headers: A mapping of headers to encode.
+        Args:
+            headers: A mapping of headers to encode.
 
-            Sized integer values may be indicated using the `Byte`, `Short`, or `Long`
-            types. int values of unspecified size will be assumed to be 32-bit.
+                Sized integer values may be indicated using the `Byte`, `Short`, or
+                `Long` types. int values of unspecified size will be assumed to be
+                32-bit.
         """
         for key, value in headers.items():
             match value:
@@ -369,8 +373,9 @@ class EventHeaderEncoder:
     def encode_boolean(self, key: str, value: bool) -> None:
         """Encode a boolean header.
 
-        :param key: The header key to encode.
-        :param value: The boolean value to encode.
+        Args:
+            key: The header key to encode.
+            value: The boolean value to encode.
         """
         self._encode_key(key)
         if value:
@@ -381,8 +386,9 @@ class EventHeaderEncoder:
     def encode_byte(self, key: str, value: int) -> None:
         """Encode an 8-bit int header.
 
-        :param key: The header key to encode.
-        :param value: The int value to encode.
+        Args:
+            key: The header key to encode.
+            value: The int value to encode.
         """
         self._encode_key(key)
         self._buffer.write(b"\x02")
@@ -394,8 +400,9 @@ class EventHeaderEncoder:
     def encode_short(self, key: str, value: int) -> None:
         """Encode a 16-bit int header.
 
-        :param key: The header key to encode.
-        :param value: The int value to encode.
+        Args:
+            key: The header key to encode.
+            value: The int value to encode.
         """
         self._encode_key(key)
         self._buffer.write(b"\x03")
@@ -407,8 +414,9 @@ class EventHeaderEncoder:
     def encode_integer(self, key: str, value: int) -> None:
         """Encode a 32-bit int header.
 
-        :param key: The header key to encode.
-        :param value: The int value to encode.
+        Args:
+            key: The header key to encode.
+            value: The int value to encode.
         """
         self._encode_key(key)
         self._buffer.write(b"\x04")
@@ -420,8 +428,9 @@ class EventHeaderEncoder:
     def encode_long(self, key: str, value: int) -> None:
         """Encode a 64-bit int header.
 
-        :param key: The header key to encode.
-        :param value: The int value to encode.
+        Args:
+            key: The header key to encode.
+            value: The int value to encode.
         """
         self._encode_key(key)
         self._buffer.write(b"\x05")
@@ -433,8 +442,9 @@ class EventHeaderEncoder:
     def encode_blob(self, key: str, value: bytes) -> None:
         """Encode a binary header.
 
-        :param key: The header key to encode.
-        :param value: The binary value to encode.
+        Args:
+            key: The header key to encode.
+            value: The binary value to encode.
         """
         # Byte arrays are prefaced with a 16bit length, but are restricted
         # to a max length of 2**15 - 1
@@ -449,8 +459,9 @@ class EventHeaderEncoder:
     def encode_string(self, key: str, value: str) -> None:
         """Encode a string header.
 
-        :param key: The header key to encode.
-        :param value: The string value to encode.
+        Args:
+            key: The header key to encode.
+            value: The string value to encode.
         """
         utf8_string = value.encode("utf-8")
 
@@ -467,8 +478,9 @@ class EventHeaderEncoder:
     def encode_timestamp(self, key: str, value: datetime.datetime) -> None:
         """Encode a timestamp header.
 
-        :param key: The header key to encode.
-        :param value: The timestamp value to encode.
+        Args:
+            key: The header key to encode.
+            value: The timestamp value to encode.
         """
         self._encode_key(key)
         timestamp_millis = int(value.timestamp() * 1000)
@@ -478,8 +490,9 @@ class EventHeaderEncoder:
     def encode_uuid(self, key: str, value: uuid.UUID) -> None:
         """Encode a UUID header.
 
-        :param key: The header key to encode.
-        :param value: The UUID value to encode.
+        Args:
+            key: The header key to encode.
+            value: The UUID value to encode.
         """
         self._encode_key(key)
         self._buffer.write(b"\x09")
@@ -529,8 +542,11 @@ class _DecodeUtils:
     def unpack_uint8(data: BytesLike) -> tuple[int, int]:
         """Parse an unsigned 8-bit integer from the bytes.
 
-        :param data: The bytes to parse from.
-        :returns: A tuple containing the (parsed integer value, bytes consumed)
+        Args:
+            data: The bytes to parse from.
+
+        Returns:
+            A tuple containing the (parsed integer value, bytes consumed)
         """
         value = unpack(_DecodeUtils.UINT8_BYTE_FORMAT, data[:1])[0]
         return value, 1
@@ -539,8 +555,11 @@ class _DecodeUtils:
     def unpack_uint32(data: BytesLike) -> tuple[int, int]:
         """Parse an unsigned 32-bit integer from the bytes.
 
-        :param data: The bytes to parse from.
-        :returns: A tuple containing the (parsed integer value, bytes consumed)
+        Args:
+            data: The bytes to parse from.
+
+        Returns:
+            A tuple containing the (parsed integer value, bytes consumed)
         """
         value = unpack(_DecodeUtils.UINT32_BYTE_FORMAT, data[:4])[0]
         return value, 4
@@ -549,8 +568,11 @@ class _DecodeUtils:
     def unpack_int8(data: BytesLike):
         """Parse a signed 8-bit integer from the bytes.
 
-        :param data: The bytes to parse from.
-        :returns: A tuple containing the (parsed integer value, bytes consumed)
+        Args:
+            data: The bytes to parse from.
+
+        Returns:
+            A tuple containing the (parsed integer value, bytes consumed)
         """
         value = unpack(_DecodeUtils.INT8_BYTE_FORMAT, data[:1])[0]
         return Byte(value), 1
@@ -559,8 +581,11 @@ class _DecodeUtils:
     def unpack_int16(data: BytesLike) -> tuple[int, int]:
         """Parse a signed 16-bit integer from the bytes.
 
-        :param data: The bytes to parse from.
-        :returns: A tuple containing the (parsed integer value, bytes consumed)
+        Args:
+            data: The bytes to parse from.
+
+        Returns:
+            A tuple containing the (parsed integer value, bytes consumed)
         """
         value = unpack(_DecodeUtils.INT16_BYTE_FORMAT, data[:2])[0]
         return Short(value), 2
@@ -569,8 +594,11 @@ class _DecodeUtils:
     def unpack_int32(data: BytesLike) -> tuple[int, int]:
         """Parse a signed 32-bit integer from the bytes.
 
-        :param data: The bytes to parse from.
-        :returns: A tuple containing the (parsed integer value, bytes consumed)
+        Args:
+            data: The bytes to parse from.
+
+        Returns:
+            A tuple containing the (parsed integer value, bytes consumed)
         """
         value = unpack(_DecodeUtils.INT32_BYTE_FORMAT, data[:4])[0]
         return value, 4
@@ -579,8 +607,11 @@ class _DecodeUtils:
     def unpack_int64(data: BytesLike) -> tuple[int, int]:
         """Parse a signed 64-bit integer from the bytes.
 
-        :param data: The bytes to parse from.
-        :returns: A tuple containing the (parsed integer value, bytes consumed)
+        Args:
+            data: The bytes to parse from.
+
+        Returns:
+            A tuple containing the (parsed integer value, bytes consumed)
         """
         value = unpack(_DecodeUtils.INT64_BYTE_FORMAT, data[:8])[0]
         return Long(value), 8
@@ -592,14 +623,21 @@ class _DecodeUtils:
         """Parse a variable length byte array from the bytes.
 
         The bytes are expected to be in the following format:
-            [ length ][0 ... length bytes]
+
+        ```text
+        [ length ][0 ... length bytes]
+        ```
+
         where length is an unsigned integer represented in the smallest number
         of bytes to hold the maximum length of the array.
 
-        :param data: The bytes to parse from.
-        :param length_byte_size: The byte size of the preceding integer that
-            represents the length of the array. Supported values are 1, 2, and 4.
-        :returns: A tuple containing the (parsed bytes, bytes consumed)
+        Args:
+            data: The bytes to parse from.
+            length_byte_size: The byte size of the preceding integer that
+                represents the length of the array. Supported values are 1, 2, and 4.
+
+        Returns:
+            A tuple containing the (parsed bytes, bytes consumed)
         """
         uint_byte_format = _DecodeUtils.UINT_BYTE_FORMAT[length_byte_size]
         length = unpack(uint_byte_format, data[:length_byte_size])[0]
@@ -616,15 +654,22 @@ class _DecodeUtils:
         """Parse a variable length utf-8 string from the bytes.
 
         The bytes are expected to be in the following format:
-            [ length ][0 ... length bytes]
+
+        ```text
+        [ length ][0 ... length bytes]
+        ```
+
         where length is an unsigned integer represented in the smallest number
         of bytes to hold the maximum length of the array and the following
         bytes are a valid utf-8 string.
 
-        :param data: The bytes to parse from.
-        :param length_byte_size: The byte size of the preceding integer that
-            represents the length of the array. Supported values are 1, 2, and 4.
-        :returns: A tuple containing the (parsed string, bytes consumed)
+        Args:
+            data: The bytes to parse from.
+            length_byte_size: The byte size of the preceding integer that
+                represents the length of the array. Supported values are 1, 2, and 4.
+
+        Returns:
+            A tuple containing the (parsed string, bytes consumed)
         """
         array_bytes, consumed = _DecodeUtils.unpack_byte_array(data, length_byte_size)
         return array_bytes.decode("utf-8"), consumed
@@ -636,8 +681,11 @@ class _DecodeUtils:
         The bytes are expected to be a signed 64-bit integer representing the number of
         milliseconds since the epoch.
 
-        :param data: The bytes to parse from.
-        :returns: A tuple containing the (datetime.datetime, bytes consumed).
+        Args:
+            data: The bytes to parse from.
+
+        Returns:
+            A tuple containing the (datetime.datetime, bytes consumed).
         """
         int_value, consumed = _DecodeUtils.unpack_int64(data)
         timestamp_value = TimestampFormat.EPOCH_SECONDS.deserialize(int_value / 1000)
@@ -647,8 +695,11 @@ class _DecodeUtils:
     def unpack_uuid(data: BytesLike) -> tuple[uuid.UUID, int]:
         """Parse a 16-byte uuid from the bytes.
 
-        :param data: The bytes to parse from.
-        :returns: A tuple containing the (uuid, bytes consumed).
+        Args:
+            data: The bytes to parse from.
+
+        Returns:
+            A tuple containing the (uuid, bytes consumed).
         """
         return uuid.UUID(bytes=bytes(data[:16])), 16
 
@@ -680,7 +731,8 @@ class EventHeaderDecoder(Iterator[tuple[str, HEADER_VALUE]]):
     def __init__(self, header_bytes: BytesLike) -> None:
         """Initialize an event header decoder.
 
-        :param header_bytes: A bytes or memoryview to read headers from.
+        Args:
+            header_bytes: A bytes or memoryview to read headers from.
         """
         # Use a memoryview here to avoid doing a ton of copies
         if not isinstance(header_bytes, memoryview):
@@ -700,7 +752,8 @@ class EventHeaderDecoder(Iterator[tuple[str, HEADER_VALUE]]):
     def decode_headers(self) -> HEADERS_DICT:
         """Decode all remaining headers.
 
-        :returns: A dict containing all remaining headers read from the source.
+        Returns:
+            A dict containing all remaining headers read from the source.
         """
         result: HEADERS_DICT = {}
         for k, v in self:
@@ -712,7 +765,8 @@ class EventHeaderDecoder(Iterator[tuple[str, HEADER_VALUE]]):
     def decode_header(self) -> tuple[str, HEADER_VALUE]:
         """Decode a single key-value pair from the source.
 
-        :returns: A single key-value pair read from the source.
+        Returns:
+            A single key-value pair read from the source.
         """
         key, consumed = _DecodeUtils.unpack_utf8_string(self._data, 1)
         self._advance_data(consumed)
@@ -735,9 +789,12 @@ class _EventEncoder:
     def encode_bytes(self, *, headers: bytes = b"", payload: bytes = b"") -> bytes:
         """Encode message bytes into a binary event.
 
-        :param headers: The bytes representing the event headers.
-        :param payload: The bytes representing the event payload.
-        :returns: The fully encoded binary event, including the prelude and trailing
+        Args:
+            headers: The bytes representing the event headers.
+            payload: The bytes representing the event payload.
+
+        Returns:
+            The fully encoded binary event, including the prelude and trailing
             crc.
         """
         if len(headers) > MAX_HEADERS_LENGTH:

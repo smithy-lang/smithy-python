@@ -47,7 +47,8 @@ def resolve_service(
 ) -> ServiceShape | None:
     """Resolve an absolute service ID or the sole non-mixin service.
 
-    Invalid or ambiguous selections raise :class:`InvalidInvocationError`.
+    Invalid or ambiguous selections raise
+    [`InvalidInvocationError`][smithy_python.exceptions.InvalidInvocationError].
     """
     if service_id is not None:
         try:
@@ -125,8 +126,8 @@ def select_shapes(
 ) -> Selection:
     """Select data for generation from an already loaded, flattened model.
 
-    Service selection failures raise ``InvalidInvocationError``. Without a
-    service, case-insensitive data-shape name conflicts raise ``ModelError``.
+    Service selection failures raise `InvalidInvocationError`. Without a
+    service, case-insensitive data-shape name conflicts raise `ModelError`.
     This stage neither validates Smithy semantics nor writes output.
     """
     service = resolve_service(

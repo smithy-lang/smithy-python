@@ -86,7 +86,7 @@ _EVENT_STREAM_SOURCE = PropertyKey(
 """Carries the response-body reader already positioned past the initial-response event.
 
 RPC output streams read their initial response off the first event frame in
-``deserialize_response_program``; the receiver then continues from this same reader so
+`deserialize_response_program`; the receiver then continues from this same reader so
 the frames stay in order. It's a sync reader for sync clients and an async one for
 async clients.
 """
@@ -94,9 +94,9 @@ async clients.
 _PREFETCHED_EVENT = PropertyKey(
     key="smithy_http_event_stream_prefetched", value_type=object
 )
-"""Carries a first stream event already decoded off the body in ``deserialize_response_program``.
+"""Carries a first stream event already decoded off the body in `deserialize_response_program`.
 
-When the output has no ``initial-response`` the first frame is a real event, not the
+When the output has no `initial-response` the first frame is a real event, not the
 output; it is stashed here so the receiver replays it before reading the next frame.
 """
 
@@ -228,16 +228,18 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
     ) -> Any:
         """Creates a receiver for an output event stream of a sync client.
 
-        It returns an :py:class:`~smithy_core.interfaces.eventstream.EventReceiver`.
-        The return type is ``Any`` because the async protocols extending this one
-        return an async receiver from the same method instead.
+        It returns an
+        [`EventReceiver`][smithy_core.interfaces.eventstream.EventReceiver]. The return
+        type is `Any` because the async protocols extending this one return an async
+        receiver from the same method instead.
 
-        :param operation: The event stream operation.
-        :param request: The transport request that was sent for this stream.
-        :param response: The transport response that was received for this stream.
-        :param event_type: The type of event to receive.
-        :param event_deserializer: The deserializer to be used to deserialize events.
-        :param context: A context bag for the request.
+        Args:
+            operation: The event stream operation.
+            request: The transport request that was sent for this stream.
+            response: The transport response that was received for this stream.
+            event_type: The type of event to receive.
+            event_deserializer: The deserializer to be used to deserialize events.
+            context: A context bag for the request.
         """
         return self._new_event_receiver(
             self._event_source(response.body), event_deserializer
@@ -305,7 +307,7 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
                 )
 
     def _decode_event(self, source: Any) -> Any:
-        """Decode the next event frame off a source from ``_event_source``.
+        """Decode the next event frame off a source from `_event_source`.
 
         This is an effect of the event stream deserialization program, so the async
         client returns an awaitable.
@@ -551,8 +553,8 @@ class RpcClientProtocol(HttpClientProtocol):
 
     RPC protocols serialize the whole operation input through a codec rather than via
     HTTP bindings. Per the Amazon event stream specification, an RPC event stream
-    carries the operation input and output as ``initial-request`` and
-    ``initial-response`` events at the head of the stream rather than as the HTTP
+    carries the operation input and output as `initial-request` and
+    `initial-response` events at the head of the stream rather than as the HTTP
     request and response bodies.
     """
 
@@ -673,10 +675,11 @@ class RpcClientProtocol(HttpClientProtocol):
     ](
         self, operation: APIOperation[OperationInput, OperationOutput]
     ) -> OperationOutput:
-        """Build the output when no ``initial-response`` precedes the event stream.
+        """Build the output when no `initial-response` precedes the event stream.
 
-        :raises MissingInitialResponse: when the output has a required member without
-            a default, which an absent initial-response cannot fill.
+        Raises:
+            MissingInitialResponse: when the output has a required member without
+                a default, which an absent initial-response cannot fill.
         """
         if self._requires_initial_response(operation.output_schema):
             from smithy_aws_event_stream.exceptions import MissingInitialResponse
@@ -698,7 +701,7 @@ class RpcClientProtocol(HttpClientProtocol):
     def _resolve_event_stream_http(
         service_schema: "StaticSchema | Schema", protocol_id: ShapeID
     ) -> tuple[str, ...]:
-        """Read this protocol's ``eventStreamHttp`` ALPN list off the service schema.
+        """Read this protocol's `eventStreamHttp` ALPN list off the service schema.
 
         Keyed by the protocol's own id, so a service carrying several protocol traits
         yields each protocol its own value rather than a flattened one. The compact
@@ -754,7 +757,7 @@ class RpcClientProtocol(HttpClientProtocol):
         return _QUERY_ERROR_FAULTS.get(query_error[1])
 
     def _query_error(self, response: HTTPResponse) -> tuple[str, str] | None:
-        """Parse ``x-amzn-query-error`` as ``(code, type)``, if this service sends it."""
+        """Parse `x-amzn-query-error` as `(code, type)`, if this service sends it."""
         if not self._query_compatible or _QUERY_ERROR_HEADER not in response.fields:
             return None
         code, _, error_type = (
@@ -767,9 +770,9 @@ class RpcClientProtocol(HttpClientProtocol):
 
     @staticmethod
     def _is_event_stream_member(member: Schema | None) -> bool:
-        """Whether a ``@streaming`` member is an EVENT stream (union), not a data stream.
+        """Whether a `@streaming` member is an EVENT stream (union), not a data stream.
 
-        ``input_stream_member``/``output_stream_member`` match any ``@streaming``
+        `input_stream_member`/`output_stream_member` match any `@streaming`
         member; a blob target is a data stream, only a union target is an event stream.
         """
         return member is not None and member.expect_member_target().shape_type is (
@@ -791,11 +794,11 @@ class RpcClientProtocol(HttpClientProtocol):
 
     @staticmethod
     def _requires_initial_response(output: Schema) -> bool:
-        """Whether the output needs an ``initial-response`` to be populated.
+        """Whether the output needs an `initial-response` to be populated.
 
         An empty document satisfies any member that is optional or has a default
-        (clients fill defaults), so only a ``@required`` member without a ``@default``
-        or ``@clientOptional`` forces an initial-response. The event stream member
+        (clients fill defaults), so only a `@required` member without a `@default`
+        or `@clientOptional` forces an initial-response. The event stream member
         never does, since the stream itself carries it.
         """
         for member in output.members.values():
@@ -813,10 +816,10 @@ class _RpcV2ProtocolBase(RpcClientProtocol):
     """Shared framing for the Smithy RPC v2 protocol family (rpcv2Cbor, rpcv2Json).
 
     Subclasses supply the codec-specific pieces: the protocol id, content type,
-    ``Smithy-Protocol`` header value, the empty-document sentinel, codec construction,
-    and error ``__type`` decoding. All HTTP/RPC framing lives here, including the
-    check that a response echoes the request's ``Smithy-Protocol`` header. It runs in
-    ``deserialize_response_program``, so sync and async clients (and the async
+    `Smithy-Protocol` header value, the empty-document sentinel, codec construction,
+    and error `__type` decoding. All HTTP/RPC framing lives here, including the
+    check that a response echoes the request's `Smithy-Protocol` header. It runs in
+    `deserialize_response_program`, so sync and async clients (and the async
     event-stream response path) share it.
     """
 
@@ -971,7 +974,7 @@ class _RpcV2ProtocolBase(RpcClientProtocol):
 
     def _decode_document(self, body: bytes) -> object:
         """Decode a serialized document to a Python object, for reading the error
-        ``__type`` discriminator.
+        `__type` discriminator.
         """
         raise NotImplementedError
 
@@ -1165,7 +1168,7 @@ def _is_transient_error(status: int, code: str | None) -> bool:
 
 
 def _close(stream: Any) -> Any:
-    """Effect: close a stream, returning the awaitable if its ``close`` is async.
+    """Effect: close a stream, returning the awaitable if its `close` is async.
 
     Mode-neutral: the async program runner awaits the result, the sync one calls it.
     """
@@ -1177,7 +1180,7 @@ def _close(stream: Any) -> Any:
 def _is_unit(schema: Schema | None) -> bool:
     """rpcv2Cbor treats an operation with unit input as having no body, and unit output
     as an empty response. Codegen synthesizes a wrapper struct for a unit member but
-    tags it with ``smithy.synthetic#originalShapeId = smithy.api#Unit``.
+    tags it with `smithy.synthetic#originalShapeId = smithy.api#Unit`.
     """
     if schema is None:
         return False
@@ -1196,7 +1199,7 @@ def _missing_event_stream() -> MissingDependencyError:
 class _PrependedEventStream:
     """Serves one already-decoded event's bytes ahead of a live byte stream.
 
-    Lets the receiver read a first event that ``deserialize_response_program`` pre-fetched
+    Lets the receiver read a first event that `deserialize_response_program` pre-fetched
     (an output with no initial-response) as though it were still on the wire, then
     continues from the real source.
     """

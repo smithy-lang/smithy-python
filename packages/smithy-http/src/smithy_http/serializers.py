@@ -88,14 +88,15 @@ class HTTPRequestSerializer(SpecificShapeSerializer):
     ) -> None:
         """Initialize an HTTPRequestSerializer.
 
-        :param payload_codec: The codec to use to serialize the HTTP payload, if one is
-            present.
-        :param http_trait: The HTTP trait of the operation being handled.
-        :param omit_empty_payload: Whether an empty payload should be omitted.
-        :param operation_metadata: Optional cached operation binding metadata.
-        :param event_stream_body: Creates the body that event stream events are
-            written to. Event stream inputs are unsupported without it.
-        :param request_compression: The operation's resolved compression policy.
+        Args:
+            payload_codec: The codec to use to serialize the HTTP payload, if one is
+                present.
+            http_trait: The HTTP trait of the operation being handled.
+            omit_empty_payload: Whether an empty payload should be omitted.
+            operation_metadata: Optional cached operation binding metadata.
+            event_stream_body: Creates the body that event stream events are
+                written to. Event stream inputs are unsupported without it.
+            request_compression: The operation's resolved compression policy.
         """
         self._event_stream_body = event_stream_body
         self._request_compression = request_compression
@@ -129,8 +130,8 @@ class HTTPBindingSerializer(InterceptingSerializer):
     """Serialize structure members into HTTP request binding locations.
 
     Generated structures drive this serializer directly through
-    :py:meth:`SerializeableStruct.serialize_members`. Call
-    :py:meth:`build_request` after all members have been written.
+    [`SerializeableStruct.serialize_members`][smithy_core.serializers.SerializeableStruct.serialize_members].
+    Call `build_request` after all members have been written.
     """
 
     def __init__(
@@ -146,14 +147,15 @@ class HTTPBindingSerializer(InterceptingSerializer):
     ) -> None:
         """Initialize an HTTPBindingSerializer.
 
-        :param payload_codec: The codec used to serialize document-bound members.
-        :param schema: The structure schema whose members are being serialized.
-        :param http_trait: The HTTP trait of the operation being handled.
-        :param omit_empty_payload: Whether an empty document payload should be omitted.
-        :param operation_metadata: Optional cached operation binding metadata.
-        :param event_stream_body: Creates the body that event stream events are
-            written to. Event stream inputs are unsupported without it.
-        :param request_compression: The operation's resolved compression policy.
+        Args:
+            payload_codec: The codec used to serialize document-bound members.
+            schema: The structure schema whose members are being serialized.
+            http_trait: The HTTP trait of the operation being handled.
+            omit_empty_payload: Whether an empty document payload should be omitted.
+            operation_metadata: Optional cached operation binding metadata.
+            event_stream_body: Creates the body that event stream events are
+                written to. Event stream inputs are unsupported without it.
+            request_compression: The operation's resolved compression policy.
         """
         self._request_compression = request_compression
         self._operation_metadata = (
@@ -219,7 +221,7 @@ class HTTPBindingSerializer(InterceptingSerializer):
         )
 
     def before(self, schema: Schema) -> ShapeSerializer:
-        """Return the serializer for the HTTP binding of ``schema``."""
+        """Return the serializer for the HTTP binding of `schema`."""
         metadata = self._binding_metadata.members[schema.expect_member_index()]
         match metadata.request_binding:
             case Binding.HEADER | Binding.PREFIX_HEADERS:
@@ -330,8 +332,9 @@ class HTTPBindingSerializer(InterceptingSerializer):
 class HTTPRequestBindingSerializer(InterceptingSerializer):
     """Legacy request binding router.
 
-    New code should use :py:class:`HTTPBindingSerializer`, which also owns payload
-    setup and request finalization.
+    New code should use
+    [`HTTPBindingSerializer`][smithy_http.serializers.HTTPBindingSerializer], which also
+    owns payload setup and request finalization.
     """
 
     def __init__(
@@ -374,13 +377,14 @@ class HTTPResponseSerializer(SpecificShapeSerializer):
     ) -> None:
         """Initialize an HTTPResponseSerializer.
 
-        :param payload_codec: The codec to use to serialize the HTTP payload, if one is
-            present.
-        :param http_trait: The HTTP trait of the operation being handled.
-        :param omit_empty_payload: Whether an empty payload should be omitted.
-        :param operation_metadata: Optional cached operation binding metadata.
-        :param event_stream_body: Creates the body that event stream events are
-            written to. Event stream outputs are unsupported without it.
+        Args:
+            payload_codec: The codec to use to serialize the HTTP payload, if one is
+                present.
+            http_trait: The HTTP trait of the operation being handled.
+            omit_empty_payload: Whether an empty payload should be omitted.
+            operation_metadata: Optional cached operation binding metadata.
+            event_stream_body: Creates the body that event stream events are
+                written to. Event stream outputs are unsupported without it.
         """
         self._event_stream_body = event_stream_body
         self._operation_metadata = operation_metadata or (
@@ -496,8 +500,10 @@ class HTTPResponseBindingSerializer(InterceptingSerializer):
     ) -> None:
         """Initialize an HTTPResponseBindingSerializer.
 
-        :param payload_serializer: The :py:class:`ShapeSerializer` to use to serialize
-            the payload, if necessary.
+        Args:
+            payload_serializer: The
+                [`ShapeSerializer`][smithy_core.serializers.ShapeSerializer] to use to
+                serialize the payload, if necessary.
         """
         self._payload_serializer = payload_serializer
         self.header_serializer: HTTPHeaderSerializer = HTTPHeaderSerializer(
@@ -568,16 +574,17 @@ class HTTPHeaderSerializer(SpecificShapeSerializer):
     ) -> None:
         """Initialize an HTTPHeaderSerializer.
 
-        :param key: An optional key to specifically write. If not set, the
-            :py:class:`HTTPHeaderTrait` will be checked instead. Required when
-            collecting list entries.
-        :param headers: An optional list of header tuples to append to. If not
-            set, one will be created. Values appended will not be escaped.
-        :param response: Whether to use response-direction member metadata.
-        :param header_names: Declared explicit header names that take precedence over
-            prefix-header map entries.
-        :param timestamp_format: A fixed timestamp format for list entries.
-        :param has_media_type: Whether list entries require base64 encoding.
+        Args:
+            key: An optional key to specifically write. If not set, the
+                [`HTTPHeaderTrait`][smithy_core.traits.HTTPHeaderTrait] will be checked
+                instead. Required when collecting list entries.
+            headers: An optional list of header tuples to append to. If not
+                set, one will be created. Values appended will not be escaped.
+            response: Whether to use response-direction member metadata.
+            header_names: Declared explicit header names that take precedence over
+                prefix-header map entries.
+            timestamp_format: A fixed timestamp format for list entries.
+            has_media_type: Whether list entries require base64 encoding.
         """
         self.headers: list[tuple[str, str]] = headers if headers is not None else []
         self._key = key
@@ -713,9 +720,10 @@ class HTTPHeaderMapSerializer(MapSerializer):
     ) -> None:
         """Initialize an HTTPHeaderMapSerializer.
 
-        :param prefix: The prefix to prepend to each of the map keys.
-        :param headers: The list of header tuples to append to.
-        :param header_names: Explicit header names that take precedence over map keys.
+        Args:
+            prefix: The prefix to prepend to each of the map keys.
+            headers: The list of header tuples to append to.
+            header_names: Explicit header names that take precedence over map keys.
         """
         self._prefix = prefix
         self._headers = headers
@@ -760,13 +768,14 @@ class HTTPQuerySerializer(SpecificShapeSerializer):
     ) -> None:
         """Initialize an HTTPQuerySerializer.
 
-        :param key: An optional key to specifically write. If not set, the
-            :py:class:`HTTPQueryTrait` will be checked instead. Required when
-            collecting list or map entries.
-        :param params: An optional list of query tuples to append to. If not
-            set, one will be created.
-        :param query_param_exclusions: Query names that map entries cannot override.
-        :param timestamp_format: A fixed timestamp format for list entries.
+        Args:
+            key: An optional key to specifically write. If not set, the
+                [`HTTPQueryTrait`][smithy_core.traits.HTTPQueryTrait] will be checked
+                instead. Required when collecting list or map entries.
+            params: An optional list of query tuples to append to. If not
+                set, one will be created.
+            query_param_exclusions: Query names that map entries cannot override.
+            timestamp_format: A fixed timestamp format for list entries.
         """
         self.query_params: list[tuple[str, str]] = params if params is not None else []
         self._key = key
@@ -864,9 +873,10 @@ class HTTPPathSerializer(SpecificShapeSerializer):
     ) -> None:
         """Initialize an HTTPPathSerializer.
 
-        :param path_pattern: The pattern to bind properties to. This is also used to
-            detect greedy labels, which have different escaping requirements.
-        :param greedy_label_names: Cached names of greedy labels.
+        Args:
+            path_pattern: The pattern to bind properties to. This is also used to
+                detect greedy labels, which have different escaping requirements.
+            greedy_label_names: Cached names of greedy labels.
         """
         self._path_pattern = path_pattern
         self._member_metadata: HTTPMemberBindingMetadata | None = None
@@ -956,8 +966,9 @@ class HTTPQueryMapSerializer(MapSerializer):
     ) -> None:
         """Initialize an HTTPQueryMapSerializer.
 
-        :param query_params: The list of query param tuples to append to.
-        :param query_param_exclusions: Query names that map entries cannot override.
+        Args:
+            query_params: The list of query param tuples to append to.
+            query_param_exclusions: Query names that map entries cannot override.
         """
         self._query_params = query_params
         self._query_param_exclusions = query_param_exclusions
@@ -974,8 +985,9 @@ class HTTPQueryMapValueSerializer(SpecificShapeSerializer):
     def __init__(self, key: str, query_params: list[tuple[str, str]]) -> None:
         """Initialize an HTTPQueryMapValueSerializer.
 
-        :param key: The key of the query parameter.
-        :param query_params: The list of query param tuples to append to.
+        Args:
+            key: The key of the query parameter.
+            query_params: The list of query param tuples to append to.
         """
         self._key = key
         self._query_params = query_params
@@ -1040,7 +1052,7 @@ def _set_content_length(
 def _compute_content_length(payload: "AsyncStreamingBlob") -> int | None:
     """Determine the length of a raw payload without consuming it.
 
-    ``bytes`` and ``bytearray`` report their length, and synchronously seekable
+    `bytes` and `bytearray` report their length, and synchronously seekable
     streams are measured from their current position to the end. The length of any
     other stream, including async streams, is unknown.
     """

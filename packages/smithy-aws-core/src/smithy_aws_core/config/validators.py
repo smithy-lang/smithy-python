@@ -48,8 +48,11 @@ def validate_region(value: object) -> None:
     Region is required and must be explicitly set via env var, config file,
     or override.
 
-    :param value: The resolved region value.
-    :raises ConfigValidationError: If the value is None or doesn't match the pattern.
+    Args:
+        value: The resolved region value.
+
+    Raises:
+        ConfigValidationError: If the value is None or doesn't match the pattern.
     """
     if value is None:
         raise ConfigValidationError(
@@ -108,8 +111,11 @@ def validate_retry_mode(retry_mode: str) -> None:
 
     Valid values: 'standard', 'adaptive'
 
-    :param retry_mode: The retry mode value to validate
-    :raises: ConfigValidationError: If the retry mode is invalid
+    Args:
+        retry_mode: The retry mode value to validate
+
+    Raises:
+        ConfigValidationError: If the retry mode is invalid
     """
     # NOTE: RetryStrategyType includes 'simple' for direct config use, but it isn't a
     # valid string mode here. 'legacy' is intentionally rejected as a direct override
@@ -133,9 +139,11 @@ def validate_max_attempts(
 ) -> None:
     """Validate max_attempts
 
-    :param max_attempts: The max attempts value.
+    Args:
+        max_attempts: The max attempts value.
 
-    :raises ConfigValidationError: If the value is not an integer or is less than 1.
+    Raises:
+        ConfigValidationError: If the value is not an integer or is less than 1.
     """
     if max_attempts is None:
         return
@@ -158,10 +166,13 @@ def validate_profile(
 ) -> None:
     """Validate that a requested profile exists in the config files.
 
-    :param profile_name: The active profile name to check.
-    :param available_profiles: Profile names defined in the config files.
-    :param source: Where the profile name came from, used to format the error.
-    :raises ProfileNotFoundError: If the profile is not defined.
+    Args:
+        profile_name: The active profile name to check.
+        available_profiles: Profile names defined in the config files.
+        source: Where the profile name came from, used to format the error.
+
+    Raises:
+        ProfileNotFoundError: If the profile is not defined.
     """
     if profile_name not in available_profiles:
         # Only OVERRIDE and ENV reach here; a DEFAULT profile is never validated.
@@ -180,7 +191,8 @@ def validate_sdk_ua_app_id(value: object) -> None:
 
     The app ID is still used. Config is resolved once, so the warning is logged once.
 
-    :param value: The resolved app ID value.
+    Args:
+        value: The resolved app ID value.
     """
     if isinstance(value, str) and len(value) > _SDK_UA_APP_ID_MAX_LENGTH:
         logger.warning(
@@ -196,8 +208,11 @@ def validate_request_checksum_calculation(value: object) -> None:
     Valid values: 'when_supported', 'when_required', or None for the default. The
     resolver lowercases values from the environment and shared config files.
 
-    :param value: The value to validate.
-    :raises ConfigValidationError: If the value is invalid.
+    Args:
+        value: The value to validate.
+
+    Raises:
+        ConfigValidationError: If the value is invalid.
     """
     _validate_choice(
         "request_checksum_calculation", value, RequestChecksumCalculation.__value__
@@ -210,8 +225,11 @@ def validate_response_checksum_validation(value: object) -> None:
     Valid values: 'when_supported', 'when_required', or None for the default. The
     resolver lowercases values from the environment and shared config files.
 
-    :param value: The value to validate.
-    :raises ConfigValidationError: If the value is invalid.
+    Args:
+        value: The value to validate.
+
+    Raises:
+        ConfigValidationError: If the value is invalid.
     """
     _validate_choice(
         "response_checksum_validation", value, ResponseChecksumValidation.__value__
@@ -223,8 +241,11 @@ def validate_account_id_endpoint_mode(value: object) -> None:
 
     Valid values: 'preferred', 'disabled', 'required', or None.
 
-    :param value: The resolved account ID endpoint mode value.
-    :raises ConfigValidationError: If the value is not a valid mode.
+    Args:
+        value: The resolved account ID endpoint mode value.
+
+    Raises:
+        ConfigValidationError: If the value is not a valid mode.
     """
     if value is not None and value not in _ACCOUNT_ID_ENDPOINT_MODES:
         raise ConfigValidationError(

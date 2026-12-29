@@ -56,7 +56,7 @@ class JsonString(str):
 
     @staticmethod
     def from_json(j: Any) -> "JsonString":
-        """Create a JSON string by serializing ``j``."""
+        """Create a JSON string by serializing `j`."""
         json_string = JsonString(json.dumps(j))
         json_string._json = j
         return json_string
@@ -75,7 +75,7 @@ class JsonBlob(bytes):
 
     @staticmethod
     def from_json(j: Any) -> "JsonBlob":
-        """Create a JSON blob by serializing ``j``."""
+        """Create a JSON blob by serializing `j`."""
         json_string = JsonBlob(json.dumps(j).encode(encoding="utf-8"))
         json_string._json = j
         return json_string
@@ -84,11 +84,11 @@ class JsonBlob(bytes):
 class UnknownEnumMixin:
     """Adds unknown-value support to a generated enum.
 
-    Mixed into an :class:`enum.Enum` with a data type, e.g.
-    ``class Color(UnknownEnumMixin, StrEnum)``. Unrecognized values become
-    pseudo-members (flagged by :attr:`is_unknown`) instead of raising. A value
+    Mixed into an `enum.Enum` with a data type, e.g.
+    `class Color(UnknownEnumMixin, StrEnum)`. Unrecognized values become
+    pseudo-members (flagged by `is_unknown`) instead of raising. A value
     from the wire keeps native equality; an error-correction placeholder
-    (:meth:`_corrected`) equals only itself.
+    (`_corrected`) equals only itself.
     """
 
     if TYPE_CHECKING:
@@ -142,7 +142,8 @@ class UnknownEnumMixin:
 class TimestampFormat(Enum):
     """Smithy-defined timestamp formats with serialization and deserialization helpers.
 
-    See `Smithy's docs <https://smithy.io/2.0/spec/protocol-traits.html#smithy-api-timestampformat-trait>`_
+    See [Smithy's
+    docs](https://smithy.io/2.0/spec/protocol-traits.html#smithy-api-timestampformat-trait)
     for more details.
     """
 
@@ -162,8 +163,11 @@ class TimestampFormat(Enum):
     def serialize(self, value: datetime) -> str | float:
         """Serializes a datetime into the timestamp format.
 
-        :param value: The timestamp to serialize.
-        :returns: A formatted timestamp. This will be a float for EPOCH_SECONDS, or a
+        Args:
+            value: The timestamp to serialize.
+
+        Returns:
+            A formatted timestamp. This will be a float for EPOCH_SECONDS, or a
             string otherwise.
         """
         value = ensure_utc(value)
@@ -178,10 +182,13 @@ class TimestampFormat(Enum):
     def deserialize(self, value: str | float) -> datetime:
         """Deserializes a datetime from a value of the format.
 
-        :param value: The timestamp value to deserialize. If the format is
-            EPOCH_SECONDS, the value must be an int or float, or a string containing an
-            int or float. Otherwise, it must be a string.
-        :returns: The provided value as a datetime instance.
+        Args:
+            value: The timestamp value to deserialize. If the format is
+                EPOCH_SECONDS, the value must be an int or float, or a string containing
+                an int or float. Otherwise, it must be a string.
+
+        Returns:
+            The provided value as a datetime instance.
         """
         match self:
             case TimestampFormat.EPOCH_SECONDS:
@@ -218,7 +225,7 @@ class PathPattern:
         )
 
     def format(self, *args: object, **kwargs: str) -> str:
-        """Fill in the path labels, rejecting ``/`` in non-greedy labels."""
+        """Fill in the path labels, rejecting `/` in non-greedy labels."""
         if args:
             raise ValueError("PathPattern formatting requires only keyword arguments.")
 
@@ -240,12 +247,12 @@ class PathPattern:
 class PropertyKey[T](_PropertyKey[T]):
     """A typed property key.
 
-    .. code-block:: python
-
-        UNION_PROPERTY: PropertyKey[str | int] = PropertyKey(
-            key="union",
-            value_type=str | int,
-        )
+    ```python
+    UNION_PROPERTY: PropertyKey[str | int] = PropertyKey(
+        key="union",
+        value_type=str | int,
+    )
+    ```
     """
 
     key: str
@@ -263,9 +270,10 @@ class PropertyKey[T](_PropertyKey[T]):
 class TypedProperties(UserDict[str, Any], _TypedProperties):
     """A map with typed setters and getters.
 
-    Keys can be either a string or a :py:class:`smithy_core.interfaces.PropertyKey`.
-    Using a PropertyKey instead of a string enables type checkers to narrow to the
-    associated value type rather than having to use Any.
+    Keys can be either a string or a
+    [`smithy_core.interfaces.PropertyKey`][smithy_core.interfaces.PropertyKey]. Using a
+    PropertyKey instead of a string enables type checkers to narrow to the associated
+    value type rather than having to use Any.
 
     Letting the value be either a string or PropertyKey allows consumers who care about
     typing to get it, and those who don't care about typing to not have to think about
@@ -273,32 +281,32 @@ class TypedProperties(UserDict[str, Any], _TypedProperties):
 
     No runtime type assertion is performed.
 
-    ..code-block:: python
+    ```python
+    foo = PropertyKey(key="foo", value_type=str)
+    properties = TypedProperties()
+    properties[foo] = "bar"
 
-        foo = PropertyKey(key="foo", value_type=str)
-        properties = TypedProperties()
-        properties[foo] = "bar"
-
-        assert assert_type(properties[foo], str) == "bar"
-        assert assert_type(properties["foo"], Any) == "bar"
+    assert assert_type(properties[foo], str) == "bar"
+    assert assert_type(properties["foo"], Any) == "bar"
+    ```
 
     Note that unions and other special types cannot easily be used here due to being
-    incompatible with ``type[T]``. PEP747 proposes a fix to this case, but it has not
+    incompatible with `type[T]`. PEP747 proposes a fix to this case, but it has not
     yet been accepted. In the meantime, there is a workaround. The PropertyKey must
-    be assigned to an explicitly typed variable, and the ``value_type`` parameter of
-    the constructor must have a ``# type: ignore`` comment, like so:
+    be assigned to an explicitly typed variable, and the `value_type` parameter of
+    the constructor must have a `# type: ignore` comment, like so:
 
-    .. code-block:: python
+    ```python
+    UNION_PROPERTY: PropertyKey[str | int] = PropertyKey(
+        key="union",
+        value_type=str | int,  # type: ignore
+    )
 
-        UNION_PROPERTY: PropertyKey[str | int] = PropertyKey(
-            key="union",
-            value_type=str | int,  # type: ignore
-        )
+    properties = TypedProperties()
+    properties[UNION_PROPERTY] = "foo"
 
-        properties = TypedProperties()
-        properties[UNION_PROPERTY] = "foo"
-
-        assert assert_type(properties[UNION_PROPERTY], str | int) == "foo"
+    assert assert_type(properties[UNION_PROPERTY], str | int) == "foo"
+    ```
 
     Type checkers will be able to use such a property as expected.
     """

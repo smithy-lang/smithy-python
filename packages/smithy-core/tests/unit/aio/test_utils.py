@@ -119,7 +119,7 @@ async def test_seek_respects_seekable_function() -> None:
 
 
 class _AwaitableReadResult:
-    """A reader whose plain ``read`` returns an awaitable."""
+    """A reader whose plain `read` returns an awaitable."""
 
     def read(self, size: int = -1) -> Any:
         async def data() -> bytes:

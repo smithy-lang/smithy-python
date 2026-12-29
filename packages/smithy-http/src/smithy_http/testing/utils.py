@@ -17,12 +17,15 @@ def create_test_request(
 ) -> HTTPRequest:
     """Create test HTTPRequest with defaults.
 
-    :param method: HTTP method (GET, POST, etc.)
-    :param host: Host name (e.g., "test.aws.dev")
-    :param path: Optional path (e.g., "/users")
-    :param headers: Optional headers as list of (name, value) tuples
-    :param body: Request body as bytes
-    :return: Configured HTTPRequest for testing
+    Args:
+        method: HTTP method (GET, POST, etc.)
+        host: Host name (e.g., "test.aws.dev")
+        path: Optional path (e.g., "/users")
+        headers: Optional headers as list of (name, value) tuples
+        body: Request body as bytes
+
+    Returns:
+        Configured HTTPRequest for testing
     """
     return HTTPRequest(
         destination=URI(host=host, path=path),

@@ -33,7 +33,7 @@ __all__ = [
 ]
 
 type _Matcher[T] = str | Callable[[T], bool | None]
-"""An exact string, a ``"/regex/"`` string, or a callable returning True or None."""
+"""An exact string, a `"/regex/"` string, or a callable returning True or None."""
 
 type _EntriesMatcher = (
     Mapping[str, _Matcher[str]] | Callable[[dict[str, str]], bool | None]
@@ -45,7 +45,8 @@ type _ResponseBody = str | AnyStreamingBlob
 def mock[C](client: Client[C]) -> "HTTPMockController":
     """Take over a client so its requests are matched and answered, never sent.
 
-    :raises TypeError: If the client isn't a sync client this mock can take over.
+    Raises:
+        TypeError: If the client isn't a sync client this mock can take over.
     """
     if not isinstance(client, Client):  # pyright: ignore[reportUnnecessaryIsInstance]
         raise TypeError(
@@ -145,11 +146,14 @@ class HTTPMockController:
     ) -> tuple[int, list[tuple[str, str]], AnyStreamingBlob]:
         """Match a request, then return the status, headers and body to answer it.
 
-        :param body: The request body, or None if it's still being sent. Its matcher
-            then runs from ``_check_body`` once the body is complete.
-        :raises HTTPMockError: If no requests are expected.
-        :raises HTTPMockMismatchError: If the request doesn't match its expectation.
-        :raises NoResponse: If the matching expectation has no response.
+        Args:
+            body: The request body, or None if it's still being sent. Its matcher
+                then runs from `_check_body` once the body is complete.
+
+        Raises:
+            HTTPMockError: If no requests are expected.
+            HTTPMockMismatchError: If the request doesn't match its expectation.
+            NoResponse: If the matching expectation has no response.
         """
         operation = CURRENT_OPERATION.get()
         if operation is not None and operation in self._operations:
@@ -190,7 +194,7 @@ class HTTPMockController:
         return expectation._respond()
 
     def _check_body(self, number: int, request: HTTPRequest, body: bytes) -> None:
-        """Run the body matcher ``_exchange`` deferred, keeping failures for exit."""
+        """Run the body matcher `_exchange` deferred, keeping failures for exit."""
         pending = self._pending_bodies.pop(number, None)
         if pending is None:
             return
@@ -228,7 +232,7 @@ class HTTPMockExpectation:
         self._responses: list[tuple[int, list[tuple[str, str]], _ResponseBody]] = []
 
     def times(self, n: int) -> Self:
-        """Expect this request ``n`` times in a row."""
+        """Expect this request `n` times in a row."""
         self._times = n
         return self
 

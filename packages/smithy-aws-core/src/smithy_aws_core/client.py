@@ -16,7 +16,7 @@ class AwsClient[C](HttpClient[C]):
 
     It adds the AWS request plugin before the client's other plugins. The Smithy HTTP
     base adds its request plugin after those and before the caller's. A generated
-    client sets ``_sdk_id`` and ``_sdk_version``.
+    client sets `_sdk_id` and `_sdk_version`.
     """
 
     _sdk_id: ClassVar[str]

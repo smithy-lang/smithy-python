@@ -656,7 +656,8 @@ class DocumentSerdeShape:
     def serialize_members(self, serializer: ShapeSerializer) -> None:
         """Serialize structure members using the given serializer.
 
-        :param serializer: The serializer to write member data to.
+        Args:
+            serializer: The serializer to write member data to.
         """
         if self.boolean_member is not None:
             serializer.write_boolean(

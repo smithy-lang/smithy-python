@@ -3,13 +3,13 @@
 """Conversion of HTML documentation to Markdown for generated docstrings.
 
 Smithy documentation is CommonMark, but AWS models write it as HTML. AWS
-documentation uses few tags: ``p``, ``code``, ``a``, ``ul``, ``ol``, ``li``,
-``b``, ``i``, ``note`` and ``important`` cover nearly all of it. The rest are
-mostly placeholders such as ``<region>``, which are kept as inline code.
+documentation uses few tags: `p`, `code`, `a`, `ul`, `ol`, `li`,
+`b`, `i`, `note` and `important` cover nearly all of it. The rest are
+mostly placeholders such as `<region>`, which are kept as inline code.
 
 The output follows the Java generator's, which converts with Pandoc: lists use
-``-`` items, ``note`` and ``important`` become ``Note:`` and ``Warning:``
-sections, ``fullname`` is dropped, and text isn't escaped for Markdown.
+`-` items, `note` and `important` become `Note:` and `Warning:`
+sections, `fullname` is dropped, and text isn't escaped for Markdown.
 """
 
 from __future__ import annotations

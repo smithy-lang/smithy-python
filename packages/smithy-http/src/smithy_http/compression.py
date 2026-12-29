@@ -61,10 +61,13 @@ class RequestCompression:
     ) -> "RequestCompression":
         """Resolve the compression policy for an operation from client config.
 
-        :param operation: The operation being called.
-        :param context: The call context, whose ``config`` holds the settings.
-        :param compress_async_stream: Wraps async streams in a gzip reader.
-        :raises ValueError: If a compression setting is invalid.
+        Args:
+            operation: The operation being called.
+            context: The call context, whose `config` holds the settings.
+            compress_async_stream: Wraps async streams in a gzip reader.
+
+        Raises:
+            ValueError: If a compression setting is invalid.
         """
         config = context.get("config")
         disabled = getattr(config, "disable_request_compression", False)

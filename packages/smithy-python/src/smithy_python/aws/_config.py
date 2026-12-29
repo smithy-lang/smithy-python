@@ -35,12 +35,12 @@ __all__ = ["AwsConfigIntegration"]
 
 
 class AwsConfigIntegration(CodegenIntegration):
-    """Clients and configs of services with the ``aws.api#service`` trait.
+    """Clients and configs of services with the `aws.api#service` trait.
 
-    The configs subclass ``AwsConfig`` and ``AsyncAwsConfig``, so they resolve
+    The configs subclass `AwsConfig` and `AsyncAwsConfig`, so they resolve
     from environment variables and shared config files, and a client creates its
-    default config with ``resolve()``. Clients and configs are named for the
-    service's SDK ID. The clients extend ``AwsClient`` and ``AsyncAwsClient``,
+    default config with `resolve()`. Clients and configs are named for the
+    service's SDK ID. The clients extend `AwsClient` and `AsyncAwsClient`,
     which apply the features every AWS client adds to its requests.
     """
 
@@ -390,10 +390,14 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                 "def set_auth_scheme(self, scheme: ", mode.auth_scheme, ") -> None:"
             )
             with writer.indent():
+                # Not rewrapped, since wrapping drops the indent of Google style entries.
                 _docstring(
                     writer,
                     "Set an auth scheme implementation using its scheme ID.\n\n"
-                    ":param scheme: The auth scheme to add or replace.",
+                    "Args:\n"
+                    "    scheme:\n"
+                    "        The auth scheme to add or replace.",
+                    rewrap=False,
                 )
                 writer.line("auth_schemes = dict(self.auth_schemes or {})")
                 writer.line("auth_schemes[scheme.scheme_id] = scheme")
@@ -470,8 +474,8 @@ def _sigv4_fields(
     )
 
 
-def _docstring(writer: PythonWriter, value: str) -> None:
-    _models._write_docstring(writer, value)  # pyright: ignore[reportPrivateUsage]
+def _docstring(writer: PythonWriter, value: str, *, rewrap: bool = True) -> None:
+    _models._write_docstring(writer, value, rewrap=rewrap)  # pyright: ignore[reportPrivateUsage]
 
 
 def _builtin_field(

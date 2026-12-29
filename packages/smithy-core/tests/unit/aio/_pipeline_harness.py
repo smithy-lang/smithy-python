@@ -293,7 +293,7 @@ def pipeline_harness(transport: UndeclaredTransport) -> PipelineHarness:
 def retryable_client_call(
     retry_strategy: RetryStrategy | None = None,
 ) -> ClientCall[Any, Any]:
-    """A call that goes through the retry loop, unlike :py:func:`client_call`.
+    """A call that goes through the retry loop, unlike `client_call`.
 
     Defaults to a strategy that allows a single attempt, so the loop gives up after
     the first failure rather than sleeping through retries.

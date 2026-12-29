@@ -7,8 +7,8 @@ Our venv always has every extra installed, so nothing here ever runs the way a
 customer's minimal install does. In a temporary venv holding every package but
 no extras, each shipped module is imported. A module that needs no extra must
 import. A module that needs one may fail, but only with an error that tells the
-customer which extra to install (smithy-core's ``MissingDependencyError``, or an
-``ImportError`` that names the extra); a bare ``No module named 'awscrt'`` leaves
+customer which extra to install (smithy-core's `MissingDependencyError`, or an
+`ImportError` that names the extra); a bare `No module named 'awscrt'` leaves
 them guessing.
 """
 

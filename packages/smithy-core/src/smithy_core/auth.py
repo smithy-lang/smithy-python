@@ -28,7 +28,7 @@ RESOLVED_IDENTITY: PropertyKey[_Identity] = PropertyKey(
 
 @dataclass(kw_only=True, frozen=True)
 class AuthParams[I: SerializeableShape, O: DeserializeableShape]:
-    """Parameters passed to an AuthSchemeResolver's ``resolve_auth_scheme`` method."""
+    """Parameters passed to an AuthSchemeResolver's `resolve_auth_scheme` method."""
 
     protocol_id: ShapeID
     """The ID of the protocol being used for the operation invocation."""
@@ -62,8 +62,9 @@ class DefaultAuthResolver:
     ) -> Sequence[AuthOption]:
         """Resolve an ordered list of applicable auth schemes.
 
-        :param auth_parameters: The parameters required for determining which
-            authentication schemes to potentially use.
+        Args:
+            auth_parameters: The parameters required for determining which
+                authentication schemes to potentially use.
         """
         return [
             AuthOption(scheme_id=id)

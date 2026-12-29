@@ -586,7 +586,8 @@ class InterceptorChain(AnyInterceptor):
     def __init__(self, chain: Sequence[AnyInterceptor]) -> None:
         """Construct an InterceptorChain.
 
-        :param chain: The ordered interceptors to chain together.
+        Args:
+            chain: The ordered interceptors to chain together.
         """
         self._chain = tuple(chain)
 

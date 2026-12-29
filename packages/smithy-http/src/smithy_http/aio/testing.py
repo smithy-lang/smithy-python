@@ -14,7 +14,7 @@ __all__ = ["AsyncMockHTTPClient"]
 
 
 class AsyncMockHTTPClient(MockHTTPClientBase, AsyncHTTPClient):
-    """Implementation of :py:class:`.interfaces.AsyncHTTPClient` solely for testing.
+    """Implementation of [`interfaces.AsyncHTTPClient`][smithy_http.aio.interfaces.AsyncHTTPClient] solely for testing.
 
     Simulates HTTP request/response behavior. Responses are queued in FIFO order and
     requests are captured for inspection.
@@ -34,11 +34,16 @@ class AsyncMockHTTPClient(MockHTTPClientBase, AsyncHTTPClient):
     ) -> HTTPResponse:
         """Send HTTP request and return configured response.
 
-        :param request: The request including destination URI, fields, payload.
-        :param context: The properties of the call the request belongs to.
-        :param request_config: Configuration specific to this request.
-        :returns: Pre-configured HTTP response from the queue.
-        :raises MockHTTPClientError: If no responses are queued.
+        Args:
+            request: The request including destination URI, fields, payload.
+            context: The properties of the call the request belongs to.
+            request_config: Configuration specific to this request.
+
+        Returns:
+            Pre-configured HTTP response from the queue.
+
+        Raises:
+            MockHTTPClientError: If no responses are queued.
         """
         status, fields, body = self._pop_response(request)
         if isinstance(body, bytes | bytearray):

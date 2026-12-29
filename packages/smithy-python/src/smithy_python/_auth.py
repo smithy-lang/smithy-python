@@ -159,7 +159,7 @@ HTTP_API_KEY_AUTH: Final = AuthContribution(
         ),
     ),
 )
-"""API key auth, from the ``smithy.api#httpApiKeyAuth`` trait."""
+"""API key auth, from the `smithy.api#httpApiKeyAuth` trait."""
 
 _TOKEN_IDENTITY: Final = _http("TokenIdentity", "identity")
 _TOKEN_IDENTITY_PROPERTIES: Final = _http("TokenIdentityProperties", "identity")
@@ -208,7 +208,7 @@ HTTP_BEARER_AUTH: Final = AuthContribution(
         TOKEN_IDENTITY_RESOLVER,
     ),
 )
-"""Bearer token auth, from the ``smithy.api#httpBearerAuth`` trait."""
+"""Bearer token auth, from the `smithy.api#httpBearerAuth` trait."""
 
 DEFAULT_AUTH_SCHEMES: Final[Mapping[_model.ShapeId, AuthContribution]] = (
     MappingProxyType(

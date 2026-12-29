@@ -1,9 +1,9 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-"""Checksum algorithms used for operations with the ``httpChecksum`` trait.
+"""Checksum algorithms used for operations with the `httpChecksum` trait.
 
-Algorithm names are the values of the ``ChecksumAlgorithm`` enum that services
-model, such as ``CRC32`` or ``SHA256``, and are compared case-insensitively.
+Algorithm names are the values of the `ChecksumAlgorithm` enum that services
+model, such as `CRC32` or `SHA256`, and are compared case-insensitively.
 """
 
 import base64
@@ -60,7 +60,8 @@ _NON_CHECKSUM_HEADERS: Final = frozenset(
 def assert_checksums_installed() -> None:
     """Raise if smithy-aws-checksums, which calculates checksums, isn't installed.
 
-    :raises MissingDependencyError: If smithy-aws-checksums isn't installed.
+    Raises:
+        MissingDependencyError: If smithy-aws-checksums isn't installed.
     """
     if not _HAS_CHECKSUMS:
         raise MissingDependencyError(
@@ -72,9 +73,12 @@ def assert_checksums_installed() -> None:
 def create_checksum(algorithm: str) -> "Checksum":
     """Create a checksum for a supported algorithm.
 
-    :param algorithm: The name of the algorithm.
-    :raises ValueError: If the algorithm isn't in ``SUPPORTED_ALGORITHMS``.
-    :raises MissingDependencyError: If smithy-aws-checksums isn't installed.
+    Args:
+        algorithm: The name of the algorithm.
+
+    Raises:
+        ValueError: If the algorithm isn't in `SUPPORTED_ALGORITHMS`.
+        MissingDependencyError: If smithy-aws-checksums isn't installed.
     """
     if algorithm.upper() not in SUPPORTED_ALGORITHMS:
         raise ValueError(f"Unsupported checksum algorithm: {algorithm!r}")
@@ -85,7 +89,8 @@ def create_checksum(algorithm: str) -> "Checksum":
 def checksum_header(algorithm: str) -> str:
     """The name of the header or trailer that carries a checksum of the algorithm.
 
-    :param algorithm: The name of the algorithm.
+    Args:
+        algorithm: The name of the algorithm.
     """
     return _CHECKSUM_HEADER_PREFIX + algorithm.lower()
 
@@ -96,8 +101,11 @@ def checksum_header_algorithm(name: str) -> str | None:
     Headers are matched by prefix, so that checksums of algorithms the SDK doesn't
     know yet are recognized too.
 
-    :param name: The header name, in any case.
-    :returns: The uppercase algorithm name, such as ``CRC32``, or None.
+    Args:
+        name: The header name, in any case.
+
+    Returns:
+        The uppercase algorithm name, such as `CRC32`, or None.
     """
     name = name.lower()
     if not name.startswith(_CHECKSUM_HEADER_PREFIX) or name in _NON_CHECKSUM_HEADERS:
@@ -113,11 +121,14 @@ def encode_digest(digest: bytes) -> str:
 def decode_checksum(value: str) -> bytes | None:
     """Decode a checksum sent in a header or trailer.
 
-    :param value: The base64-encoded checksum.
-    :returns: The digest, or None if the value is empty or isn't valid base64, so it
+    Args:
+        value: The base64-encoded checksum.
+
+    Returns:
+        The digest, or None if the value is empty or isn't valid base64, so it
         can't be validated. That includes repeated headers joined with commas, and
         composite checksums of multipart objects, which end in
-        ``-<number of parts>``. A valid value of the wrong size is returned, so that
+        `-<number of parts>`. A valid value of the wrong size is returned, so that
         validating it fails.
     """
     try:
@@ -129,8 +140,9 @@ def decode_checksum(value: str) -> bytes | None:
 def response_validation_order(algorithms: Iterable[str]) -> tuple[str, ...]:
     """Order the supported algorithms of a response, fastest to calculate first.
 
-    :param algorithms: The algorithms modeled for the response. Unsupported ones,
-        such as MD5, are left out.
+    Args:
+        algorithms: The algorithms modeled for the response. Unsupported ones,
+            such as MD5, are left out.
     """
     modeled = {algorithm.upper() for algorithm in algorithms}
     return tuple(a for a in _RESPONSE_VALIDATION_ORDER if a in modeled)
@@ -142,9 +154,12 @@ class ChecksumValidator:
     def __init__(self, checksum_algorithm: str, expected: bytes) -> None:
         """Initialize the validator.
 
-        :param checksum_algorithm: The algorithm of the expected checksum.
-        :param expected: The checksum the payload must match.
-        :raises ValueError: If the algorithm isn't supported.
+        Args:
+            checksum_algorithm: The algorithm of the expected checksum.
+            expected: The checksum the payload must match.
+
+        Raises:
+            ValueError: If the algorithm isn't supported.
         """
         self.checksum_algorithm = checksum_algorithm
         self._checksum = create_checksum(checksum_algorithm)
@@ -152,10 +167,11 @@ class ChecksumValidator:
         self.validated = False
 
     def observe(self, data: bytes, size: int) -> None:
-        """Record the result of ``read(size)``, validating at the end of the payload.
+        """Record the result of `read(size)`, validating at the end of the payload.
 
-        :raises ChecksumMismatchError: If the payload ended and its checksum doesn't
-            match.
+        Raises:
+            ChecksumMismatchError: If the payload ended and its checksum doesn't
+                match.
         """
         if size == 0:
             return

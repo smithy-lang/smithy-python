@@ -39,7 +39,7 @@ class WaiterDefinition:
 def waiter_definition(operation: APIOperation[Any, Any], name: str) -> WaiterDefinition:
     """Return an operation's waiter, built once from its schema's waitable trait.
 
-    Raises ``ValueError`` if there's no such waiter or the trait is malformed.
+    Raises `ValueError` if there's no such waiter or the trait is malformed.
     """
     definitions = operation.schema.get_extension(_DEFINITIONS)
     try:
@@ -118,7 +118,7 @@ class WaiterState:
         """Check an attempt's outcome against the acceptors.
 
         Returns None on success or the seconds to sleep before retrying. Raises
-        ``WaiterFailureError`` or ``WaiterTimeoutError`` when the wait ends otherwise.
+        `WaiterFailureError` or `WaiterTimeoutError` when the wait ends otherwise.
         """
         self._attempts += 1
         for acceptor in self._definition.acceptors:
@@ -196,7 +196,7 @@ class _Matcher(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class _PathMatcher:
-    """An ``output`` or ``inputOutput`` matcher, which only matches outputs."""
+    """An `output` or `inputOutput` matcher, which only matches outputs."""
 
     path: _Path
     comparator: Callable[[Any], bool]

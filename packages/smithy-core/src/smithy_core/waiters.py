@@ -2,8 +2,8 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The wait loop of modeled waiters.
 
-Generated clients call this from their ``wait_until_*`` methods. The async twin is
-in ``smithy_core.aio.waiters``.
+Generated clients call this from their `wait_until_*` methods. The async twin is
+in `smithy_core.aio.waiters`.
 """
 
 from collections.abc import Callable, Sequence
@@ -33,21 +33,26 @@ def wait[I: SerializeableShape, O: DeserializeableShape](
 
     Attempts are spaced by jittered exponential backoff.
 
-    :param request: The request. Each attempt sends a copy.
-    :param operation: The operation whose waitable trait defines the waiter.
-    :param poll: Sends one request through the client.
-    :param waiter: The waiter's name in the model.
-    :param plugins: Plugins for each attempt. Each attempt's list ends with a
-        client plugin recording that a waiter made the call.
-    :param max_wait_time: Maximum seconds to wait, including requests.
-    :param min_delay: Minimum seconds between attempts. Defaults to the waiter's.
-    :param max_delay: Maximum seconds between attempts. Defaults to the waiter's.
-    :returns: The matching output, or None if the waiter succeeded on an error.
-    :raises ValueError: If a time or the waiter name is invalid.
-    :raises WaiterFailureError: If the resource reached a failed state or an attempt
-        raised an error the waiter doesn't expect, such as a connection error. See
-        ``last_error``.
-    :raises WaiterTimeoutError: If the waiter didn't finish within ``max_wait_time``.
+    Args:
+        request: The request. Each attempt sends a copy.
+        operation: The operation whose waitable trait defines the waiter.
+        poll: Sends one request through the client.
+        waiter: The waiter's name in the model.
+        plugins: Plugins for each attempt. Each attempt's list ends with a
+            client plugin recording that a waiter made the call.
+        max_wait_time: Maximum seconds to wait, including requests.
+        min_delay: Minimum seconds between attempts. Defaults to the waiter's.
+        max_delay: Maximum seconds between attempts. Defaults to the waiter's.
+
+    Returns:
+        The matching output, or None if the waiter succeeded on an error.
+
+    Raises:
+        ValueError: If a time or the waiter name is invalid.
+        WaiterFailureError: If the resource reached a failed state or an attempt
+            raised an error the waiter doesn't expect, such as a connection error. See
+            `last_error`.
+        WaiterTimeoutError: If the waiter didn't finish within `max_wait_time`.
     """
     state = WaiterState(
         request,

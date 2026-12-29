@@ -262,9 +262,12 @@ def _plan_endpoints(
 ) -> _endpoints.EndpointPlan:
     """Lower the service's endpoint rules for its client.
 
-    :param integrations: The integrations that match the service.
-    :raises CodegenError: If the rules are unsupported, or a client context
-        parameter's config field collides with another config field.
+    Args:
+        integrations: The integrations that match the service.
+
+    Raises:
+        CodegenError: If the rules are unsupported, or a client context
+            parameter's config field collides with another config field.
     """
     reserved = set(_CONFIG_FIELDS)
     reserved.update(field.name for scheme in auth_schemes for field in scheme.fields)

@@ -63,7 +63,7 @@ class ChecksumStreamFactory(Protocol):
 
 
 class AwsChunkedReaderFactory(Protocol):
-    """Wraps a request payload in a reader that encodes it as ``aws-chunked``."""
+    """Wraps a request payload in a reader that encodes it as `aws-chunked`."""
 
     def __call__(
         self,
@@ -76,20 +76,20 @@ class AwsChunkedReaderFactory(Protocol):
         on_checksum: Callable[[bytes], None],
         chunk_signer: ChunkSigner | None,
     ) -> Any:
-        """Wrap ``source`` in a reader that encodes it as it's read."""
+        """Wrap `source` in a reader that encodes it as it's read."""
         ...
 
 
 class FlexibleChecksumsInterceptor(
     Interceptor[Any, Any, HTTPRequest, HTTPResponseInterface]
 ):
-    """Adds and validates checksums for operations with the ``httpChecksum`` trait.
+    """Adds and validates checksums for operations with the `httpChecksum` trait.
 
-    Request checksums of streaming payloads are sent in an ``aws-chunked`` trailer,
+    Request checksums of streaming payloads are sent in an `aws-chunked` trailer,
     and others in a header. Over HTTP, a payload signed with SigV4 is signed as it's
     sent, chunk by chunk. When to calculate and validate them is
-    read from the ``request_checksum_calculation`` and
-    ``response_checksum_validation`` settings of each call's config, so plugins can
+    read from the `request_checksum_calculation` and
+    `response_checksum_validation` settings of each call's config, so plugins can
     change them per call. Operations without the trait are passed through unchanged.
     """
 
@@ -100,14 +100,17 @@ class FlexibleChecksumsInterceptor(
     ) -> None:
         """Initialize the interceptor.
 
-        Async clients use ``AsyncFlexibleChecksumsInterceptor`` instead, which passes
+        Async clients use `AsyncFlexibleChecksumsInterceptor` instead, which passes
         the async stream and reader.
 
-        :param stream: Wraps validated response payloads.
-        :param chunked_reader: Encodes payloads that are read asynchronously with a
-            trailing checksum. Without one, an asynchronous payload's checksum is sent
-            in a header, if it can be calculated.
-        :raises MissingDependencyError: If smithy-aws-checksums isn't installed.
+        Args:
+            stream: Wraps validated response payloads.
+            chunked_reader: Encodes payloads that are read asynchronously with a
+                trailing checksum. Without one, an asynchronous payload's checksum is
+                sent in a header, if it can be calculated.
+
+        Raises:
+            MissingDependencyError: If smithy-aws-checksums isn't installed.
         """
         assert_checksums_installed()
         self._stream = stream

@@ -3,7 +3,7 @@
 """Business metrics (feature ID) tracking for the User-Agent header.
 
 Features are recorded in the request properties of each call, where they are used.
-When the request is sent, their metric values are added to the ``m/`` section of the
+When the request is sent, their metric values are added to the `m/` section of the
 User-Agent header.
 """
 
@@ -88,12 +88,13 @@ def register_feature_id(properties: TypedProperties, feature_id: AwsFeatureId) -
     """Record that the current call used a feature.
 
     Registering a feature that is already recorded has no effect. Features must be
-    registered in ``read_after_signing`` or earlier. Features registered later in an
-    attempt aren't sent with that attempt. Values that aren't ``AwsFeatureId``
+    registered in `read_after_signing` or earlier. Features registered later in an
+    attempt aren't sent with that attempt. Values that aren't `AwsFeatureId`
     members are ignored, so that tracking never fails a request.
 
-    :param properties: The request properties of the current call.
-    :param feature_id: The feature that was used.
+    Args:
+        properties: The request properties of the current call.
+        feature_id: The feature that was used.
     """
     if _is_feature_id(feature_id):
         get_feature_ids(properties)[feature_id] = None
@@ -104,7 +105,8 @@ def get_feature_ids(properties: TypedProperties) -> dict[AwsFeatureId, None]:
 
     Returns the record itself, not a copy, so features added to it are sent.
 
-    :param properties: The request properties of the current call.
+    Args:
+        properties: The request properties of the current call.
     """
     features = properties.get(FEATURE_IDS)
     if features is None:
@@ -118,22 +120,24 @@ def add_feature_id(
 ) -> None:
     """Record that the current call used a feature, in the call's feature record.
 
-    :param features: The current call's feature record, from ``get_feature_ids``.
-    :param feature_id: The feature that was used.
+    Args:
+        features: The current call's feature record, from `get_feature_ids`.
+        feature_id: The feature that was used.
     """
     if _is_feature_id(feature_id):
         features[feature_id] = None
 
 
 def normalize_feature_ids(value: object) -> tuple[AwsFeatureId, ...]:
-    """Turn a ``feature_ids`` value into a tuple of feature IDs.
+    """Turn a `feature_ids` value into a tuple of feature IDs.
 
     Accepts a single feature ID, any iterable of them, or None (no features). Values
-    that aren't ``AwsFeatureId`` members, and values that aren't iterable, are
+    that aren't `AwsFeatureId` members, and values that aren't iterable, are
     dropped. Errors raised by the value itself, such as from a failing generator, are
     not caught.
 
-    :param value: The ``feature_ids`` value to normalize.
+    Args:
+        value: The `feature_ids` value to normalize.
     """
     if value is None:
         return ()
@@ -158,7 +162,8 @@ def encode_feature_ids(feature_ids: Iterable[AwsFeatureId]) -> str:
     Values are kept in the given order. If the list is too long, values are dropped
     from the end so that no value is ever partially included.
 
-    :param feature_ids: The features to encode, without duplicates.
+    Args:
+        feature_ids: The features to encode, without duplicates.
     """
     encoded = ""
     for feature_id in feature_ids:

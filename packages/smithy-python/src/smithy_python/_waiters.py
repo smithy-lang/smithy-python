@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Planning of the ``wait_until_*`` methods of generated clients."""
+"""Planning of the `wait_until_*` methods of generated clients."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ class WaiterPlan:
 def plan_waiters(
     plan: ClientPlan, paginators: Sequence[PaginatorPlan | None]
 ) -> tuple[tuple[WaiterPlan, ...], ...]:
-    """Plan each operation's waiters, parallel to ``plan.operations``."""
+    """Plan each operation's waiters, parallel to `plan.operations`."""
     waiters = {
         operation.operation.id: _waiters(operation.operation)
         for operation in plan.operations
@@ -78,7 +78,7 @@ def _allocate_names(
     waiters: Mapping[_model.ShapeId, Mapping[str, _model.Node]],
     paginators: Sequence[PaginatorPlan | None],
 ) -> dict[str, str]:
-    """Name each waiter ``wait_until_`` plus its snake-cased name.
+    """Name each waiter `wait_until_` plus its snake-cased name.
 
     A name taken by an operation, paginator, or client member gets underscores until
     it's also free of every other waiter's preferred name.

@@ -28,7 +28,7 @@ _LOGGER = logging.getLogger("smithy_core.client")
 class ClientBase[C]:
     """Client machinery shared by the sync and async clients.
 
-    Setup and call preparation are programs (see ``smithy_core.program``) whose
+    Setup and call preparation are programs (see `smithy_core.program`) whose
     effects are the mode-specific hooks, so each mode only supplies the hooks, its
     lock, and its program driver.
     """
@@ -57,13 +57,17 @@ class ClientBase[C]:
         **inputs: Any,
     ) -> None:
         """
-        :param config: Optional configuration for the client. Here you can set things
-            like the endpoint for HTTP services or auth credentials.
-        :param plugins: A list of callables applied once to the client's base
-            configuration. Their changes are inherited by every operation invocation.
-        :param inputs: Config fields to resolve at the first call, in place of
-            ``config``.
-        :raises TypeError: If both ``config`` and ``inputs`` are given.
+        Args:
+            config: Optional configuration for the client. Here you can set things
+                like the endpoint for HTTP services or auth credentials.
+            plugins: A list of callables applied once to the client's base
+                configuration. Their changes are inherited by every operation
+                invocation.
+            inputs: Config fields to resolve at the first call, in place of
+                `config`.
+
+        Raises:
+            TypeError: If both `config` and `inputs` are given.
         """
         if config is not None and inputs:
             raise TypeError(
@@ -133,15 +137,18 @@ class ClientBase[C]:
 
         The method takes either its whole request, positionally, as the input model
         or its dictionary form, or the request's members as keyword arguments. The
-        result is handed to ``_invoke`` or ``_prepare_call``, which build the model.
+        result is handed to `_invoke` or `_prepare_call`, which build the model.
         A model is checked here and used as it is.
 
-        :param operation: The operation being called.
-        :param args: The method's positional arguments, after ``self``.
-        :param members: The method's keyword arguments, other than ``plugins``.
-        :raises TypeError: If more than one positional argument is given, the request
-            is given with keyword arguments, the request is not the operation's input
-            model or a dict, or the model doesn't fit the operation's input.
+        Args:
+            operation: The operation being called.
+            args: The method's positional arguments, after `self`.
+            members: The method's keyword arguments, other than `plugins`.
+
+        Raises:
+            TypeError: If more than one positional argument is given, the request
+                is given with keyword arguments, the request is not the operation's
+                input model or a dict, or the model doesn't fit the operation's input.
         """
         if len(args) == 0:
             return members
@@ -173,7 +180,8 @@ class ClientBase[C]:
         Runs before any client setup, so a call with invalid arguments fails without
         resolving configuration. An input that is already a model is used as given.
 
-        :raises TypeError: If the keyword arguments don't fit the operation's input.
+        Raises:
+            TypeError: If the keyword arguments don't fit the operation's input.
         """
         if input is None:
             return operation.input()

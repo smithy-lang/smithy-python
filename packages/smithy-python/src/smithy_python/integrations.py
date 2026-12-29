@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """Extension points that let a provider change the code generated from a model.
 
-A :class:`CodegenIntegration` overrides only the hooks it needs. The hooks today
-change generated clients: an integration can rename the clients and configs,
-replace the config classes, add client plugins and modules, and change how a
-client creates its default config. Integrations keep provider code, such as AWS
-config resolution, out of the core generator.
+A [`CodegenIntegration`][smithy_python.integrations.CodegenIntegration] overrides only
+the hooks it needs. The hooks today change generated clients: an integration can rename
+the clients and configs, replace the config classes, add client plugins and modules, and
+change how a client creates its default config. Integrations keep provider code, such as
+AWS config resolution, out of the core generator.
 
 Packages outside smithy-python add integrations by registering them as entry points
-in the ``smithy_python.integrations`` group. The CLI loads them after the built-in
+in the `smithy_python.integrations` group. The CLI loads them after the built-in
 AWS integrations.
 """
 
@@ -65,7 +65,7 @@ class ClientMode:
     """Names and runtime types that differ between the sync and async client."""
 
     directory: str
-    """The package-relative directory of the mode's modules, ``""`` or ``"aio/"``."""
+    """The package-relative directory of the mode's modules, `""` or `"aio/"`."""
 
     config: str
     client: str
@@ -87,40 +87,40 @@ class ConfigPlan:
     mode: ClientMode
     endpoints: _endpoints.EndpointPlan
     bdd: TypeReference
-    """The ``BDD`` constant of the generated endpoints module."""
+    """The `BDD` constant of the generated endpoints module."""
 
     auth_schemes: tuple[_auth.AuthContribution, ...]
     """The supported auth schemes the service models, in shape ID order."""
 
     protocol_settings: str
-    """The name of the module-level ``ProtocolSettings`` constant."""
+    """The name of the module-level `ProtocolSettings` constant."""
 
     protocol_fields: frozenset[str] = frozenset()
-    """The optional ``ProtocolSettings`` fields the service's protocols read."""
+    """The optional `ProtocolSettings` fields the service's protocols read."""
 
     host_prefix: bool = False
     """Whether an operation has an endpoint host prefix, so the config has
-    ``disable_host_prefix_injection``."""
+    `disable_host_prefix_injection`."""
 
     request_compression: bool = False
-    """Whether an operation has the ``requestCompression`` trait, so the config has
-    ``disable_request_compression`` and ``request_min_compression_size_bytes``."""
+    """Whether an operation has the `requestCompression` trait, so the config has
+    `disable_request_compression` and `request_min_compression_size_bytes`."""
 
 
 class CodegenIntegration:
     """Changes the Python code generated from a model.
 
-    The hooks today change generated clients, for the services ``matches``
+    The hooks today change generated clients, for the services `matches`
     accepts. Every method has a default that changes nothing, so an integration
     overrides only what it needs.
 
-    During preprocessing, ``matches`` sees the service as transformed so far.
+    During preprocessing, `matches` sees the service as transformed so far.
     The generator matches again against the normalized service. It reuses
-    those matches and the results of ``client_names``, ``auth_schemes``,
-    ``config_fields``, ``rules_extensions`` and ``client_context_field`` across renders.
+    those matches and the results of `client_names`, `auth_schemes`,
+    `config_fields`, `rules_extensions` and `client_context_field` across renders.
 
-    For each protocol and package, the generator plans ``client_base``,
-    ``client_plugins`` and ``new_config`` once per mode and ``operation_plugins``
+    For each protocol and package, the generator plans `client_base`,
+    `client_plugins` and `new_config` once per mode and `operation_plugins`
     once per operation in that mode. Generated tests use the same async config
     factory as the client. Hooks that write code, files or test settings run
     on every render.
@@ -170,7 +170,7 @@ class CodegenIntegration:
     def client_context_field(
         self, service: _model.ServiceShape, field: ClientContextField
     ) -> ClientContextField:
-        """The config field for a ``clientContextParams`` entry.
+        """The config field for a `clientContextParams` entry.
 
         An integration may rename the field, which the endpoint rules then read,
         or give it a resolver. Integrations apply in order.
@@ -181,7 +181,8 @@ class CodegenIntegration:
     def write_config(self, writer: PythonWriter, config: ConfigPlan) -> bool:
         """Write the mode's config class in place of the core one.
 
-        :returns: Whether the integration wrote the class.
+        Returns:
+            Whether the integration wrote the class.
         """
         del writer, config
         return False
@@ -192,7 +193,7 @@ class CodegenIntegration:
         """The callable that creates a default config, called with keyword fields.
 
         A client calls it with no arguments when it has no config. An async mode
-        may begin the parts with ``"await "``. The last non-None result wins.
+        may begin the parts with `"await "`. The last non-None result wins.
         If no integration supplies a factory, the client calls the config class.
         """
         del mode, config
@@ -252,7 +253,8 @@ class CodegenIntegration:
     ) -> None:
         """Write extra methods at the end of the mode's client class.
 
-        :param config: The mode's config class.
+        Args:
+            config: The mode's config class.
         """
         del writer, plan, mode, config
 
@@ -293,12 +295,13 @@ class CodegenIntegration:
         del context, plan, modes
 
     def readme(self, plan: ClientPlan, readme: str) -> str:
-        """The Markdown body of the package's ``README.md``.
+        """The Markdown body of the package's `README.md`.
 
         Integrations apply in order, each given the body so far. The generated-file
         notice is added above the result.
 
-        :param readme: The body the core generator or an earlier integration wrote.
+        Args:
+            readme: The body the core generator or an earlier integration wrote.
         """
         del plan
         return readme
@@ -310,12 +313,15 @@ def load_integrations(
     """Load the client integrations that installed packages register.
 
     A package registers an integration as an entry point in the group, naming a
-    :class:`CodegenIntegration` subclass, which is created with no arguments, or an
-    instance. Integrations are returned in entry point name order, so generation
-    doesn't depend on install order.
+    [`CodegenIntegration`][smithy_python.integrations.CodegenIntegration] subclass,
+    which is created with no arguments, or an instance. Integrations are returned in
+    entry point name order, so generation doesn't depend on install order.
 
-    :param group: The entry point group to load.
-    :raises CodegenError: If an entry point fails to load or names something else.
+    Args:
+        group: The entry point group to load.
+
+    Raises:
+        CodegenError: If an entry point fails to load or names something else.
     """
     loaded: list[CodegenIntegration] = []
     for entry_point in sorted(entry_points(group=group), key=lambda e: e.name):

@@ -11,11 +11,11 @@ it's too old, the build fails with instructions rather than silently falling bac
 Source distributions are always built with hatchling, since maturin needs cargo to
 build them. The contents are the same either way.
 
-Set ``SMITHY_PYTHON_NATIVE_BUILD`` to control which backend builds wheels:
+Set `SMITHY_PYTHON_NATIVE_BUILD` to control which backend builds wheels:
 
-* ``auto`` (the default): maturin if ``cargo`` is on the ``PATH``, else hatchling.
-* ``always``: maturin, failing if the extension can't be built.
-* ``never``: hatchling, producing a ``py3-none-any`` wheel.
+* `auto` (the default): maturin if `cargo` is on the `PATH`, else hatchling.
+* `always`: maturin, failing if the extension can't be built.
+* `never`: hatchling, producing a `py3-none-any` wheel.
 """
 
 import os

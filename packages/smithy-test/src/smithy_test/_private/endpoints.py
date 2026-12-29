@@ -1,6 +1,6 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-"""Helpers for the ``smithy.rules#endpointTests`` checks in :py:mod:`smithy_test`."""
+"""Helpers for the `smithy.rules#endpointTests` checks in [`smithy_test`][smithy_test]."""
 
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -117,7 +117,7 @@ def check_destination(endpoint: Endpoint, request: Any, host_prefix: str) -> Non
 def _expected_auth_schemes(
     entries: Sequence[Mapping[str, Any]], extensions: Sequence[RulesExtension]
 ) -> list[dict[str, Any]]:
-    """A case's expected ``authSchemes`` as resolution gives them: each entry built by
+    """A case's expected `authSchemes` as resolution gives them: each entry built by
     its name's extension factory, and names no extension maps left out."""
     factories = {
         name: factory

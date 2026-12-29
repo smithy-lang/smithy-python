@@ -64,9 +64,10 @@ def member_field_name(
 ) -> str:
     """Derive the generated python field name for a member.
 
-    :param carries_response_metadata: True if the container is an error or an
-        operation output structure (which the generator gives a response_metadata
-        attribute).
+    Args:
+        carries_response_metadata: True if the container is an error or an
+            operation output structure (which the generator gives a response_metadata
+            attribute).
     """
     if is_error and wire_name.lower() in _ERROR_MESSAGE_MEMBER_NAMES:
         return "message"
@@ -95,7 +96,8 @@ def escape_input_member_names(names: Sequence[str]) -> tuple[str, ...]:
 
     CAUTION: mirrors PythonSymbolProvider.escapeOperationParameter.
 
-    :param names: The names :py:func:`member_field_name` gives the input's members.
+    Args:
+        names: The names `member_field_name` gives the input's members.
     """
     if _RESERVED_INPUT_MEMBERS.isdisjoint(names):
         return tuple(names)
@@ -118,9 +120,9 @@ def variant_class_name(
     """Union variant class name: container + capitalized member.
 
     CAUTION: mirrors PythonSymbolProvider.memberShape -- a synthesized variant name
-    that collides with a service-defined shape is disambiguated with a ``_``
-    separator (shape names cannot contain ``_``, so this can never re-collide).
-    ``shape_names`` must be every shape name in the model for the check to fire.
+    that collides with a service-defined shape is disambiguated with a `_`
+    separator (shape names cannot contain `_`, so this can never re-collide).
+    `shape_names` must be every shape name in the model for the check to fire.
     """
     capitalized = (
         member_name[:1].upper() + member_name[1:] if member_name else member_name
@@ -132,7 +134,7 @@ def variant_class_name(
 
 
 def union_unknown_name(container_name: str, shape_names: Collection[str] = ()) -> str:
-    """Union ``Unknown`` variant name, disambiguated like PythonSymbolProvider.unionShape."""
+    """Union `Unknown` variant name, disambiguated like PythonSymbolProvider.unionShape."""
     name = container_name + "Unknown"
     if name in shape_names:
         name = container_name + "_Unknown"

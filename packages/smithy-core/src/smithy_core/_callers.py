@@ -12,12 +12,13 @@ __all__ = ["caller_plugin"]
 
 
 def caller_plugin(caller: Caller) -> Callable[[Any], None]:
-    """Return a per-call plugin that records ``caller`` for the call.
+    """Return a per-call plugin that records `caller` for the call.
 
     The plugin adds an interceptor to the call's config, so it only affects calls it's
     passed to.
 
-    :param caller: What made the call.
+    Args:
+        caller: What made the call.
     """
 
     def plugin(config: Any) -> None:

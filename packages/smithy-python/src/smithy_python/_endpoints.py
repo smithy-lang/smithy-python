@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Lowering of a service's endpoint rules into the BDD its client resolves with.
 
-The lowered BDD is a ``smithy_core.endpoints.EndpointBdd`` of Python literals that
-re-encodes the ``smithy.rules#endpointBdd`` trait. Lowering keeps no engine
+The lowered BDD is a `smithy_core.endpoints.EndpointBdd` of Python literals that
+re-encodes the `smithy.rules#endpointBdd` trait. Lowering keeps no engine
 decisions: names stay names, tags are small ints, and the trait's nodes are copied
 verbatim. A service with no endpoint rules gets a BDD that requires a configured
 endpoint.
@@ -34,7 +34,7 @@ type Value = bool | int | str | tuple[Value, ...] | None
 
 @dataclass(frozen=True, slots=True)
 class EndpointBdd:
-    """A lowered endpoint BDD: the fields of a Python ``EndpointBdd``."""
+    """A lowered endpoint BDD: the fields of a Python `EndpointBdd`."""
 
     parameters: tuple[Value, ...]
     functions: tuple[str, ...]
@@ -46,7 +46,7 @@ class EndpointBdd:
 
 @dataclass(frozen=True, slots=True)
 class ClientContextField:
-    """The config field a ``clientContextParams`` entry reads."""
+    """The config field a `clientContextParams` entry reads."""
 
     parameter: str
     """The endpoint parameter name."""
@@ -55,7 +55,7 @@ class ClientContextField:
     """The config attribute name."""
 
     type: str
-    """The Python type of the value: ``bool`` or ``str``."""
+    """The Python type of the value: `bool` or `str`."""
 
     documentation: str
 
@@ -68,7 +68,7 @@ class ClientContextField:
 
 @dataclass(frozen=True, slots=True)
 class RulesExtension:
-    """A runtime ``smithy_core.endpoints.RulesExtension`` a client's resolver uses."""
+    """A runtime `smithy_core.endpoints.RulesExtension` a client's resolver uses."""
 
     reference: TypeReference
     """The extension constant."""
@@ -97,7 +97,8 @@ class EndpointPlan:
     def default_resolver(self, bdd: TypeReference) -> tuple[str | TypeReference, ...]:
         """The default endpoint resolver expression.
 
-        :param bdd: The ``BDD`` constant of the generated endpoints module.
+        Args:
+            bdd: The `BDD` constant of the generated endpoints module.
         """
         if not self.extensions:
             return (_BDD_RESOLVER, "(", bdd, ")")
@@ -120,17 +121,20 @@ def plan_endpoints(
     """Lower a service's endpoint rules.
 
     A service with no endpoint rules gets the default of the first extension that
-    has one, or a BDD that requires the ``SDK::Endpoint`` built-in, the config's
-    ``endpoint_uri``.
+    has one, or a BDD that requires the `SDK::Endpoint` built-in, the config's
+    `endpoint_uri`.
 
-    :param service: The service.
-    :param reserved: Config attribute names a client context field must not take.
-    :param extensions: Rules extensions whose functions the rules may also call.
-    :param customize: Changes each client context field, such as its name.
-    :raises CodegenError: If the service has only an endpointRuleSet trait, its
-        endpointBdd trait is invalid, its rules call functions neither the rules
-        standard library nor an extension provides, or a client context field is
-        unsupported or collides.
+    Args:
+        service: The service.
+        reserved: Config attribute names a client context field must not take.
+        extensions: Rules extensions whose functions the rules may also call.
+        customize: Changes each client context field, such as its name.
+
+    Raises:
+        CodegenError: If the service has only an endpointRuleSet trait, its
+            endpointBdd trait is invalid, its rules call functions neither the rules
+            standard library nor an extension provides, or a client context field is
+            unsupported or collides.
     """
     if service.has_trait(_ENDPOINT_BDD):
         trait = _object(service.get_trait(_ENDPOINT_BDD), "the trait")
@@ -175,11 +179,14 @@ def client_context_fields(
     reserved: Collection[str] = (),
     customize: Callable[[ClientContextField], ClientContextField] | None = None,
 ) -> tuple[ClientContextField, ...]:
-    """The config field for each ``clientContextParams`` entry, in trait order.
+    """The config field for each `clientContextParams` entry, in trait order.
 
-    :param customize: Changes each field before collisions are checked.
-    :raises CodegenError: If an entry's type is not boolean or string, or two
-        fields, or a field and a reserved name, share an attribute.
+    Args:
+        customize: Changes each field before collisions are checked.
+
+    Raises:
+        CodegenError: If an entry's type is not boolean or string, or two
+            fields, or a field and a reserved name, share an attribute.
     """
     if not service.has_trait(_CLIENT_CONTEXT_PARAMS):
         return ()
@@ -223,10 +230,13 @@ def lower(
 ) -> EndpointBdd:
     """Lower an endpointBdd trait value into an endpoint BDD.
 
-    :param trait: The trait's JSON value.
-    :param client_context_attributes: The config attribute each of the service's
-        clientContextParams reads, by parameter name.
-    :raises CodegenError: If the trait is invalid or uses an unsupported version.
+    Args:
+        trait: The trait's JSON value.
+        client_context_attributes: The config attribute each of the service's
+            clientContextParams reads, by parameter name.
+
+    Raises:
+        CodegenError: If the trait is invalid or uses an unsupported version.
     """
     return _Lowering(trait, client_context_attributes).bdd()
 
@@ -234,7 +244,7 @@ def lower(
 def write_endpoints(
     writer: PythonWriter, plan: EndpointPlan, service: _model.ServiceShape
 ) -> None:
-    """Write the ``BDD`` constant of a generated endpoints module."""
+    """Write the `BDD` constant of a generated endpoints module."""
     bdd = plan.bdd
     writer.module_docstring(f"Endpoint BDD for {service.id}.")
     writer.lines_after_imports(1)
@@ -623,7 +633,7 @@ def _default(node: _model.Node, name: str) -> Value:
 
 
 def _condition_text(condition: Mapping[str, _model.Node]) -> str:
-    """A condition as Smithy's ``Condition.toString`` writes it."""
+    """A condition as Smithy's `Condition.toString` writes it."""
     text = _expression_text(condition)
     assign = condition.get("assign")
     return f"{assign} = {text}" if isinstance(assign, str) else text

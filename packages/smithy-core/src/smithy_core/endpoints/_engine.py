@@ -2,9 +2,9 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The rules engine that evaluates an endpoint BDD.
 
-The engine compiles each condition and result of an :py:class:`EndpointBdd` into a
-closure the first time a resolution reaches it, and keeps it for the life of the
-engine.
+The engine compiles each condition and result of an
+[`EndpointBdd`][smithy_core.endpoints.EndpointBdd] into a closure the first time a
+resolution reaches it, and keeps it for the life of the engine.
 """
 
 import re
@@ -77,9 +77,10 @@ class RulesEngine:
     ) -> None:
         """Create an engine.
 
-        :param bdd: The endpoint BDD to evaluate.
-        :param extensions: Extensions whose functions the rules may call, beyond the
-            standard library, which is always included.
+        Args:
+            bdd: The endpoint BDD to evaluate.
+            extensions: Extensions whose functions the rules may call, beyond the
+                standard library, which is always included.
         """
         redefined = [
             name
@@ -132,7 +133,8 @@ class RulesEngine:
     def _evaluate(self, param_values: tuple[Any, ...]) -> Endpoint:
         """Evaluate the decision diagram and build the endpoint, uncached.
 
-        :param param_values: The parameter values, in BDD order.
+        Args:
+            param_values: The parameter values, in BDD order.
         """
         # The parameter values, then one unset slot per assign target.
         values = [*param_values, *(None,) * self._compiler.target_count]
@@ -156,13 +158,13 @@ class RulesEngine:
             ) from e
 
     def _condition_stub(self, index: int, values: _Values) -> Any:
-        """The stub for condition ``index``: compile it, replace the stub, and run it."""
+        """The stub for condition `index`: compile it, replace the stub, and run it."""
         closure = self._compiler.compile_condition(self._conditions[index])
         self._condition_closures[index] = closure
         return closure(values)
 
     def _result_stub(self, index: int, values: _Values) -> Any:
-        """The stub for result ``index``: compile it, replace the stub, and run it.
+        """The stub for result `index`: compile it, replace the stub, and run it.
 
         Result 0, no match, has no stub.
         """
@@ -479,9 +481,9 @@ _ESCAPED_TEMPLATE_TOKEN = re.compile(r"\{\{|\}\}|\{([^{}]*)\}|[{}]")
 
 
 def _parse_template(template: str) -> list[str | tuple[str, _Steps | None]]:
-    """Split a template into literal runs and ``(name, steps)`` placeholders.
+    """Split a template into literal runs and `(name, steps)` placeholders.
 
-    As in Smithy, ``{{`` and ``}}`` are literal braces and any other brace outside a
+    As in Smithy, `{{` and `}}` are literal braces and any other brace outside a
     placeholder is an error. Adjacent literal text is merged into one run.
     """
     if "{{" in template or "}}" in template:
@@ -575,7 +577,7 @@ def _no_match(values: _Values) -> Any:
 def _auth_schemes(
     entries: Any, factories: Mapping[str, EndpointAuthSchemeFactory]
 ) -> tuple[EndpointAuthScheme, ...]:
-    """The auth schemes built from the ``authSchemes`` entries whose names an
+    """The auth schemes built from the `authSchemes` entries whose names an
     extension maps.
 
     They keep the rules' order. Rules that list only unmapped names give an endpoint no
@@ -599,7 +601,7 @@ def _node_table(
 ) -> tuple[int, tuple[Any, ...], tuple[Any, ...], tuple[Any, ...]]:
     """The root, and the condition indexes, high refs and low refs by reference.
 
-    Index ``ref`` of each array describes trait node ``ref - 1``. When a terminal or
+    Index `ref` of each array describes trait node `ref - 1`. When a terminal or
     complement edge appears, terminals become the no-match result and each
     complemented node gets a twin with its edges swapped.
     """

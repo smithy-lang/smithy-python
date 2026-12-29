@@ -38,8 +38,8 @@ _UNIT_SHAPE = _model.StructureShape(id=_UNIT, type=_model.ShapeType.STRUCTURE)
 class ArtifactSettings:
     """Settings shared by generated artifacts.
 
-    ``package`` is the distribution name, used as given in ``pyproject.toml``.
-    ``import_name`` derives the name to import from it.
+    `package` is the distribution name, used as given in `pyproject.toml`.
+    `import_name` derives the name to import from it.
     """
 
     package: str
@@ -48,7 +48,7 @@ class ArtifactSettings:
 
     @property
     def import_name(self) -> str:
-        """The name to import: ``package`` with dashes replaced by underscores."""
+        """The name to import: `package` with dashes replaced by underscores."""
         return self.package.replace("-", "_")
 
 
@@ -93,9 +93,9 @@ class ClientSettings(ModelArtifactSettings):
 
 @dataclass(frozen=True, slots=True)
 class OperationModel:
-    """Data needed to construct one lazy ``APIOperation`` export.
+    """Data needed to construct one lazy `APIOperation` export.
 
-    ``name`` is both the exported constant and its compact schema constant.
+    `name` is both the exported constant and its compact schema constant.
     """
 
     name: str
@@ -123,13 +123,13 @@ class ModelPlan:
     input_dict_names: Mapping[_model.ShapeId, str] = field(
         default_factory=lambda: MappingProxyType({})
     )
-    """``TypedDict`` names for structures, unions, and union members that callers
+    """`TypedDict` names for structures, unions, and union members that callers
     may pass as dictionaries. Only client plans have them."""
 
     async_input_dict_names: Mapping[_model.ShapeId, str] = field(
         default_factory=lambda: MappingProxyType({})
     )
-    """The async client's ``TypedDict`` names for operation inputs with a streaming
+    """The async client's `TypedDict` names for operation inputs with a streaming
     blob, which may also be an async stream there. The plain form takes only a
     stream a sync client can send."""
 

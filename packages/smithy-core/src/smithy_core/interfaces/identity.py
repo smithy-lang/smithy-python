@@ -32,12 +32,13 @@ class Identity(Protocol):
 
 
 class IdentityResolver[I: Identity, IP: Mapping[str, Any]](Protocol):
-    """Loads a user's :py:class:`Identity` from a given source."""
+    """Loads a user's [`Identity`][smithy_core.interfaces.identity.Identity] from a given source."""
 
     def get_identity(self, *, properties: IP) -> I:
         """Load the user's identity from this resolver.
 
-        :param properties: Properties used to help determine the identity to return.
+        Args:
+            properties: Properties used to help determine the identity to return.
         """
         ...
 

@@ -119,7 +119,7 @@ def _request_with_field(name: str, value: str) -> AWSRequest:
 
 @dataclass(kw_only=True)
 class DataclassRequest:
-    """A request without a custom ``__deepcopy__``, like smithy-http's HTTPRequest."""
+    """A request without a custom `__deepcopy__`, like smithy-http's HTTPRequest."""
 
     destination: URI
     method: str
@@ -198,9 +198,9 @@ def _multi_value_request(values: list[str]) -> AWSRequest:
 
 @dataclass
 class ForeignField:
-    """A ``Field`` from another package, like the smithy-http one smithy-aws-core signs.
+    """A `Field` from another package, like the smithy-http one smithy-aws-core signs.
 
-    Its ``as_string`` joins with a comma and a space, as smithy-http's once did, so the
+    Its `as_string` joins with a comma and a space, as smithy-http's once did, so the
     tests fail if the signer serializes values through it.
     """
 

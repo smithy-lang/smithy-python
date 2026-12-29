@@ -27,15 +27,15 @@ __all__ = ["AWS_HTTP_BEARER_AUTH", "SIGV4", "AwsIdentityIntegration"]
 
 
 class AwsIdentityIntegration(CodegenIntegration):
-    """Identity resolution for AWS services with ``aws.auth#sigv4`` or
-    ``smithy.api#httpBearerAuth``.
+    """Identity resolution for AWS services with `aws.auth#sigv4` or
+    `smithy.api#httpBearerAuth`.
 
-    Configs default ``auth_schemes`` to the SigV4 scheme for the trait's signing
+    Configs default `auth_schemes` to the SigV4 scheme for the trait's signing
     name, the bearer scheme, or both. The credential fields come from
-    ``AwsConfig``; the bearer fields are ``token`` and ``token_identity_resolver``.
-    A client's ``_post_setup`` fills each identity resolver the config leaves
+    `AwsConfig`; the bearer fields are `token` and `token_identity_resolver`.
+    A client's `_post_setup` fills each identity resolver the config leaves
     unset: the default AWS credentials chain, and for bearer auth the static
-    token resolver when the config has a ``token`` or else the default AWS token
+    token resolver when the config has a `token` or else the default AWS token
     provider chain. Both chains read the config's profile, region, and transport.
     """
 
@@ -194,7 +194,7 @@ SIGV4: Final = AuthContribution(
     # AwsConfig declares the credential fields and the credentials resolver.
     fields=(),
 )
-"""SigV4 auth, from the ``aws.auth#sigv4`` trait."""
+"""SigV4 auth, from the `aws.auth#sigv4` trait."""
 
 AWS_HTTP_BEARER_AUTH: Final = replace(
     _CORE_BEARER_AUTH,

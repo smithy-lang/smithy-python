@@ -64,11 +64,11 @@ class Field(Protocol):
         ...
 
     def as_string(self, delimiter: str = ",") -> str:
-        """Serialize the ``Field``'s values into a single line string."""
+        """Serialize the `Field`'s values into a single line string."""
         ...
 
     def as_tuples(self) -> list[tuple[str, str]]:
-        """Get list of ``name``, ``value`` tuples where each tuple represents one
+        """Get list of `name`, `value` tuples where each tuple represents one
         value."""
         ...
 
@@ -106,7 +106,7 @@ class Fields(Protocol):
         ...
 
     def set_field(self, field: Field) -> None:
-        """Alias for __setitem__ to utilize the field.name for the entry key."""
+        """Alias for `__setitem__` to utilize the `field.name` for the entry key."""
         ...
 
     def get_by_type(self, kind: FieldPosition) -> list[Field]:
@@ -117,11 +117,11 @@ class Fields(Protocol):
         ...
 
     def extend(self, other: "Fields") -> None:
-        """Merges ``entries`` of ``other`` into the current ``entries``.
+        """Merges `entries` of `other` into the current `entries`.
 
-        For every `Field` in the ``entries`` of ``other``: If the normalized name
-        already exists in the current ``entries``, the values from ``other`` are
-        appended. Otherwise, the ``Field`` is added to the list of ``entries``.
+        For every `Field` in the `entries` of `other`: If the normalized name
+        already exists in the current `entries`, the values from `other` are
+        appended. Otherwise, the `Field` is added to the list of `entries`.
         """
         ...
 
@@ -129,10 +129,11 @@ class Fields(Protocol):
 class HTTPRequest(Request, Protocol):
     """HTTP primitive for an Exchange to construct a version agnostic HTTP message.
 
-    :param destination: The URI where the request should be sent to.
-    :param method: The HTTP method of the request, for example "GET".
-    :param fields: ``Fields`` object containing HTTP headers and trailers.
-    :param body: A streamable collection of bytes.
+    Attributes:
+        destination: The URI where the request should be sent to.
+        method: The HTTP method of the request, for example "GET".
+        fields: `Fields` object containing HTTP headers and trailers.
+        body: A streamable collection of bytes.
     """
 
     method: str
@@ -154,7 +155,7 @@ class HTTPResponse(Response, Protocol):
 
     @property
     def fields(self) -> Fields:
-        """``Fields`` object containing HTTP headers and trailers."""
+        """`Fields` object containing HTTP headers and trailers."""
         ...
 
     @property
@@ -193,9 +194,10 @@ class HTTPClientConfiguration:
     A client given this base configuration, rather than its own subclass, applies
     the settings it supports and ignores the rest.
 
-    :param force_http_2: Whether to require HTTP/2.
-    :param connect_timeout: How long, in seconds, to wait for a connection. None
-        keeps the client's own default.
+    Args:
+        force_http_2: Whether to require HTTP/2.
+        connect_timeout: How long, in seconds, to wait for a connection. None
+            keeps the client's own default.
     """
 
     force_http_2: bool = False
@@ -206,8 +208,9 @@ class HTTPClientConfiguration:
 class HTTPRequestConfiguration:
     """Request-level HTTP configuration.
 
-    :param read_timeout: How long, in seconds, the client will attempt to read the first
-        byte over an established, open connection before timing out.
+    Args:
+        read_timeout: How long, in seconds, the client will attempt to read the first
+            byte over an established, open connection before timing out.
     """
 
     read_timeout: float | None = None
@@ -218,14 +221,14 @@ HTTP_REQUEST_CONFIG = PropertyKey(
 )
 """Property key for the request-level HTTP configuration of a call.
 
-Smithy HTTP clients set it from their config's ``http_request_config``, and the
-HTTP clients read it from the context passed to ``send``. An interceptor can set it
+Smithy HTTP clients set it from their config's `http_request_config`, and the
+HTTP clients read it from the context passed to `send`. An interceptor can set it
 to change the configuration of one call.
 
-Only clients built on :py:class:`~smithy_http.client.HttpClient` or
-:py:class:`~smithy_http.aio.client.AsyncHttpClient` set it. A client that subclasses
-smithy-core's ``Client`` directly must set it itself for ``http_request_config`` to
-apply.
+Only clients built on [`HttpClient`][smithy_http.client.HttpClient] or
+[`AsyncHttpClient`][smithy_http.aio.client.AsyncHttpClient] set it. A client that
+subclasses smithy-core's `Client` directly must set it itself for `http_request_config`
+to apply.
 """
 
 
@@ -233,15 +236,16 @@ class HTTPClient(Protocol):
     """A synchronous HTTP client interface.
 
     Header field names and values are not validated before reaching this layer.
-    Implementations of ``HTTPClient`` are responsible for validating and handling those
-    invalid and dangerous characters (such as CR, LF, or NUL) as defined in `RFC 9110,
-    Section 5.5 <https://www.rfc-editor.org/rfc/rfc9110#section-5.5>`_.
+    Implementations of `HTTPClient` are responsible for validating and handling those
+    invalid and dangerous characters (such as CR, LF, or NUL) as defined in [RFC 9110,
+    Section 5.5](https://www.rfc-editor.org/rfc/rfc9110#section-5.5).
     """
 
     def __init__(self, *, client_config: HTTPClientConfiguration | None) -> None:
         """
-        :param client_config: Configuration that applies to all requests made with this
-        client.
+        Args:
+            client_config: Configuration that applies to all requests made with this
+                client.
         """
         ...
 
@@ -254,14 +258,17 @@ class HTTPClient(Protocol):
     ) -> HTTPResponse:
         """Send HTTP request over the wire and return the response.
 
-        :param request: The request including destination URI, fields, payload.
-        :param context: The properties of the call the request belongs to, if it was
-            sent by a client. Configuration passed as ``request_config`` takes
-            precedence over the one found here under
-            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG`.
-        :param request_config: Configuration specific to this request.
-        :raises ClientTransportError: If the request can't be sent or the response
-            can't be received, as the most specific subclass that fits. Reading the
-            response body raises the same errors.
+        Args:
+            request: The request including destination URI, fields, payload.
+            context: The properties of the call the request belongs to, if it was
+                sent by a client. Configuration passed as `request_config` takes
+                precedence over the one found here under
+                [`HTTP_REQUEST_CONFIG`][smithy_http.interfaces.HTTP_REQUEST_CONFIG].
+            request_config: Configuration specific to this request.
+
+        Raises:
+            ClientTransportError: If the request can't be sent or the response
+                can't be received, as the most specific subclass that fits. Reading the
+                response body raises the same errors.
         """
         ...

@@ -31,7 +31,7 @@ class AsyncByteStream(Protocol):
     """A file-like object with an async read method."""
 
     async def read(self, size: int = -1) -> bytes:
-        """Read up to ``size`` bytes, or all remaining bytes if ``size`` is negative."""
+        """Read up to `size` bytes, or all remaining bytes if `size` is negative."""
         ...
 
 
@@ -40,7 +40,7 @@ class AsyncWriter(Protocol):
     """An object with an async write method."""
 
     async def write(self, data: bytes) -> None:
-        """Write ``data`` to the underlying sink."""
+        """Write `data` to the underlying sink."""
         ...
 
 
@@ -50,7 +50,8 @@ type StreamingBlob = AnyStreamingBlob
 class AsyncEndpointResolver(Protocol):
     """Resolves an operation's endpoint given parameters, for async clients.
 
-    Async clients also accept a sync :py:class:`smithy_core.interfaces.EndpointResolver`.
+    Async clients also accept a sync
+    [`smithy_core.interfaces.EndpointResolver`][smithy_core.interfaces.EndpointResolver].
     """
 
     async def resolve_endpoint(
@@ -58,7 +59,8 @@ class AsyncEndpointResolver(Protocol):
     ) -> "Endpoint":
         """Resolve an endpoint for the given operation.
 
-        :param params: The parameters available to resolve the endpoint.
+        Args:
+            params: The parameters available to resolve the endpoint.
         """
         ...
 
@@ -67,17 +69,21 @@ class AsyncClientTransport[I: Request, O: Response](Protocol):
     """Protocol-agnostic representation of a client transport (e.g. an HTTP client).
 
     Transports that support duplex (bidirectional) event streaming can implement
-    :py:class:`AsyncDuplexClientTransport`.
+    [`AsyncDuplexClientTransport`][smithy_core.aio.interfaces.AsyncDuplexClientTransport].
     """
 
     async def send(self, request: I, *, context: TypedProperties) -> O:
         """Send a request over the transport and receive the response.
 
-        :param request: The request to send.
-        :param context: The properties of the current call. A transport reads the
-            properties it understands, such as its own timeouts, and ignores the rest.
-        :raises ClientTransportError: If the request can't be sent or the response
-            can't be received, as the most specific subclass that fits.
+        Args:
+            request: The request to send.
+            context: The properties of the current call. A transport reads the
+                properties it understands, such as its own timeouts, and ignores the
+                rest.
+
+        Raises:
+            ClientTransportError: If the request can't be sent or the response
+                can't be received, as the most specific subclass that fits.
         """
         ...
 
@@ -113,11 +119,12 @@ class AsyncClientProtocol[I: Request, O: Response](ClientProtocol[I, O], Protoco
     ) -> AsyncEventPublisher[Event]:
         """Creates an event publisher for a protocol event stream.
 
-        :param operation: The event stream operation.
-        :param request: The transport request that was sent for this stream.
-        :param event_type: The type of event to publish.
-        :param context: A context bag for the request.
-        :param auth_scheme: The optional auth scheme used to sign events.
+        Args:
+            operation: The event stream operation.
+            request: The transport request that was sent for this stream.
+            event_type: The type of event to publish.
+            context: A context bag for the request.
+            auth_scheme: The optional auth scheme used to sign events.
         """
         raise UnsupportedStreamError()
 
@@ -137,11 +144,12 @@ class AsyncClientProtocol[I: Request, O: Response](ClientProtocol[I, O], Protoco
     ) -> AsyncEventReceiver[Event]:
         """Creates an event receiver for a protocol event stream.
 
-        :param operation: The event stream operation.
-        :param request: The transport request that was sent for this stream.
-        :param response: The transport response that was received for this stream.
-        :param event_type: The type of event to publish.
-        :param event_deserializer: The deserializer to be used to deserialize events.
-        :param context: A context bag for the request.
+        Args:
+            operation: The event stream operation.
+            request: The transport request that was sent for this stream.
+            response: The transport response that was received for this stream.
+            event_type: The type of event to publish.
+            event_deserializer: The deserializer to be used to deserialize events.
+            context: A context bag for the request.
         """
         raise UnsupportedStreamError()

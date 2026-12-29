@@ -2,7 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Pagination rules shared by the sync and async paginators.
 
-The adapters in ``smithy_core.pagination`` and ``smithy_core.aio.pagination`` only
+The adapters in `smithy_core.pagination` and `smithy_core.aio.pagination` only
 send the request this state builds and report the outcome back to it.
 """
 
@@ -70,7 +70,7 @@ class PaginationState:
     def accept(self, page: object) -> None:
         """Record a page's token before the page is given to the caller.
 
-        Ends pagination if the page has no token. Unless ``stop_on_same_token`` is
+        Ends pagination if the page has no token. Unless `stop_on_same_token` is
         False, also ends it if the page has the same token, by value, as the request
         it answers, including a starting token.
         """
@@ -86,7 +86,7 @@ class PaginationState:
 
 
 def read_items(page: object, path: Sequence[str]) -> Iterator[Any]:
-    """Iterate a page's items: list elements, or map ``(key, value)`` tuples.
+    """Iterate a page's items: list elements, or map `(key, value)` tuples.
 
     A missing structure along the path, or missing items, yields nothing.
     """

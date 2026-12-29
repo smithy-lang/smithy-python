@@ -2,8 +2,8 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Async iterators over the pages of paginated operations.
 
-Generated async clients return these from their ``paginate_*`` methods. The sync
-twins are in ``smithy_core.pagination``.
+Generated async clients return these from their `paginate_*` methods. The sync
+twins are in `smithy_core.pagination`.
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
@@ -34,17 +34,18 @@ class AsyncPaginator[Page](AsyncIterator[Page]):
         stop_on_same_token: bool = True,
     ) -> None:
         """
-        :param request: The first request. It is copied, not modified.
-        :param operation: Sends one request. It is called with a request and the
-            keyword argument ``plugins``.
-        :param plugins: Passed to every call of ``operation``, each time as a new
-            list that ends with a client plugin recording that a paginator made the
-            call.
-        :param input_token: The request member that takes the next token.
-        :param output_token: The member names from a page to its next token.
-        :param stop_on_same_token: Whether to end pagination after a page whose
-            token equals the one its request sent, including a starting token.
-            Set to False to keep requesting pages when tokens repeat.
+        Args:
+            request: The first request. It is copied, not modified.
+            operation: Sends one request. It is called with a request and the
+                keyword argument `plugins`.
+            plugins: Passed to every call of `operation`, each time as a new
+                list that ends with a client plugin recording that a paginator made the
+                call.
+            input_token: The request member that takes the next token.
+            output_token: The member names from a page to its next token.
+            stop_on_same_token: Whether to end pagination after a page whose
+                token equals the one its request sent, including a starting token.
+                Set to False to keep requesting pages when tokens repeat.
         """
         self._operation = operation
         self._state = PaginationState(
@@ -59,8 +60,9 @@ class AsyncPaginator[Page](AsyncIterator[Page]):
     async def __anext__(self) -> Page:
         """Request and return the next page.
 
-        :raises PaginationError: If another advance of this paginator hasn't
-            finished, which that advance is not affected by.
+        Raises:
+            PaginationError: If another advance of this paginator hasn't
+                finished, which that advance is not affected by.
         """
         if self._advancing:
             raise PaginationError(
@@ -97,18 +99,19 @@ class AsyncItemPaginator[Page, Item](AsyncPaginator[Page]):
         stop_on_same_token: bool = True,
     ) -> None:
         """
-        :param request: The first request. It is copied, not modified.
-        :param operation: Sends one request. It is called with a request and the
-            keyword argument ``plugins``.
-        :param plugins: Passed to every call of ``operation``, each time as a new
-            list that ends with a client plugin recording that a paginator made the
-            call.
-        :param input_token: The request member that takes the next token.
-        :param output_token: The member names from a page to its next token.
-        :param items: The member names from a page to its items.
-        :param stop_on_same_token: Whether to end pagination after a page whose
-            token equals the one its request sent, including a starting token.
-            Set to False to keep requesting pages when tokens repeat.
+        Args:
+            request: The first request. It is copied, not modified.
+            operation: Sends one request. It is called with a request and the
+                keyword argument `plugins`.
+            plugins: Passed to every call of `operation`, each time as a new
+                list that ends with a client plugin recording that a paginator made the
+                call.
+            input_token: The request member that takes the next token.
+            output_token: The member names from a page to its next token.
+            items: The member names from a page to its items.
+            stop_on_same_token: Whether to end pagination after a page whose
+                token equals the one its request sent, including a starting token.
+                Set to False to keep requesting pages when tokens repeat.
         """
         super().__init__(
             request,
@@ -123,7 +126,7 @@ class AsyncItemPaginator[Page, Item](AsyncPaginator[Page]):
     async def items(self) -> AsyncIterator[Item]:
         """Iterate the items of the remaining pages.
 
-        A list's items are its elements, and a map's are ``(key, value)`` tuples.
+        A list's items are its elements, and a map's are `(key, value)` tuples.
         The pages come from this paginator, so it advances too.
         """
         async for page in self:

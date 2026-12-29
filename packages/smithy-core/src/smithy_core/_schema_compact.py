@@ -2,27 +2,28 @@
 #  SPDX-License-Identifier: Apache-2.0
 """On-demand hydration of compact, tuple-encoded schemas.
 
-Generated ``_private/schemas.py`` files are pure data: each shape is bound to a
-module global holding a positional tuple led by its :py:class:`ShapeType` integer.
-No :py:class:`Schema` objects are built at import. :py:func:`hydrate` turns a tuple
-into a cached :py:class:`Schema` on first use; the cache is keyed by the tuple's
-identity (``id()``), which is stable because the tuples are module-level constants
-that live for the process. Generated serialize/deserialize code calls
-:py:func:`hydrate` once per shape per operation and reaches members positionally
-via :py:meth:`Schema.member_at`.
+Generated `_private/schemas.py` files are pure data: each shape is bound to a
+module global holding a positional tuple led by its
+[`ShapeType`][smithy_core.shapes.ShapeType] integer. No
+[`Schema`][smithy_core.schemas.Schema] objects are built at import. `hydrate` turns a
+tuple into a cached [`Schema`][smithy_core.schemas.Schema] on first use; the cache is
+keyed by the tuple's identity (`id()`), which is stable because the tuples are
+module-level constants that live for the process. Generated serialize/deserialize code
+calls `hydrate` once per shape per operation and reaches members positionally via
+[`Schema.member_at`][smithy_core.schemas.Schema.member_at].
 
 Encoding (mirrors smithy-typescript StaticSchema / StringStore / numeric traits):
 
-- Simple shape:      ``(type_int, namespace, name, traits)``
-- Collection shape:  ``(type_int, namespace, name, traits, member_names, member_targets)``
-- Operation/service: ``(type_int, namespace, name, traits)``
+- Simple shape:      `(type_int, namespace, name, traits)`
+- Collection shape:  `(type_int, namespace, name, traits, member_names, member_targets)`
+- Operation/service: `(type_int, namespace, name, traits)`
 
-``member_targets`` is a tuple of ``(target, member_traits)`` pairs where ``target``
-is a prelude integer (see ``_PRELUDE``), a sibling shape's tuple, or a
-``lambda: SIBLING`` thunk for a forward/recursive reference.
+`member_targets` is a tuple of `(target, member_traits)` pairs where `target`
+is a prelude integer (see `_PRELUDE`), a sibling shape's tuple, or a
+`lambda: SIBLING` thunk for a forward/recursive reference.
 
-``traits`` is an ``int`` bit-vector over the valueless two-state traits in
-``_TRAIT_BITS`` (OR together for any combination), or a ``dict`` of interned trait
+`traits` is an `int` bit-vector over the valueless two-state traits in
+`_TRAIT_BITS` (OR together for any combination), or a `dict` of interned trait
 id -> value for valued/unknown traits (also carrying any valueless ones present).
 """
 
@@ -146,8 +147,9 @@ _MEMBER_SHAPE_TYPES: frozenset[int] = frozenset(
 def hydrate(data: "StaticSchema | Schema") -> Schema:
     """Return the cached Schema for a compact schema tuple, building it on first use.
 
-    A prelude shape's schema symbol is already a built :py:class:`Schema` (not a
-    tuple), so it passes through unchanged.
+    A prelude shape's schema symbol is already a built
+    [`Schema`][smithy_core.schemas.Schema] (not a tuple), so it passes through
+    unchanged.
     """
     if isinstance(data, Schema):
         return data

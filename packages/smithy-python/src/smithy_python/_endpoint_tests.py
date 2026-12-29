@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Emission of ``tests/test_endpoints.py`` from ``smithy.rules#endpointTests``.
+"""Emission of `tests/test_endpoints.py` from `smithy.rules#endpointTests`.
 
 Every case becomes a rules test, which resolves the case's parameter values with the
 client's own endpoint resolver. Every operation input of a case also becomes a client
@@ -8,8 +8,8 @@ test, which calls the operation through the async client with config from the
 input's built-in and client parameters and checks the endpoint the client resolves.
 The input's operation parameters become the call's keyword arguments, with nested
 values in their dictionary forms. A client test the client can't express is
-generated as skipped, with the reason. Cases keep the trait's ``params`` and
-``expect`` objects as they are.
+generated as skipped, with the reason. Cases keep the trait's `params` and
+`expect` objects as they are.
 """
 
 from __future__ import annotations
@@ -39,19 +39,22 @@ def write_endpoint_tests(
     test_config: Mapping[str, tuple[Part, ...]] | None = None,
     builtin_entry: BuiltinEntry | None = None,
 ) -> None:
-    """Register ``tests/test_endpoints.py`` when the service has endpoint tests.
+    """Register `tests/test_endpoints.py` when the service has endpoint tests.
 
-    :param client: The async client class.
-    :param config: The async config class.
-    :param new_config: The callable that creates an async config from keyword
-        fields. Defaults to the config class.
-    :param test_config: Config fields every test sets, as expressions by field
-        name. A case's own fields replace them.
-    :param builtin_entry: The config field and expression that set a built-in to
-        a case's value, or None when no config field sets it.
-    :raises CodegenError: If a case names an operation the service doesn't
-        contain, expects neither an endpoint nor an error, or gives an operation
-        an input member it doesn't have.
+    Args:
+        client: The async client class.
+        config: The async config class.
+        new_config: The callable that creates an async config from keyword
+            fields. Defaults to the config class.
+        test_config: Config fields every test sets, as expressions by field
+            name. A case's own fields replace them.
+        builtin_entry: The config field and expression that set a built-in to
+            a case's value, or None when no config field sets it.
+
+    Raises:
+        CodegenError: If a case names an operation the service doesn't
+            contain, expects neither an endpoint nor an error, or gives an operation
+            an input member it doesn't have.
     """
     service = plan.selection.service
     assert service is not None  # noqa: S101 - ClientPlan requires a service

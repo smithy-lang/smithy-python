@@ -1,11 +1,11 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Flexible checksums for AWS services with the ``aws.protocols#httpChecksum`` trait.
+"""Flexible checksums for AWS services with the `aws.protocols#httpChecksum` trait.
 
-As in the Java generator's ``AwsFlexibleChecksumsIntegration``, clients apply a
+As in the Java generator's `AwsFlexibleChecksumsIntegration`, clients apply a
 plugin that adds the runtime's checksum interceptor. Their configs get
-``request_checksum_calculation`` when an operation calculates request checksums,
-and ``response_checksum_validation`` when one validates response checksums.
+`request_checksum_calculation` when an operation calculates request checksums,
+and `response_checksum_validation` when one validates response checksums.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ class ChecksumField:
 
     @property
     def spec(self) -> tuple[Part, ...]:
-        """The field's ``FieldSpec`` arguments."""
+        """The field's `FieldSpec` arguments."""
         return (
             'default="when_supported", resolver=',
             _aws(f"resolve_{self.name}_program", "config.resolvers"),
@@ -58,10 +58,10 @@ _REQUEST: Final = ChecksumField(
         "smithy_aws_core.config.types",
         dependencies=(SMITHY_AWS_CORE,),
     ),
-    "When to calculate checksums of request payloads: ``when_supported`` (the "
+    "When to calculate checksums of request payloads: `when_supported` (the "
     "default) calculates them for every operation that supports request "
-    "checksums, and ``when_required`` only when the operation requires one or "
-    "an algorithm is set on the request, such as with ``checksum_algorithm``. "
+    "checksums, and `when_required` only when the operation requires one or "
+    "an algorithm is set on the request, such as with `checksum_algorithm`. "
     "A checksum set on the request is sent as is.",
 )
 _RESPONSE: Final = ChecksumField(
@@ -71,16 +71,16 @@ _RESPONSE: Final = ChecksumField(
         "smithy_aws_core.config.types",
         dependencies=(SMITHY_AWS_CORE,),
     ),
-    "When to validate the checksums of response payloads: ``when_supported`` "
+    "When to validate the checksums of response payloads: `when_supported` "
     "(the default) validates them for every operation that models response "
-    "checksums, and ``when_required`` only when validation is enabled on the "
-    "request, such as with ``checksum_mode``. A payload is validated when it's "
-    "read to the end, and a mismatch raises ``ChecksumMismatchError``.",
+    "checksums, and `when_required` only when validation is enabled on the "
+    "request, such as with `checksum_mode`. A payload is validated when it's "
+    "read to the end, and a mismatch raises `ChecksumMismatchError`.",
 )
 
 
 class AwsChecksumsIntegration(CodegenIntegration):
-    """Flexible checksums, for AWS services with ``httpChecksum`` operations."""
+    """Flexible checksums, for AWS services with `httpChecksum` operations."""
 
     def matches(self, service: _model.ServiceShape) -> bool:
         # The operations are checked when fields and plugins are planned.

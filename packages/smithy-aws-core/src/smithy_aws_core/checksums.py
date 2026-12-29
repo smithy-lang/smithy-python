@@ -1,9 +1,10 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-"""Payload checksums for operations with the ``aws.protocols#httpChecksum`` trait.
+"""Payload checksums for operations with the `aws.protocols#httpChecksum` trait.
 
-Sync clients validate response payloads with :py:class:`ChecksumStream`, and async
-clients with :py:class:`smithy_aws_core.aio.checksums.AsyncChecksumStream`.
+Sync clients validate response payloads with
+[`ChecksumStream`][smithy_aws_core.checksums.ChecksumStream], and async clients with
+[`smithy_aws_core.aio.checksums.AsyncChecksumStream`][smithy_aws_core.aio.checksums.AsyncChecksumStream].
 """
 
 from collections.abc import Iterator
@@ -33,7 +34,7 @@ class ChecksumMismatchError(CallError):
     """The checksum of a payload didn't match the checksum sent with it."""
 
     algorithm: str
-    """The checksum algorithm, such as ``CRC32``."""
+    """The checksum algorithm, such as `CRC32`."""
 
     expected: bytes
     """The checksum sent with the payload."""
@@ -74,9 +75,9 @@ class ChecksumStream:
     """A response payload that validates its checksum once it's read to the end.
 
     The checksum is calculated as the payload is read. Validation happens when the
-    stream is read to the end: when ``read()`` is called without a size, when a
-    sized ``read()`` returns no data, or when iteration finishes. A mismatch raises
-    ``ChecksumMismatchError`` from that read, after the earlier data was returned. A
+    stream is read to the end: when `read()` is called without a size, when a
+    sized `read()` returns no data, or when iteration finishes. A mismatch raises
+    `ChecksumMismatchError` from that read, after the earlier data was returned. A
     payload that isn't read to the end isn't validated.
 
     The stream can't be seeked, since that would invalidate the checksum.
@@ -91,10 +92,13 @@ class ChecksumStream:
     ) -> None:
         """Initialize the stream.
 
-        :param source: The response payload.
-        :param checksum_algorithm: The algorithm of the expected checksum.
-        :param expected: The checksum the payload must match.
-        :raises ValueError: If the algorithm isn't supported.
+        Args:
+            source: The response payload.
+            checksum_algorithm: The algorithm of the expected checksum.
+            expected: The checksum the payload must match.
+
+        Raises:
+            ValueError: If the algorithm isn't supported.
         """
         self._source: BytesReader | None = (
             BytesIO(source) if isinstance(source, bytes | bytearray) else source
@@ -112,7 +116,7 @@ class ChecksumStream:
 
     @property
     def checksum_algorithm(self) -> str:
-        """The algorithm used to validate the payload, such as ``CRC32``."""
+        """The algorithm used to validate the payload, such as `CRC32`."""
         return self._validator.checksum_algorithm
 
     @property
@@ -126,10 +130,11 @@ class ChecksumStream:
         return self._source is None
 
     def read(self, size: int = -1) -> bytes:
-        """Read up to ``size`` bytes, or the rest of the payload if it's negative.
+        """Read up to `size` bytes, or the rest of the payload if it's negative.
 
-        :raises ChecksumMismatchError: If the payload was read to the end and its
-            checksum doesn't match.
+        Raises:
+            ChecksumMismatchError: If the payload was read to the end and its
+                checksum doesn't match.
         """
         if self._source is None:
             raise ValueError("I/O operation on closed file.")
@@ -138,7 +143,7 @@ class ChecksumStream:
         return data
 
     def iter_chunks(self, chunk_size: int = _DEFAULT_CHUNK_SIZE) -> Iterator[bytes]:
-        """Iterate over the payload in chunks of up to ``chunk_size`` bytes."""
+        """Iterate over the payload in chunks of up to `chunk_size` bytes."""
         while data := self.read(chunk_size):
             yield data
 

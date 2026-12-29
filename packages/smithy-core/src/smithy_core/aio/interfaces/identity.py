@@ -15,7 +15,8 @@ class AsyncIdentityResolver[I: Identity, IP: Mapping[str, Any]](Protocol):
     async def get_identity(self, *, properties: IP) -> I:
         """Load the user's identity from this resolver.
 
-        :param properties: Properties used to help determine the identity to return.
+        Args:
+            properties: Properties used to help determine the identity to return.
         """
         ...
 

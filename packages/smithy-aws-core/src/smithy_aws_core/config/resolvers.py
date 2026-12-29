@@ -47,8 +47,11 @@ __all__ = [
 def resolve_region(ctx: SharedConfigContext) -> Resolved[str | None]:
     """Resolve the AWS region from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved region value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved region value with source.
     """
     return run_program(_region(ctx))
 
@@ -75,8 +78,11 @@ def resolve_defaults_mode(ctx: SharedConfigContext) -> Resolved[str | None]:
 def resolve_retry_mode(ctx: SharedConfigContext) -> Resolved[str | None]:
     """Resolve the AWS retry mode from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved retry mode value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved retry mode value with source.
     """
     return run_program(_retry_mode(ctx))
 
@@ -84,8 +90,11 @@ def resolve_retry_mode(ctx: SharedConfigContext) -> Resolved[str | None]:
 def resolve_max_attempts(ctx: SharedConfigContext) -> Resolved[int | None]:
     """Resolve the maximum number of retry attempts from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved max attempts value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved max attempts value with source.
     """
     return run_program(_max_attempts(ctx))
 
@@ -95,8 +104,11 @@ def resolve_disable_request_compression(
 ) -> Resolved[bool]:
     """Resolve the request compression switch from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved switch value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved switch value with source.
     """
     return run_program(resolve_disable_request_compression_program(ctx))
 
@@ -106,8 +118,11 @@ def resolve_request_min_compression_size_bytes(
 ) -> Resolved[int | None]:
     """Resolve the request compression threshold from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved threshold value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved threshold value with source.
     """
     return run_program(resolve_request_min_compression_size_bytes_program(ctx))
 
@@ -117,8 +132,11 @@ def resolve_endpoint_uri(ctx: SharedConfigContext) -> Resolved[str | None]:
 
     For service-specific resolution, use EndpointUriResolver().
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved endpoint URI value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved endpoint URI value with source.
     """
     return run_program(_endpoint_uri(ctx))
 
@@ -126,8 +144,11 @@ def resolve_endpoint_uri(ctx: SharedConfigContext) -> Resolved[str | None]:
 def resolve_sdk_ua_app_id(ctx: SharedConfigContext) -> Resolved[str | None]:
     """Resolve the SDK user-agent app ID from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved app ID value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved app ID value with source.
     """
     return run_program(_sdk_ua_app_id(ctx))
 
@@ -140,10 +161,13 @@ def resolve_bool(
 ) -> Resolved[bool | None]:
     """Resolve a boolean value from the environment, then the shared config file.
 
-    :param ctx: The shared resolution context.
-    :param env_vars: Environment variable names to check, in order.
-    :param profile_keys: Config file profile keys to check, in order.
-    :returns: Resolved bool value with source, or Resolved(value=UNSET) if not found.
+    Args:
+        ctx: The shared resolution context.
+        env_vars: Environment variable names to check, in order.
+        profile_keys: Config file profile keys to check, in order.
+
+    Returns:
+        Resolved bool value with source, or Resolved(value=UNSET) if not found.
     """
     return run_program(
         resolve_bool_program(ctx, env_vars=env_vars, profile_keys=profile_keys)
@@ -153,8 +177,11 @@ def resolve_bool(
 def resolve_use_fips_endpoint(ctx: SharedConfigContext) -> Resolved[bool | None]:
     """Resolve whether to use FIPS endpoints from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved use FIPS endpoint value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved use FIPS endpoint value with source.
     """
     return run_program(resolve_use_fips_endpoint_program(ctx))
 
@@ -162,8 +189,11 @@ def resolve_use_fips_endpoint(ctx: SharedConfigContext) -> Resolved[bool | None]
 def resolve_use_dualstack_endpoint(ctx: SharedConfigContext) -> Resolved[bool | None]:
     """Resolve whether to use dual-stack endpoints from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved use dual-stack endpoint value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved use dual-stack endpoint value with source.
     """
     return run_program(resolve_use_dualstack_endpoint_program(ctx))
 
@@ -173,8 +203,11 @@ def resolve_disable_host_prefix_injection(
 ) -> Resolved[bool | None]:
     """Resolve whether to skip host prefixes from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved disable host prefix injection value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved disable host prefix injection value with source.
     """
     return run_program(resolve_disable_host_prefix_injection_program(ctx))
 
@@ -182,8 +215,11 @@ def resolve_disable_host_prefix_injection(
 def resolve_account_id_endpoint_mode(ctx: SharedConfigContext) -> Resolved[str | None]:
     """Resolve the account ID endpoint mode from environment or config file.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved account ID endpoint mode value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved account ID endpoint mode value with source.
     """
     return run_program(resolve_account_id_endpoint_mode_program(ctx))
 
@@ -195,8 +231,11 @@ def resolve_request_checksum_calculation(
 
     Values are case-insensitive and are returned in lowercase.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved value with source.
     """
     return run_program(resolve_request_checksum_calculation_program(ctx))
 
@@ -208,8 +247,11 @@ def resolve_response_checksum_validation(
 
     Values are case-insensitive and are returned in lowercase.
 
-    :param ctx: The shared resolution context.
-    :returns: Resolved value with source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        Resolved value with source.
     """
     return run_program(resolve_response_checksum_validation_program(ctx))
 
@@ -222,12 +264,13 @@ def resolve_bool_program(
 ) -> Program[Resolved[bool | None]]:
     """Resolve a boolean value as a program, so sync and async configs share it.
 
-    Accepts ``true`` and ``false`` in any case. Generated clients use it to resolve
+    Accepts `true` and `false` in any case. Generated clients use it to resolve
     their service-specific boolean fields.
 
-    :param ctx: The shared resolution context, sync or async.
-    :param env_vars: Environment variable names to check, in order.
-    :param profile_keys: Config file profile keys to check, in order.
+    Args:
+        ctx: The shared resolution context, sync or async.
+        env_vars: Environment variable names to check, in order.
+        profile_keys: Config file profile keys to check, in order.
     """
     found = yield from _lookup(ctx, env_vars, profile_keys)
     if found is None:
@@ -247,7 +290,8 @@ def resolve_bool_program(
 def resolve_use_fips_endpoint_program(ctx: Any) -> Program[Resolved[bool | None]]:
     """Resolve whether to use FIPS endpoints as a program.
 
-    :param ctx: The shared resolution context, sync or async.
+    Args:
+        ctx: The shared resolution context, sync or async.
     """
     return (
         yield from resolve_bool_program(
@@ -263,7 +307,8 @@ def resolve_use_dualstack_endpoint_program(
 ) -> Program[Resolved[bool | None]]:
     """Resolve whether to use dual-stack endpoints as a program.
 
-    :param ctx: The shared resolution context, sync or async.
+    Args:
+        ctx: The shared resolution context, sync or async.
     """
     return (
         yield from resolve_bool_program(
@@ -279,7 +324,8 @@ def resolve_disable_host_prefix_injection_program(
 ) -> Program[Resolved[bool | None]]:
     """Resolve whether to skip host prefixes as a program.
 
-    :param ctx: The shared resolution context, sync or async.
+    Args:
+        ctx: The shared resolution context, sync or async.
     """
     return (
         yield from resolve_bool_program(
@@ -295,7 +341,8 @@ def resolve_account_id_endpoint_mode_program(
 ) -> Program[Resolved[str | None]]:
     """Resolve the account ID endpoint mode as a program, lowercasing the value.
 
-    :param ctx: The shared resolution context, sync or async.
+    Args:
+        ctx: The shared resolution context, sync or async.
     """
     result = yield from _resolve_str(
         ctx,
@@ -312,7 +359,8 @@ def resolve_request_checksum_calculation_program(
 ) -> Program[Resolved[str | None]]:
     """Resolve when request checksums are calculated as a program, lowercasing it.
 
-    :param ctx: The shared resolution context, sync or async.
+    Args:
+        ctx: The shared resolution context, sync or async.
     """
     result = yield from _resolve_str(
         ctx,
@@ -329,7 +377,8 @@ def resolve_response_checksum_validation_program(
 ) -> Program[Resolved[str | None]]:
     """Resolve when response checksums are validated as a program, lowercasing it.
 
-    :param ctx: The shared resolution context, sync or async.
+    Args:
+        ctx: The shared resolution context, sync or async.
     """
     result = yield from _resolve_str(
         ctx,
@@ -345,8 +394,9 @@ class EndpointUriResolver:
     """Service-aware endpoint URI resolver.
 
     Resolution order (first match wins):
-    1. Service-specific env var (AWS_ENDPOINT_URL_<SERVICE_ID>)
-    2. Global env var (AWS_ENDPOINT_URL)
+
+    1. Service-specific env var (`AWS_ENDPOINT_URL_<SERVICE_ID>`)
+    2. Global env var (`AWS_ENDPOINT_URL`)
     3. Service-specific config file (services section -> service_id -> endpoint_url)
     4. Global config file (profile -> endpoint_url)
     """
@@ -354,8 +404,9 @@ class EndpointUriResolver:
     def __init__(self, service_id: str):
         """Initialize with a service identifier.
 
-        :param service_id: The service identifier (e.g., "bedrock_runtime").
-            Used to construct the service-specific env var and config lookup key.
+        Args:
+            service_id: The service identifier (e.g., "bedrock_runtime").
+                Used to construct the service-specific env var and config lookup key.
         """
         self._service_env_var = (
             f"AWS_ENDPOINT_URL_{service_id.replace(' ', '_').replace('-', '_').upper()}"
@@ -366,15 +417,19 @@ class EndpointUriResolver:
     def __call__(self, ctx: SharedConfigContext) -> Resolved[str | None]:
         """Resolve the endpoint URI from all sources.
 
-        :param ctx: The shared resolution context.
-        :returns: Resolved endpoint URI value with source.
+        Args:
+            ctx: The shared resolution context.
+
+        Returns:
+            Resolved endpoint URI value with source.
         """
         return run_program(self.program(ctx))
 
     def program(self, ctx: Any) -> Program[Resolved[str | None]]:
         """Resolve the endpoint URI as a program, so sync and async configs share it.
 
-        :param ctx: The shared resolution context.
+        Args:
+            ctx: The shared resolution context.
         """
         value = os.environ.get(self._service_env_var)
         if value:
@@ -401,8 +456,11 @@ class EndpointUriResolver:
 def resolve_disable_request_compression_program(ctx: Any) -> Program[Resolved[bool]]:
     """Resolve the compression switch independently of sync or async execution.
 
-    :param ctx: The shared resolution context.
-    :returns: A program yielding the resolved switch value with its source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        A program yielding the resolved switch value with its source.
     """
     result = yield from _resolve_str(
         ctx,
@@ -423,8 +481,11 @@ def resolve_request_min_compression_size_bytes_program(
 ) -> Program[Resolved[int | None]]:
     """Resolve the compression threshold independently of sync or async execution.
 
-    :param ctx: The shared resolution context.
-    :returns: A program yielding the resolved threshold value with its source.
+    Args:
+        ctx: The shared resolution context.
+
+    Returns:
+        A program yielding the resolved threshold value with its source.
     """
     return (
         yield from _resolve_int(
@@ -450,10 +511,13 @@ def _resolve_str(
 
     Priority: env vars (first match) > config file (profile keys, first match) > unresolved.
 
-    :param ctx: The shared resolution context.
-    :param env_vars: Environment variable names to check, in order.
-    :param profile_keys: Config file profile keys to check, in order.
-    :returns: Resolved value with source, or Resolved(value=UNSET) if not found.
+    Args:
+        ctx: The shared resolution context.
+        env_vars: Environment variable names to check, in order.
+        profile_keys: Config file profile keys to check, in order.
+
+    Returns:
+        Resolved value with source, or Resolved(value=UNSET) if not found.
     """
     found = yield from _lookup(ctx, env_vars, profile_keys)
     if found is None:
@@ -469,7 +533,8 @@ def _lookup(
 ) -> Program[tuple[str, str, ConfigSource] | None]:
     """Find the first set value: env vars first, then config file profile keys.
 
-    :returns: The value, the env var or profile key it was read from, and its source,
+    Returns:
+        The value, the env var or profile key it was read from, and its source,
         or None if none is set.
     """
     for var_name in env_vars:
@@ -495,7 +560,8 @@ def _resolve_int(
 ) -> Program[Resolved[int | None]]:
     """Resolve an integer value by checking providers in priority order.
 
-    :returns: Resolved int value with source, or Resolved(value=UNSET) if not found.
+    Returns:
+        Resolved int value with source, or Resolved(value=UNSET) if not found.
     """
     result = yield from _resolve_str(ctx, env_vars=env_vars, profile_keys=profile_keys)
     if result.value is UNSET:

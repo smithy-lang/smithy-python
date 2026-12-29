@@ -29,7 +29,8 @@ __all__ = ["AsyncHTTPMockController", "mock_async"]
 async def mock_async[C](client: AsyncClient[C]) -> "AsyncHTTPMockController":
     """Take over a client so its requests are matched and answered, never sent.
 
-    :raises TypeError: If the client isn't an async client this mock can take over.
+    Raises:
+        TypeError: If the client isn't an async client this mock can take over.
     """
     if not isinstance(client, AsyncClient):  # pyright: ignore[reportUnnecessaryIsInstance]
         raise TypeError(
@@ -48,7 +49,7 @@ async def mock_async[C](client: AsyncClient[C]) -> "AsyncHTTPMockController":
 
 
 class AsyncHTTPMockController(HTTPMockController):
-    """An :py:class:`HTTPMockController` for async clients.
+    """An [`HTTPMockController`][smithy_test.http_mock.HTTPMockController] for async clients.
 
     Event stream requests are answered as soon as they're sent, and their bodies are
     read while the client streams events. Used as an async context manager, it waits

@@ -2,8 +2,8 @@
 #  SPDX-License-Identifier: Apache-2.0
 """End-to-end recursion detection through a generated AWS client.
 
-Drives the generated awsJson1.0 client (``codegen-output/aws-json-1-0``) and checks
-the ``X-Amzn-Trace-Id`` header the SDK puts on the wire.
+Drives the generated awsJson1.0 client (`codegen-output/aws-json-1-0`) and checks
+the `X-Amzn-Trace-Id` header the SDK puts on the wire.
 """
 
 import inspect

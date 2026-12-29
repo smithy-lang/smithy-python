@@ -33,10 +33,12 @@ logger: logging.Logger = logging.getLogger(__name__)
 async def decode_event_async(source: AsyncByteStream) -> Event | None:
     """Decode an event from an async byte stream.
 
-    :param source: An object to read event bytes from. It must have an async `read`
-        method that accepts a number of bytes to read.
+    Args:
+        source: An object to read event bytes from. It must have an async `read`
+            method that accepts a number of bytes to read.
 
-    :returns: An Event representing the next event on the source, or None if no
+    Returns:
+        An Event representing the next event on the source, or None if no
         data can be read from the source.
     """
     return await run_program_async(Event._decode(source.read))  # pyright: ignore[reportPrivateUsage]
@@ -67,7 +69,7 @@ class AsyncAWSEventPublisher[E: SerializeableShape](AsyncEventPublisher[E]):
         """Flush the initial-request event, if any, before the first user event.
 
         Duplex peers may gate their initial-response on it, so the caller flushes it
-        at stream creation rather than leaving it until the first ``send``.
+        at stream creation rather than leaving it until the first `send`.
         """
         await self._write_initial()
 

@@ -39,10 +39,10 @@ class XMLMemberInfo:
     """XML traits of a member, list, or map schema."""
 
     flattened: bool
-    """Whether the schema has ``@xmlFlattened``."""
+    """Whether the schema has `@xmlFlattened`."""
 
     timestamp_format: TimestampFormat | None
-    """The ``@timestampFormat`` format, or None when the schema has none."""
+    """The `@timestampFormat` format, or None when the schema has none."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,10 +92,10 @@ def _map_info(schema: Schema) -> XMLMapInfo:
 
 
 XML_STRUCT_EXTENSION = SchemaExtension(_struct_info)
-"""The ``XMLStructInfo`` of a struct or union schema."""
+"""The `XMLStructInfo` of a struct or union schema."""
 
 XML_MEMBER_EXTENSION = SchemaExtension(_member_info)
-"""The ``XMLMemberInfo`` of a member, list, or map schema."""
+"""The `XMLMemberInfo` of a member, list, or map schema."""
 
 XML_MAP_EXTENSION = SchemaExtension(_map_info)
-"""The ``XMLMapInfo`` of a map schema."""
+"""The `XMLMapInfo` of a map schema."""

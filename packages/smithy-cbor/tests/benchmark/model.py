@@ -3,16 +3,16 @@
 """Hand-authored Smithy model for the protocol throughput benchmark.
 
 This mirrors what smithy-python codegen emits for a client (see
-``codegen/protocol-test/build/smithyprojections/protocol-test/rpcv2-cbor/
-python-client-codegen/src/rpcv2cbor/{_private/schemas.py,models.py}``): a set of
-``Schema`` declarations, ``SerializeableShape``/``DeserializeableShape`` dataclasses
-with ``serialize``/``serialize_members``/``deserialize_kwargs``, and an ``APIOperation``
+`codegen/protocol-test/build/smithyprojections/protocol-test/rpcv2-cbor/
+python-client-codegen/src/rpcv2cbor/{_private/schemas.py,models.py}`): a set of
+`Schema` declarations, `SerializeableShape`/`DeserializeableShape` dataclasses
+with `serialize`/`serialize_members`/`deserialize_kwargs`, and an `APIOperation`
 tying them together. It is written by hand because we do not want to invoke codegen in
 the test tree; the shape below is shared verbatim by both the rpcv2Cbor and awsJson1_0
 protocols so the comparison is apples-to-apples.
 
 The modeled shape (per the benchmark spec): the operation input and output are each a
-list of ``Record`` structs. Each ``Record`` has a timestamp, mixed string/int/float
+list of `Record` structs. Each `Record` has a timestamp, mixed string/int/float
 scalars, a nested struct, a list, and a map.
 """
 

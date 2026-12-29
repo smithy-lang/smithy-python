@@ -41,8 +41,6 @@ EXTENSIONS = Path(__file__).with_name("griffe_extensions.py")
 SNAPSHOT = ROOT / "scripts" / "api-snapshot"
 PROJECT = ROOT / "build" / "docs"
 PAGES = PROJECT / "docs"
-# The names each page documents, for griffe_extensions.py to link to.
-DOCUMENTED = PROJECT / "documented.json"
 SITE = ROOT / "site"
 # The zensical command installed alongside this Python.
 ZENSICAL = Path(sys.executable).with_name("zensical")
@@ -155,8 +153,6 @@ def generate() -> None:
 
     packages = [package for group in groups.values() for package in group]
     known = {module.name for package in packages for module in package.modules}
-    names = {m.name: m.names for package in packages for m in package.modules}
-    _write(DOCUMENTED, json.dumps(names))
     for package in packages:
         _write_package(package, known)
     _write(PAGES / "reference/index.md", _reference_index(groups))
@@ -207,7 +203,7 @@ def _load_module(src: Path, name: str, api: dict[str, dict[str, str]]) -> Module
         name=name,
         names=tuple(documented),
         exports=tuple(exports),
-        summary=re.sub(r":[\w:]+:`~?\.?([^`]+)`", r"`\1`", summary),
+        summary=summary,
     )
 
 
@@ -351,9 +347,7 @@ def _config(groups: dict[str, list[Package]]) -> str:
         "$python_paths": json.dumps(
             [str(path) for path in sorted((ROOT / "packages").glob("*/src"))]
         ),
-        "$griffe_roles": json.dumps(f"{EXTENSIONS}:RstRoles"),
         "$griffe_attributes": json.dumps(f"{EXTENSIONS}:QuietAttributes"),
-        "$documented": json.dumps(str(DOCUMENTED)),
         "$overrides": json.dumps(str(OVERRIDES)),
         "$repo_root": json.dumps(str(ROOT)),
     }

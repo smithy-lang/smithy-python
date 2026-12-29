@@ -29,18 +29,19 @@ class JSONCodec(Codec):
     ) -> None:
         """Initializes a JSONCodec.
 
-        :param use_json_name: Whether the codec should use `smithy.api#jsonName` trait,
-            if present.
-        :param use_timestamp_format: Whether the codec should use the
-            `smithy.api#timestampFormat` trait, if present.
-        :param default_timestamp_format: The default timestamp format to use if the
-            `smithy.api#timestampFormat` trait is not enabled or not present.
-        :param default_namespace: The default namespace to use when determining a
-            document's discriminator.
-        :param document_class: The document class to deserialize to.
-        :param arbitrary_precision_as_string: Whether bigInteger and bigDecimal values
-            are written and read as JSON strings to preserve arbitrary precision, as
-            required by `smithy.protocols#rpcv2Json`.
+        Args:
+            use_json_name: Whether the codec should use `smithy.api#jsonName` trait,
+                if present.
+            use_timestamp_format: Whether the codec should use the
+                `smithy.api#timestampFormat` trait, if present.
+            default_timestamp_format: The default timestamp format to use if the
+                `smithy.api#timestampFormat` trait is not enabled or not present.
+            default_namespace: The default namespace to use when determining a
+                document's discriminator.
+            document_class: The document class to deserialize to.
+            arbitrary_precision_as_string: Whether bigInteger and bigDecimal values
+                are written and read as JSON strings to preserve arbitrary precision, as
+                required by `smithy.protocols#rpcv2Json`.
         """
         self._settings = JSONSettings(
             use_json_name=use_json_name,

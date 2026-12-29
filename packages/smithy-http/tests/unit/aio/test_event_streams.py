@@ -3,8 +3,8 @@
 """End-to-end event-stream wiring for the RPC protocols (rpcv2Cbor).
 
 Exercises the two halves the RPC protocols add over the shared factory: the
-``initial-request`` frame written into a writable request body, and the
-``initial-response`` peel that feeds the stream's initial output before the event
+`initial-request` frame written into a writable request body, and the
+`initial-response` peel that feeds the stream's initial output before the event
 receiver continues from the same reader.
 """
 
@@ -52,7 +52,7 @@ _EVENT_STREAM = Schema.collection(
 
 
 class InitialMessage:
-    """The operation input/output; ``message`` is the initial payload."""
+    """The operation input/output; `message` is the initial payload."""
 
     def __init__(self, message: str | None = None) -> None:
         self.message = message

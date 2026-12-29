@@ -784,7 +784,7 @@ def _signed_and_transmitted(
 
 
 def _signed_encoding(request: Any, data: bytes, checksum: str) -> bytes:
-    """Encode ``data`` as a request signed as it's sent should be."""
+    """Encode `data` as a request signed as it's sent should be."""
     signer = SigV4ChunkSigner.from_signed_request(request, _IDENTITY)
     trailer = f"x-amz-checksum-crc64nvme:{checksum}"
     return (

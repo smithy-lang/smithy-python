@@ -56,11 +56,12 @@ class SigV4Signer(SigV4SignerBase):
     ) -> AWSRequest:
         """Generate and apply a SigV4 Signature to a copy of the supplied request.
 
-        :param request: An AWSRequest to sign prior to sending to the service.
-        :param identity: A set of credentials representing an AWS Identity or role
-            capacity.
-        :param properties: SigV4SigningProperties to define signing primitives such as
-            the target service, region, and date.
+        Args:
+            request: An AWSRequest to sign prior to sending to the service.
+            identity: A set of credentials representing an AWS Identity or role
+                capacity.
+            properties: SigV4SigningProperties to define signing primitives such as
+                the target service, region, and date.
         """
         return run_program(self._sign(request, identity, properties))
 
@@ -72,18 +73,20 @@ class SigV4Signer(SigV4SignerBase):
         signature mismatches and unintended variances.
 
         The SigV4 specification defines the canonical request to be:
-            <HTTPMethod>\\n
-            <CanonicalURI>\\n
-            <CanonicalQueryString>\\n
-            <CanonicalHeaders>\\n
-            <SignedHeaders>\\n
-            <HashedPayload>
 
-        :param signing_properties:
-            SigV4SigningProperties to define signing primitives such as
-            the target service, region, and date.
-        :param request:
-            An AWSRequest to use for generating a SigV4 signature.
+        ```text
+        <HTTPMethod>\\n
+        <CanonicalURI>\\n
+        <CanonicalQueryString>\\n
+        <CanonicalHeaders>\\n
+        <SignedHeaders>\\n
+        <HashedPayload>
+        ```
+
+        Args:
+            signing_properties: SigV4SigningProperties to define signing primitives such
+                as the target service, region, and date.
+            request: An AWSRequest to use for generating a SigV4 signature.
         """
         return run_program(self._canonical_request(signing_properties, request))
 
@@ -92,11 +95,11 @@ class SigV4Signer(SigV4SignerBase):
 
 
 class SigV4ChunkSigner:
-    """Signs the chunks and trailer of an ``aws-chunked`` payload as it's sent.
+    """Signs the chunks and trailer of an `aws-chunked` payload as it's sent.
 
     Each signature chains from the one before it, starting from the signature of the
     request's headers. The request is signed with the
-    ``STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER`` payload hash, so its payload isn't
+    `STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER` payload hash, so its payload isn't
     read up front. Every chunk is signed with the date of the request's signature.
     """
 
@@ -109,10 +112,11 @@ class SigV4ChunkSigner:
     ) -> None:
         """Initialize the signer.
 
-        :param seed_signature: The hex signature of the request's headers.
-        :param identity: The credentials the request was signed with.
-        :param properties: The properties the request was signed with, including its
-            ``date``.
+        Args:
+            seed_signature: The hex signature of the request's headers.
+            identity: The credentials the request was signed with.
+            properties: The properties the request was signed with, including its
+                `date`.
         """
         if "date" not in properties:
             raise ValueError("Chunk signing requires the date of the request.")
@@ -128,11 +132,14 @@ class SigV4ChunkSigner:
         """Create a signer that continues the signature of a signed request.
 
         The seed signature and credential scope are read from the request's
-        ``Authorization`` field, and the date from its ``X-Amz-Date`` field.
+        `Authorization` field, and the date from its `X-Amz-Date` field.
 
-        :param request: A request signed by a SigV4 signer.
-        :param identity: The credentials the request was signed with.
-        :raises ValueError: If the request wasn't signed with SigV4.
+        Args:
+            request: A request signed by a SigV4 signer.
+            identity: The credentials the request was signed with.
+
+        Raises:
+            ValueError: If the request wasn't signed with SigV4.
         """
         try:
             authorization = request.fields["Authorization"].as_string()
@@ -171,8 +178,9 @@ class SigV4ChunkSigner:
     def sign_trailer(self, trailer: str) -> str:
         """Sign the trailer fields, returning the hex signature.
 
-        :param trailer: The canonical trailer fields, each formatted as
-            ``<lowercase name>:<value>\\n``.
+        Args:
+            trailer: The canonical trailer fields, each formatted as
+                `<lowercase name>:<value>\\n`.
         """
         return self._sign(
             "AWS4-HMAC-SHA256-TRAILER", sha256(trailer.encode()).hexdigest()
@@ -230,11 +238,11 @@ class SigV4EventSigner:
     ) -> "EventMessage":
         """Sign an Amazon Event Stream final empty message.
 
-        The supplied ``event`` must have no headers and an empty payload.
-        Calling ``sign`` with an empty event message is not equivalent because
-        ``sign`` wraps the encoded event message as the payload.
+        The supplied `event` must have no headers and an empty payload.
+        Calling `sign` with an empty event message is not equivalent because
+        `sign` wraps the encoded event message as the payload.
 
-        The returned message contains ``:date`` and ``:chunk-signature``
+        The returned message contains `:date` and `:chunk-signature`
         headers and advances the running signature chain. After this method
         returns, the signer cannot sign additional event stream messages.
         """

@@ -36,11 +36,16 @@ class RetryStrategy(Protocol):
     ) -> RetryToken:
         """Called before any retries (for the first attempt at the operation).
 
-        :param token_scope: An arbitrary string accepted by the retry strategy to
-            separate tokens into scopes.
-        :returns: A retry token, to be used for determining the retry delay, refreshing
+        Args:
+            token_scope: An arbitrary string accepted by the retry strategy to
+                separate tokens into scopes.
+
+        Returns:
+            A retry token, to be used for determining the retry delay, refreshing
             the token after a failure, and recording success after success.
-        :raises RetryError: If the retry strategy has no available tokens.
+
+        Raises:
+            RetryError: If the retry strategy has no available tokens.
         """
         ...
 
@@ -49,16 +54,20 @@ class RetryStrategy(Protocol):
     ) -> RetryToken:
         """Replace an existing retry token from a failed attempt with a new token.
 
-        :param token_to_renew: The token used for the previous failed attempt.
-        :param error: The error that triggered the need for a retry.
-        :raises RetryError: If no further retry attempts are allowed.
+        Args:
+            token_to_renew: The token used for the previous failed attempt.
+            error: The error that triggered the need for a retry.
+
+        Raises:
+            RetryError: If no further retry attempts are allowed.
         """
         ...
 
     def record_success(self, *, token: RetryToken) -> None:
         """Return token after successful completion of an operation.
 
-        :param token: The token used for the previous successful attempt.
+        Args:
+            token: The token used for the previous successful attempt.
         """
         ...
 ```

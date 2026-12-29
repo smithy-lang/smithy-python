@@ -20,8 +20,11 @@ class FileSystem(Protocol):
     def read_file(self, path: str) -> str | None:
         """Read a file's content as UTF-8.
 
-        :param path: Resolved file path.
-        :returns: File content, or None if the file is inaccessible.
+        Args:
+            path: Resolved file path.
+
+        Returns:
+            File content, or None if the file is inaccessible.
         """
         ...
 
@@ -35,8 +38,11 @@ class DefaultFileSystem:
         Missing files and permission errors return None with a warning. Encoding
         errors (invalid UTF-8) are raised to the caller.
 
-        :param path: Resolved file path.
-        :returns: File content, or None if the file is inaccessible.
+        Args:
+            path: Resolved file path.
+
+        Returns:
+            File content, or None if the file is inaccessible.
         """
         try:
             return Path(path).read_text(encoding="utf-8")

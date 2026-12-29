@@ -52,7 +52,7 @@ class FileManifest:
     ) -> _writer.PythonWriter:
         """Return the shared writer for a generated Python module.
 
-        ``future_annotations`` and ``header`` apply when the module is first registered.
+        `future_annotations` and `header` apply when the module is first registered.
         """
         path = _public_path(path)
         existing = self._files.get(path)

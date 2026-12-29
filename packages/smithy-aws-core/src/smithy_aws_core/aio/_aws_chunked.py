@@ -1,8 +1,8 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-"""Asynchronous ``aws-chunked`` encoding of request payloads.
+"""Asynchronous `aws-chunked` encoding of request payloads.
 
-See :py:mod:`smithy_aws_core._aws_chunked` for the encoding.
+See `smithy_aws_core._aws_chunked` for the encoding.
 """
 
 from collections.abc import AsyncIterator, Callable
@@ -16,16 +16,17 @@ from .._aws_chunked import CHUNK_SIZE, AwsChunkedEncoder, ChunkSigner
 class AsyncAwsChunkedReader:
     """Encodes an asynchronous payload as it's read.
 
-    :param source: The payload, as bytes or a synchronous or asynchronous stream.
-    :param decoded_length: The payload's length before it's encoded. Exactly this
-        many bytes are read from it.
-    :param checksum_algorithm: The algorithm of the trailing checksum.
-    :param checksum: A digest to send rather than calculating one, such as on a
-        retry.
-    :param on_checksum: Called with the calculated digest once the payload has been
-        read to the end.
-    :param chunk_signer: Signs each chunk and the trailer, for a payload that's
-        signed as it's sent.
+    Args:
+        source: The payload, as bytes or a synchronous or asynchronous stream.
+        decoded_length: The payload's length before it's encoded. Exactly this
+            many bytes are read from it.
+        checksum_algorithm: The algorithm of the trailing checksum.
+        checksum: A digest to send rather than calculating one, such as on a
+            retry.
+        on_checksum: Called with the calculated digest once the payload has been
+            read to the end.
+        chunk_signer: Signs each chunk and the trailer, for a payload that's
+            signed as it's sent.
     """
 
     def __init__(
@@ -54,7 +55,7 @@ class AsyncAwsChunkedReader:
             yield data
 
     async def read(self, size: int = -1) -> bytes:
-        """Read up to ``size`` encoded bytes, or the rest if it's negative."""
+        """Read up to `size` encoded bytes, or the rest if it's negative."""
         while not self._encoder.done and (
             size < 0 or len(self._encoder.encoded) < size
         ):

@@ -3,7 +3,7 @@
 """Output event streams for sync clients over the RPC protocols (rpcv2Cbor).
 
 Sync clients only receive event streams. The RPC protocols carry the operation output
-as an ``initial-response`` event at the head of the stream, which deserialization
+as an `initial-response` event at the head of the stream, which deserialization
 peels off before the event receiver continues from the same reader.
 """
 
@@ -81,7 +81,7 @@ _REQUIRED_STREAM_IO_SCHEMA = Schema.collection(
 
 
 class InitialMessage:
-    """The operation input/output; ``message`` is the initial payload."""
+    """The operation input/output; `message` is the initial payload."""
 
     def __init__(self, message: str | None = None) -> None:
         self.message = message

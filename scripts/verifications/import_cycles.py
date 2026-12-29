@@ -8,7 +8,7 @@ about alone. A module import cycle makes import success depend on which module a
 caller happens to import first, and surfaces as partially initialized module
 errors far from the cause. Function-local imports are excluded since they run
 after both modules finish initializing. Cycles that exist only through
-``TYPE_CHECKING`` imports are reported as warnings: they break nothing at
+`TYPE_CHECKING` imports are reported as warnings: they break nothing at
 runtime but still tangle the design.
 """
 

@@ -5,7 +5,7 @@ NOTE TO THE READER:
 
 This file is _strictly_ temporary and subject to abrupt breaking changes
 including unannounced removal. For typing information, please rely on the
-__all__ attributes provided in the types/__init__.py file.
+`__all__` attributes provided in the `types/__init__.py` file.
 """
 
 from __future__ import annotations
@@ -81,11 +81,11 @@ class Field(interfaces_http.Field):
     def as_string(self, delimiter: str = ",") -> str:
         """Get delimited string of all values. A comma is used by default.
 
-        If the ``Field`` has zero values, the empty string is returned. If the ``Field``
+        If the `Field` has zero values, the empty string is returned. If the `Field`
         has exactly one value, the value is returned unmodified.
 
-        For ``Field``s with more than one value, the values are joined by
-        ``delimiter``. For such multi-valued ``Field``s, any values that already contain
+        For `Field`s with more than one value, the values are joined by
+        `delimiter`. For such multi-valued `Field`s, any values that already contain
         commas or double quotes will be surrounded by double quotes. Within any values
         that get quoted, pre-existing double quotes and backslashes are escaped with a
         backslash.
@@ -98,7 +98,7 @@ class Field(interfaces_http.Field):
         return delimiter.join(quote_and_escape_field_value(val) for val in self.values)
 
     def as_tuples(self) -> list[tuple[str, str]]:
-        """Get list of ``name``, ``value`` tuples where each tuple represents one
+        """Get list of `name`, `value` tuples where each tuple represents one
         value."""
         return [(self.name, val) for val in self.values]
 
@@ -112,10 +112,11 @@ class Fields(interfaces_http.Fields):
     ):
         """Collection of header and trailer entries mapped by name.
 
-        :param initial: Initial list of ``Field`` objects. ``Field``s can also be added
-        and later removed.
-        :param encoding: The string encoding to be used when converting the ``Field``
-        name and value from ``str`` to ``bytes`` for transmission.
+        Args:
+            initial: Initial list of `Field` objects. `Field`s can also be added
+                and later removed.
+            encoding: The string encoding to be used when converting the `Field`
+                name and value from `str` to `bytes` for transmission.
         """
         init_fields = list(initial) if initial is not None else []
         init_field_names = [self._normalize_field_name(fld.name) for fld in init_fields]
@@ -177,7 +178,7 @@ class Fields(interfaces_http.Fields):
         return self._normalize_field_name(key) in self.entries
 
     def set_field(self, field: interfaces_http.Field) -> None:
-        """Alias for __setitem__ to utilize the field.name for the entry key."""
+        """Alias for `__setitem__` to utilize the `field.name` for the entry key."""
         self.__setitem__(field.name, field)
 
     def get(
@@ -195,11 +196,11 @@ class Fields(interfaces_http.Fields):
         return [entry for entry in self.entries.values() if entry.kind == kind]
 
     def extend(self, other: interfaces_http.Fields) -> None:
-        """Merges ``entries`` of ``other`` into the current ``entries``.
+        """Merges `entries` of `other` into the current `entries`.
 
-        For every `Field` in the ``entries`` of ``other``: If the normalized name
-        already exists in the current ``entries``, the values from ``other`` are
-        appended. Otherwise, the ``Field`` is added to the list of ``entries``.
+        For every `Field` in the `entries` of `other`: If the normalized name
+        already exists in the current `entries`, the values from `other` are
+        appended. Otherwise, the `Field` is added to the list of `entries`.
         """
         for other_field in other:
             try:
@@ -212,17 +213,17 @@ class Fields(interfaces_http.Fields):
     def _normalize_field_name(self, name: str) -> str:
         """Normalize field names.
 
-        For use as key in ``entries``.
+        For use as key in `entries`.
         """
         return name.lower()
 
 
 @dataclass(kw_only=True, frozen=True)
 class URI(interfaces_http.URI):
-    """Universal Resource Identifier, target location for a :py:class:`HTTPRequest`."""
+    """Universal Resource Identifier, target location for a `HTTPRequest`."""
 
     scheme: str = "https"
-    """For example ``http`` or ``https``."""
+    """For example `http` or `https`."""
 
     username: str | None = None
     """Username part of the userinfo URI component."""
@@ -231,7 +232,7 @@ class URI(interfaces_http.URI):
     """Password part of the userinfo URI component."""
 
     host: str
-    """The hostname, for example ``amazonaws.com``."""
+    """The hostname, for example `amazonaws.com`."""
 
     port: int | None = None
     """An explicit port number."""
@@ -261,10 +262,10 @@ class URI(interfaces_http.URI):
 
     @property
     def netloc(self) -> str:
-        """Construct netloc string in format ``{username}:{password}@{host}:{port}``
+        """Construct netloc string in format `{username}:{password}@{host}:{port}`
 
-        ``username``, ``password``, and ``port`` are only included if set. ``password``
-        is ignored, unless ``username`` is also set.
+        `username`, `password`, and `port` are only included if set. `password`
+        is ignored, unless `username` is also set.
         """
         return self._netloc
 
@@ -272,7 +273,7 @@ class URI(interfaces_http.URI):
         """Construct URI string representation.
 
         Validate host. Returns a string of the form
-        ``{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}``
+        `{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}`
         """
         components = (
             self.scheme,
@@ -369,9 +370,9 @@ class AWSRequest(interfaces_http.Request):
 
 
 def quote_and_escape_field_value(value: str) -> str:
-    """Escapes and quotes a single :class:`Field` value if necessary.
+    """Escapes and quotes a single `Field` value if necessary.
 
-    See :func:`Field.as_string` for quoting and escaping logic.
+    See `Field.as_string` for quoting and escaping logic.
     """
     chars_to_quote = (",", '"')
     if any(char in chars_to_quote for char in value):

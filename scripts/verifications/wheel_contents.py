@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Ensures each built wheel ships exactly the package's source, plus ``py.typed``.
+"""Ensures each built wheel ships exactly the package's source, plus `py.typed`.
 
 Tests and CI import from the source tree, never from the wheel, so a module left
-out by a build-config change, a missing ``py.typed``, or a test file swept into
+out by a build-config change, a missing `py.typed`, or a test file swept into
 the wheel all pass CI and reach customers. This builds the wheels and inspects
 them. It also flags private modules that nothing imports: in a wheel those are
 dead weight that can't be reached without reaching into private paths.

@@ -6,7 +6,7 @@ ALGORITHMS = ("crc32", "crc32c", "crc64nvme", "xxhash64", "xxhash3", "xxhash128"
 
 
 def xxhash_sanity_input(length: int) -> bytes:
-    """Returns the first ``length`` bytes of the buffer xxHash's sanity tests hash."""
+    """Returns the first `length` bytes of the buffer xxHash's sanity tests hash."""
     data = bytearray()
     generator = 0x9E3779B1
     for _ in range(length):

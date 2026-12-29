@@ -78,9 +78,10 @@ class Document:
     ) -> None:
         """Initializes a document.
 
-        :param value: The underlying value of a document.
-        :param schema: A schema defining the document's structure. The default value is
-            a plain document schema with no traits.
+        Args:
+            value: The underlying value of a document.
+            schema: A schema defining the document's structure. The default value is
+                a plain document schema with no traits.
         """
         self._schema = schema
 
@@ -293,16 +294,17 @@ class Document:
     def as_shape[S: DeserializeableShape](self, shape_class: type[S]) -> S:
         """Converts the document to an instance of the given shape type.
 
-        :param shape_class: A class that implements the DeserializeableShape protocol.
+        Args:
+            shape_class: A class that implements the DeserializeableShape protocol.
         """
         return shape_class.deserialize(_DocumentDeserializer(self))
 
     def serialize(self, serializer: ShapeSerializer) -> None:
-        """Write the document to ``serializer`` as a document."""
+        """Write the document to `serializer` as a document."""
         serializer.write_document(self._schema, self)
 
     def serialize_contents(self, serializer: ShapeSerializer) -> None:
-        """Write the document's contents to ``serializer`` as its own shape type."""
+        """Write the document's contents to `serializer` as its own shape type."""
         if self.is_none():
             serializer.write_null(self._schema)
             return
@@ -361,7 +363,7 @@ class Document:
                 )
 
     def serialize_members(self, serializer: ShapeSerializer) -> None:
-        """Write each member of a structure or union document to ``serializer``."""
+        """Write each member of a structure or union document to `serializer`."""
         for value in self.as_map().values():
             value.serialize(serializer)
 
@@ -369,8 +371,11 @@ class Document:
     def from_shape(cls, shape: SerializeableShape) -> "Document":
         """Constructs a Document from a given shape.
 
-        :param shape: The shape to convert to a document.
-        :returns: A Document representation of the given shape.
+        Args:
+            shape: The shape to convert to a document.
+
+        Returns:
+            A Document representation of the given shape.
         """
         serializer = _DocumentSerializer()
         shape.serialize(serializer=serializer)
@@ -440,8 +445,9 @@ class TypeRegistry:
     ):
         """Initialize a TypeRegistry.
 
-        :param types: A mapping of ShapeID to the shapes they deserialize to.
-        :param sub_registry: A registry to delegate to if an ID is not found in types.
+        Args:
+            types: A mapping of ShapeID to the shapes they deserialize to.
+            sub_registry: A registry to delegate to if an ID is not found in types.
         """
         self._types = types
         self._sub_registry = sub_registry
@@ -449,16 +455,22 @@ class TypeRegistry:
     def __getitem__(self, shape: ShapeID) -> type[DeserializeableShape]:
         """Get the deserializable shape for the given shape ID.
 
-        :param shape: The shape ID to get from the registry.
-        :returns: The corresponding deserializable shape.
-        :raises KeyError: If the shape ID is not found in the registry.
+        Args:
+            shape: The shape ID to get from the registry.
+
+        Returns:
+            The corresponding deserializable shape.
+
+        Raises:
+            KeyError: If the shape ID is not found in the registry.
         """
         return self.get(shape)
 
     def __contains__(self, item: object, /) -> bool:
         """Check if the registry contains the given shape.
 
-        :param item: The shape ID to check for.
+        Args:
+            item: The shape ID to check for.
         """
         return item in self._types or (
             self._sub_registry is not None and item in self._sub_registry
@@ -467,9 +479,14 @@ class TypeRegistry:
     def get(self, shape: ShapeID) -> type[DeserializeableShape]:
         """Get the deserializable shape for the given shape ID.
 
-        :param shape: The shape ID to get from the registry.
-        :returns: The corresponding deserializable shape.
-        :raises KeyError: If the shape ID is not found in the registry.
+        Args:
+            shape: The shape ID to get from the registry.
+
+        Returns:
+            The corresponding deserializable shape.
+
+        Raises:
+            KeyError: If the shape ID is not found in the registry.
         """
         if shape in self._types:
             return self._types[shape]
@@ -478,7 +495,7 @@ class TypeRegistry:
         raise KeyError(f"Unknown shape: {shape}")
 
     def deserialize(self, document: Document) -> DeserializeableShape:
-        """Deserialize ``document`` into the shape its discriminator names."""
+        """Deserialize `document` into the shape its discriminator names."""
         return document.as_shape(self.get(document.discriminator))
 
 
@@ -628,7 +645,8 @@ class _DocumentDeserializer(ShapeDeserializer):
     def __init__(self, value: Document) -> None:
         """Initialize a DocumentDeserializer.
 
-        :param value: The document to deserialize.
+        Args:
+            value: The document to deserialize.
         """
         self._value = value
 

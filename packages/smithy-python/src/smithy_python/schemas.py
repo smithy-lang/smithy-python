@@ -53,7 +53,7 @@ class SchemaPlan:
     ) -> SchemaPlan:
         """Plan schema order, filtered traits, names, and interned strings.
 
-        ``retained_traits`` are kept even when the model omits their definitions.
+        `retained_traits` are kept even when the model omits their definitions.
         """
         emitted = _topological_order(model, shapes)
         operations = tuple(
@@ -126,7 +126,7 @@ class SchemaGenerator:
     """Emit the compact schema module for a standalone types package."""
 
     def generate(self, context: GenerationContext[ModelArtifactSettings]) -> None:
-        """Register ``<package>._private.schemas`` with the file manifest."""
+        """Register `<package>._private.schemas` with the file manifest."""
         import_name = context.settings.import_name
         directory = import_name.replace(".", "/")
         plan = context.plan.schemas

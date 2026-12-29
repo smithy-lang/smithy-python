@@ -19,7 +19,7 @@ PRELUDE_NAMESPACE: Final = "smithy.api"
 
 @dataclass(frozen=True, slots=True)
 class ShapeId:
-    """A Smithy shape ID: ``namespace#Name`` or ``namespace#Name$member``.
+    """A Smithy shape ID: `namespace#Name` or `namespace#Name$member`.
 
     Shape IDs are hashable and totally ordered by (namespace, name, member),
     with the root shape sorting before its members.
@@ -62,7 +62,7 @@ class ShapeId:
     def from_string(cls, value: str, *, default_namespace: str | None = None) -> Self:
         """Parse an absolute or relative shape ID.
 
-        Relative IDs (no ``#``) are resolved against ``default_namespace``;
+        Relative IDs (no `#`) are resolved against `default_namespace`;
         without one they are rejected.
         """
         if "#" in value:
@@ -95,7 +95,7 @@ class ShapeId:
         return ShapeId(self.namespace, self.name)
 
     def with_member(self, member: str) -> ShapeId:
-        """Return the ID of ``member`` within this shape."""
+        """Return the ID of `member` within this shape."""
         return ShapeId(self.namespace, self.name, member)
 
     def _raw(self) -> str:

@@ -47,7 +47,7 @@ REST_JSON: Final = ProtocolContribution(
         }
     ),
 )
-"""The ``aws.protocols#restJson1`` contribution."""
+"""The `aws.protocols#restJson1` contribution."""
 
 AWS_JSON_10: Final = ProtocolContribution(
     protocol_id=_model.ShapeId("aws.protocols", "awsJson1_0"),
@@ -57,7 +57,7 @@ AWS_JSON_10: Final = ProtocolContribution(
     async_transport=RPCV2_CBOR.async_transport,
     test_module="test_awsjson10_protocol",
 )
-"""The ``aws.protocols#awsJson1_0`` contribution."""
+"""The `aws.protocols#awsJson1_0` contribution."""
 
 AWS_JSON_11: Final = ProtocolContribution(
     protocol_id=_model.ShapeId("aws.protocols", "awsJson1_1"),
@@ -67,7 +67,7 @@ AWS_JSON_11: Final = ProtocolContribution(
     async_transport=RPCV2_CBOR.async_transport,
     test_module="test_awsjson11_protocol",
 )
-"""The ``aws.protocols#awsJson1_1`` contribution."""
+"""The `aws.protocols#awsJson1_1` contribution."""
 
 REST_XML: Final = ProtocolContribution(
     protocol_id=_model.ShapeId("aws.protocols", "restXml"),
@@ -78,7 +78,7 @@ REST_XML: Final = ProtocolContribution(
     settings=frozenset({"xml_namespace"}),
     test_module="test_restxml_protocol",
 )
-"""The ``aws.protocols#restXml`` contribution."""
+"""The `aws.protocols#restXml` contribution."""
 
 # The query protocols have no event streams, so async clients use the sync
 # protocols, as in the Java generator.
@@ -94,7 +94,7 @@ AWS_QUERY: Final = ProtocolContribution(
     settings=frozenset({"version"}),
     test_module="test_awsquery_protocol",
 )
-"""The ``aws.protocols#awsQuery`` contribution."""
+"""The `aws.protocols#awsQuery` contribution."""
 
 EC2_QUERY: Final = ProtocolContribution(
     protocol_id=_model.ShapeId("aws.protocols", "ec2Query"),
@@ -105,7 +105,7 @@ EC2_QUERY: Final = ProtocolContribution(
     settings=frozenset({"version"}),
     test_module="test_ec2query_protocol",
 )
-"""The ``aws.protocols#ec2Query`` contribution."""
+"""The `aws.protocols#ec2Query` contribution."""
 
 AWS_PROTOCOLS: Final[Mapping[_model.ShapeId, ProtocolContribution]] = MappingProxyType(
     {

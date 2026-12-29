@@ -73,10 +73,7 @@ def main() -> int:
 def _package_changes(
     before: dict[str, dict[str, str]], after: dict[str, dict[str, str]]
 ) -> dict[str, list[str]]:
-    """Map each package with a changed surface to its breaking changes.
-
-    :rtype: dict[str, list[str]]
-    """
+    """Map each package with a changed surface to its breaking changes."""
     owners = _module_owners()
     changes: dict[str, list[str]] = {}
     for module in before.keys() | after.keys():
@@ -101,10 +98,7 @@ def _package_changes(
 
 
 def _bump(types: list[str], version: str) -> str:
-    """Mirror the release version planner's bump for a set of fragment types.
-
-    :rtype: str
-    """
+    """Mirror the release version planner's bump for a set of fragment types."""
     if "breaking" in types:
         return _breaking_bump(version)
     if "feature" in types:
@@ -113,26 +107,20 @@ def _bump(types: list[str], version: str) -> str:
 
 
 def _breaking_bump(version: str) -> str:
-    """:rtype: str"""
     return "major" if int(version.split(".")[0]) >= 1 else "minor"
 
 
 def _strip_rex(kind: str) -> str:
-    """:rtype: str"""
     return kind.removeprefix("rex-")
 
 
 def _surface(rev: str) -> dict[str, dict[str, str]]:
-    """:rtype: dict[str, dict[str, str]]"""
     text = _git("show", f"{rev}:{API_PATH}", check=False)
     return json.loads(text) if text else {}
 
 
 def _fragment_types(changed: list[str]) -> dict[str, list[str]]:
-    """Collect the types of fragments present at HEAD among the changed paths, by package.
-
-    :rtype: dict[str, list[str]]
-    """
+    """Collect the types of fragments present at HEAD among the changed paths, by package."""
     types: dict[str, list[str]] = {}
     for path in changed:
         match = FRAGMENT_PATTERN.match(path)
@@ -143,7 +131,6 @@ def _fragment_types(changed: list[str]) -> dict[str, list[str]]:
 
 
 def _module_owners() -> dict[str, str]:
-    """:rtype: dict[str, str]"""
     return {
         module.name: module.parent.parent.name
         for module in PACKAGES_DIR.glob("*/src/*")
@@ -152,10 +139,7 @@ def _module_owners() -> dict[str, str]:
 
 
 def _version(package: str) -> str:
-    """Read the package version the next release bumps from, as the planner does.
-
-    :rtype: str
-    """
+    """Read the package version the next release bumps from, as the planner does."""
     path = PACKAGES_DIR / package
     project = tomllib.loads((path / "pyproject.toml").read_text()).get("project", {})
     if "version" not in project.get("dynamic", []) and project.get("version"):
@@ -168,7 +152,6 @@ def _version(package: str) -> str:
 
 
 def _git(*args: str, check: bool = True) -> str | None:
-    """:rtype: str | None"""
     result = subprocess.run(
         ["git", *args], cwd=ROOT, capture_output=True, text=True, check=False
     )

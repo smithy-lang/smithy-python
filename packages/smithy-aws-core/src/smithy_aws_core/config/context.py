@@ -38,11 +38,14 @@ def shared_config_files_exist(
     A cheap filesystem check (no parsing) used to detect whether the shared
     config credential source appears configured.
 
-    :param config_file_path: Override path for config file.
-        Defaults to AWS_CONFIG_FILE env var or ~/.aws/config.
-    :param credentials_file_path: Override path for credentials file.
-        Defaults to AWS_SHARED_CREDENTIALS_FILE env var or ~/.aws/credentials.
-    :returns: True if either file exists on disk.
+    Args:
+        config_file_path: Override path for config file.
+            Defaults to AWS_CONFIG_FILE env var or ~/.aws/config.
+        credentials_file_path: Override path for credentials file.
+            Defaults to AWS_SHARED_CREDENTIALS_FILE env var or ~/.aws/credentials.
+
+    Returns:
+        True if either file exists on disk.
     """
     config_path, credentials_path = _resolve_config_paths(
         config_file_path, credentials_file_path
@@ -57,12 +60,15 @@ def load_config(
 ) -> MergedConfig:
     """Load and merge AWS config and credentials files.
 
-    :param config_file_path: Override path for config file.
-        Defaults to AWS_CONFIG_FILE env var or ~/.aws/config.
-    :param credentials_file_path: Override path for credentials file.
-        Defaults to AWS_SHARED_CREDENTIALS_FILE env var or ~/.aws/credentials.
-    :param fs: FileSystem to use for reading files. Defaults to real disk I/O.
-    :returns: A MergedConfig with merged profiles from both files.
+    Args:
+        config_file_path: Override path for config file.
+            Defaults to AWS_CONFIG_FILE env var or ~/.aws/config.
+        credentials_file_path: Override path for credentials file.
+            Defaults to AWS_SHARED_CREDENTIALS_FILE env var or ~/.aws/credentials.
+        fs: FileSystem to use for reading files. Defaults to real disk I/O.
+
+    Returns:
+        A MergedConfig with merged profiles from both files.
     """
     return run_program(
         _load_config(config_file_path, credentials_file_path, fs or DefaultFileSystem())
@@ -137,9 +143,10 @@ class _SharedConfigContextBase:
 
         Priority: explicit argument > AWS_PROFILE env var > "default"
 
-        :returns: Tuple of (profile_name, source), where source is the
-            provenance of the name: ``OVERRIDE`` for the explicit argument,
-            ``ENV`` for ``AWS_PROFILE``, and ``DEFAULT`` for the fallback.
+        Returns:
+            Tuple of (profile_name, source), where source is the
+            provenance of the name: `OVERRIDE` for the explicit argument,
+            `ENV` for `AWS_PROFILE`, and `DEFAULT` for the fallback.
         """
         if explicit_profile is not None:
             return explicit_profile, ConfigSource.OVERRIDE
@@ -169,13 +176,14 @@ class SharedConfigContext(_SharedConfigContextBase):
     ) -> None:
         """Initialize the resolution context.
 
-        :param profile_name: The active profile to use. Defaults to
-            AWS_PROFILE env var, then "default".
-        :param fs: Filesystem abstraction for reading config files.
-            Defaults to real disk I/O.
-        :param http_client: HTTP client for network-based resolvers.
-        :param config_file_path: Override path for config file.
-        :param credentials_file_path: Override path for credentials file.
+        Args:
+            profile_name: The active profile to use. Defaults to
+                AWS_PROFILE env var, then "default".
+            fs: Filesystem abstraction for reading config files.
+                Defaults to real disk I/O.
+            http_client: HTTP client for network-based resolvers.
+            config_file_path: Override path for config file.
+            credentials_file_path: Override path for credentials file.
         """
         super().__init__(
             profile_name=profile_name,
@@ -238,15 +246,19 @@ def _resolve_config_paths(
     """Resolve the final config and credentials file paths.
 
     Resolution order for each path:
+
     1. Explicit argument (if provided)
     2. Environment variable (AWS_CONFIG_FILE / AWS_SHARED_CREDENTIALS_FILE)
     3. Default (~/.aws/config / ~/.aws/credentials)
 
     The ~ is expanded to the user's home directory.
 
-    :param config_file_path: Override path for config file.
-    :param credentials_file_path: Override path for credentials file.
-    :returns: Tuple of (resolved_config_path, resolved_credentials_path).
+    Args:
+        config_file_path: Override path for config file.
+        credentials_file_path: Override path for credentials file.
+
+    Returns:
+        Tuple of (resolved_config_path, resolved_credentials_path).
     """
     config_path = (
         config_file_path

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Bans ``importlib.import_module`` and ``__import__`` with non-literal arguments in shipped code.
+"""Bans `importlib.import_module` and `__import__` with non-literal arguments in shipped code.
 
 An import whose target is computed at runtime is invisible to every static tool:
 the dependency, cycle, import-direction and canonical-import verifications,

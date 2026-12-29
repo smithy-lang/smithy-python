@@ -13,7 +13,9 @@ __all__ = ["AsyncChecksumStream"]
 class AsyncChecksumStream(AsyncBytesReader):
     """An async response payload that validates its checksum once it's read to the end.
 
-    See :py:class:`smithy_aws_core.checksums.ChecksumStream` for when it validates.
+    See
+    [`smithy_aws_core.checksums.ChecksumStream`][smithy_aws_core.checksums.ChecksumStream]
+    for when it validates.
     """
 
     def __init__(
@@ -21,10 +23,13 @@ class AsyncChecksumStream(AsyncBytesReader):
     ) -> None:
         """Initialize the stream.
 
-        :param source: The response payload.
-        :param checksum_algorithm: The algorithm of the expected checksum.
-        :param expected: The checksum the payload must match.
-        :raises ValueError: If the algorithm isn't supported.
+        Args:
+            source: The response payload.
+            checksum_algorithm: The algorithm of the expected checksum.
+            expected: The checksum the payload must match.
+
+        Raises:
+            ValueError: If the algorithm isn't supported.
         """
         super().__init__(source)
         self._seekable = False
@@ -32,7 +37,7 @@ class AsyncChecksumStream(AsyncBytesReader):
 
     @property
     def checksum_algorithm(self) -> str:
-        """The algorithm used to validate the payload, such as ``CRC32``."""
+        """The algorithm used to validate the payload, such as `CRC32`."""
         return self._validator.checksum_algorithm
 
     @property
@@ -41,10 +46,11 @@ class AsyncChecksumStream(AsyncBytesReader):
         return self._validator.validated
 
     async def read(self, size: int = -1) -> bytes:
-        """Read up to ``size`` bytes, or the rest of the payload if it's negative.
+        """Read up to `size` bytes, or the rest of the payload if it's negative.
 
-        :raises ChecksumMismatchError: If the payload was read to the end and its
-            checksum doesn't match.
+        Raises:
+            ChecksumMismatchError: If the payload was read to the end and its
+                checksum doesn't match.
         """
         data = await super().read(size)
         self._validator.observe(data, size)

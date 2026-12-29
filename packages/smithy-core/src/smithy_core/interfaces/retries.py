@@ -41,7 +41,7 @@ class ErrorRetryInfo(Protocol):
 
 @runtime_checkable
 class RetryStrategy(Protocol):
-    """Issuer of :py:class:`RetryToken`s."""
+    """Issuer of [`RetryToken`][smithy_core.interfaces.retries.RetryToken]s."""
 
     backoff_strategy: "RetryBackoffStrategy"
     """The strategy used by returned tokens to compute delay duration values."""
@@ -54,9 +54,12 @@ class RetryStrategy(Protocol):
     ) -> "RetryToken":
         """Create a base retry token for the start of a request.
 
-        :param token_scope: An arbitrary string accepted by the retry strategy to
-            separate tokens into scopes.
-        :raises RetryError: If the retry strategy has no available tokens.
+        Args:
+            token_scope: An arbitrary string accepted by the retry strategy to
+                separate tokens into scopes.
+
+        Raises:
+            RetryError: If the retry strategy has no available tokens.
         """
         ...
 
@@ -65,16 +68,20 @@ class RetryStrategy(Protocol):
     ) -> "RetryToken":
         """Replace an existing retry token from a failed attempt with a new token.
 
-        :param token_to_renew: The token used for the previous failed attempt.
-        :param error: The error that triggered the need for a retry.
-        :raises RetryError: If no further retry attempts are allowed.
+        Args:
+            token_to_renew: The token used for the previous failed attempt.
+            error: The error that triggered the need for a retry.
+
+        Raises:
+            RetryError: If no further retry attempts are allowed.
         """
         ...
 
     def record_success(self, *, token: "RetryToken") -> None:
         """Return token after successful completion of an operation.
 
-        :param token: The token used for the previous successful attempt.
+        Args:
+            token: The token used for the previous successful attempt.
         """
         ...
 
@@ -85,9 +92,11 @@ class RetryBackoffStrategy(Protocol):
     def compute_next_backoff_delay(self, retry_attempt: int) -> float:
         """Calculate timespan in seconds to delay before next retry.
 
-        :param retry_attempt: The index of the retry attempt that is about to be made
-        after the delay. The initial attempt, before any retries, is index ``0``, the
-        first retry attempt after the initial attempt failed is index ``1``, and so on.
+        Args:
+            retry_attempt: The index of the retry attempt that is about to be made
+                after the delay. The initial attempt, before any retries, is index `0`,
+                the first retry attempt after the initial attempt failed is index `1`,
+                and so on.
         """
         ...
 
