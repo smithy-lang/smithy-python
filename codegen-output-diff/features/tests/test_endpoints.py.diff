@@ -6,7 +6,7 @@
  
  
  # Endpoint tests from the endpointTests trait of example.features#FieldNotes.
-@@ -191,7 +190,7 @@
+@@ -173,7 +172,7 @@
      param(
          {"stage": "beta"},
          AsyncFieldNotesClient.put_thing,

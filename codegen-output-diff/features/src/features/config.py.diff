@@ -1,28 +1,4 @@
-@@ -13,6 +13,7 @@
- )
- 
- from smithy_aws_core.auth.sigv4 import SigV4AuthScheme
-+from smithy_aws_core.auth.sigv4a import SigV4aAuthScheme
- from smithy_aws_core.config.aws_config import (
-     AwsConfig,
-     AwsConfigOverrides,
-@@ -25,6 +26,7 @@
-     resolve_request_checksum_calculation_program,
-     resolve_request_min_compression_size_bytes_program,
-     resolve_response_checksum_validation_program,
-+    resolve_sigv4a_signing_region_set_program,
-     resolve_use_fips_endpoint_program,
- )
- from smithy_aws_core.config.types import (
-@@ -37,6 +39,7 @@
-     validate_request_checksum_calculation,
-     validate_request_min_compression_size_bytes,
-     validate_response_checksum_validation,
-+    validate_sigv4a_signing_region_set,
- )
- from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
- from smithy_aws_core.identity.components import (
-@@ -62,6 +65,7 @@
+@@ -62,6 +62,7 @@
      TokenIdentity,
      TokenIdentityProperties,
  )
@@ -30,26 +6,8 @@
  from smithy_http.protocols import RpcV2CborClientProtocol
  from smithy_http.urllib3 import Urllib3HTTPClient
  
-@@ -142,6 +146,7 @@
-     stage: str | None
-     force_path_style: bool | None
-     use_fips_endpoint: bool | None
-+    sigv4a_signing_region_set: list[str] | None
-     request_checksum_calculation: RequestChecksumCalculation | None
-     response_checksum_validation: ResponseChecksumValidation | None
-     disable_request_compression: bool | None
-@@ -217,23 +222,30 @@
-     aws_session_token: str | None = None
-     """The session token used with temporary AWS credentials."""
+@@ -216,21 +217,20 @@
  
-+    sigv4a_signing_region_set: list[str] | None = None
-+    """
-+    The regions a SigV4a signature is valid in. Defaults to the region set
-+    of the endpoint, else the configured region. Set it in code, with the
-+    AWS_SIGV4A_SIGNING_REGION_SET environment variable, or with
-+    sigv4a_signing_region_set in the config file, as a comma-separated list.
-+    """
-+
      request_checksum_calculation: RequestChecksumCalculation | None = None
      """
 -    When to calculate checksums of request payloads: ``when_supported``
@@ -80,19 +38,7 @@
      """
  
      disable_request_compression: bool | None = None
-@@ -272,6 +284,11 @@
-         "aws_access_key_id": FieldSpec(default=None),
-         "aws_secret_access_key": FieldSpec(default=None),
-         "aws_session_token": FieldSpec(default=None),
-+        "sigv4a_signing_region_set": FieldSpec(
-+            default=None,
-+            resolver=resolve_sigv4a_signing_region_set_program,
-+            validator=validate_sigv4a_signing_region_set,
-+        ),
-         "request_checksum_calculation": FieldSpec(
-             default="when_supported",
-             resolver=resolve_request_checksum_calculation_program,
-@@ -293,7 +310,9 @@
+@@ -290,7 +290,9 @@
              validator=validate_request_min_compression_size_bytes,
          ),
          "api_key": FieldSpec(default=None),
@@ -103,15 +49,7 @@
          "token": FieldSpec(default=None),
          "token_identity_resolver": FieldSpec(default=None),
          **AwsConfig._FIELDS,
-@@ -314,6 +333,7 @@
-         "auth_schemes": FieldSpec(
-             default_factory=lambda: {
-                 ShapeID("aws.auth#sigv4"): SigV4AuthScheme(service="fieldnotes"),
-+                ShapeID("aws.auth#sigv4a"): SigV4aAuthScheme(service="fieldnotes"),
-                 ShapeID("smithy.api#httpApiKeyAuth"): APIKeyAuthScheme(
-                     name="Authorization",
-                     location=APIKeyLocation.HEADER,
-@@ -338,8 +358,9 @@
+@@ -335,8 +337,9 @@
  
      def set_auth_scheme(self, scheme: AuthScheme[Any, Any, Any, Any]) -> None:
          """

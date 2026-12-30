@@ -1,4 +1,4 @@
-@@ -12,6 +12,100 @@
+@@ -12,6 +12,97 @@
  from smithy_core.schemas import APIOperation
  from smithy_core.serializers import ShapeSerializer
  from smithy_core.types import UnknownEnumMixin
@@ -91,10 +91,7 @@
 +    "TradeEventsGamma",
 +    "TradeEventsThrottle",
 +    "TradeEventsUnknown",
-+    "UPLOAD_NOTE",
 +    "Unit",
-+    "UploadNoteInput",
-+    "UploadNoteOutput",
 +]
  
  class _SerdeShape:

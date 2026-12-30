@@ -5,7 +5,7 @@
 -    "smithy_aws_core[checksums, eventstream]~=0.18.0",
 -    "smithy_core~=0.15.0",
 -    "smithy_http[cbor, aiohttp, urllib3]~=0.12.0"
-+    "smithy-aws-core[checksums, eventstream, sigv4a]~=0.18.0",
++    "smithy-aws-core[checksums, eventstream]~=0.18.0",
 +    "smithy-core~=0.15.0",
 +    "smithy-http[aiohttp, cbor, urllib3]~=0.12.0"
  ]
