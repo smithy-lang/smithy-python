@@ -17,9 +17,6 @@ from io import BytesIO
 from typing import Any, ClassVar, Self
 
 import pytest
-
-pytest.importorskip("smithy_json")
-
 from smithy_core import URI
 from smithy_core.aio.program import run_program_async
 from smithy_core.aio.types import AsyncBytesReader

@@ -18,9 +18,6 @@ from typing import Any, cast
 from urllib.parse import parse_qs
 
 import pytest
-
-pytest.importorskip("restjson")
-
 from restjson import models
 from restjson.aio.client import AsyncRestJsonProtocolClient
 from restjson.aio.config import AsyncRestJsonProtocolConfig

@@ -5,10 +5,6 @@ from contextlib import asynccontextmanager
 from io import BytesIO
 
 import pytest
-
-pytest.importorskip("features")
-pytest.importorskip("smithy_cbor")
-
 from features import models
 from features.aio.client import AsyncFieldNotesClient
 from features.aio.config import AsyncFieldNotesConfig
