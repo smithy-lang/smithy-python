@@ -36,7 +36,7 @@ class TokenResolverConfig(Protocol):
 class BearerSigner(Signer[HTTPRequest, TokenIdentity, Any]):
     """A signer that signs http requests with a bearer token.
 
-    The token is sent in the ``Authorization`` header as defined in RFC 6750 §2.1,
+    The token is sent in the `Authorization` header as defined in RFC 6750 §2.1,
     replacing any value already present.
     """
 
@@ -47,11 +47,12 @@ class BearerSigner(Signer[HTTPRequest, TokenIdentity, Any]):
         identity: TokenIdentity,
         properties: Any,
     ) -> HTTPRequest:
-        """Add the bearer token to the request's ``Authorization`` header.
+        """Add the bearer token to the request's `Authorization` header.
 
-        :raises SmithyIdentityError: If the identity's token is empty.
-        :raises SmithyHTTPError: If the request is not bound for an ``https`` endpoint.
-            RFC 6750 §5.2 requires TLS for bearer tokens.
+        Raises:
+            SmithyIdentityError: If the identity's token is empty.
+            SmithyHTTPError: If the request is not bound for an `https` endpoint.
+                RFC 6750 §5.2 requires TLS for bearer tokens.
         """
         if not identity.token:
             raise SmithyIdentityError("Bearer token auth requires a non-empty token.")

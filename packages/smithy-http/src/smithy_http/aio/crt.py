@@ -137,11 +137,12 @@ ConnectionPoolDict = dict[ConnectionPoolKey, "AIOHttpClientConnectionUnified"]
 class AWSCRTHTTPClientConfig(http_interfaces.HTTPClientConfiguration):
     """AWS CRT HTTP client configuration.
 
-    :param read_buffer_size: The buffer size in bytes to use when reading from streams.
-        Defaults to 8192 (8 KB).
-    :param trust_store_path: Path to a PEM CA bundle that overrides the default system
-        trust store when verifying TLS peers. Enables connecting to a server whose
-        certificate chains to a private CA.
+    Args:
+        read_buffer_size: The buffer size in bytes to use when reading from streams.
+            Defaults to 8192 (8 KB).
+        trust_store_path: Path to a PEM CA bundle that overrides the default system
+            trust store when verifying TLS peers. Enables connecting to a server whose
+            certificate chains to a private CA.
     """
 
     read_buffer_size: int = DEFAULT_READ_BUFFER_SIZE
@@ -165,8 +166,9 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
         self, client_config: http_interfaces.HTTPClientConfiguration | None = None
     ) -> None:
         """
-        :param client_config: Configuration that applies to all requests made with this
-        client.
+        Args:
+            client_config: Configuration that applies to all requests made with this
+                client.
         """
         _assert_crt()
         self._init(_AWSCRTEventLoop(), client_config)
@@ -194,9 +196,10 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
     ) -> AsyncAWSCRTHTTPResponse:
         """Send HTTP request using awscrt client.
 
-        :param request: The request including destination URI, fields, payload.
-        :param context: The properties of the call the request belongs to.
-        :param request_config: Configuration specific to this request.
+        Args:
+            request: The request including destination URI, fields, payload.
+            context: The properties of the call the request belongs to.
+            request_config: Configuration specific to this request.
         """
         if self._closed:
             raise SmithyHTTPError(
@@ -277,7 +280,7 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
     async def _create_connection(
         self, url: core_interfaces.URI, *, require_http2: bool
     ) -> "AIOHttpClientConnectionUnified":
-        """Builds and validates connection to ``url``"""
+        """Builds and validates connection to `url`"""
         connection = await self._build_new_connection(url, require_http2=require_http2)
         await self._validate_connection(connection, require_http2=require_http2)
         return connection
@@ -336,6 +339,7 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
         """Validates an existing connection against the request's requirement.
 
         Checks performed:
+
         * If HTTP/2 is required: Is the connection HTTP/2?
         """
         if require_http2 and connection.version is not crt_http.HttpVersion.Http2:
@@ -351,8 +355,8 @@ class AWSCRTHTTPClient(http_aio_interfaces.AsyncHTTPClient):
     def _marshal_request(
         self, request: http_aio_interfaces.HTTPRequest
     ) -> "crt_http.HttpRequest":
-        """Create :py:class:`awscrt.http.HttpRequest` from
-        :py:class:`smithy_http.aio.HTTPRequest`"""
+        """Create `awscrt.http.HttpRequest` from
+        `smithy_http.aio.HTTPRequest`"""
         headers_list: list[tuple[str, str]] = []
         if "host" not in request.fields:
             request.fields.set_field(

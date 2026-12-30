@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Check that each package added since a base ref exists on PyPI.
 
-A new project must exist on PyPI, owned only by the ``aws`` account, before we
+A new project must exist on PyPI, owned only by the `aws` account, before we
 ship it. Its releases must all be yanked or deleted, except a 0.0.0 placeholder.
 """
 
@@ -53,7 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def added_pyprojects(base: str) -> list[str]:
-    """List the package pyproject.toml files added since ``base``."""
+    """List the package pyproject.toml files added since `base`."""
     result = subprocess.run(
         [
             "git",

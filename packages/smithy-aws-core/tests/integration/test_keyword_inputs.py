@@ -2,7 +2,7 @@
 #  SPDX-License-Identifier: Apache-2.0
 """End-to-end keyword operation inputs through a generated client.
 
-Drives the generated restJson1 client (``codegen-output/rest-json-1``), in both
+Drives the generated restJson1 client (`codegen-output/rest-json-1`), in both
 modes, with a stub transport that records each request and returns a canned
 response. Checks what a caller writes, what interceptors receive, and what goes
 on the wire.

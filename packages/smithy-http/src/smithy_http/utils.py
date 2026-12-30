@@ -15,19 +15,22 @@ def split_header(given: str, handle_unquoted_http_date: bool = False) -> list[st
     the quoted string production found in section 5.6.4. In short:
 
     A list is 1 or more elements surrounded by optional whitespace and separated by
-    commas. Elements may be quoted with double quotes (``"``) to contain leading or
+    commas. Elements may be quoted with double quotes (`"`) to contain leading or
     trailing whitespace, commas, or double quotes. Inside the the double quotes, a
-    value may be escaped with a backslash (``\\``). Elements that contain no contents
+    value may be escaped with a backslash (`\\`). Elements that contain no contents
     are ignored.
 
     If the list is known to contain unquoted IMF-fixdate formatted timestamps, the
-    ``handle_unquoted_http_date`` parameter can be set to ensure the list isn't
+    `handle_unquoted_http_date` parameter can be set to ensure the list isn't
     split on the commas inside the timestamps.
 
-    :param given: The header value to split.
-    :param handle_unquoted_http_date: Support splitting IMF-fixdate lists without
-        quotes. Defaults to False.
-    :returns: The header value split on commas.
+    Args:
+        given: The header value to split.
+        handle_unquoted_http_date: Support splitting IMF-fixdate lists without
+            quotes. Defaults to False.
+
+    Returns:
+        The header value split on commas.
     """
     result: list[str] = []
 
@@ -69,8 +72,9 @@ def join_query_params(
 ) -> str:
     """Join a list of query parameter key-value tuples.
 
-    :param params: The list of key-value query parameter tuples.
-    :param prefix: An optional query prefix.
+    Args:
+        params: The list of key-value query parameter tuples.
+        prefix: An optional query prefix.
     """
     query: str = prefix
     for param in params:
@@ -98,12 +102,15 @@ def _consume_until(
     If `skip_first` is true, the first instance of the end character will be skipped.
     This is to enable support for unquoted IMF fixdate timestamps.
 
-    :param given: The whole header string.
-    :param start_index: The index at which to start slicing.
-    :param end_char: The character to split on. This is not included in the output.
-    :param escape_char: The character to escape with, e.g. ``\\``.
-    :param skip_first: Whether to skip the first instance of the end character.
-    :returns: A substring from the start index to the first instance of the end char.
+    Args:
+        given: The whole header string.
+        start_index: The index at which to start slicing.
+        end_char: The character to split on. This is not included in the output.
+        escape_char: The character to escape with, e.g. `\\`.
+        skip_first: Whether to skip the first instance of the end character.
+
+    Returns:
+        A substring from the start index to the first instance of the end char.
     """
     should_skip = skip_first
     end_index = start_index

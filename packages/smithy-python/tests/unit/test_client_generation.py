@@ -723,9 +723,9 @@ class _AsyncPagedTransport(_PagedTransport):
 def _scan_shapes() -> dict[str, Any]:
     """Adds pagination exercising names, nested paths, maps, and unions.
 
-    ``PaginateListThings`` takes the name ``ListThings``'s paginator prefers.
-    ``ScanItems`` overrides the service's tokens with a keyword-named input
-    token and nested map outputs. ``Count`` inherits every setting and has no
+    `PaginateListThings` takes the name `ListThings`'s paginator prefers.
+    `ScanItems` overrides the service's tokens with a keyword-named input
+    token and nested map outputs. `Count` inherits every setting and has no
     items.
     """
     shapes = _paginated_shapes()

@@ -77,7 +77,7 @@ def create_aws_query_error(
 def parse_aws_query_error_code(
     element: Element | None, wrapper_elements: tuple[str, ...]
 ) -> str | None:
-    """Parse the ``Code`` field from a wrapped awsQuery error response."""
+    """Parse the `Code` field from a wrapped awsQuery error response."""
     if element is None:
         return None
 

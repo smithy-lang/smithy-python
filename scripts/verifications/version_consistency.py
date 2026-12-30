@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Ensures each package's ``__version__`` matches its distribution version.
+"""Ensures each package's `__version__` matches its distribution version.
 
-``__version__`` is what user-agent strings, bug reports and customer feature
+`__version__` is what user-agent strings, bug reports and customer feature
 gates read; the distribution version is what resolvers and PyPI read. If they
 disagree, telemetry and support misattribute behavior to the wrong release. The
 version should also come from one place, sourced the same way in every package.
@@ -117,7 +117,7 @@ def _literal_version(path: Path) -> str | None:
 
 
 def _reads_own_metadata(value: ast.expr, dist: str) -> bool:
-    """Whether value is ``version("<dist>")``, the distribution's own metadata."""
+    """Whether value is `version("<dist>")`, the distribution's own metadata."""
     return (
         isinstance(value, ast.Call)
         and isinstance(value.func, ast.Name | ast.Attribute)

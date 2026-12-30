@@ -42,15 +42,16 @@ _DEFAULT_CHUNK_SIZE = 64 * 1024
 
 @dataclass(kw_only=True)
 class Urllib3HTTPClientConfig(HTTPClientConfiguration):
-    """Client-level configuration for :py:class:`Urllib3HTTPClient`.
+    """Client-level configuration for [`Urllib3HTTPClient`][smithy_http.urllib3.Urllib3HTTPClient].
 
-    :param connect_timeout: How long, in seconds, to wait for a connection, or None
-        to wait indefinitely.
-    :param read_timeout: How long, in seconds, to wait for data on an open
-        connection, or None to wait indefinitely. A request's
-        ``HTTPRequestConfiguration.read_timeout`` takes precedence.
-    :param max_pool_connections: How many connections to keep open for reuse per
-        host. Concurrent requests beyond this open connections that aren't kept.
+    Args:
+        connect_timeout: How long, in seconds, to wait for a connection, or None
+            to wait indefinitely.
+        read_timeout: How long, in seconds, to wait for data on an open
+            connection, or None to wait indefinitely. A request's
+            `HTTPRequestConfiguration.read_timeout` takes precedence.
+        max_pool_connections: How many connections to keep open for reuse per
+            host. Concurrent requests beyond this open connections that aren't kept.
     """
 
     connect_timeout: float | None = 60.0
@@ -62,7 +63,7 @@ class Urllib3HTTPClientConfig(HTTPClientConfiguration):
 
 
 class Urllib3HTTPClient(HTTPClient):
-    """Implementation of :py:class:`.interfaces.HTTPClient` using urllib3."""
+    """Implementation of [`interfaces.HTTPClient`][smithy_http.interfaces.HTTPClient] using urllib3."""
 
     def __init__(
         self,
@@ -71,8 +72,9 @@ class Urllib3HTTPClient(HTTPClient):
         _pool: "urllib3.PoolManager | None" = None,
     ) -> None:
         """
-        :param client_config: Configuration that applies to all requests made with this
-        client.
+        Args:
+            client_config: Configuration that applies to all requests made with this
+                client.
         """
         _assert_urllib3()
         self._config = specialize(client_config, Urllib3HTTPClientConfig)
@@ -110,11 +112,13 @@ class Urllib3HTTPClient(HTTPClient):
         to the end, which returns the connection to the pool, or closed, which
         discards it.
 
-        :param request: The request including destination URI, fields, payload.
-        :param context: The properties of the call the request belongs to. If
-            ``request_config`` isn't passed, the configuration under
-            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
-        :param request_config: Configuration specific to this request.
+        Args:
+            request: The request including destination URI, fields, payload.
+            context: The properties of the call the request belongs to. If
+                `request_config` isn't passed, the configuration under
+                [`HTTP_REQUEST_CONFIG`][smithy_http.interfaces.HTTP_REQUEST_CONFIG]
+                applies.
+            request_config: Configuration specific to this request.
         """
         if self._closed:
             raise SmithyHTTPError(
@@ -209,7 +213,7 @@ class _Urllib3ResponseBody:
     connection to the pool for reuse, or closed, which closes the connection, since
     the unread rest of the body can't be skipped without reading it. A body that's
     neither read to the end nor closed holds its connection until it's garbage
-    collected, so use it in a ``with`` block when it may not be read to the end.
+    collected, so use it in a `with` block when it may not be read to the end.
 
     Errors raised while reading are mapped as the client maps them while sending,
     so that they're retried while the client reads an error or non-streaming
@@ -219,7 +223,8 @@ class _Urllib3ResponseBody:
     def __init__(self, response: "urllib3.response.BaseHTTPResponse") -> None:
         """Initialize the body.
 
-        :param response: A response sent with ``preload_content=False``.
+        Args:
+            response: A response sent with `preload_content=False`.
         """
         self._response = response
         self._closed = False
@@ -239,15 +244,16 @@ class _Urllib3ResponseBody:
         return self._closed
 
     def read(self, size: int = -1) -> bytes:
-        """Read up to ``size`` bytes, or the rest of the body if it's negative.
+        """Read up to `size` bytes, or the rest of the body if it's negative.
 
         An empty result means the body was read to the end.
 
-        :raises ClientTimeoutError: If the server stops sending data for longer
-            than the read timeout.
-        :raises ClientConnectionError: If the connection closes, including
-            before the whole ``Content-Length`` was received.
-        :raises ClientTransportError: If the connection fails in another way.
+        Raises:
+            ClientTimeoutError: If the server stops sending data for longer
+                than the read timeout.
+            ClientConnectionError: If the connection closes, including
+                before the whole `Content-Length` was received.
+            ClientTransportError: If the connection fails in another way.
         """
         if self._closed:
             raise ValueError("I/O operation on closed file.")
@@ -257,7 +263,7 @@ class _Urllib3ResponseBody:
             raise _map_error(e) from e
 
     def iter_chunks(self, chunk_size: int = _DEFAULT_CHUNK_SIZE) -> Iterator[bytes]:
-        """Iterate over the body in chunks of up to ``chunk_size`` bytes."""
+        """Iterate over the body in chunks of up to `chunk_size` bytes."""
         while data := self.read(chunk_size):
             yield data
 

@@ -22,10 +22,10 @@ __all__ = ["S3ConfigIntegration"]
 class S3ConfigIntegration(CodegenIntegration):
     """Names and resolves the S3 and S3 Control client context fields.
 
-    ``UseArnRegion``, ``DisableMultiRegionAccessPoints`` and
-    ``DisableS3ExpressSessionAuth`` resolve from the environment and the shared
-    config file. ``Accelerate`` is named ``use_accelerate_endpoint``, as botocore
-    names it. Mirrors ``S3EndpointConfigIntegration`` in the Java generator.
+    `UseArnRegion`, `DisableMultiRegionAccessPoints` and
+    `DisableS3ExpressSessionAuth` resolve from the environment and the shared
+    config file. `Accelerate` is named `use_accelerate_endpoint`, as botocore
+    names it. Mirrors `S3EndpointConfigIntegration` in the Java generator.
     """
 
     def matches(self, service: _model.ServiceShape) -> bool:

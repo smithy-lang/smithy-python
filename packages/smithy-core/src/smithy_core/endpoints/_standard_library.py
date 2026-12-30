@@ -2,8 +2,8 @@
 #  SPDX-License-Identifier: Apache-2.0
 """The endpoint rules standard library functions the engine calls.
 
-The engine compiles the other standard functions itself: ``isSet``, ``not``,
-``booleanEquals``, ``stringEquals``, ``coalesce`` and ``ite``.
+The engine compiles the other standard functions itself: `isSet`, `not`,
+`booleanEquals`, `stringEquals`, `coalesce` and `ite`.
 """
 
 from collections.abc import Callable, Mapping

@@ -350,7 +350,7 @@ class CBORShapeDeserializer(ShapeDeserializer):
         return self._data[pos]
 
     def _read_head(self) -> tuple[int, int]:
-        """For indefinite-length items the argument is returned as ``-1``."""
+        """For indefinite-length items the argument is returned as `-1`."""
         data = self._data
         pos = self._pos
         if pos >= self._len:
@@ -433,7 +433,7 @@ class CBORShapeDeserializer(ShapeDeserializer):
 
     def _try_read_text(self) -> str | None:
         """Fast path for a definite-length text string (major 3, no tag prefix), which
-        is every struct key and every string value in practice. Returns ``None`` when
+        is every struct key and every string value in practice. Returns `None` when
         the next item is not such a string, so the caller falls back to the general path.
         """
         data = self._data

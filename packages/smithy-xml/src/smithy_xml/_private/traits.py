@@ -8,8 +8,8 @@ from smithy_core.traits import ORIGINAL_SHAPE_ID, Trait, XMLNameTrait
 def direct_trait[T: Trait](schema: Schema, trait: type[T]) -> T | None:
     """Get a trait applied to the member itself rather than inherited from its target.
 
-    Member schemas carry their target's traits, but a structure's ``@xmlName`` or
-    ``@xmlNamespace`` only applies where the structure is the root element; members
+    Member schemas carry their target's traits, but a structure's `@xmlName` or
+    `@xmlNamespace` only applies where the structure is the root element; members
     targeting it keep their own names.
     """
     value = schema.get_trait(trait)
@@ -23,16 +23,16 @@ def direct_trait[T: Trait](schema: Schema, trait: type[T]) -> T | None:
 
 
 def member_xml_name(schema: Schema) -> str:
-    """Get the XML element name for a member, respecting its own ``@xmlName``."""
+    """Get the XML element name for a member, respecting its own `@xmlName`."""
     if (xml_name := direct_trait(schema, XMLNameTrait)) is not None:
         return xml_name.value
     return schema.expect_member_name()
 
 
 def root_xml_name(schema: Schema) -> str:
-    """Get the element name of a top-level shape or an ``@httpPayload`` member.
+    """Get the element name of a top-level shape or an `@httpPayload` member.
 
-    These peek through to the target's ``@xmlName`` and shape name. Synthesized
+    These peek through to the target's `@xmlName` and shape name. Synthesized
     operation inputs and outputs use the name of the shape they were created from.
     """
     if (xml_name := schema.get_trait(XMLNameTrait)) is not None:

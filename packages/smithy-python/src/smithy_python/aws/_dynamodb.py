@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """DynamoDB's retry defaults, for DynamoDB and DynamoDB Streams clients.
 
-As in the Java generator's ``AwsDynamoDbRetryIntegration``, clients apply a
+As in the Java generator's `AwsDynamoDbRetryIntegration`, clients apply a
 plugin that gives the standard and adaptive retry modes DynamoDB's defaults: 4
 attempts and a 25 ms backoff scale. A retry strategy or attempt count the user
 sets is kept.

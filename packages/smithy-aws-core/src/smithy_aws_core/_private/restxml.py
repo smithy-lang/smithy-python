@@ -8,12 +8,12 @@ from .query._xml import find_child, local_name, parse_xml_root
 
 class RestXmlErrorInfo(NamedTuple):
     code: str | None
-    """The error's ``Code``."""
+    """The error's `Code`."""
 
     message: str | None
-    """The error's ``Message``.
+    """The error's `Message`.
 
-    Some models name the member ``message`` while services send ``<Message>``, so this
+    Some models name the member `message` while services send `<Message>`, so this
     is the fallback when the modeled member isn't populated.
     """
 
@@ -24,8 +24,8 @@ class RestXmlErrorInfo(NamedTuple):
 def parse_rest_xml_error(source: bytes | Element | None) -> RestXmlErrorInfo:
     """Parse the code, message, and wrapper elements of a restXml error response.
 
-    Errors are normally wrapped as ``<ErrorResponse><Error>...</Error></ErrorResponse>``,
-    but services with ``noErrorWrapping`` (such as S3) send a bare ``<Error>``. Both are
+    Errors are normally wrapped as `<ErrorResponse><Error>...</Error></ErrorResponse>`,
+    but services with `noErrorWrapping` (such as S3) send a bare `<Error>`. Both are
     accepted so the protocol needn't be configured for either.
     """
     element = parse_xml_root(source) if isinstance(source, bytes) else source

@@ -59,14 +59,16 @@ class ChainedIdentityResolver[I: Identity, IP: Mapping[str, Any]](
 ):
     """Attempts to resolve an identity by checking a sequence of sub-resolvers.
 
-    If a nested resolver raises a :py:class:`SmithyIdentityError`, the next resolver in
-    the chain will be attempted.
+    If a nested resolver raises a
+    [`SmithyIdentityError`][smithy_core.exceptions.SmithyIdentityError], the next
+    resolver in the chain will be attempted.
     """
 
     def __init__(self, resolvers: Sequence[IdentityResolver[I, IP]]) -> None:
         """Construct a ChainedIdentityResolver.
 
-        :param resolvers: The sequence of resolvers to resolve identity from.
+        Args:
+            resolvers: The sequence of resolvers to resolve identity from.
         """
         super().__init__()
         self._resolvers = resolvers

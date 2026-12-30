@@ -2,9 +2,9 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Conformance checks for generated model modules.
 
-:py:func:`verify_models` introspects a generated client's ``models`` module and
-asserts the runtime classes it builds on demand match the model (the compact
-schemas they are built from) and, optionally, the ``models.pyi`` stub that carries
+[`verify_models`][smithy_test.verify_models] introspects a generated client's `models`
+module and asserts the runtime classes it builds on demand match the model (the compact
+schemas they are built from) and, optionally, the `models.pyi` stub that carries
 their static types. Type-correctness of the stub is NOT checked here -- that
 requires a type checker (pyright over a generated usage fixture).
 """
@@ -42,16 +42,21 @@ def verify_models(
     codec: Any | None = None,
     pyi_path: str | None = None,
 ) -> int:
-    """Verify every model shape in ``schemas`` builds and matches its surface.
+    """Verify every model shape in `schemas` builds and matches its surface.
 
-    :param models: The generated ``models`` module (lazy ``__getattr__`` build).
-    :param schemas: The generated ``_private.schemas`` module.
-    :param codec: Optional codec with ``serialize``/``deserialize``; when given, every
-        shape is round-tripped through it. Omit for request-only protocols.
-    :param pyi_path: If given, the ``models.pyi`` file is AST-parsed and its class
-        field surface asserted to match the runtime classes.
-    :returns: The number of shapes verified.
-    :raises ConformanceError: On the first mismatch.
+    Args:
+        models: The generated `models` module (lazy `__getattr__` build).
+        schemas: The generated `_private.schemas` module.
+        codec: Optional codec with `serialize`/`deserialize`; when given, every
+            shape is round-tripped through it. Omit for request-only protocols.
+        pyi_path: If given, the `models.pyi` file is AST-parsed and its class
+            field surface asserted to match the runtime classes.
+
+    Returns:
+        The number of shapes verified.
+
+    Raises:
+        ConformanceError: On the first mismatch.
     """
     structs = _structures(schemas, models)
     for name, schema in structs.items():
@@ -275,7 +280,7 @@ def _dictionary_forms(path: Path, visited: set[Path]) -> set[str]:
 
     They are the TypedDict classes it declares and the unions made only of those.
     A partitioned stub declares none itself: it re-exports them from its partition
-    stubs, which are followed as :py:func:`_stub_fields` follows them. A union and
+    stubs, which are followed as `_stub_fields` follows them. A union and
     its alternatives are always declared in the same file.
     """
     path = path.resolve()

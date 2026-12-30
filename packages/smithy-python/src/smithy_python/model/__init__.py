@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Smithy semantic model used by the Python code generator.
 
-Use :func:`load_model` to parse a Smithy JSON AST into a :class:`Model`. The
-loaded model is mixin-flattened, has ``apply`` entries merged, includes the
-embedded Smithy prelude, and preserves the order of everything in the input.
+Use [`load_model`][smithy_python.model.load_model] to parse a Smithy JSON AST into a
+[`Model`][smithy_python.model.Model]. The loaded model is mixin-flattened, has `apply`
+entries merged, includes the embedded Smithy prelude, and preserves the order of
+everything in the input.
 """
 
 from ..exceptions import InvalidShapeIdError, ModelError, ShapeNotFoundError

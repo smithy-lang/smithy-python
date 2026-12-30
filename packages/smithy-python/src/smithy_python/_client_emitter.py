@@ -167,7 +167,7 @@ def auth_scheme_resolver(config: ConfigPlan) -> TypeReference:
 
 
 def protocol_docs(mode: ClientMode) -> str:
-    """The documentation of the config's ``protocol`` field."""
+    """The documentation of the config's `protocol` field."""
     return (
         "Pass a protocol class reference from smithy_aws_core.aio.protocols to select "
         "the protocol, e.g. protocol=AsyncAwsJson10ClientProtocol. For custom "
@@ -1208,7 +1208,7 @@ def _format_docs(
 ) -> str:
     """Google style sections for a method's docstring, as the Java generator writes.
 
-    Each entry is wrapped here with its indent, since ``_write_docstring`` drops
+    Each entry is wrapped here with its indent, since `_write_docstring` drops
     the indent of the lines it wraps.
     """
     lines = ["", "", "Args:"]

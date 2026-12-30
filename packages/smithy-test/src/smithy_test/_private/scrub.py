@@ -107,7 +107,7 @@ class Scrubber:
         return scrubbed
 
     def kind(self, headers: Iterable[tuple[str, str]]) -> str | None:
-        """Tell ``json`` or ``xml`` for a body that's safe to reformat, else None."""
+        """Tell `json` or `xml` for a body that's safe to reformat, else None."""
         fields = {name.lower(): value for name, value in headers}
         if any(_INTEGRITY_HEADER.match(name) for name in fields):
             return None
@@ -211,5 +211,5 @@ class Scrubber:
 
 
 def _fill(seed: str, length: int) -> str:
-    """Repeat a seed to exactly ``length`` characters."""
+    """Repeat a seed to exactly `length` characters."""
     return (seed * (length // len(seed) + 1))[:length]

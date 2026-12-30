@@ -30,15 +30,18 @@ def check_rules_case(
 ) -> None:
     """Resolve a case's parameter values with an endpoint resolver and check the result.
 
-    The values are set under ``ENDPOINT_PARAMETERS`` for an operation and a config
+    The values are set under `ENDPOINT_PARAMETERS` for an operation and a config
     that bind no parameter, so only they reach the rules.
 
-    :param resolver: The client's endpoint resolver.
-    :param params: The case's parameter values, by rules name.
-    :param expect: The case's expected endpoint or error.
-    :param extensions: The rules extensions the resolver uses. Their factories build
-        the auth schemes in the expected endpoint.
-    :raises AssertionError: If the result isn't the expected endpoint or error.
+    Args:
+        resolver: The client's endpoint resolver.
+        params: The case's parameter values, by rules name.
+        expect: The case's expected endpoint or error.
+        extensions: The rules extensions the resolver uses. Their factories build
+            the auth schemes in the expected endpoint.
+
+    Raises:
+        AssertionError: If the result isn't the expected endpoint or error.
     """
     context = TypedProperties()
     context[STATIC_ENDPOINT_CONFIG] = UnboundConfig()

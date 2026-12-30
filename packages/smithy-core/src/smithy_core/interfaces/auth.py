@@ -42,8 +42,9 @@ class AuthSchemeResolver(Protocol):
     ) -> Sequence[AuthOption]:
         """Resolve an ordered list of applicable auth schemes.
 
-        :param auth_parameters: The parameters required for determining which
-            authentication schemes to potentially use.
+        Args:
+            auth_parameters: The parameters required for determining which
+                authentication schemes to potentially use.
         """
         ...
 
@@ -54,9 +55,10 @@ class Signer[R, I, SP: Mapping[str, Any]](Protocol):
     def sign(self, *, request: R, identity: I, properties: SP) -> R:
         """Get a signed version of the request.
 
-        :param request: The request to be signed.
-        :param identity: The identity to use to sign the request.
-        :param properties: Additional properties used to sign the request.
+        Args:
+            request: The request to be signed.
+            identity: The identity to use to sign the request.
+            properties: Additional properties used to sign the request.
         """
         ...
 
@@ -67,18 +69,20 @@ class EventSigner[I, SP: Mapping[str, Any]](Protocol):
     def sign(self, *, event: Any, identity: I, properties: SP) -> Any:
         """Get a signed version of the event.
 
-        :param event: The event to be signed.
-        :param identity: The identity to use to sign the event.
-        :param properties: Additional properties used to sign the event.
+        Args:
+            event: The event to be signed.
+            identity: The identity to use to sign the event.
+            properties: Additional properties used to sign the event.
         """
         ...
 
     def sign_empty(self, *, event: Any, identity: I, properties: SP) -> Any:
         """Get a signed version of an empty event.
 
-        :param event: The empty event to be signed.
-        :param identity: The identity to use to sign the event.
-        :param properties: Additional properties used to sign the event.
+        Args:
+            event: The empty event to be signed.
+            identity: The identity to use to sign the event.
+            properties: Additional properties used to sign the event.
         """
         ...
 
@@ -94,7 +98,8 @@ class AuthScheme[R, I: Identity, IP: Mapping[str, Any], SP: Mapping[str, Any]](
     def identity_properties(self, *, context: TypedProperties) -> IP:
         """Construct identity properties from the request context.
 
-        :param context: The context of the request.
+        Args:
+            context: The context of the request.
         """
         ...
 
@@ -103,14 +108,16 @@ class AuthScheme[R, I: Identity, IP: Mapping[str, Any], SP: Mapping[str, Any]](
     ) -> "IdentityResolver[I, IP]":
         """Get an identity resolver for the request.
 
-        :param context: The context of the request.
+        Args:
+            context: The context of the request.
         """
         ...
 
     def signer_properties(self, *, context: TypedProperties) -> SP:
         """Construct signer properties from the request context.
 
-        :param context: The context of the request.
+        Args:
+            context: The context of the request.
         """
         ...
 
@@ -121,7 +128,10 @@ class AuthScheme[R, I: Identity, IP: Mapping[str, Any], SP: Mapping[str, Any]](
     def event_signer(self, *, request: R) -> EventSigner[I, SP] | None:
         """Construct a signer for event stream events.
 
-        :param request: The request that will initiate the event stream.
-        :returns: An event signer if the scheme supports signing events, otherwise None.
+        Args:
+            request: The request that will initiate the event stream.
+
+        Returns:
+            An event signer if the scheme supports signing events, otherwise None.
         """
         return None

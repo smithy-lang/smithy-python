@@ -58,7 +58,7 @@ class AIOHTTPClientConfig(HTTPClientConfiguration):
 
 
 class AIOHTTPClient(AsyncHTTPClient):
-    """Implementation of :py:class:`.interfaces.AsyncHTTPClient` using aiohttp."""
+    """Implementation of [`interfaces.AsyncHTTPClient`][smithy_http.aio.interfaces.AsyncHTTPClient] using aiohttp."""
 
     # aiohttp has no HTTP/2 support, so it can never interleave request and
     # response data.
@@ -71,8 +71,9 @@ class AIOHTTPClient(AsyncHTTPClient):
         _session: "aiohttp.ClientSession | None" = None,
     ) -> None:
         """
-        :param client_config: Configuration that applies to all requests made with this
-        client.
+        Args:
+            client_config: Configuration that applies to all requests made with this
+                client.
         """
         _assert_aiohttp()
         self._config = specialize(client_config, AIOHTTPClientConfig)
@@ -120,11 +121,13 @@ class AIOHTTPClient(AsyncHTTPClient):
     ) -> HTTPResponseInterface:
         """Send HTTP request using aiohttp client.
 
-        :param request: The request including destination URI, fields, payload.
-        :param context: The properties of the call the request belongs to. If
-            ``request_config`` isn't passed, the configuration under
-            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
-        :param request_config: Configuration specific to this request.
+        Args:
+            request: The request including destination URI, fields, payload.
+            context: The properties of the call the request belongs to. If
+                `request_config` isn't passed, the configuration under
+                [`HTTP_REQUEST_CONFIG`][smithy_http.interfaces.HTTP_REQUEST_CONFIG]
+                applies.
+            request_config: Configuration specific to this request.
         """
         if self._closed:
             raise SmithyHTTPError(
@@ -229,7 +232,7 @@ class AIOHTTPClient(AsyncHTTPClient):
     def _marshal_response(
         self, aiohttp_resp: "aiohttp.ClientResponse"
     ) -> HTTPResponseInterface:
-        """Convert a ``aiohttp.ClientResponse`` to a ``smithy_http.aio.HTTPResponse``"""
+        """Convert a `aiohttp.ClientResponse` to a `smithy_http.aio.HTTPResponse`"""
         return HTTPResponse(
             status=aiohttp_resp.status,
             fields=tuples_to_fields(aiohttp_resp.headers.items()),

@@ -42,18 +42,21 @@ def instrument[C](
     answers each operation from its recorded responses. Record mode writes them on
     exit.
 
-    :param path: The recording. Defaults to ``recordings/<test function>/<client>.py``
-        next to the file of the function that calls this, such as
-        ``recordings/test_list_buckets/s3.py``.
-    :param mode: ``"record"`` or ``"playback"``. Defaults to the
-        SMITHY_PYTHON_TEST_MODE environment variable, then to playback.
-    :param scrubbers: Functions applied to recorded text after the built-in scrubbing.
-    :param redact: Values, such as an account ID, that must not appear in a recording.
-        They are replaced, and the recording is refused if one stays. The access key
-        ID and session token that sign the requests are always treated this way.
-    :raises ValueError: If the mode isn't ``record`` or ``playback``.
-    :raises HTTPRecordError: If playing back and there's no recording at the path.
-    :raises TypeError: If the client isn't a sync client this can take over.
+    Args:
+        path: The recording. Defaults to `recordings/<test function>/<client>.py`
+            next to the file of the function that calls this, such as
+            `recordings/test_list_buckets/s3.py`.
+        mode: `"record"` or `"playback"`. Defaults to the
+            SMITHY_PYTHON_TEST_MODE environment variable, then to playback.
+        scrubbers: Functions applied to recorded text after the built-in scrubbing.
+        redact: Values, such as an account ID, that must not appear in a recording.
+            They are replaced, and the recording is refused if one stays. The access key
+            ID and session token that sign the requests are always treated this way.
+
+    Raises:
+        ValueError: If the mode isn't `record` or `playback`.
+        HTTPRecordError: If playing back and there's no recording at the path.
+        TypeError: If the client isn't a sync client this can take over.
     """
     path = path if path is not None else default_recording_path(client, 1)
     if resolve_mode(mode) == "record":
@@ -65,7 +68,7 @@ def instrument[C](
 
 
 class HTTPRecorder:
-    """Keeps the responses of a client taken over by :py:func:`instrument`.
+    """Keeps the responses of a client taken over by [`instrument`][smithy_test.http_record.instrument].
 
     Used as a context manager, it writes the recording on exit unless the block raised.
     """

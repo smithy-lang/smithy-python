@@ -72,11 +72,12 @@ class AwsRequestInterceptor(Interceptor[Any, Any, Any, Any]):
     ) -> None:
         """Initialize the AwsRequestInterceptor.
 
-        :param ua_suffix: Additional suffix to be added to the UserAgent header.
-        :param ua_app_id: User defined and opaque application ID to be added to the
-            UserAgent header.
-        :param sdk_version: SDK version to be added to the UserAgent header.
-        :param service_id: ServiceId to be added to the UserAgent header.
+        Args:
+            ua_suffix: Additional suffix to be added to the UserAgent header.
+            ua_app_id: User defined and opaque application ID to be added to the
+                UserAgent header.
+            sdk_version: SDK version to be added to the UserAgent header.
+            service_id: ServiceId to be added to the UserAgent header.
         """
         super().__init__()
         self._ua_suffix = ua_suffix

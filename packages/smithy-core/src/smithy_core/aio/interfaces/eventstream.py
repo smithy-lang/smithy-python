@@ -21,7 +21,8 @@ class AsyncEventPublisher[E: SerializeableShape](Protocol):
     async def send(self, event: E) -> None:
         """Sends an event to the service.
 
-        :param event: The event to send.
+        Args:
+            event: The event to send.
         """
         ...
 
@@ -33,7 +34,7 @@ class AsyncEventPublisher[E: SerializeableShape](Protocol):
 class AsyncEventReceiver[E: DeserializeableShape](Protocol):
     """Asynchronously receives events from a service.
 
-    Events may be received via the ``receive`` method or by using this class as
+    Events may be received via the `receive` method or by using this class as
     an async iterable.
 
     This may also be used as a context manager to ensure the stream is closed before
@@ -59,7 +60,8 @@ class AsyncEventReceiver[E: DeserializeableShape](Protocol):
     async def receive(self) -> E | None:
         """Receive a single event from the service.
 
-        :returns: An event or None. None indicates that no more events will be sent by
+        Returns:
+            An event or None. None indicates that no more events will be sent by
             the service.
         """
         ...

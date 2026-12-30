@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Planning of the ``paginate_*`` methods of generated clients."""
+"""Planning of the `paginate_*` methods of generated clients."""
 
 from __future__ import annotations
 
@@ -39,11 +39,12 @@ class PaginatorPlan:
 def plan_paginators(plan: ClientPlan) -> tuple[PaginatorPlan | None, ...]:
     """Plan a paginator for each operation of the client that has one.
 
-    The result is parallel to ``plan.operations``.
+    The result is parallel to `plan.operations`.
 
-    :raises CodegenError: Naming the operation, if its effective paginated trait
-        lacks a token, a token, page size, or items path can't be resolved to a
-        supported member, or its input and output tokens target different types.
+    Raises:
+        CodegenError: Naming the operation, if its effective paginated trait
+            lacks a token, a token, page size, or items path can't be resolved to a
+            supported member, or its input and output tokens target different types.
     """
     service = plan.selection.service
     assert service is not None  # noqa: S101 - ClientPlan requires a service
@@ -75,7 +76,7 @@ def _settings(shape: _model.Shape) -> Mapping[str, _model.Node]:
 
 
 def _allocate_names(plan: ClientPlan) -> dict[_model.ShapeId, str]:
-    """Name each paginator ``paginate_`` plus its operation's method name.
+    """Name each paginator `paginate_` plus its operation's method name.
 
     Operation names never change. A paginator name that is taken by an operation
     or client member gets underscores until it is free of those and of every

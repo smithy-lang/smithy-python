@@ -25,13 +25,16 @@ async def load_config_async(
     Parses both files, standardizes them, and returns a merged
     MergedConfig ready for querying.
 
-    :param config_file_path: Override path for config file.
-        Defaults to AWS_CONFIG_FILE env var or ~/.aws/config.
-    :param credentials_file_path: Override path for credentials file.
-        Defaults to AWS_SHARED_CREDENTIALS_FILE env var or ~/.aws/credentials.
-    :param fs: AsyncFileSystem to use for reading files.
-        Defaults to AsyncDefaultFileSystem (real disk I/O).
-    :returns: A MergedConfig with merged profiles from both files.
+    Args:
+        config_file_path: Override path for config file.
+            Defaults to AWS_CONFIG_FILE env var or ~/.aws/config.
+        credentials_file_path: Override path for credentials file.
+            Defaults to AWS_SHARED_CREDENTIALS_FILE env var or ~/.aws/credentials.
+        fs: AsyncFileSystem to use for reading files.
+            Defaults to AsyncDefaultFileSystem (real disk I/O).
+
+    Returns:
+        A MergedConfig with merged profiles from both files.
     """
     return await run_program_async(
         _load_config(
@@ -58,14 +61,15 @@ class AsyncSharedConfigContext(_SharedConfigContextBase):
     ) -> None:
         """Initialize the resolution context.
 
-        :param profile_name: The active profile to use. Defaults to
-            AWS_PROFILE env var, then "default".
-        :param fs: Filesystem abstraction for reading config files.
-            Defaults to real disk I/O.
-        :param http_client: HTTP client for network-based resolvers
-            (e.g., IMDS).
-        :param config_file_path: Override path for config file.
-        :param credentials_file_path: Override path for credentials file.
+        Args:
+            profile_name: The active profile to use. Defaults to
+                AWS_PROFILE env var, then "default".
+            fs: Filesystem abstraction for reading config files.
+                Defaults to real disk I/O.
+            http_client: HTTP client for network-based resolvers
+                (e.g., IMDS).
+            config_file_path: Override path for config file.
+            credentials_file_path: Override path for credentials file.
         """
         super().__init__(
             profile_name=profile_name,

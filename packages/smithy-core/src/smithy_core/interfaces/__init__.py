@@ -60,10 +60,10 @@ if TYPE_CHECKING:
 
 
 class URI(Protocol):
-    """Universal Resource Identifier, target location for a :py:class:`Request`."""
+    """Universal Resource Identifier, target location for a [`Request`][smithy_core.interfaces.Request]."""
 
     scheme: str
-    """For example ``http`` or ``mqtts``."""
+    """For example `http` or `mqtts`."""
 
     username: str | None
     """Username part of the userinfo URI component."""
@@ -72,7 +72,7 @@ class URI(Protocol):
     """Password part of the userinfo URI component."""
 
     host: str
-    """The hostname, for example ``amazonaws.com``."""
+    """The hostname, for example `amazonaws.com`."""
 
     port: int | None
     """An explicit port number."""
@@ -90,13 +90,13 @@ class URI(Protocol):
         """Construct URI string representation.
 
         Returns a string of the form
-        ``{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}``
+        `{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}`
         """
         ...
 
     @property
     def netloc(self) -> str:
-        """Construct netloc string in format ``{username}:{password}@{host}:{port}``"""
+        """Construct netloc string in format `{username}:{password}@{host}:{port}`"""
         ...
 
 
@@ -105,7 +105,7 @@ class BytesWriter(Protocol):
     """A protocol for objects that support writing bytes to them."""
 
     def write(self, b: bytes, /) -> int:
-        """Write ``b`` and return the number of bytes written."""
+        """Write `b` and return the number of bytes written."""
         ...
 
 
@@ -114,7 +114,7 @@ class BytesReader(Protocol):
     """A protocol for objects that support reading bytes from them."""
 
     def read(self, size: int = -1, /) -> bytes:
-        """Read up to ``size`` bytes, or all remaining bytes if ``size`` is negative."""
+        """Read up to `size` bytes, or all remaining bytes if `size` is negative."""
         ...
 
 
@@ -124,7 +124,8 @@ def is_bytes_reader(obj: Any) -> TypeGuard[BytesReader]:
     This is necessary to distinguish this from an async reader, since runtime_checkable
     doesn't make that distinction.
 
-    :param obj: The object to inspect.
+    Args:
+        obj: The object to inspect.
     """
     return isinstance(obj, BytesReader) and not iscoroutinefunction(obj.read)
 
@@ -150,7 +151,8 @@ type StreamingBlob = BytesReader | bytes | bytearray
 def is_streaming_blob(obj: Any) -> TypeGuard[StreamingBlob]:
     """Determines whether the given object is a StreamingBlob.
 
-    :param obj: The object to inspect.
+    Args:
+        obj: The object to inspect.
     """
     return isinstance(obj, bytes | bytearray) or is_bytes_reader(obj)
 
@@ -160,7 +162,7 @@ class AwaitableBytesReader(Protocol):
     """A file-like object whose read returns an awaitable, such as an async stream."""
 
     def read(self, size: int = -1) -> Awaitable[bytes]:
-        """Read up to ``size`` bytes, or all remaining bytes if ``size`` is negative."""
+        """Read up to `size` bytes, or all remaining bytes if `size` is negative."""
         ...
 
 
@@ -220,16 +222,17 @@ class Endpoint(Protocol):
 class PropertyKey[T](Protocol):
     """A typed properties key.
 
-    Used with :py:class:`Context` to set and get typed values.
+    Used with `Context` to set and get typed values.
 
-    For a concrete implementation, see :py:class:`smithy_core.types.PropertyKey`.
+    For a concrete implementation, see
+    [`smithy_core.types.PropertyKey`][smithy_core.types.PropertyKey].
 
-    .. code-block:: python
-
-        UNION_PROPERTY: PropertyKey[str | int] = PropertyKey(
-            key="union",
-            value_type=str | int,
-        )
+    ```python
+    UNION_PROPERTY: PropertyKey[str | int] = PropertyKey(
+        key="union",
+        value_type=str | int,
+    )
+    ```
     """
 
     key: str
@@ -249,42 +252,44 @@ class PropertyKey[T](Protocol):
 class TypedProperties(Protocol):
     """A properties map with typed setters and getters.
 
-    Keys can be either a string or a :py:class:`PropertyKey`. Using a PropertyKey instead
-    of a string enables type checkers to narrow to the associated value type rather
-    than having to use Any.
+    Keys can be either a string or a
+    [`PropertyKey`][smithy_core.interfaces.PropertyKey]. Using a PropertyKey instead of
+    a string enables type checkers to narrow to the associated value type rather than
+    having to use Any.
 
     Letting the value be either a string or PropertyKey allows consumers who care about
     typing to get it, and those who don't care about typing to not have to think about
     it.
 
-    ..code-block:: python
+    ```python
+    foo = PropertyKey(key="foo", value_type=str)
+    properties = TypedProperties()
+    properties[foo] = "bar"
 
-        foo = PropertyKey(key="foo", value_type=str)
-        properties = TypedProperties()
-        properties[foo] = "bar"
+    assert assert_type(properties[foo], str) == "bar"
+    assert assert_type(properties["foo"], Any) == "bar"
+    ```
 
-        assert assert_type(properties[foo], str) == "bar"
-        assert assert_type(properties["foo"], Any) == "bar"
-
-    For a concrete implementation, see :py:class:`smithy_core.types.TypedProperties`.
+    For a concrete implementation, see
+    [`smithy_core.types.TypedProperties`][smithy_core.types.TypedProperties].
 
     Note that unions and other special types cannot easily be used here due to being
-    incompatible with ``type[T]``. PEP747 proposes a fix to this case, but it has not
+    incompatible with `type[T]`. PEP747 proposes a fix to this case, but it has not
     yet been accepted. In the meantime, there is a workaround. The PropertyKey must
-    be assigned to an explicitly typed variable, and the ``value_type`` parameter of
-    the constructor must have a ``# type: ignore`` comment, like so:
+    be assigned to an explicitly typed variable, and the `value_type` parameter of
+    the constructor must have a `# type: ignore` comment, like so:
 
-    .. code-block:: python
+    ```python
+    UNION_PROPERTY: PropertyKey[str | int] = PropertyKey(
+        key="union",
+        value_type=str | int,  # type: ignore
+    )
 
-        UNION_PROPERTY: PropertyKey[str | int] = PropertyKey(
-            key="union",
-            value_type=str | int,  # type: ignore
-        )
+    properties = TypedProperties()
+    properties[UNION_PROPERTY] = "foo"
 
-        properties = TypedProperties()
-        properties[UNION_PROPERTY] = "foo"
-
-        assert assert_type(properties[UNION_PROPERTY], str | int) == "foo"
+    assert assert_type(properties[UNION_PROPERTY], str | int) == "foo"
+    ```
 
     Type checkers will be able to use such a property as expected.
     """
@@ -355,26 +360,26 @@ class ProtocolSettings:
     """Service-level metadata for constructing a protocol.
 
     Lets a consumer select a protocol by class alone (e.g.
-    ``protocol=AwsQueryClientProtocol``) without importing a private schema module.
+    `protocol=AwsQueryClientProtocol`) without importing a private schema module.
     """
 
     namespace: str
-    """The service's Smithy namespace, e.g. ``com.amazonaws.sqs``."""
+    """The service's Smithy namespace, e.g. `com.amazonaws.sqs`."""
 
     service_target: str
-    """The service shape name, used as the ``X-Amz-Target`` prefix by RPC protocols."""
+    """The service shape name, used as the `X-Amz-Target` prefix by RPC protocols."""
 
     version: str | None = None
     """The service API version. Required by awsQuery; unused by other protocols."""
 
     xml_namespace: str | None = None
-    """The URI of the service's ``@xmlNamespace``, applied by restXml to request
+    """The URI of the service's `@xmlNamespace`, applied by restXml to request
     payloads that don't declare their own namespace."""
 
     service_schema: "StaticSchema | Schema"
     """The service shape's schema.
 
-    Carries the service's traits, including the protocol trait whose ``eventStreamHttp``
+    Carries the service's traits, including the protocol trait whose `eventStreamHttp`
     the RPC protocols read to negotiate HTTP/2 for event streams. The protocol reads its
     own trait off this schema, so the value is inherently per-protocol rather than a
     single flattened field. Codegen passes the compact schema form; it is hydrated on
@@ -383,7 +388,7 @@ class ProtocolSettings:
 
 
 type ProtocolConstructor[T] = Callable[[ProtocolSettings], T]
-"""A callable that builds a protocol instance from ``ProtocolSettings``.
+"""A callable that builds a protocol instance from `ProtocolSettings`.
 
 A protocol class satisfies this, since calling the class constructs an instance.
 """
@@ -395,7 +400,8 @@ class EndpointResolver(Protocol):
     def resolve_endpoint(self, params: "EndpointResolverParams[Any]") -> Endpoint:
         """Resolve an endpoint for the given operation.
 
-        :param params: The parameters available to resolve the endpoint.
+        Args:
+            params: The parameters available to resolve the endpoint.
         """
         ...
 
@@ -407,11 +413,15 @@ class ClientTransport[I, O](Protocol):
     def send(self, request: I, *, context: TypedProperties) -> O:
         """Send a request over the transport and receive the response.
 
-        :param request: The request to send.
-        :param context: The properties of the current call. A transport reads the
-            properties it understands, such as its own timeouts, and ignores the rest.
-        :raises ClientTransportError: If the request can't be sent or the response
-            can't be received, as the most specific subclass that fits.
+        Args:
+            request: The request to send.
+            context: The properties of the current call. A transport reads the
+                properties it understands, such as its own timeouts, and ignores the
+                rest.
+
+        Raises:
+            ClientTransportError: If the request can't be sent or the response
+                can't be received, as the most specific subclass that fits.
         """
         ...
 
@@ -437,18 +447,20 @@ class ClientProtocol[I, O](Protocol):
     ) -> I:
         """Serialize an operation input into a transport request.
 
-        :param operation: The operation whose request is being serialized.
-        :param input: The input shape to be serialized.
-        :param endpoint: The base endpoint to serialize.
-        :param context: A context bag for the request.
+        Args:
+            operation: The operation whose request is being serialized.
+            input: The input shape to be serialized.
+            endpoint: The base endpoint to serialize.
+            context: A context bag for the request.
         """
         ...
 
     def set_service_endpoint(self, *, request: I, endpoint: Endpoint) -> I:
         """Update the endpoint of a transport request.
 
-        :param request: The request whose endpoint should be updated.
-        :param endpoint: The endpoint to set on the request.
+        Args:
+            request: The request whose endpoint should be updated.
+            endpoint: The endpoint to set on the request.
         """
         ...
 
@@ -468,15 +480,16 @@ class ClientProtocol[I, O](Protocol):
         """Deserialize the output from the transport response or raise its error.
 
         The returned program runs under both the sync and async clients. It reads
-        response bodies only by yielding ``lambda: read_body(body)``, which each
+        response bodies only by yielding `lambda: read_body(body)`, which each
         client drives in its own mode.
 
-        :param operation: The operation whose response is being deserialized.
-        :param request: The transport request that was sent for this response.
-        :param response: The response to deserialize.
-        :param error_registry: A TypeRegistry used to deserialize errors.
-        :param context: A context bag for the request.
-        :param read_body: Reads a whole response body into bytes.
+        Args:
+            operation: The operation whose response is being deserialized.
+            request: The transport request that was sent for this response.
+            response: The response to deserialize.
+            error_registry: A TypeRegistry used to deserialize errors.
+            context: A context bag for the request.
+            read_body: Reads a whole response body into bytes.
         """
         ...
 
@@ -490,10 +503,11 @@ class ClientProtocol[I, O](Protocol):
         MUST NOT raise: metadata is diagnostic, so any value that cannot be
         determined is left unset instead.
 
-        :param response: The response to extract metadata from.
-        :param context: Per-call storage shared with this protocol's other methods.
-            Protocols whose request IDs arrive in the body must leave them here while
-            deserializing, since only deserialization sees the parsed body.
+        Args:
+            response: The response to extract metadata from.
+            context: Per-call storage shared with this protocol's other methods.
+                Protocols whose request IDs arrive in the body must leave them here
+                while deserializing, since only deserialization sees the parsed body.
         """
         ...
 
@@ -522,11 +536,12 @@ class EventStreamClientProtocol[I, O](ClientProtocol[I, O], Protocol):
     ) -> "EventReceiver[Event]":
         """Creates an event receiver for a protocol event stream.
 
-        :param operation: The event stream operation.
-        :param request: The transport request that was sent for this stream.
-        :param response: The transport response that was received for this stream.
-        :param event_type: The type of event to receive.
-        :param event_deserializer: The deserializer to be used to deserialize events.
-        :param context: A context bag for the request.
+        Args:
+            operation: The event stream operation.
+            request: The transport request that was sent for this stream.
+            response: The transport response that was received for this stream.
+            event_type: The type of event to receive.
+            event_deserializer: The deserializer to be used to deserialize events.
+            context: A context bag for the request.
         """
         ...

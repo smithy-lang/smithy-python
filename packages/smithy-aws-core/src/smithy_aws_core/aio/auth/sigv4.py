@@ -65,8 +65,9 @@ class AsyncSigV4AuthScheme(
     ) -> None:
         """Constructor.
 
-        :param service: The name of the service to sign requests for.
-        :param signer: The signer used to sign the request.
+        Args:
+            service: The name of the service to sign requests for.
+            signer: The signer used to sign the request.
         """
         super().__init__(service=service)
         # TODO: There are type mismatches in the signature of the "sign" method.

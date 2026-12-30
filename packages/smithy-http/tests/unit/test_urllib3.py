@@ -412,7 +412,7 @@ def test_request_bytes_are_sent_as_is() -> None:
 
 
 class _GeneratedReader:
-    """Produces ``size`` bytes as it's read, without holding them."""
+    """Produces `size` bytes as it's read, without holding them."""
 
     def __init__(self, size: int) -> None:
         self._left = size
@@ -446,7 +446,7 @@ def test_large_request_body_is_not_buffered(server: LocalHTTPServer) -> None:
 
 
 class _FailingReader(_GeneratedReader):
-    """Raises after ``fail_after`` bytes, as a payload that ends early does."""
+    """Raises after `fail_after` bytes, as a payload that ends early does."""
 
     def __init__(self, size: int, fail_after: int) -> None:
         super().__init__(size)

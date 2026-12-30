@@ -1,10 +1,10 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-"""Async checks for generated clients' ``smithy.rules#endpointTests`` cases.
+"""Async checks for generated clients' `smithy.rules#endpointTests` cases.
 
-A case's ``params`` and ``expect`` are passed as they appear in the trait: ``expect``
-is ``{"endpoint": {"url": ..., "headers": ..., "properties": ...}}`` or
-``{"error": ...}``.
+A case's `params` and `expect` are passed as they appear in the trait: `expect`
+is `{"endpoint": {"url": ..., "headers": ..., "properties": ...}}` or
+`{"error": ...}`.
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -33,19 +33,22 @@ async def check_client_case_async[C](
 ) -> None:
     """Call a case's operation through a client and check the endpoint it resolves.
 
-    :param client: Builds the client with an interceptor added to its config, which
-        stops the call once its endpoint is applied to the request, so nothing is
-        signed or sent.
-    :param operation: The client's operation method, which takes the members of its
-        input as keyword arguments.
-    :param input: The keyword arguments of the call, by parameter name. The values are
-        passed as they are, so a nested value may be a model or a dictionary.
-    :param expect: The case's expected endpoint or error.
-    :param extensions: The rules extensions the client's endpoint resolver uses. Their
-        factories build the auth schemes in the expected endpoint.
-    :raises AssertionError: If the call doesn't resolve the expected endpoint or error,
-        or doesn't send its request to the endpoint's host with the operation's host
-        prefix, under its path and query.
+    Args:
+        client: Builds the client with an interceptor added to its config, which
+            stops the call once its endpoint is applied to the request, so nothing is
+            signed or sent.
+        operation: The client's operation method, which takes the members of its
+            input as keyword arguments.
+        input: The keyword arguments of the call, by parameter name. The values are
+            passed as they are, so a nested value may be a model or a dictionary.
+        expect: The case's expected endpoint or error.
+        extensions: The rules extensions the client's endpoint resolver uses. Their
+            factories build the auth schemes in the expected endpoint.
+
+    Raises:
+        AssertionError: If the call doesn't resolve the expected endpoint or error,
+            or doesn't send its request to the endpoint's host with the operation's host
+            prefix, under its path and query.
     """
     instance = await client(CaptureEndpoint())
     try:

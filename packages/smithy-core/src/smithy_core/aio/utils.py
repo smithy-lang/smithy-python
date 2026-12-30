@@ -28,7 +28,8 @@ async def list_async[E](lst: Iterable[E]) -> AsyncIterable[E]:
 async def read_streaming_blob_async(body: StreamingBlob) -> bytes:
     """Asynchronously reads a streaming blob into bytes.
 
-    :param body: The streaming blob to read from.
+    Args:
+        body: The streaming blob to read from.
     """
     match body:
         case AsyncByteStream():

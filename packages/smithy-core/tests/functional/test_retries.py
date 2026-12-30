@@ -181,7 +181,7 @@ class FakeClock:
 
     Replaces the clock read by the rate limiter and the pipeline sleep, so simulated
     seconds pass instantly and deterministically. Send-token waits and retry backoffs
-    both go through the sleep; ``token_waiting`` tells them apart.
+    both go through the sleep; `token_waiting` tells them apart.
     """
 
     # A real event loop always advances time by at least this much per wait

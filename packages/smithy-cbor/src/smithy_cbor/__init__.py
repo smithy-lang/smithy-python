@@ -17,7 +17,7 @@ __all__ = ("CBORCodec", "CBORSettings", "loads")
 
 
 class CBORCodec(Codec):
-    """Targets the subset of CBOR used by the ``smithy.protocols#rpcv2Cbor`` protocol."""
+    """Targets the subset of CBOR used by the `smithy.protocols#rpcv2Cbor` protocol."""
 
     def __init__(
         self,

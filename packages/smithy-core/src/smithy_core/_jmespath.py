@@ -23,13 +23,13 @@ type _Closure = Callable[[Any], Any]
 
 
 def compile(expression: str) -> _Closure:
-    """Compile a path into a function. Raises ``ValueError`` for unsupported syntax."""
+    """Compile a path into a function. Raises `ValueError` for unsupported syntax."""
     return _Parser(expression).parse()
 
 
 class _Token(NamedTuple):
     kind: str
-    """``identifier``, ``quoted``, ``literal``, ``number``, ``end``, or the symbol
+    """`identifier`, `quoted`, `literal`, `number`, `end`, or the symbol
     itself."""
 
     text: Any
@@ -498,7 +498,7 @@ def _comparison(operator: str, left: _Closure, right: _Closure) -> _Closure:
 
 
 def _keys(argument: _Closure) -> _Closure:
-    """``keys()``, which is None rather than an error for anything but a map, so an
+    """`keys()`, which is None rather than an error for anything but a map, so an
     unset map leaves its parameter unset."""
 
     def keys(value: Any) -> Any:
@@ -511,7 +511,7 @@ def _keys(argument: _Closure) -> _Closure:
 
 
 def _length(argument: _Closure) -> _Closure:
-    """``length()`` of a string, list, or map, or None for anything else."""
+    """`length()` of a string, list, or map, or None for anything else."""
 
     def length(value: Any) -> Any:
         target = argument(value)
@@ -523,7 +523,7 @@ def _length(argument: _Closure) -> _Closure:
 
 
 def _contains(subject: _Closure, search: _Closure) -> _Closure:
-    """``contains()`` of a list or string, or None for anything else."""
+    """`contains()` of a list or string, or None for anything else."""
 
     def contains(value: Any) -> Any:
         target, wanted = subject(value), search(value)

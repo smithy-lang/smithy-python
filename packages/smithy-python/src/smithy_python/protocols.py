@@ -33,11 +33,11 @@ class ProtocolContribution:
     transport: _symbols.TypeReference
     async_transport: _symbols.TypeReference
     settings: frozenset[str] = frozenset()
-    """The optional ``ProtocolSettings`` fields the protocol reads, such as
-    ``version``."""
+    """The optional `ProtocolSettings` fields the protocol reads, such as
+    `version`."""
 
     test_module: str | None = None
-    """The name of the module in ``tests`` that runs the protocol's compliance
+    """The name of the module in `tests` that runs the protocol's compliance
     tests, or None to write none."""
 
     skip_tests: frozenset[str] = frozenset()
@@ -75,7 +75,7 @@ RPCV2_CBOR: Final = ProtocolContribution(
     async_transport=_AIOHTTP,
     test_module="test_rpcv2cbor_protocol",
 )
-"""The built-in ``smithy.protocols#rpcv2Cbor`` contribution."""
+"""The built-in `smithy.protocols#rpcv2Cbor` contribution."""
 
 RPCV2_JSON: Final = ProtocolContribution(
     protocol_id=_model.ShapeId("smithy.protocols", "rpcv2Json"),
@@ -86,7 +86,7 @@ RPCV2_JSON: Final = ProtocolContribution(
     test_module="test_rpcv2json_protocol",
     skip_tags=frozenset({"discriminated-unions"}),
 )
-"""The built-in ``smithy.protocols#rpcv2Json`` contribution."""
+"""The built-in `smithy.protocols#rpcv2Json` contribution."""
 
 DEFAULT_PROTOCOLS: Final[Mapping[_model.ShapeId, ProtocolContribution]] = (
     MappingProxyType(
@@ -110,7 +110,8 @@ def select_protocol(
     Without one, the first supported protocol trait by shape ID is chosen, as
     the Java generator does.
 
-    :raises CodegenError: If no protocol can be chosen.
+    Raises:
+        CodegenError: If no protocol can be chosen.
     """
     supported = sorted(
         (trait_id for trait_id in service.traits if trait_id in registry), key=str

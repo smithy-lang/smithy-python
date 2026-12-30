@@ -8,12 +8,12 @@ All changes to the surface must be intentional and reviewed in the PR making the
 For every public module (no underscore-prefixed path segment), records each
 reachable non-underscore symbol that we OWN. Symbols defined in the module's own
 source go in api.json. Symbols re-exported from another of our modules (marked
-with a ``rex-`` kind prefix) go in api-rex.json. Reachable re-exports of
+with a `rex-` kind prefix) go in api-rex.json. Reachable re-exports of
 third-party/stdlib names are excluded: they are not ours to keep stable. Then
 fails if writing either file changed it from the committed version, so an
 unreviewed surface change cannot pass CI.
 
-Also records the dual-mode symbols, each async symbol under ``aio`` with its sync
+Also records the dual-mode symbols, each async symbol under `aio` with its sync
 twin, in mirrors.txt, which fails the same way when it changes.
 """
 

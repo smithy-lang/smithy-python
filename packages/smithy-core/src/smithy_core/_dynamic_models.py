@@ -2,16 +2,16 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Build model classes on demand from compact schemas.
 
-A generated ``models.py`` is a thin module: it binds one :py:class:`ModelRegistry`
-to its ``_private.schemas`` module and defers to ``registry.build(name)`` from a
-module ``__getattr__``. No per-shape class source is emitted; the registry
+A generated `models.py` is a thin module: it binds one `ModelRegistry`
+to its `_private.schemas` module and defers to `registry.build(name)` from a
+module `__getattr__`. No per-shape class source is emitted; the registry
 synthesizes the dataclass (or union variants, enum, or error class) on first
 access and the generic codec here serializes it by walking its hydrated schema.
 
 The per-member reader/writer is resolved once and cached on the member schema via
-a :py:class:`SchemaExtension`, so steady-state serde does the same work as
-straight-line generated code reached through a cached callable rather than a type
-match on every call.
+a [`SchemaExtension`][smithy_core.schemas.SchemaExtension], so steady-state serde does
+the same work as straight-line generated code reached through a cached callable rather
+than a type match on every call.
 """
 
 from __future__ import annotations
@@ -86,8 +86,8 @@ _OUTPUT_TRAIT = ShapeID("smithy.api#output")
 class ModelRegistry:
     """Builds and caches model classes for one generated client from its schemas.
 
-    CAUTION: ``schemas_module`` must be the client's ``_private.schemas``. Generated
-    clients pass a codegen-built ``index`` and ``shape_names`` so no shape is hydrated
+    CAUTION: `schemas_module` must be the client's `_private.schemas`. Generated
+    clients pass a codegen-built `index` and `shape_names` so no shape is hydrated
     until first requested; absent those, the registry falls back to hydrating every
     schema once to build the index.
     """
@@ -274,16 +274,19 @@ class ModelRegistry:
 
         Dictionaries are converted to the models they stand for, at any depth.
         Model instances are checked and passed through as they are, never copied
-        or changed. ``None`` is the same as omitting a member. An idempotency token left unset stays
-        unset here; the request pipeline generates it.
+        or changed. `None` is the same as omitting a member. An idempotency token left
+        unset stays unset here; the request pipeline generates it.
 
-        :param schema: The schema of the operation's input structure.
-        :param members: The keyword arguments, keyed by generated member name.
-        :param operation: The operation's name, used in error messages.
-        :raises TypeError: If a key is unknown, a member that must be set is
-            missing, or a value has the wrong shape. The message gives the path to
-            the problem and never includes a value, nor, under a sensitive shape,
-            a key the caller wrote.
+        Args:
+            schema: The schema of the operation's input structure.
+            members: The keyword arguments, keyed by generated member name.
+            operation: The operation's name, used in error messages.
+
+        Raises:
+            TypeError: If a key is unknown, a member that must be set is
+                missing, or a value has the wrong shape. The message gives the path to
+                the problem and never includes a value, nor, under a sensitive shape,
+                a key the caller wrote.
         """
         try:
             return self._input_struct(
@@ -301,10 +304,13 @@ class ModelRegistry:
         used exactly as it is: members that must be set are, and every model
         inside it is checked too.
 
-        :param schema: The schema of the operation's input structure.
-        :param instance: The input model.
-        :param operation: The operation's name, used in error messages.
-        :raises TypeError: As ``build_input`` does.
+        Args:
+            schema: The schema of the operation's input structure.
+            instance: The input model.
+            operation: The operation's name, used in error messages.
+
+        Raises:
+            TypeError: As `build_input` does.
         """
         try:
             self._check_struct(
@@ -360,7 +366,7 @@ class ModelRegistry:
 
         CAUTION: InputParams in the code generator assigns these names. A form is
         named after its shape, then as many underscores as it takes to not be the
-        name of a modeled shape, then ``Dict``. A shape's own name may end in
+        name of a modeled shape, then `Dict`. A shape's own name may end in
         underscores too, so they are taken off one at a time until a shape matches.
         """
         if not name.endswith(_DICT_SUFFIX):

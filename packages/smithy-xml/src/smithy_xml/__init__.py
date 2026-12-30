@@ -28,12 +28,13 @@ class XMLCodec(Codec):
     ) -> None:
         """Initializes an XMLCodec.
 
-        :param use_timestamp_format: Whether the codec should use the
-            `smithy.api#timestampFormat` trait, if present.
-        :param default_timestamp_format: The default timestamp format to use if the
-            `smithy.api#timestampFormat` trait is not enabled or not present.
-        :param default_namespace: Default XML namespace (`xmlns`) applied to the root
-            element during serialization.
+        Args:
+            use_timestamp_format: Whether the codec should use the
+                `smithy.api#timestampFormat` trait, if present.
+            default_timestamp_format: The default timestamp format to use if the
+                `smithy.api#timestampFormat` trait is not enabled or not present.
+            default_namespace: Default XML namespace (`xmlns`) applied to the root
+                element during serialization.
         """
         self._settings = XMLSettings(
             use_timestamp_format=use_timestamp_format,

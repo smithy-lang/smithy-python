@@ -68,7 +68,7 @@ _CLASSIFIERS = (
 def write_package_modules(
     context: _generation.GenerationContext[_generation.ModelArtifactSettings],
 ) -> _writer.PythonWriter:
-    """Register the init modules and ``py.typed``, returning the root writer."""
+    """Register the init modules and `py.typed`, returning the root writer."""
     settings = context.settings
     import_name = settings.import_name
     directory = import_name.replace(".", "/")

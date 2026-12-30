@@ -1,18 +1,18 @@
 #!/usr/bin/env python
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Ensures each ``__all__`` lists the module's public definitions and its re-exports.
+"""Ensures each `__all__` lists the module's public definitions and its re-exports.
 
-Python never checks ``__all__``; only star imports read it. Yet type checkers,
+Python never checks `__all__`; only star imports read it. Yet type checkers,
 documentation generators and IDEs treat it as the declared public surface, so a
-public name missing from it is invisible to them, and a package ``__init__`` that
+public name missing from it is invisible to them, and a package `__init__` that
 re-exports a name its source module doesn't export publishes something the owner
 never declared public. Unresolvable names are already caught by ruff F822.
 
-Only modules that declare ``__all__`` are checked. A name counts as public when it
+Only modules that declare `__all__` are checked. A name counts as public when it
 is defined in the module and has no leading underscore. In a package
-``__init__``, an import the module never uses exists only to re-export, so it must
-be listed in ``__all__``. A used import may be left out as a private re-export.
+`__init__`, an import the module never uses exists only to re-export, so it must
+be listed in `__all__`. A used import may be left out as a private re-export.
 """
 
 import ast

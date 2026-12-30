@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Emission of a client's model conformance test and static type fixture.
 
-``tests/test_model_conformance.py`` checks the lazily built models against their
-schemas and the ``models.pyi`` stub. ``tests/_typecheck.py`` is only type-checked:
+`tests/test_model_conformance.py` checks the lazily built models against their
+schemas and the `models.pyi` stub. `tests/_typecheck.py` is only type-checked:
 it constructs each structure and calls each operation in each form the stub
 declares.
 """

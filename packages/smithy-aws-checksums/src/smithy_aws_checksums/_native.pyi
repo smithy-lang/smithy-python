@@ -1,6 +1,6 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-"""Type stubs for the native extension built from ``rust/lib.rs``."""
+"""Type stubs for the native extension built from `rust/lib.rs`."""
 
 from typing import Self
 

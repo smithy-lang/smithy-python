@@ -87,7 +87,7 @@ class _TrackedBodyTransport:
 
 
 class _SyncStubProtocol(StubProtocol):
-    """Deserializes synchronously, failing the first ``failures`` attempts."""
+    """Deserializes synchronously, failing the first `failures` attempts."""
 
     def __init__(self, failures: Sequence[Exception] = ()) -> None:
         super().__init__()

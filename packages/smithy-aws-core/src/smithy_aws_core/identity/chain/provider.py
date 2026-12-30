@@ -254,8 +254,8 @@ class ChainIdentityProvider(Protocol):
     """Inspects setup state and conditionally adds sync identity resolvers.
 
     A provider that only uses the setup's resolver factories works in the async
-    chain too, since ``setup`` creates resolvers in its own mode. Providers may also
-    define ``feature_ids``, the features recorded for a call when one of their
+    chain too, since `setup` creates resolvers in its own mode. Providers may also
+    define `feature_ids`, the features recorded for a call when one of their
     resolvers returns its identity.
     """
 

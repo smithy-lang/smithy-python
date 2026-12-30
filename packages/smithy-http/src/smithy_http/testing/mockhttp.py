@@ -33,8 +33,9 @@ class MockHTTPClientBase:
         client_config: HTTPClientConfiguration | None = None,
     ) -> None:
         """
-        :param client_config: Configuration that applies to all requests made with this
-        client.
+        Args:
+            client_config: Configuration that applies to all requests made with this
+                client.
         """
         self._client_config = client_config
         self._responses: deque[tuple[int, Fields, AnyStreamingBlob]] = deque()
@@ -61,9 +62,10 @@ class MockHTTPClientBase:
     ) -> None:
         """Queue a response for the next request.
 
-        :param status: HTTP status code.
-        :param headers: HTTP response headers as list of (name, value) tuples.
-        :param body: Response body as bytes, or a stream the client can read.
+        Args:
+            status: HTTP status code.
+            headers: HTTP response headers as list of (name, value) tuples.
+            body: Response body as bytes, or a stream the client can read.
         """
         self._responses.append((status, tuples_to_fields(headers or []), body))
 
@@ -72,7 +74,8 @@ class MockHTTPClientBase:
     ) -> tuple[int, Fields, AnyStreamingBlob]:
         """Capture the request and return the next queued status, fields and body.
 
-        :raises MockHTTPClientError: If no responses are queued.
+        Raises:
+            MockHTTPClientError: If no responses are queued.
         """
         self._captured_requests.append(copy(request))
         if not self._responses:
@@ -84,9 +87,10 @@ class MockHTTPClientBase:
 
 
 class MockHTTPClient(MockHTTPClientBase, HTTPClient):
-    """Implementation of :py:class:`.interfaces.HTTPClient` solely for testing purposes.
+    """Implementation of [`interfaces.HTTPClient`][smithy_http.interfaces.HTTPClient] solely for testing purposes.
 
-    For async clients, use :py:class:`smithy_http.aio.testing.AsyncMockHTTPClient`.
+    For async clients, use
+    [`smithy_http.aio.testing.AsyncMockHTTPClient`][smithy_http.aio.testing.AsyncMockHTTPClient].
     """
 
     def send(
@@ -98,11 +102,16 @@ class MockHTTPClient(MockHTTPClientBase, HTTPClient):
     ) -> HTTPResponse:
         """Send HTTP request and return configured response.
 
-        :param request: The request including destination URI, fields, payload.
-        :param context: The properties of the call the request belongs to.
-        :param request_config: Configuration specific to this request.
-        :returns: Pre-configured HTTP response from the queue.
-        :raises MockHTTPClientError: If no responses are queued.
+        Args:
+            request: The request including destination URI, fields, payload.
+            context: The properties of the call the request belongs to.
+            request_config: Configuration specific to this request.
+
+        Returns:
+            Pre-configured HTTP response from the queue.
+
+        Raises:
+            MockHTTPClientError: If no responses are queued.
         """
         status, fields, body = self._pop_response(request)
         if isinstance(body, bytes | bytearray):

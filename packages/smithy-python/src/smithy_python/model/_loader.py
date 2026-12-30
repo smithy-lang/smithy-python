@@ -1,14 +1,14 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Load a Smithy JSON AST into a flattened :class:`Model`.
+"""Load a Smithy JSON AST into a flattened [`Model`][smithy_python.model.Model].
 
 Loading happens in phases:
 
 1. Decode and structurally check the JSON AST, parsing every shape into an
-   intermediate ``_RawShape`` (input order is kept everywhere; Python dicts
-   preserve insertion order, and ``json`` decodes objects in document order).
+   intermediate `_RawShape` (input order is kept everywhere; Python dicts
+   preserve insertion order, and `json` decodes objects in document order).
 2. Add the embedded prelude shapes the input does not define.
-3. Apply ``"type": "apply"`` entries in input order. Traits applied to a shape
+3. Apply `"type": "apply"` entries in input order. Traits applied to a shape
    or to one of its locally declared members are merged into that local
    definition (so they propagate through mixins); traits applied to a member
    the shape only inherits are kept aside and merged after flattening.
@@ -16,7 +16,7 @@ Loading happens in phases:
 5. Resolve every relationship and member target, then build the immutable
    shape objects.
 
-Trait merge order, used both for mixins and member overrides, is ``dict``
+Trait merge order, used both for mixins and member overrides, is `dict`
 update order: traits inherited from each mixin in declaration order, then the
 shape's own traits, then applied traits. A key keeps the position where it was
 first introduced and takes the value from the last writer.
@@ -60,9 +60,14 @@ _LIFECYCLE: Final = ("create", "put", "read", "update", "delete", "list")
 def load_model(source: bytes | str | Mapping[str, object]) -> Model:
     """Load a Smithy JSON AST model.
 
-    :param source: The JSON AST as bytes, text, or an already-decoded mapping.
-    :returns: The flattened model, with embedded prelude shapes.
-    :raises ModelError: If the input is malformed or a reference is dangling.
+    Args:
+        source: The JSON AST as bytes, text, or an already-decoded mapping.
+
+    Returns:
+        The flattened model, with embedded prelude shapes.
+
+    Raises:
+        ModelError: If the input is malformed or a reference is dangling.
     """
     root = _decode(source)
     version = root.get("smithy")
@@ -204,7 +209,7 @@ def _parse_id(value: object, what: str) -> ShapeId:
 
 
 def _parse_ref(value: object, what: str) -> ShapeId:
-    """Parse a ``{"target": "ns#Name"}`` reference."""
+    """Parse a `{"target": "ns#Name"}` reference."""
     node = _object(value, what)
     if "target" not in node:
         raise ModelError(f'{what} is missing a "target"')

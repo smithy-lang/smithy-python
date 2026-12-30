@@ -776,9 +776,9 @@ class TestSharedConfigContext:
 
 
 class TestConfigDeepCopy:
-    """``copy.deepcopy(config)`` must keep shared components by identity.
+    """`copy.deepcopy(config)` must keep shared components by identity.
 
-    Clients copy the config per call with a shallow copy (``_copy_config``),
+    Clients copy the config per call with a shallow copy (`_copy_config`),
     but user code and test mocks may deep-copy it. A deep copy keeps the
     fields plugins write independent per copy, while components that hold
     network clients, locks, or shared caches are shared instead. The

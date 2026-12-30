@@ -9,7 +9,7 @@ from typing import Protocol, Self
 class ChecksumImpl(Protocol):
     """The interface shared by the native and pure-Python implementations.
 
-    Callers normalize input with :func:`.buffers.as_byte_view` first.
+    Callers normalize input with `buffers.as_byte_view` first.
     """
 
     def update(self, data: bytes | bytearray | memoryview, /) -> None: ...

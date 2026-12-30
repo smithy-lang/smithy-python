@@ -32,11 +32,12 @@ class AsyncSigV4Signer(SigV4SignerBase):
     ) -> AWSRequest:
         """Generate and apply a SigV4 Signature to a copy of the supplied request.
 
-        :param request: An AWSRequest to sign prior to sending to the service.
-        :param identity: A set of credentials representing an AWS Identity or role
-            capacity.
-        :param properties: SigV4SigningProperties to define signing primitives such as
-            the target service, region, and date.
+        Args:
+            request: An AWSRequest to sign prior to sending to the service.
+            identity: A set of credentials representing an AWS Identity or role
+                capacity.
+            properties: SigV4SigningProperties to define signing primitives such as
+                the target service, region, and date.
         """
         return await run_program_async(self._sign(request, identity, properties))
 
@@ -45,13 +46,12 @@ class AsyncSigV4Signer(SigV4SignerBase):
     ) -> str:
         """Build the SigV4 canonical request.
 
-        See :py:meth:`aws_sdk_signers.SigV4Signer.canonical_request`.
+        See `aws_sdk_signers.SigV4Signer.canonical_request`.
 
-        :param signing_properties:
-            SigV4SigningProperties to define signing primitives such as
-            the target service, region, and date.
-        :param request:
-            An AWSRequest to use for generating a SigV4 signature.
+        Args:
+            signing_properties: SigV4SigningProperties to define signing primitives such
+                as the target service, region, and date.
+            request: An AWSRequest to use for generating a SigV4 signature.
         """
         return await run_program_async(
             self._canonical_request(signing_properties, request)

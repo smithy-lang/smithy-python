@@ -52,10 +52,13 @@ def take_over(
 ) -> None:
     """Route the client's calls to the transport.
 
-    :param install: Puts the transport into a config. A mock passes
-        :py:func:`mock_install`, which also replaces the config's credentials and
-        bearer token; a recorder keeps them.
-    :raises TypeError: If the client's internals aren't the ones this relies on.
+    Args:
+        install: Puts the transport into a config. A mock passes
+            `mock_install`, which also replaces the config's credentials and
+            bearer token; a recorder keeps them.
+
+    Raises:
+        TypeError: If the client's internals aren't the ones this relies on.
     """
     _check_client(client)
     # Typed as Any so instance attributes can shadow the client's methods.
@@ -110,7 +113,7 @@ def mismatches(
 
 
 def track_operation(invoke: Callable[..., Any]) -> Callable[..., Any]:
-    """Wrap ``_invoke`` so transports can tell which operation is being called."""
+    """Wrap `_invoke` so transports can tell which operation is being called."""
 
     def _invoke(*args: Any, **kwargs: Any) -> Any:
         token = CURRENT_OPERATION.set(operation_name(invoke, args, kwargs))
@@ -123,7 +126,7 @@ def track_operation(invoke: Callable[..., Any]) -> Callable[..., Any]:
 
 
 def operation_name(invoke: Callable[..., Any], args: Any, kwargs: Any) -> str:
-    """Find the name of the operation among the arguments of an ``_invoke`` call."""
+    """Find the name of the operation among the arguments of an `_invoke` call."""
     operation = inspect.signature(invoke).bind(*args, **kwargs).arguments["operation"]
     return operation.schema.id.name
 
@@ -131,10 +134,11 @@ def operation_name(invoke: Callable[..., Any], args: Any, kwargs: Any) -> str:
 def mock_install(
     static_token_resolver: Callable[..., Any],
 ) -> Callable[[Any, Any], None]:
-    """Build the ``install`` of a mock: it replaces a config's transport and secrets.
+    """Build the `install` of a mock: it replaces a config's transport and secrets.
 
-    :param static_token_resolver: Builds the sync or async static token resolver
-        that replaces an AWS bearer client's, from its ``identity`` keyword.
+    Args:
+        static_token_resolver: Builds the sync or async static token resolver
+            that replaces an AWS bearer client's, from its `identity` keyword.
     """
 
     def install(config: Any, transport: MockTransport) -> None:

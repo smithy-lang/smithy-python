@@ -44,9 +44,10 @@ class ParamPlan:
         A client context parameter is read from the config attribute the BDD specifies,
         even when it is also a built-in. A built-in no extension binds takes its default.
 
-        :param parameters: The rules parameters, in BDD order.
-        :param extensions: Extensions whose built-in bindings apply, beyond the standard
-            library, which always applies.
+        Args:
+            parameters: The rules parameters, in BDD order.
+            extensions: Extensions whose built-in bindings apply, beyond the standard
+                library, which always applies.
         """
         redefined = [
             name
@@ -128,10 +129,13 @@ class ParamPlan:
     def bind(self, params: EndpointResolverParams[Any]) -> tuple[Any, ...]:
         """The parameter values for one call, in BDD order.
 
-        :param params: The call's operation, input, and context. The context holds
-            the client config under ``"config"``.
-        :raises EndpointResolutionError: If a required value is missing, or a required
-            context parameter member is unset or blank.
+        Args:
+            params: The call's operation, input, and context. The context holds
+                the client config under `"config"`.
+
+        Raises:
+            EndpointResolutionError: If a required value is missing, or a required
+                context parameter member is unset or blank.
         """
         operation = params.operation
         input = params.input
@@ -284,4 +288,4 @@ def _endpoint_uri(
 _STANDARD_BUILTINS: Mapping[str, BuiltinGetter] = MappingProxyType(
     {"SDK::Endpoint": _endpoint_uri}
 )
-"""The standard built-ins: ``SDK::Endpoint`` reads the config's ``endpoint_uri``."""
+"""The standard built-ins: `SDK::Endpoint` reads the config's `endpoint_uri`."""

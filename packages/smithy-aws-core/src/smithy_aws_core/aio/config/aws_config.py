@@ -65,13 +65,18 @@ class AsyncAwsConfig(
 
         This is the only supported way to create a config instance.
 
-        :param overrides: Explicit field values that skip resolution, and the
-            ``profile``, ``fs``, ``config_file_path`` and ``credentials_file_path``
-            that locate the config files.
-        :returns: A fully-resolved config instance.
-        :raises ProfileNotFoundError: If a profile is requested via ``profile`` or
-            the ``AWS_PROFILE`` environment variable but is not defined in the
-            config files.
+        Args:
+            overrides: Explicit field values that skip resolution, and the
+                `profile`, `fs`, `config_file_path` and `credentials_file_path`
+                that locate the config files.
+
+        Returns:
+            A fully-resolved config instance.
+
+        Raises:
+            ProfileNotFoundError: If a profile is requested via `profile` or
+                the `AWS_PROFILE` environment variable but is not defined in the
+                config files.
         """
         return await cls._resolve(overrides=overrides)
 

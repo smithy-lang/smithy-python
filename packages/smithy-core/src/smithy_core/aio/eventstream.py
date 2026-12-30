@@ -24,35 +24,33 @@ class AsyncDuplexEventStream[
     To ensure that streams are closed upon exiting, this class may be used as an async
     context manager.
 
-    .. code-block:: python
+    ```python
+    async def main():
+        client = ChatClient()
+        input = StreamMessagesInput(chat_room="aws-python-sdk", username="hunter7")
 
-        async def main():
-            client = ChatClient()
-            input = StreamMessagesInput(chat_room="aws-python-sdk", username="hunter7")
+        async with client.stream_messages(input=input) as stream:
+            stream.input_stream.send(MessageStreamMessage("Chat logger starting up."))
+            response_task = asyncio.create_task(handle_output(stream))
+            stream.input_stream.send(MessageStreamMessage("Chat logger active."))
+            await response_handler
 
-            async with client.stream_messages(input=input) as stream:
-                stream.input_stream.send(
-                    MessageStreamMessage("Chat logger starting up.")
-                )
-                response_task = asyncio.create_task(handle_output(stream))
-                stream.input_stream.send(MessageStreamMessage("Chat logger active."))
-                await response_handler
-
-            async def handle_output(stream: EventStream) -> None:
-                _, output_stream = await stream.await_output()
-                async for event in output_stream:
-                    match event:
-                        case MessageStreamMessage():
-                            print(event.value)
-                        case MessageStreamShutdown():
-                            return
-                        case _:
-                            stream.input_stream.send(
-                                MessageStreamMessage(
-                                    "Unknown message type received. Shutting down."
-                                )
+        async def handle_output(stream: EventStream) -> None:
+            _, output_stream = await stream.await_output()
+            async for event in output_stream:
+                match event:
+                    case MessageStreamMessage():
+                        print(event.value)
+                    case MessageStreamShutdown():
+                        return
+                    case _:
+                        stream.input_stream.send(
+                            MessageStreamMessage(
+                                "Unknown message type received. Shutting down."
                             )
-                            return
+                        )
+                        return
+    ```
     """
 
     input_stream: AsyncEventPublisher[IE]
@@ -61,7 +59,7 @@ class AsyncDuplexEventStream[
     output_stream: AsyncEventReceiver[OE] | None = None
     """An event stream that receives events from the service.
 
-    This value may be None until ``await_output`` has been called.
+    This value may be None until `await_output` has been called.
 
     This value will also be None if the operation has no output stream.
     """
@@ -69,7 +67,7 @@ class AsyncDuplexEventStream[
     output: O | None = None
     """The initial response from the service.
 
-    This value may be None until ``await_output`` has been called.
+    This value may be None until `await_output` has been called.
 
     This may include context necessary to interpret output events or prepare
     input events. It will always be available before any events.
@@ -99,14 +97,15 @@ class AsyncDuplexEventStream[
 
         Awaiting this method will wait until the initial response was received and the
         service is ready to send events. The initial response and output stream will
-        be returned by this operation and also cached in ``response`` and
-        ``output_stream``, respectively.
+        be returned by this operation and also cached in `response` and
+        `output_stream`, respectively.
 
         The default implementation of this method performs the caching behavior,
-        delegating to the abstract ``_await_output`` method to actually retrieve the
+        delegating to the abstract `_await_output` method to actually retrieve the
         initial response and output stream.
 
-        :returns: A tuple containing the initial response and output stream. If the
+        Returns:
+            A tuple containing the initial response and output stream. If the
             operation has no output stream, the second value will be None.
         """
         self.output, self.output_stream = await self._output_future
@@ -130,17 +129,17 @@ class AsyncInputEventStream[IE: SerializeableShape, O]:
     To ensure that streams are closed upon exiting, this class may be used as an async
     context manager.
 
-    .. code-block:: python
+    ```python
+    async def main():
+        client = ChatClient()
+        input = PublishMessagesInput(chat_room="aws-python-sdk", username="hunter7")
 
-        async def main():
-            client = ChatClient()
-            input = PublishMessagesInput(chat_room="aws-python-sdk", username="hunter7")
-
-            async with client.publish_messages(input=input) as stream:
-                stream.input_stream.send(
-                    MessageStreamMessage("High severity ticket alert!")
-                )
-                await stream.await_output()
+        async with client.publish_messages(input=input) as stream:
+            stream.input_stream.send(
+                MessageStreamMessage("High severity ticket alert!")
+            )
+            await stream.await_output()
+    ```
     """
 
     input_stream: AsyncEventPublisher[IE]
@@ -149,7 +148,7 @@ class AsyncInputEventStream[IE: SerializeableShape, O]:
     output: O | None = None
     """The initial response from the service.
 
-    This value may be None until ``await_output`` has been called.
+    This value may be None until `await_output` has been called.
 
     This may include context necessary to interpret output events or prepare
     input events. It will always be available before any events.
@@ -179,7 +178,8 @@ class AsyncInputEventStream[IE: SerializeableShape, O]:
 
         Awaiting this method will wait until the initial response was received.
 
-        :returns: The service's initial response.
+        Returns:
+            The service's initial response.
         """
         if self.output is None:
             self.output = await self._output_future
@@ -196,19 +196,19 @@ class AsyncOutputEventStream[OE: DeserializeableShape, O: DeserializeableShape]:
     To ensure that streams are closed upon exiting, this class may be used as an async
     context manager.
 
-    .. code-block:: python
+    ```python
+    async def main():
+        client = ChatClient()
+        input = ReceiveMessagesInput(chat_room="aws-python-sdk")
 
-        async def main():
-            client = ChatClient()
-            input = ReceiveMessagesInput(chat_room="aws-python-sdk")
-
-            async with client.receive_messages(input=input) as stream:
-                async for event in stream.output_stream:
-                    match event:
-                        case MessageStreamMessage():
-                            print(event.value)
-                        case _:
-                            return
+        async with client.receive_messages(input=input) as stream:
+            async for event in stream.output_stream:
+                match event:
+                    case MessageStreamMessage():
+                        print(event.value)
+                    case _:
+                        return
+    ```
     """
 
     output_stream: AsyncEventReceiver[OE]

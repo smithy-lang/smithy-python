@@ -96,7 +96,7 @@ class Package:
 
     @property
     def source_version(self) -> str | None:
-        """The literal ``__version__`` in the version file or package ``__init__``."""
+        """The literal `__version__` in the version file or package `__init__`."""
         candidates = [self.version_file] + [
             self.src / r / "__init__.py" for r in self.roots
         ]
@@ -287,7 +287,7 @@ def is_stdlib(top: str) -> bool:
 def resolve_from(imp: Import) -> tuple[str, str | None]:
     """The module an import binds and the attribute read from it, if any.
 
-    ``from pkg import sub`` resolves to the submodule when one exists.
+    `from pkg import sub` resolves to the submodule when one exists.
     """
     if imp.name is not None:
         sub = f"{imp.target}.{imp.name}"
@@ -298,7 +298,7 @@ def resolve_from(imp: Import) -> tuple[str, str | None]:
 
 @functools.cache
 def native_modules() -> frozenset[str]:
-    """Extension modules, which have a stub or shared object but no ``.py`` source."""
+    """Extension modules, which have a stub or shared object but no `.py` source."""
     names: set[str] = set()
     for package in packages():
         for path in [*package.src.rglob("*.pyi"), *package.src.rglob("*.so")]:
@@ -310,7 +310,7 @@ def native_modules() -> frozenset[str]:
 
 
 def canonical_definition(module: str, name: str, depth: int = 0) -> str | None:
-    """Follows re-export chains to the module that defines ``name``."""
+    """Follows re-export chains to the module that defines `name`."""
     found = module_index().get(module)
     if found is None or depth > 16:
         return None
@@ -395,7 +395,7 @@ def run(
 
 
 def build_wheels(dest: Path) -> list[Path]:
-    """Builds a wheel of every package into ``dest``."""
+    """Builds a wheel of every package into `dest`."""
     proc = run(["uv", "build", "--all-packages", "--wheel", "--out-dir", str(dest)])
     if proc.returncode != 0:
         raise RuntimeError(f"uv build failed:\n{proc.stderr[-3000:]}")
@@ -403,7 +403,7 @@ def build_wheels(dest: Path) -> list[Path]:
 
 
 def make_venv(path: Path, *install: str) -> str:
-    """Creates a Python 3.12 venv at ``path``, installs ``install`` into it, and returns its python."""
+    """Creates a Python 3.12 venv at `path`, installs `install` into it, and returns its python."""
     proc = run(["uv", "venv", "--quiet", "--python", "3.12", str(path)])
     if proc.returncode != 0:
         raise RuntimeError(f"uv venv failed:\n{proc.stderr[-3000:]}")
@@ -432,7 +432,7 @@ def all_runtime_module_names() -> list[str]:
 
 
 def import_call_aliases(tree: ast.Module) -> set[str]:
-    """Local names bound to ``importlib.import_module`` or ``__import__``."""
+    """Local names bound to `importlib.import_module` or `__import__`."""
     names = {"__import__"}
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module == "importlib":
@@ -443,7 +443,7 @@ def import_call_aliases(tree: ast.Module) -> set[str]:
 
 
 def is_import_call(func: ast.expr, aliases: set[str]) -> bool:
-    """Whether ``func`` is ``importlib.import_module``, ``__import__`` or a local alias of them."""
+    """Whether `func` is `importlib.import_module`, `__import__` or a local alias of them."""
     if isinstance(func, ast.Name):
         return func.id in aliases
     return (
@@ -620,7 +620,7 @@ class _ImportCollector:
                     yield from self._visit(child, context, guarded=guarded)
 
     def _call_target(self, node: ast.Call) -> str | None:
-        """The absolute module a literal ``import_module`` call loads, if statically known."""
+        """The absolute module a literal `import_module` call loads, if statically known."""
         first = node.args[0] if node.args else None
         if not (isinstance(first, ast.Constant) and isinstance(first.value, str)):
             return None

@@ -8,7 +8,7 @@ from ._xml import find_child, parse_xml_root
 def parse_aws_query_request_id(source: bytes | Element | None) -> str | None:
     """Parse the request ID from an awsQuery response body.
 
-    There is no request ID header. Successes nest it under ``ResponseMetadata``,
+    There is no request ID header. Successes nest it under `ResponseMetadata`,
     errors put it directly under the root.
     """
     root = parse_xml_root(source) if isinstance(source, bytes) else source

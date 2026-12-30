@@ -2,16 +2,16 @@
 #  SPDX-License-Identifier: Apache-2.0
 """End-to-end duplex event streaming against the generated rpcv2Json client.
 
-The rpcv2Json counterpart of ``test_rpcv2cbor_event_stream``: drives the generated
-local client (``codegen-output/my-handwritten-json-model``) over the real CRT HTTP/2
-duplex transport against a local HTTP/2 server (``_h2_server.H2BidiServer``) that
+The rpcv2Json counterpart of `test_rpcv2cbor_event_stream`: drives the generated
+local client (`codegen-output/my-handwritten-json-model`) over the real CRT HTTP/2
+duplex transport against a local HTTP/2 server (`_h2_server.H2BidiServer`) that
 referees a game of Simon Says.
 
 The server (Simon) streams a scripted sequence of command events; the client must
 send a *move* event echoing the action when and only when the command begins with
-``simon says ``, and a *pass* event otherwise. Every turn produces exactly one client
+`simon says `, and a *pass* event otherwise. Every turn produces exactly one client
 frame, so the referee can advance one command per client frame and assert the client
-obeyed. See ``_simon_says`` for the shared game.
+obeyed. See `_simon_says` for the shared game.
 """
 
 import pytest

@@ -20,7 +20,7 @@ class ResponseMetadata:
 
     Every member is optional, since the information available depends on the
     protocol in use and on how far a call progressed before completing. In
-    particular, an ``http_status_code`` of ``None`` means that no response was
+    particular, an `http_status_code` of `None` means that no response was
     received at all, such as when a request timed out or an endpoint could not
     be resolved.
     """
@@ -36,13 +36,13 @@ class ResponseMetadata:
     """A secondary identifier for the request, used for debugging.
 
     Only some services return this. For AWS services it corresponds to the
-    ``x-amz-id-2`` header.
+    `x-amz-id-2` header.
     """
 
     http_status_code: int | None = None
     """The status code of the response.
 
-    A value of ``None`` indicates that no response was received.
+    A value of `None` indicates that no response was received.
     """
 
 
@@ -51,9 +51,9 @@ class ErrorResponseMetadata(ResponseMetadata):
     """Metadata about the response that produced an error."""
 
     error_code: str | None = None
-    """The code that identifies the error, such as ``ThrottlingException``.
+    """The code that identifies the error, such as `ThrottlingException`.
 
-    A value of ``None`` indicates that no code is available, such as when the
+    A value of `None` indicates that no code is available, such as when the
     response didn't carry one or when no response was received.
     """
 
@@ -61,8 +61,8 @@ class ErrorResponseMetadata(ResponseMetadata):
 EMPTY_RESPONSE_METADATA = ResponseMetadata()
 """Metadata used when no response information is available.
 
-Since :py:class:`ResponseMetadata` is immutable, this is shared rather than
-allocated at each use.
+Since [`ResponseMetadata`][smithy_core.response.ResponseMetadata] is immutable, this is
+shared rather than allocated at each use.
 """
 
 EMPTY_ERROR_RESPONSE_METADATA = ErrorResponseMetadata()

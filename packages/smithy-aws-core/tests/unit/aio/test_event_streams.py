@@ -2,8 +2,8 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Event-stream wiring for awsJson1.1 via the shared RpcClientProtocol base.
 
-Mirrors the rpcv2Cbor coverage in smithy-http: an ``initial-request`` frame on the
-request body and an ``initial-response`` peel feeding the stream's initial output
+Mirrors the rpcv2Cbor coverage in smithy-http: an `initial-request` frame on the
+request body and an `initial-response` peel feeding the stream's initial output
 before the receiver continues.
 """
 

@@ -79,11 +79,12 @@ class HTTPResponseDeserializer(SpecificShapeDeserializer):
     ) -> None:
         """Initialize an HTTPResponseDeserializer.
 
-        :param payload_codec: The Codec to use to deserialize the payload, if present.
-        :param response: The HTTP response to read from.
-        :param http_trait: The HTTP trait of the operation being handled.
-        :param body: The HTTP response body in a synchronously readable form. This is
-            necessary for async response bodies when there is no streaming member.
+        Args:
+            payload_codec: The Codec to use to deserialize the payload, if present.
+            response: The HTTP response to read from.
+            http_trait: The HTTP trait of the operation being handled.
+            body: The HTTP response body in a synchronously readable form. This is
+                necessary for async response bodies when there is no streaming member.
         """
         self._payload_codec = payload_codec
         self._response = response
@@ -217,7 +218,8 @@ class HTTPResponseDeserializer(SpecificShapeDeserializer):
 class HTTPHeaderDeserializer(SpecificShapeDeserializer):
     """Binds HTTP header values to a deserializable shape.
 
-    For headers with list values, see :py:class:`HTTPHeaderListDeserializer`.
+    For headers with list values, see
+    [`HTTPHeaderListDeserializer`][smithy_http.deserializers.HTTPHeaderListDeserializer].
     """
 
     def __init__(
@@ -228,7 +230,8 @@ class HTTPHeaderDeserializer(SpecificShapeDeserializer):
     ) -> None:
         """Initialize an HTTPHeaderDeserializer.
 
-        :param value: The string value of the header.
+        Args:
+            value: The string value of the header.
         """
         self._value = value
         self._timestamp_format = timestamp_format
@@ -293,7 +296,8 @@ class HTTPHeaderListDeserializer(SpecificShapeDeserializer):
     ) -> None:
         """Initialize an HTTPHeaderListDeserializer.
 
-        :param field: The field to deserialize.
+        Args:
+            field: The field to deserialize.
         """
         self._field = field
         self._timestamp_format = timestamp_format
@@ -333,10 +337,11 @@ class HTTPHeaderMapDeserializer(SpecificShapeDeserializer):
     def __init__(self, fields: Fields, prefix: str = "") -> None:
         """Initialize an HTTPHeaderMapDeserializer.
 
-        :param fields: The collection of headers to search for map values.
-        :param prefix: An optional prefix to limit which headers are pulled in to the
-            map. By default, all non-restricted headers are pulled in, including headers
-            that are bound to other properties on the shape.
+        Args:
+            fields: The collection of headers to search for map values.
+            prefix: An optional prefix to limit which headers are pulled in to the
+                map. By default, all non-restricted headers are pulled in, including
+                headers that are bound to other properties on the shape.
         """
         self._prefix = prefix.lower()
         self._fields = fields
@@ -359,7 +364,8 @@ class HTTPResponseCodeDeserializer(SpecificShapeDeserializer):
     def __init__(self, response_code: int) -> None:
         """Initialize an HTTPResponseCodeDeserializer.
 
-        :param response_code: The response code to bind.
+        Args:
+            response_code: The response code to bind.
         """
         self._response_code = response_code
 
@@ -379,9 +385,10 @@ class RawPayloadDeserializer(SpecificShapeDeserializer):
     def __init__(self, payload: "AsyncStreamingBlob") -> None:
         """Initialize a RawPayloadDeserializer.
 
-        :param payload: The payload to bind. If the member that is bound to the payload
-            is a string or blob, it MUST NOT be an async stream. Async streams MUST be
-            buffered into a synchronous stream ahead of time.
+        Args:
+            payload: The payload to bind. If the member that is bound to the payload
+                is a string or blob, it MUST NOT be an async stream. Async streams MUST
+                be buffered into a synchronous stream ahead of time.
         """
         self._payload = payload
 

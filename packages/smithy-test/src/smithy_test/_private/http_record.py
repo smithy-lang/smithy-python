@@ -89,8 +89,9 @@ class ResponseLog:
     def check(self, headers: list[tuple[str, str]]) -> None:
         """Reject a response before its body is read.
 
-        :raises HTTPRecordError: If no operation is in flight or the response is an
-            event stream, whose body may never end.
+        Raises:
+            HTTPRecordError: If no operation is in flight or the response is an
+                event stream, whose body may never end.
         """
         operation = _operation()
         for name, value in headers:
@@ -133,8 +134,9 @@ class ResponseLog:
     def source(self) -> str:
         """Render the responses as a module that installs them on a mock controller.
 
-        :raises HTTPRecordError: If a response held a secret or a value to redact that
-            couldn't be replaced, even if the error was caught.
+        Raises:
+            HTTPRecordError: If a response held a secret or a value to redact that
+                couldn't be replaced, even if the error was caught.
         """
         if self._refusal is not None:
             raise self._refusal
@@ -225,7 +227,8 @@ class ResponseLog:
 def resolve_mode(mode: str | None) -> RecordMode:
     """Pick the mode: the argument if given, else the environment, else playback.
 
-    :raises ValueError: If the chosen mode isn't ``record`` or ``playback``.
+    Raises:
+        ValueError: If the chosen mode isn't `record` or `playback`.
     """
     source = "mode" if mode is not None else MODE_ENV
     chosen = mode if mode is not None else os.environ.get(MODE_ENV) or "playback"
@@ -235,9 +238,10 @@ def resolve_mode(mode: str | None) -> RecordMode:
 
 
 def load_installer(path: str | Path) -> Callable[[Any], None]:
-    """Load the ``install`` function of a recording module.
+    """Load the `install` function of a recording module.
 
-    :raises HTTPRecordError: If there's no recording at the path.
+    Raises:
+        HTTPRecordError: If there's no recording at the path.
     """
     target = Path(path)
     if not target.is_file():
@@ -251,8 +255,11 @@ def load_installer(path: str | Path) -> Callable[[Any], None]:
 def default_recording_path(client: object, frames_up: int) -> Path:
     """Name a recording after the calling test function and the client.
 
-    :param frames_up: How many frames up from the caller of this function the test is.
-    :raises ValueError: If the caller has no source file or isn't a named function.
+    Args:
+        frames_up: How many frames up from the caller of this function the test is.
+
+    Raises:
+        ValueError: If the caller has no source file or isn't a named function.
     """
     frame: FrameType | None = inspect.currentframe()
     for _ in range(frames_up + 1):
@@ -303,7 +310,7 @@ def _pretty(kind: str, body: bytes) -> str | None:
 
 
 def _literal(text: str) -> str | None:
-    """Lay text out for a raw triple-quoted string that ``cleandoc`` reads back as is."""
+    """Lay text out for a raw triple-quoted string that `cleandoc` reads back as is."""
     if '"""' in text or any(ord(c) < 32 and c != "\n" for c in text):
         return None
     lines = (f"{_LITERAL_PAD}{line}" if line else "" for line in text.split("\n"))

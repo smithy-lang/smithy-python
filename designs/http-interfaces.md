@@ -58,10 +58,11 @@ class Response(Protocol):
 class HTTPRequest(Request, Protocol):
     """HTTP primitive for an Exchange to construct a version agnostic HTTP message.
 
-    :param destination: The URI where the request should be sent to.
-    :param method: The HTTP method of the request, for example "GET".
-    :param fields: ``Fields`` object containing HTTP headers and trailers.
-    :param body: A streamable collection of bytes.
+    Args:
+        destination: The URI where the request should be sent to.
+        method: The HTTP method of the request, for example "GET".
+        fields: `Fields` object containing HTTP headers and trailers.
+        body: A streamable collection of bytes.
     """
 
     method: str
@@ -79,7 +80,7 @@ class HTTPResponse(Response, Protocol):
 
     @property
     def fields(self) -> Fields:
-        """``Fields`` object containing HTTP headers and trailers."""
+        """`Fields` object containing HTTP headers and trailers."""
         ...
 
     @property
@@ -100,10 +101,10 @@ for the HTTP client being used.
 
 ```python
 class URI(Protocol):
-    """Universal Resource Identifier, target location for a :py:class:`Request`."""
+    """Universal Resource Identifier, target location for a `Request`."""
 
     scheme: str
-    """For example ``http`` or ``mqtts``."""
+    """For example `http` or `mqtts`."""
 
     username: str | None
     """Username part of the userinfo URI component."""
@@ -112,7 +113,7 @@ class URI(Protocol):
     """Password part of the userinfo URI component."""
 
     host: str
-    """The hostname, for example ``amazonaws.com``."""
+    """The hostname, for example `amazonaws.com`."""
 
     port: int | None
     """An explicit port number."""
@@ -130,7 +131,7 @@ class URI(Protocol):
         """Construct URI string representation.
 
         Returns a string of the form
-        ``{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}``
+        `{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}`
         """
         ...
 ```
@@ -190,11 +191,11 @@ class Field(Protocol):
         ...
 
     def as_string(self, delimiter: str = ",") -> str:
-        """Serialize the ``Field``'s values into a single line string."""
+        """Serialize the `Field`'s values into a single line string."""
         ...
 
     def as_tuples(self) -> list[tuple[str, str]]:
-        """Get list of ``name``, ``value`` tuples where each tuple represents one
+        """Get list of `name`, `value` tuples where each tuple represents one
         value."""
         ...
 
@@ -231,11 +232,11 @@ class Fields(Protocol):
         ...
 
     def extend(self, other: "Fields") -> None:
-        """Merges ``entries`` of ``other`` into the current ``entries``.
+        """Merges `entries` of `other` into the current `entries`.
 
-        For every `Field` in the ``entries`` of ``other``: If the normalized name
-        already exists in the current ``entries``, the values from ``other`` are
-        appended. Otherwise, the ``Field`` is added to the list of ``entries``.
+        For every `Field` in the `entries` of `other`: If the normalized name
+        already exists in the current `entries`, the values from `other` are
+        appended. Otherwise, the `Field` is added to the list of `entries`.
         """
         ...
 
@@ -275,8 +276,9 @@ HTTP/2.
 class HTTPRequestConfiguration:
     """Request-level HTTP configuration.
 
-    :param read_timeout: How long, in seconds, the client will attempt to read the
-    first byte over an established, open connection before timing out.
+    Args:
+        read_timeout: How long, in seconds, the client will attempt to read the
+            first byte over an established, open connection before timing out.
     """
 
     read_timeout: float | None = None
@@ -301,11 +303,12 @@ class HTTPClient(Protocol):
     ) -> HTTPResponse:
         """Send HTTP request over the wire and return the response.
 
-        :param request: The request including destination URI, fields, payload.
-        :param context: The properties of the call the request belongs to. If
-            ``request_config`` isn't passed, the configuration under
-            :py:data:`~smithy_http.interfaces.HTTP_REQUEST_CONFIG` applies.
-        :param request_config: Configuration specific to this request.
+        Args:
+            request: The request including destination URI, fields, payload.
+            context: The properties of the call the request belongs to. If
+                `request_config` isn't passed, the configuration under
+                `HTTP_REQUEST_CONFIG` applies.
+            request_config: Configuration specific to this request.
         """
         ...
 

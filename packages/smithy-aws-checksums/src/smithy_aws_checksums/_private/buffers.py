@@ -4,12 +4,13 @@ from collections.abc import Buffer
 
 
 def as_byte_view(data: Buffer) -> bytes | bytearray | memoryview:
-    """Returns ``data`` as a C-contiguous buffer of bytes, without copying.
+    """Returns `data` as a C-contiguous buffer of bytes, without copying.
 
     Both implementations accept the result. Buffers with other formats (such as an
-    ``array('I')``) are recast to bytes.
+    `array('I')`) are recast to bytes.
 
-    :raises BufferError: If ``data`` isn't C-contiguous, as :mod:`hashlib` does.
+    Raises:
+        BufferError: If `data` isn't C-contiguous, as `hashlib` does.
     """
     if isinstance(data, bytes | bytearray):
         return data

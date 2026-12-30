@@ -18,11 +18,12 @@ __all__ = ["ProcessCredentialsResolver"]
 class _ProcessCredentialsResolverBase:
     """Credential process logic shared by the sync and async resolvers.
 
-    :param command: The process command and arguments to execute, as a
-        non-empty list of strings.
-    :param timeout: Maximum time in seconds to wait for the process to complete.
-    :param account_id: Fallback account ID to associate with the resolved
-        credentials when the process output does not include an ``AccountId``.
+    Args:
+        command: The process command and arguments to execute, as a
+            non-empty list of strings.
+        timeout: Maximum time in seconds to wait for the process to complete.
+        account_id: Fallback account ID to associate with the resolved
+            credentials when the process output does not include an `AccountId`.
     """
 
     _FEATURE_ID = AwsFeatureId.CREDENTIALS_PROCESS
@@ -148,11 +149,12 @@ class ProcessCredentialsResolver(
 ):
     """Resolves AWS Credentials from a process.
 
-    :param command: The process command and arguments to execute, as a
-        non-empty list of strings.
-    :param timeout: Maximum time in seconds to wait for the process to complete.
-    :param account_id: Fallback account ID to associate with the resolved
-        credentials when the process output does not include an ``AccountId``.
+    Args:
+        command: The process command and arguments to execute, as a
+            non-empty list of strings.
+        timeout: Maximum time in seconds to wait for the process to complete.
+        account_id: Fallback account ID to associate with the resolved
+            credentials when the process output does not include an `AccountId`.
     """
 
     def get_identity(

@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Ensures each exported class or function is exported under its own name.
 
-An export like ``Foo = Bar`` makes tracebacks, reprs, pickles, docs and log
-lines say ``Bar`` while customers wrote ``Foo``, and leaves two names for one
+An export like `Foo = Bar` makes tracebacks, reprs, pickles, docs and log
+lines say `Bar` while customers wrote `Foo`, and leaves two names for one
 object that must then both be kept stable. This is the export-side complement of
-the canonical-imports verification. Both ``__name__`` and ``__qualname__`` are
+the canonical-imports verification. Both `__name__` and `__qualname__` are
 compared, so an exported nested object is caught too.
 """
 

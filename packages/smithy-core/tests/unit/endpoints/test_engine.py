@@ -57,7 +57,7 @@ def test_missing_functions_fail_at_construction() -> None:
 def _walk(nodes: list[int]) -> dict[tuple[bool, bool], str]:
     """The result each pair of condition values reaches from node 2.
 
-    Condition i tests boolean Pi, and result k is the error ``rk``.
+    Condition i tests boolean Pi, and result k is the error `rk`.
     """
     bdd = assemble(
         [boolean(f"P{i}", required=True, default=False) for i in range(2)],

@@ -18,9 +18,10 @@ class AsyncSigner[R: Request, I, SP: Mapping[str, Any]](Protocol):
     async def sign(self, *, request: R, identity: I, properties: SP) -> R:
         """Get a signed version of the request.
 
-        :param request: The request to be signed.
-        :param identity: The identity to use to sign the request.
-        :param properties: Additional properties used to sign the request.
+        Args:
+            request: The request to be signed.
+            identity: The identity to use to sign the request.
+            properties: Additional properties used to sign the request.
         """
         ...
 
@@ -40,9 +41,11 @@ class AsyncAuthScheme[
         """Construct identity properties from the request context.
 
         The context will always include the client's config under "config". Other
-        properties may be added by :py:class:`smithy_core.interceptors.Interceptor`s.
+        properties may be added by
+        [`smithy_core.interceptors.Interceptor`][smithy_core.interceptors.Interceptor]s.
 
-        :param context: The context of the request.
+        Args:
+            context: The context of the request.
         """
         ...
 
@@ -52,9 +55,11 @@ class AsyncAuthScheme[
         """Get an identity resolver for the request.
 
         The context will always include the client's config under "config". Other
-        properties may be added by :py:class:`smithy_core.interceptors.Interceptor`s.
+        properties may be added by
+        [`smithy_core.interceptors.Interceptor`][smithy_core.interceptors.Interceptor]s.
 
-        :param context: The context of the request.
+        Args:
+            context: The context of the request.
         """
         ...
 
@@ -62,9 +67,11 @@ class AsyncAuthScheme[
         """Construct signer properties from the request context.
 
         The context will always include the client's config under "config". Other
-        properties may be added by :py:class:`smithy_core.interceptors.Interceptor`s.
+        properties may be added by
+        [`smithy_core.interceptors.Interceptor`][smithy_core.interceptors.Interceptor]s.
 
-        :param context: The context of the request.
+        Args:
+            context: The context of the request.
         """
         ...
 
@@ -78,8 +85,11 @@ class AsyncAuthScheme[
     def event_signer(self, *, request: R) -> EventSigner[I, SP] | None:
         """Construct a signer for event stream events.
 
-        :param request: The request that will initiate the event stream. The request
-            will not have been sent when this method is called.
-        :returns: An event signer if the scheme supports signing events, otherwise None.
+        Args:
+            request: The request that will initiate the event stream. The request
+                will not have been sent when this method is called.
+
+        Returns:
+            An event signer if the scheme supports signing events, otherwise None.
         """
         return None

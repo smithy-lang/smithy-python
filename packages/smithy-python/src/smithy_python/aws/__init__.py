@@ -2,18 +2,18 @@
 # SPDX-License-Identifier: Apache-2.0
 """Client generation for AWS services, as integrations of the core generator.
 
-A service with the ``aws.api#service`` trait gets clients named for its SDK ID and
+A service with the `aws.api#service` trait gets clients named for its SDK ID and
 configs that resolve from the environment and shared config files. Its clients also
-send the AWS user agent. A service with the ``aws.auth#sigv4`` trait also gets SigV4
-auth and the default AWS credentials chain, and one with ``smithy.api#httpBearerAuth``
+send the AWS user agent. A service with the `aws.auth#sigv4` trait also gets SigV4
+auth and the default AWS credentials chain, and one with `smithy.api#httpBearerAuth`
 gets bearer auth and the default AWS token provider chain. AWS services, and
 services whose rules use AWS functions or built-ins, resolve endpoints with the
 AWS rules extension. S3 and S3 Control clients name and resolve their client
 context fields as botocore does. API Gateway clients send
-``Accept: application/json``. DynamoDB and DynamoDB Streams clients use
+`Accept: application/json`. DynamoDB and DynamoDB Streams clients use
 DynamoDB's retry defaults.
-Clients may also use the AWS protocols ``aws.protocols#restJson1``,
-``awsJson1_0``, ``awsJson1_1``, ``restXml``, ``awsQuery`` and ``ec2Query``.
+Clients may also use the AWS protocols `aws.protocols#restJson1`,
+`awsJson1_0`, `awsJson1_1`, `restXml`, `awsQuery` and `ec2Query`.
 """
 
 from __future__ import annotations

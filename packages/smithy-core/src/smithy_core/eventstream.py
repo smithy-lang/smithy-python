@@ -14,19 +14,19 @@ class OutputEventStream[OE: DeserializeableShape, O: DeserializeableShape]:
     To ensure that streams are closed upon exiting, this class may be used as a
     context manager.
 
-    .. code-block:: python
+    ```python
+    def main():
+        client = ChatClient()
+        input = ReceiveMessagesInput(chat_room="aws-python-sdk")
 
-        def main():
-            client = ChatClient()
-            input = ReceiveMessagesInput(chat_room="aws-python-sdk")
-
-            with client.receive_messages(input=input) as stream:
-                for event in stream.output_stream:
-                    match event:
-                        case MessageStreamMessage():
-                            print(event.value)
-                        case _:
-                            return
+        with client.receive_messages(input=input) as stream:
+            for event in stream.output_stream:
+                match event:
+                    case MessageStreamMessage():
+                        print(event.value)
+                    case _:
+                        return
+    ```
     """
 
     output_stream: EventReceiver[OE]

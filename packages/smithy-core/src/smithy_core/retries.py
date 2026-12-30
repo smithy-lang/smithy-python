@@ -54,48 +54,49 @@ class RetryStrategyOptions:
 class ExponentialBackoffJitterType(Enum):
     """Jitter mode for exponential backoff.
 
-    For use with :py:class:`ExponentialRetryBackoffStrategy`.
+    For use with
+    [`ExponentialRetryBackoffStrategy`][smithy_core.retries.ExponentialRetryBackoffStrategy].
     """
 
     DEFAULT = 1
     """Truncated binary exponential backoff delay with equal jitter:
 
-    .. code-block:: python
+    ```python
+    capped = min(max_backoff, backoff_scale_value * 2 ** (retry_attempt - 1))
+    (capped / 2) + random_between(0, capped / 2)
+    ```
 
-        capped = min(max_backoff, backoff_scale_value * 2 ** (retry_attempt - 1))
-        (capped / 2) + random_between(0, capped / 2)
-
-    Also known as "Equal Jitter". Similar to :py:var:`FULL` but always keep some of the
+    Also known as "Equal Jitter". Similar to `FULL` but always keep some of the
     backoff and jitters by a smaller amount.
     """
 
     NONE = 2
     """Truncated binary exponential backoff delay without jitter:
 
-    .. code-block:: python
-
-        min(max_backoff, backoff_scale_value * 2 ** (retry_attempt - 1))
+    ```python
+    min(max_backoff, backoff_scale_value * 2 ** (retry_attempt - 1))
+    ```
     """
 
     FULL = 3
     """Truncated binary exponential backoff delay with full jitter:
 
-    .. code-block:: python
-
-        random_between(
-            max_backoff,
-            min(max_backoff, backoff_scale_value * 2 ** (retry_attempt - 1))
-        )
+    ```python
+    random_between(
+        max_backoff,
+        min(max_backoff, backoff_scale_value * 2 ** (retry_attempt - 1))
+    )
+    ```
     """
 
     DECORRELATED = 4
     """Truncated binary exponential backoff delay with decorrelated jitter:
 
-    .. code-block:: python
+    ```python
+    min(max_backoff, random_between(backoff_scale_value, t_(i-1) * 3))
+    ```
 
-        min(max_backoff, random_between(backoff_scale_value, t_(i-1) * 3))
-
-    Similar to :py:var:`FULL`, but also increases the maximum jitter at each retry.
+    Similar to `FULL`, but also increases the maximum jitter at each retry.
     """
 
 
@@ -112,21 +113,19 @@ class ExponentialRetryBackoffStrategy(retries_interface.RetryBackoffStrategy):
     ):
         """Exponential backoff with optional jitter.
 
-        .. seealso:: https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+        See [Exponential Backoff And Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/).
 
-        :param backoff_scale_value: Factor that linearly adjusts returned backoff delay
-        values. See the methods ``_next_delay_*`` for the formula used to calculate the
-        delay for each jitter type. If set to ``None`` (the default), :py:attr:`random`
-        will be called to generate a value.
-
-        :param max_backoff: Upper limit for backoff delay values returned, in seconds.
-
-        :param jitter_type: Determines the formula used to apply jitter to the backoff
-        delay.
-
-        :param random: A callable that returns random numbers between ``0`` and ``1``.
-        Use the default ``random.random`` unless you require an alternate source of
-        randomness or a non-uniform distribution.
+        Args:
+            backoff_scale_value: Factor that linearly adjusts returned backoff delay
+                values. See the methods `_next_delay_*` for the formula used to
+                calculate the delay for each jitter type. If set to `None` (the
+                default), `random` will be called to generate a value.
+            max_backoff: Upper limit for backoff delay values returned, in seconds.
+            jitter_type: Determines the formula used to apply jitter to the backoff
+                delay.
+            random: A callable that returns random numbers between `0` and `1`.
+                Use the default `random.random` unless you require an alternate source
+                of randomness or a non-uniform distribution.
         """
         self._backoff_scale_value = backoff_scale_value
         self._max_backoff = max_backoff
@@ -137,13 +136,14 @@ class ExponentialRetryBackoffStrategy(retries_interface.RetryBackoffStrategy):
     def compute_next_backoff_delay(self, retry_attempt: int) -> float:
         """Calculate timespan in seconds to delay before next retry.
 
-        See the methods ``_next_delay_*`` for the formula used to calculate the delay
-        for each jitter type for values of ``retry_attempt > 0``.
+        See the methods `_next_delay_*` for the formula used to calculate the delay
+        for each jitter type for values of `retry_attempt > 0`.
 
-        :param retry_attempt: The index of the retry attempt that is about to be made
-        after the delay. The initial attempt, before any retries, is index ``0``, and
-        will return a delay of ``0``. The first retry attempt after a failed initial
-        attempt is index ``1``, and so on.
+        Args:
+            retry_attempt: The index of the retry attempt that is about to be made
+                after the delay. The initial attempt, before any retries, is index `0`,
+                and will return a delay of `0`. The first retry attempt after a failed
+                initial attempt is index `1`, and so on.
         """
         if retry_attempt == 0:
             return 0
@@ -166,16 +166,16 @@ class ExponentialRetryBackoffStrategy(retries_interface.RetryBackoffStrategy):
     def _jitter_free_uncapped_delay(self, retry_attempt: int) -> float:
         """The basic exponential delay without jitter or upper bound:
 
-        .. code-block:: python
-
-            backoff_scale_value * 2 ** (retry_attempt - 1)
+        ```python
+        backoff_scale_value * 2 ** (retry_attempt - 1)
+        ```
         """
         return self._backoff_scale_value * (2.0 ** (retry_attempt - 1))
 
     def _next_delay_no_jitter(self, retry_attempt: int) -> float:
         """Calculates truncated binary exponential backoff delay without jitter.
 
-        Used when :py:var:`jitter_type` is :py:attr:`ExponentialBackoffJitterType.NONE`.
+        Used when `jitter_type` is `ExponentialBackoffJitterType.NONE`.
         """
         no_jitter_delay = self._jitter_free_uncapped_delay(retry_attempt)
         return min(no_jitter_delay, self._max_backoff)
@@ -183,7 +183,7 @@ class ExponentialRetryBackoffStrategy(retries_interface.RetryBackoffStrategy):
     def _next_delay_full_jitter(self, retry_attempt: int) -> float:
         """Calculates truncated binary exponential backoff delay with full jitter.
 
-        Used when :py:var:`jitter_type` is :py:attr:`ExponentialBackoffJitterType.FULL`.
+        Used when `jitter_type` is `ExponentialBackoffJitterType.FULL`.
         """
 
         no_jitter_delay = self._jitter_free_uncapped_delay(retry_attempt)
@@ -192,8 +192,8 @@ class ExponentialRetryBackoffStrategy(retries_interface.RetryBackoffStrategy):
     def _next_delay_equal_jitter(self, retry_attempt: int) -> float:
         """Calculates truncated binary exponential backoff delay with equal jitter:
 
-        Used when :py:var:`jitter_type` is
-        :py:attr:`ExponentialBackoffJitterType.DEFAULT`.
+        Used when `jitter_type` is
+        `ExponentialBackoffJitterType.DEFAULT`.
         """
         no_jitter_delay = self._jitter_free_uncapped_delay(retry_attempt)
         return (self._random() * 0.5 + 0.5) * min(no_jitter_delay, self._max_backoff)
@@ -201,8 +201,8 @@ class ExponentialRetryBackoffStrategy(retries_interface.RetryBackoffStrategy):
     def _next_delay_decorrelated_jitter(self, previous_delay: float) -> float:
         """Calculates truncated binary exp. backoff delay with decorrelated jitter:
 
-        Used when :py:var:`jitter_type` is
-        :py:attr:`ExponentialBackoffJitterType.DECORRELATED`.
+        Used when `jitter_type` is
+        `ExponentialBackoffJitterType.DECORRELATED`.
         """
         return min(
             self._backoff_scale_value + self._random() * previous_delay * 3,
@@ -230,7 +230,7 @@ class SimpleRetryToken:
 
 
 class StandardRetryQuota:
-    """Retry quota used by :py:class:`AsyncStandardRetryStrategy`."""
+    """Retry quota used by `AsyncStandardRetryStrategy`."""
 
     INITIAL_RETRY_TOKENS: int = 500
     RETRY_COST: int = 14
@@ -240,7 +240,8 @@ class StandardRetryQuota:
     def __init__(self, initial_capacity: int = INITIAL_RETRY_TOKENS):
         """Initialize retry quota with configurable capacity.
 
-        :param initial_capacity: The initial and maximum capacity for the retry quota.
+        Args:
+            initial_capacity: The initial and maximum capacity for the retry quota.
         """
         self._max_capacity = initial_capacity
         self._available_capacity = initial_capacity
@@ -325,8 +326,9 @@ class CubicCalculator:
     ):
         """Initialize a new CubicCalculator.
 
-        :param starting_max_rate: Initial maximum request per second.
-        :param start_time: Initial time of the CubicCalculator.
+        Args:
+            starting_max_rate: Initial maximum request per second.
+            start_time: Initial time of the CubicCalculator.
         """
         if starting_max_rate < 0:
             raise ValueError(
@@ -345,7 +347,9 @@ class CubicCalculator:
         After throttling, the CUBIC curve returns to the previous maximum rate
         after exactly `_inflection_point_time` seconds. Before this point, the
         rate grows slowly. After this point, it grows rapidly.
-        :return: Inflection point time in seconds for the CUBIC algorithm.
+
+        Returns:
+            Inflection point time in seconds for the CUBIC algorithm.
         """
         self._inflection_point_time = (
             (self._last_max_rate * (1 - self._BETA)) / self._SCALE_CONSTANT
@@ -355,8 +359,11 @@ class CubicCalculator:
     def calculate_scaled_request_rate(self, timestamp: float) -> float:
         """Scale up the request rate after a successful response.
 
-        :param timestamp: Timestamp of the response.
-        :return: New calculated request rate based on CUBIC scaling.
+        Args:
+            timestamp: Timestamp of the response.
+
+        Returns:
+            New calculated request rate based on CUBIC scaling.
         """
         dt = timestamp - self._last_throttle_time
         calculated_rate = (
@@ -369,9 +376,12 @@ class CubicCalculator:
     ) -> float:
         """Throttle the request rate after a throttled response is received.
 
-        :param rate_to_use: Current request rate in use.
-        :param timestamp: Timestamp of the response.
-        :return: New calculated request rate based on CUBIC throttling.
+        Args:
+            rate_to_use: Current request rate in use.
+            timestamp: Timestamp of the response.
+
+        Returns:
+            New calculated request rate based on CUBIC throttling.
         """
         self._last_max_rate = rate_to_use
         self.calculate_and_update_inflection_point()
@@ -401,11 +411,12 @@ class SimpleRetryStrategy:
     ):
         """Retry strategy that simply invokes the given backoff strategy.
 
-        :param backoff_strategy: The backoff strategy used by returned tokens to compute
-            the retry delay. Defaults to :py:class:`ExponentialRetryBackoffStrategy`.
-
-        :param max_attempts: Upper limit on total number of attempts made, including
-            initial attempt and retries.
+        Args:
+            backoff_strategy: The backoff strategy used by returned tokens to compute
+                the retry delay. Defaults to
+                [`ExponentialRetryBackoffStrategy`][smithy_core.retries.ExponentialRetryBackoffStrategy].
+            max_attempts: Upper limit on total number of attempts made, including
+                initial attempt and retries.
         """
         self.backoff_strategy: retries_interface.RetryBackoffStrategy = (
             backoff_strategy or ExponentialRetryBackoffStrategy()
@@ -420,7 +431,8 @@ class SimpleRetryStrategy:
     ) -> SimpleRetryToken:
         """Create a base retry token for the start of a request.
 
-        :param token_scope: This argument is ignored by this retry strategy.
+        Args:
+            token_scope: This argument is ignored by this retry strategy.
         """
         retry_delay = self.backoff_strategy.compute_next_backoff_delay(0)
         return SimpleRetryToken(retry_count=0, retry_delay=retry_delay)
@@ -430,9 +442,12 @@ class SimpleRetryStrategy:
     ) -> SimpleRetryToken:
         """Replace an existing retry token from a failed attempt with a new token.
 
-        :param token_to_renew: The token used for the previous failed attempt.
-        :param error: The error that triggered the need for a retry.
-        :raises RetryError: If no further retry attempts are allowed.
+        Args:
+            token_to_renew: The token used for the previous failed attempt.
+            error: The error that triggered the need for a retry.
+
+        Raises:
+            RetryError: If no further retry attempts are allowed.
         """
         if isinstance(error, retries_interface.ErrorRetryInfo) and error.is_retry_safe:
             retry_count = token_to_renew.retry_count + 1
@@ -477,19 +492,18 @@ class StandardRetryStrategy:
         """Standard retry strategy using truncated binary exponential backoff
         with full jitter.
 
-        :param backoff_strategy: The backoff strategy used to compute the retry delay
-            for non-throttling errors. Defaults to a 50ms-base
-            :py:class:`ExponentialRetryBackoffStrategy`.
-
-        :param throttling_backoff_strategy: The backoff strategy used to compute the
-            retry delay for throttling errors. Defaults to a 1000ms-base
-            :py:class:`ExponentialRetryBackoffStrategy`.
-
-        :param max_attempts: Upper limit on total number of attempts made, including
-            initial attempt and retries.
-
-        :param retry_quota: The retry quota to use for managing retry capacity. Defaults
-            to a new :py:class:`StandardRetryQuota` instance.
+        Args:
+            backoff_strategy: The backoff strategy used to compute the retry delay
+                for non-throttling errors. Defaults to a 50ms-base
+                [`ExponentialRetryBackoffStrategy`][smithy_core.retries.ExponentialRetryBackoffStrategy].
+            throttling_backoff_strategy: The backoff strategy used to compute the
+                retry delay for throttling errors. Defaults to a 1000ms-base
+                [`ExponentialRetryBackoffStrategy`][smithy_core.retries.ExponentialRetryBackoffStrategy].
+            max_attempts: Upper limit on total number of attempts made, including
+                initial attempt and retries.
+            retry_quota: The retry quota to use for managing retry capacity. Defaults
+                to a new [`StandardRetryQuota`][smithy_core.retries.StandardRetryQuota]
+                instance.
         """
         if max_attempts < 0:
             raise ValueError(
@@ -523,7 +537,8 @@ class StandardRetryStrategy:
     ) -> StandardRetryToken:
         """Create a base retry token for the start of a request.
 
-        :param token_scope: This argument is ignored by this retry strategy.
+        Args:
+            token_scope: This argument is ignored by this retry strategy.
         """
         retry_delay = self.backoff_strategy.compute_next_backoff_delay(0)
         return StandardRetryToken(retry_count=0, retry_delay=retry_delay)
@@ -533,10 +548,13 @@ class StandardRetryStrategy:
     ) -> StandardRetryToken:
         """Replace an existing retry token from a failed attempt with a new token.
 
-        :param token_to_renew: The token used for the previous failed attempt.
-        :param error: The error that triggered the need for a retry.
-        :raises RetryError: If no further retry attempts are allowed. When the retry
-            quota is exhausted, the raised error carries ``retry_after``.
+        Args:
+            token_to_renew: The token used for the previous failed attempt.
+            error: The error that triggered the need for a retry.
+
+        Raises:
+            RetryError: If no further retry attempts are allowed. When the retry
+                quota is exhausted, the raised error carries `retry_after`.
         """
         if not isinstance(token_to_renew, StandardRetryToken):
             raise TypeError(
@@ -584,7 +602,8 @@ class StandardRetryStrategy:
     def record_success(self, *, token: retries_interface.RetryToken) -> None:
         """Release retry quota back based on the amount consumed by the last retry.
 
-        :param token: The token used for the previous successful attempt.
+        Args:
+            token: The token used for the previous successful attempt.
         """
         if not isinstance(token, StandardRetryToken):
             raise TypeError(
@@ -610,15 +629,16 @@ class AdaptiveRetryStrategy(StandardRetryStrategy):
     ):
         """Initialize AdaptiveRetryStrategy.
 
-        :param backoff_strategy: The backoff strategy used to compute the retry delay
-            for non-throttling errors.
-        :param throttling_backoff_strategy: The backoff strategy used to compute the
-            retry delay for throttling errors.
-        :param max_attempts: Upper limit on total number of attempts made, including
-            initial attempt and retries.
-        :param retry_quota: The retry quota to use for managing retry capacity.
-        :param rate_limiter: Optional pre-configured rate limiter. If None, creates
-            default components with rate limiting initially disabled.
+        Args:
+            backoff_strategy: The backoff strategy used to compute the retry delay
+                for non-throttling errors.
+            throttling_backoff_strategy: The backoff strategy used to compute the
+                retry delay for throttling errors.
+            max_attempts: Upper limit on total number of attempts made, including
+                initial attempt and retries.
+            retry_quota: The retry quota to use for managing retry capacity.
+            rate_limiter: Optional pre-configured rate limiter. If None, creates
+                default components with rate limiting initially disabled.
         """
         super().__init__(
             backoff_strategy=backoff_strategy,
@@ -657,7 +677,7 @@ class TokenBucket:
 
     A threading.Lock guards the token count and rate. The lock only covers short
     arithmetic and is never held while waiting. When tokens aren't available,
-    ``acquire`` blocks the calling thread until enough tokens are refilled or the
+    `acquire` blocks the calling thread until enough tokens are refilled or the
     timeout is reached.
     """
 
@@ -674,11 +694,12 @@ class TokenBucket:
     ):
         """Initialize a new token bucket.
 
-        :param curr_capacity: Initial number of tokens in the bucket. The bucket can
-            hold at least MIN_CAPACITY tokens, but starts empty by default.
-        :param fill_rate: Rate at which tokens are added to the bucket (tokens/second).
-        :param timeout: Maximum time to wait for token acquisition before
-            raising TimeoutError.
+        Args:
+            curr_capacity: Initial number of tokens in the bucket. The bucket can
+                hold at least MIN_CAPACITY tokens, but starts empty by default.
+            fill_rate: Rate at which tokens are added to the bucket (tokens/second).
+            timeout: Maximum time to wait for token acquisition before
+                raising TimeoutError.
         """
         self._curr_capacity: float = curr_capacity
         self._max_capacity: float = max(curr_capacity, self.MIN_CAPACITY)
@@ -692,7 +713,8 @@ class TokenBucket:
     def current_capacity(self) -> float:
         """Get the current number of tokens in the bucket.
 
-        :return: The current token count as of the last refill operation.
+        Returns:
+            The current token count as of the last refill operation.
         """
         return self._curr_capacity
 
@@ -700,7 +722,8 @@ class TokenBucket:
     def max_capacity(self) -> float:
         """Get the maximum capacity of the bucket.
 
-        :return: The maximum number of tokens the bucket can hold.
+        Returns:
+            The maximum number of tokens the bucket can hold.
         """
         return self._max_capacity
 
@@ -708,15 +731,19 @@ class TokenBucket:
     def fill_rate(self) -> float:
         """Get the current fill rate of the bucket.
 
-        :return: The rate at which tokens are added to the bucket (tokens/second).
+        Returns:
+            The rate at which tokens are added to the bucket (tokens/second).
         """
         return self._fill_rate
 
     def acquire(self, amount: float) -> None:
         """Acquire tokens from the bucket, blocking until they are available.
 
-        :param amount: Number of tokens to acquire.
-        :raises TimeoutError: Acquisition took longer than the configured timeout.
+        Args:
+            amount: Number of tokens to acquire.
+
+        Raises:
+            TimeoutError: Acquisition took longer than the configured timeout.
         """
         with self._condition:
             for wait in self._waits(amount):
@@ -725,15 +752,17 @@ class TokenBucket:
     def update_rate(self, rate: float) -> None:
         """Update the bucket's fill rate, maximum capacity and current capacity.
 
-        :param rate: New fill rate (tokens/second). It won't be less than MIN_FILL_RATE.
+        Args:
+            rate: New fill rate (tokens/second). It won't be less than MIN_FILL_RATE.
         """
         self._set_rate(rate)
         self._notify_waiters()
 
     def _waits(self, amount: float) -> Iterator[float]:
-        """Take ``amount`` tokens, yielding how long to wait before each retry.
+        """Take `amount` tokens, yielding how long to wait before each retry.
 
-        :raises TimeoutError: Acquisition took longer than the configured timeout.
+        Raises:
+            TimeoutError: Acquisition took longer than the configured timeout.
         """
         start_time = time.monotonic()
         while (wait := self._try_acquire(amount, start_time)) is not None:
@@ -794,11 +823,12 @@ class RequestRateTracker:
     ):
         """Initialize a new request rate tracker.
 
-        :param smoothing: Exponential smoothing factor. This constant
-            represents how much weight is given to recent measurements.
-            Higher values place more emphasis on the most recent observations.
-        :param time_bucket_range: Time bucket duration in seconds. Rate
-            calculations are updated when transitioning between buckets.
+        Args:
+            smoothing: Exponential smoothing factor. This constant
+                represents how much weight is given to recent measurements.
+                Higher values place more emphasis on the most recent observations.
+            time_bucket_range: Time bucket duration in seconds. Rate
+                calculations are updated when transitioning between buckets.
         """
         self._smoothing = smoothing
         self._time_bucket_scale = 1 / time_bucket_range
@@ -853,10 +883,11 @@ class ClientRateLimiter:
     ):
         """Initialize a new rate limiter.
 
-        :param token_bucket: Token bucket for controlling request sending rates.
-        :param cubic_calculator: CUBIC algorithm calculator for rate adjustments.
-        :param rate_tracker: Tracker for measuring actual client request rates.
-        :param rate_limiter_enabled: Whether rate limiting is enabled.
+        Args:
+            token_bucket: Token bucket for controlling request sending rates.
+            cubic_calculator: CUBIC algorithm calculator for rate adjustments.
+            rate_tracker: Tracker for measuring actual client request rates.
+            rate_limiter_enabled: Whether rate limiting is enabled.
         """
         self._rate_tracker = rate_tracker
         self._token_bucket = token_bucket
@@ -877,7 +908,8 @@ class ClientRateLimiter:
     def after_receiving_response(self, throttling_error: bool) -> None:
         """Update the request rate based on the response using CUBIC algorithm.
 
-        :param throttling_error: True if the response was a throttling error.
+        Args:
+            throttling_error: True if the response was a throttling error.
         """
         self._update_rate(self._rate_tracker.measure_rate(), throttling_error)
         self._token_bucket._notify_waiters()  # pyright: ignore[reportPrivateUsage]
@@ -942,11 +974,12 @@ class RetryStrategyResolver:
     ) -> retries_interface.RetryStrategy:
         """Resolve a retry strategy from the provided options, using cache when possible.
 
-        :param retry_strategy: An explicitly configured retry strategy or options for
-            creating one. Takes precedence over ``retry_mode``/``max_attempts``.
-        :param retry_mode: Retry mode to fall back on when ``retry_strategy`` is None.
-        :param max_attempts: Maximum attempts to fall back on when ``retry_strategy`` is
-            None.
+        Args:
+            retry_strategy: An explicitly configured retry strategy or options for
+                creating one. Takes precedence over `retry_mode`/`max_attempts`.
+            retry_mode: Retry mode to fall back on when `retry_strategy` is None.
+            max_attempts: Maximum attempts to fall back on when `retry_strategy` is
+                None.
         """
         if isinstance(retry_strategy, retries_interface.RetryStrategy):
             return retry_strategy

@@ -1,6 +1,6 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Emission of HTTP protocol compliance tests from ``smithy.test`` traits.
+"""Emission of HTTP protocol compliance tests from `smithy.test` traits.
 
 Each request, response, and error test case of the client's protocol becomes an
 async pytest test that calls the async client with a test transport. The test
@@ -41,10 +41,13 @@ def write_protocol_tests(
 ) -> None:
     """Register the protocol's test module when it names one.
 
-    :param client: The async client class.
-    :param new_config: The expression, without arguments, that creates the async
-        client's config.
-    :raises CodegenError: If a test case is malformed.
+    Args:
+        client: The async client class.
+        new_config: The expression, without arguments, that creates the async
+            client's config.
+
+    Raises:
+        CodegenError: If a test case is malformed.
     """
     if protocol.test_module is None:
         return
@@ -69,7 +72,7 @@ def write_protocol_tests(
 
 
 def snake_case(value: str) -> str:
-    """Smithy's ``CaseUtils.toSnakeCase``, which test function names use."""
+    """Smithy's `CaseUtils.toSnakeCase`, which test function names use."""
     return _name(value, preserve_underscores=True)
 
 
@@ -1006,7 +1009,7 @@ def _list(items: Sequence[str]) -> str:
 
 
 def _quote(value: str) -> str:
-    """A double-quoted literal escaped as the Java generator's ``$S`` escapes it."""
+    """A double-quoted literal escaped as the Java generator's `$S` escapes it."""
     escaped: list[str] = []
     for char in value:
         if char in _ESCAPES:
@@ -1041,7 +1044,7 @@ def _java_number(value: int | float) -> str:
 
 
 def _plain(value: int | float) -> str:
-    """The plain text of a number, as Java's ``BigDecimal.toPlainString`` writes it."""
+    """The plain text of a number, as Java's `BigDecimal.toPlainString` writes it."""
     text: object = getattr(value, "text", None)
     decimal = Decimal(text if isinstance(text, str) else repr(value))
     return format(decimal, "f")

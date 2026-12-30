@@ -97,7 +97,7 @@ __all__ = [
 
 
 class AWSErrorIdentifier(HTTPErrorIdentifier):
-    """Identifies modeled errors from the ``x-amzn-errortype`` header."""
+    """Identifies modeled errors from the `x-amzn-errortype` header."""
 
     _HEADER_KEY: Final = "x-amzn-errortype"
 
@@ -741,9 +741,9 @@ class AwsQueryClientProtocol(_AWSResponseMetadataMixin, RpcClientProtocol):
 class Ec2QueryClientProtocol(AwsQueryClientProtocol):
     """An implementation of the aws.protocols#ec2Query protocol.
 
-    An EC2-specific extension of awsQuery: input keys resolve via ``@ec2QueryName``
-    and lists are always flattened; responses have no ``Result`` wrapper and errors
-    nest under ``<Response><Errors><Error>``.
+    An EC2-specific extension of awsQuery: input keys resolve via `@ec2QueryName`
+    and lists are always flattened; responses have no `Result` wrapper and errors
+    nest under `<Response><Errors><Error>`.
     """
 
     _id: ClassVar[ShapeID] = Ec2QueryTrait.id
@@ -786,11 +786,11 @@ class AwsJson11ClientProtocol(_AWSJSONClientProtocol):
 if TYPE_CHECKING or _HAS_JSON:
 
     class AWSJSONDocument(JSONDocument):
-        """JSON document that reads error and union discriminators from ``__type`` or ``code``."""
+        """JSON document that reads error and union discriminators from `__type` or `code`."""
 
         @property
         def discriminator(self) -> ShapeID:
-            """The structure's shape ID, or the shape ID parsed from ``__type`` or ``code``."""
+            """The structure's shape ID, or the shape ID parsed from `__type` or `code`."""
             if self.shape_type is ShapeType.STRUCTURE:
                 return self._schema.id
             parsed = parse_document_discriminator(
@@ -812,7 +812,7 @@ class _RecordedQueryRequestId:
     """A body-sourced request ID bound to the response it was parsed from.
 
     Retry attempts share one properties object, so the ID is tagged with its
-    source response. ``extract_response_metadata`` only trusts it for that exact
+    source response. `extract_response_metadata` only trusts it for that exact
     response, so a later attempt that fails before recording its own ID (for
     example, when a pre-deserialization hook raises) cannot surface an earlier
     attempt's ID.
@@ -828,7 +828,7 @@ _QUERY_REQUEST_ID = PropertyKey(
 """Where the awsQuery protocols record a body-sourced request ID.
 
 The body is only available while deserializing, so the value is stored there for
-``extract_response_metadata`` to read back.
+`extract_response_metadata` to read back.
 """
 
 

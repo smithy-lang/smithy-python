@@ -109,7 +109,7 @@ class AsyncChainSetup(_ChainSetupBase):
 class AsyncChainIdentityProvider(Protocol):
     """Inspects setup state and conditionally adds identity resolvers.
 
-    Providers may also define ``feature_ids``, the features recorded for a call when
+    Providers may also define `feature_ids`, the features recorded for a call when
     one of their resolvers returns its identity.
     """
 

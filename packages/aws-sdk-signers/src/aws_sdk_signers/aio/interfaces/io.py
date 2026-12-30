@@ -14,7 +14,7 @@ class AsyncByteStream(Protocol):
     """A file-like object with an async read method."""
 
     async def read(self, size: int | None = -1, /) -> bytes:
-        """Read up to ``size`` bytes, or all remaining bytes if ``size`` is negative."""
+        """Read up to `size` bytes, or all remaining bytes if `size` is negative."""
         ...
 
 

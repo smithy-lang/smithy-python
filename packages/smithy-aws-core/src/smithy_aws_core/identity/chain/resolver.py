@@ -48,12 +48,13 @@ class _IdentityChainBase[I: Identity]:
     ) -> None:
         """Initialize the chain with resolvers in precedence order.
 
-        :param resolvers: Identity resolvers to iterate in precedence order.
-        :param identity_type: The identity type this chain resolves, or None when
-            constructing a chain directly without declaring one.
-        :param unclaimed_sources: Detected-but-unclaimed sources discovered during
-            chain assembly. This parameter is used by :meth:`create`; omit it when
-            constructing a chain directly.
+        Args:
+            resolvers: Identity resolvers to iterate in precedence order.
+            identity_type: The identity type this chain resolves, or None when
+                constructing a chain directly without declaring one.
+            unclaimed_sources: Detected-but-unclaimed sources discovered during
+                chain assembly. This parameter is used by `create`; omit it when
+                constructing a chain directly.
         """
         self._resolvers = tuple(resolvers)
         self._identity_type = identity_type
@@ -105,11 +106,12 @@ class IdentityChain[I: Identity](
     ) -> None:
         """Initialize the chain with resolvers in precedence order.
 
-        :param resolvers: Identity resolvers to iterate in precedence order.
-        :param identity_type: The identity type this chain resolves, or None when
-            constructing a chain directly without declaring one.
-        :param unclaimed_sources: Detected-but-unclaimed sources discovered during
-            chain assembly.
+        Args:
+            resolvers: Identity resolvers to iterate in precedence order.
+            identity_type: The identity type this chain resolves, or None when
+                constructing a chain directly without declaring one.
+            unclaimed_sources: Detected-but-unclaimed sources discovered during
+                chain assembly.
         """
         super().__init__(
             resolvers, identity_type=identity_type, unclaimed_sources=unclaimed_sources
@@ -126,15 +128,16 @@ class IdentityChain[I: Identity](
     ) -> "IdentityChain[ChainIdentity]":
         """Create an identity chain from discovered providers.
 
-        :param identity_type: The identity type to resolve.
-        :param config_file: Parsed config/credentials file. Loaded from disk
-            when not set.
-        :param profile_name: Explicit profile name to use. When set, top-level
-            environment credential resolution is suppressed.
-        :param region_override: Region to use for providers whose resolvers
-            fetch credentials through a service call.
-        :param http_client: HTTP client to use for providers whose resolvers make
-            network calls.
+        Args:
+            identity_type: The identity type to resolve.
+            config_file: Parsed config/credentials file. Loaded from disk
+                when not set.
+            profile_name: Explicit profile name to use. When set, top-level
+                environment credential resolution is suppressed.
+            region_override: Region to use for providers whose resolvers
+                fetch credentials through a service call.
+            http_client: HTTP client to use for providers whose resolvers make
+                network calls.
         """
         setup = ChainSetup(
             config_file=config_file,

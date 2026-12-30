@@ -55,11 +55,11 @@ class Field(Protocol):
         ...
 
     def as_string(self, delimiter: str = ",") -> str:
-        """Serialize the ``Field``'s values into a single line string."""
+        """Serialize the `Field`'s values into a single line string."""
         ...
 
     def as_tuples(self) -> list[tuple[str, str]]:
-        """Get list of ``name``, ``value`` tuples where each tuple represents one
+        """Get list of `name`, `value` tuples where each tuple represents one
         value."""
         ...
 
@@ -93,7 +93,7 @@ class Fields(Protocol):
         ...
 
     def set_field(self, field: Field) -> None:
-        """Alias for __setitem__ to utilize the field.name for the entry key."""
+        """Alias for `__setitem__` to utilize the `field.name` for the entry key."""
         ...
 
     def get_by_type(self, kind: FieldPosition) -> list[Field]:
@@ -104,11 +104,11 @@ class Fields(Protocol):
         ...
 
     def extend(self, other: Fields) -> None:
-        """Merges ``entries`` of ``other`` into the current ``entries``.
+        """Merges `entries` of `other` into the current `entries`.
 
-        For every `Field` in the ``entries`` of ``other``: If the normalized name
-        already exists in the current ``entries``, the values from ``other`` are
-        appended. Otherwise, the ``Field`` is added to the list of ``entries``.
+        For every `Field` in the `entries` of `other`: If the normalized name
+        already exists in the current `entries`, the values from `other` are
+        appended. Otherwise, the `Field` is added to the list of `entries`.
         """
         ...
 
@@ -122,10 +122,10 @@ class Request(Protocol):
 
 @runtime_checkable
 class URI(Protocol):
-    """Universal Resource Identifier, target location for a :py:class:`Request`."""
+    """Universal Resource Identifier, target location for a [`Request`][aws_sdk_signers.interfaces.http.Request]."""
 
     scheme: str
-    """For example ``http`` or ``mqtts``."""
+    """For example `http` or `mqtts`."""
 
     username: str | None
     """Username part of the userinfo URI component."""
@@ -134,7 +134,7 @@ class URI(Protocol):
     """Password part of the userinfo URI component."""
 
     host: str
-    """The hostname, for example ``amazonaws.com``."""
+    """The hostname, for example `amazonaws.com`."""
 
     port: int | None
     """An explicit port number."""
@@ -152,11 +152,11 @@ class URI(Protocol):
         """Construct URI string representation.
 
         Returns a string of the form
-        ``{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}``
+        `{scheme}://{username}:{password}@{host}:{port}{path}?{query}#{fragment}`
         """
         ...
 
     @property
     def netloc(self) -> str:
-        """Construct netloc string in format ``{username}:{password}@{host}:{port}``"""
+        """Construct netloc string in format `{username}:{password}@{host}:{port}`"""
         ...

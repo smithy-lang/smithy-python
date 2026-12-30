@@ -69,7 +69,7 @@ HOST_PREFIX: PropertyKey[str] = PropertyKey(key="host_prefix", value_type=str)
 """A call context property holding the operation's expanded endpoint host prefix.
 
 It's prepended to the host of every attempt's resolved endpoint. It's unset when the
-operation has no host prefix or the config sets ``disable_host_prefix_injection``.
+operation has no host prefix or the config sets `disable_host_prefix_injection`.
 """
 
 ENDPOINT_PARAMETERS: PropertyKey[Mapping[str, Any]] = PropertyKey(
@@ -125,29 +125,29 @@ class Tag:
 
 
 class EndpointBdd(NamedTuple):
-    """A service's endpoint rules, lowered from its ``endpointBdd`` trait.
+    """A service's endpoint rules, lowered from its `endpointBdd` trait.
 
-    Generated ``_private/endpoints.py`` modules hold one as data. Its parts are
+    Generated `_private/endpoints.py` modules hold one as data. Its parts are
     positional tuples, and expressions and results start with an integer tag:
-    ``REF`` 0, ``ATTR`` 1, ``CALL`` 2, ``LIST`` 3, ``MAP`` 4, ``ERROR`` 5 and
-    ``ENDPOINT`` 6.
+    `REF` 0, `ATTR` 1, `CALL` 2, `LIST` 3, `MAP` 4, `ERROR` 5 and
+    `ENDPOINT` 6.
 
-    - Parameter: ``(name, type, required, default, builtin, client_context_attribute)``,
-      where ``type`` is ``"string"``, ``"boolean"`` or ``"stringArray"``, and
-      ``client_context_attribute`` is the config attribute a client context parameter
+    - Parameter: `(name, type, required, default, builtin, client_context_attribute)`,
+      where `type` is `"string"`, `"boolean"` or `"stringArray"`, and
+      `client_context_attribute` is the config attribute a client context parameter
       reads, else None.
-    - Condition: ``(expression, assign target or None)``.
-    - Result: ``(ERROR, message)`` or ``(ENDPOINT, url, properties, headers)``,
-      where ``properties`` is a map or None and ``headers`` is a tuple of
-      ``(name, (expression, ...))``.
-    - Expression: a bool or int literal, a template string, ``(REF, name)``,
-      ``(ATTR, expression, path)``, ``(CALL, function, *arguments)``,
-      ``(LIST, *items)`` or ``(MAP, keys, *values)``.
+    - Condition: `(expression, assign target or None)`.
+    - Result: `(ERROR, message)` or `(ENDPOINT, url, properties, headers)`,
+      where `properties` is a map or None and `headers` is a tuple of
+      `(name, (expression, ...))`.
+    - Expression: a bool or int literal, a template string, `(REF, name)`,
+      `(ATTR, expression, path)`, `(CALL, function, *arguments)`,
+      `(LIST, *items)` or `(MAP, keys, *values)`.
 
     Templates and getAttr paths are written as in the trait. In a template,
-    ``{name}`` and ``{name#path}`` are placeholders and ``{{`` and ``}}`` are literal
-    braces. A path is keys separated by ``.``, each optionally followed by an index
-    ``[i]`` that counts from the end when negative.
+    `{name}` and `{name#path}` are placeholders and `{{` and `}}` are literal
+    braces. A path is keys separated by `.`, each optionally followed by an index
+    `[i]` that counts from the end when negative.
     """
 
     parameters: tuple[tuple[Any, ...], ...]
@@ -176,7 +176,7 @@ type BuiltinBinding = str | BuiltinGetter
 """How a built-in parameter gets its value: a config attribute name, or a getter."""
 
 type EndpointAuthSchemeFactory = Callable[[Mapping[str, Any]], EndpointAuthScheme]
-"""Builds an endpoint's auth scheme from an ``authSchemes`` entry of its rules."""
+"""Builds an endpoint's auth scheme from an `authSchemes` entry of its rules."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,13 +201,13 @@ class RulesExtension:
     """Built-in parameter IDs mapped to a config attribute name, or to a getter
     receiving (config, call context).
 
-    ``SDK::Endpoint`` is reserved: a resolver given an extension that binds it raises.
+    `SDK::Endpoint` is reserved: a resolver given an extension that binds it raises.
     """
 
     auth_schemes: Mapping[str, EndpointAuthSchemeFactory] = field(
         default_factory=dict[str, EndpointAuthSchemeFactory]
     )
-    """Auth scheme names, as endpoint rules write them in ``authSchemes``, mapped to
+    """Auth scheme names, as endpoint rules write them in `authSchemes`, mapped to
     factories that build the endpoint's auth scheme from the rules' entry.
 
     A factory gives the scheme ID and turns the entry's properties into the scheme's

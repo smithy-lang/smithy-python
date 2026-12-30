@@ -21,7 +21,7 @@ def local_name(tag: str) -> str:
 
 
 def find_child(element: Element, name: str) -> Element | None:
-    """Return the first child element whose local name matches ``name``."""
+    """Return the first child element whose local name matches `name`."""
     for child in element:
         if local_name(child.tag) == name:
             return child

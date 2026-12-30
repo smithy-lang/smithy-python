@@ -85,7 +85,7 @@ if TYPE_CHECKING:
 _INITIAL_REQUEST_EVENT = PropertyKey(
     key="smithy_http_event_stream_initial_request", value_type=object
 )
-"""Carries the serialized ``initial-request`` event awaiting the publisher.
+"""Carries the serialized `initial-request` event awaiting the publisher.
 
 The frame is NOT poured into the request body: it must be signed as the first event
 in the signature chain (off the request signature), so the publisher writes it.
@@ -98,7 +98,7 @@ class AsyncHttpEventStreamMixin(
     """Adds event streams to an HTTP protocol for async clients.
 
     Compose it ahead of a protocol, as in
-    ``class AsyncRestJson(AsyncHttpEventStreamMixin, RestJsonClientProtocol)``.
+    `class AsyncRestJson(AsyncHttpEventStreamMixin, RestJsonClientProtocol)`.
     """
 
     async def create_event_publisher[
@@ -190,8 +190,8 @@ class AsyncHttpEventStreamMixin(
 class AsyncRpcEventStreamMixin(AsyncHttpEventStreamMixin, RpcClientProtocol):
     """Adds the RPC event stream framing to an RPC protocol for async clients.
 
-    RPC event streams carry the operation input and output as ``initial-request``
-    and ``initial-response`` events at the head of the stream.
+    RPC event streams carry the operation input and output as `initial-request`
+    and `initial-response` events at the head of the stream.
     """
 
     def create_event_receiver[
@@ -228,7 +228,7 @@ class AsyncRpcEventStreamMixin(AsyncHttpEventStreamMixin, RpcClientProtocol):
     def _build_initial_request_body(
         self, input: SerializeableShape, context: TypedProperties
     ) -> "AsyncBytesProvider":
-        """Serialize the ``initial-request`` event and stash it for the publisher.
+        """Serialize the `initial-request` event and stash it for the publisher.
 
         The frame is not written into the returned body: the publisher must write it
         as its first (signed) frame. The body is an empty async writer the publisher
@@ -267,7 +267,7 @@ def _assert_event_stream() -> None:
 class _PrependedEventStream:
     """Serves one already-decoded event's bytes ahead of a live byte stream.
 
-    Lets the receiver read a first event that ``deserialize_response_program`` pre-fetched
+    Lets the receiver read a first event that `deserialize_response_program` pre-fetched
     (an output with no initial-response) as though it were still on the wire, then
     continues from the real source.
     """

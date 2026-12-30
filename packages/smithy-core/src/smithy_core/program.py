@@ -23,7 +23,8 @@ type Program[T] = Generator[Effect, Any, T]
 def run_program[T](program: Program[T]) -> T:
     """Drive a program to completion, calling each effect synchronously.
 
-    :raises AsyncBodyError: If an effect returns an awaitable.
+    Raises:
+        AsyncBodyError: If an effect returns an awaitable.
     """
     value: Any = None
     error: BaseException | None = None

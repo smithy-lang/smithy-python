@@ -3,7 +3,7 @@
 """Mode-neutral programs shared by the sync and async signers.
 
 A program is a generator that yields zero-argument effects and receives each effect's
-result. This is a copy of ``smithy_core.program``, since this package has no
+result. This is a copy of `smithy_core.program`, since this package has no
 dependencies.
 """
 
@@ -18,7 +18,8 @@ type Program[T] = Generator[Effect, Any, T]
 def run_program[T](program: Program[T]) -> T:
     """Drive a program to completion, calling each effect synchronously.
 
-    :raises TypeError: If an effect returns an awaitable.
+    Raises:
+        TypeError: If an effect returns an awaitable.
     """
     value: Any = None
     error: BaseException | None = None

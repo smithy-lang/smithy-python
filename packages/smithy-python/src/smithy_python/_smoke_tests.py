@@ -1,8 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""Emission of ``tests/smoke/test_smoke.py`` from ``smithy.test#smokeTests``.
+"""Emission of `tests/smoke/test_smoke.py` from `smithy.test#smokeTests`.
 
-Each case becomes a test that takes a ``smoke_client`` fixture, which the test
+Each case becomes a test that takes a `smoke_client` fixture, which the test
 harness provides. The fixture is called with the case's config fields and returns
 an async client, so the harness decides how clients are built and closed.
 """
@@ -45,11 +45,14 @@ def write_smoke_tests(
     client: TypeReference,
     smoke_test_config: SmokeTestConfigFinder,
 ) -> None:
-    """Register ``tests/smoke/test_smoke.py`` when operations have smoke tests.
+    """Register `tests/smoke/test_smoke.py` when operations have smoke tests.
 
-    :param client: The async client class.
-    :raises CodegenError: If a case is malformed or sets an input member the
-        operation doesn't have.
+    Args:
+        client: The async client class.
+
+    Raises:
+        CodegenError: If a case is malformed or sets an input member the
+            operation doesn't have.
     """
     operations = [
         (operation, cases)

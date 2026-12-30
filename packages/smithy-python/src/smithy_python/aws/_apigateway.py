@@ -1,8 +1,8 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
-"""The ``Accept: application/json`` header for Amazon API Gateway requests.
+"""The `Accept: application/json` header for Amazon API Gateway requests.
 
-As in the Java generator's ``ApiGatewayIntegration``, API Gateway clients apply a
+As in the Java generator's `ApiGatewayIntegration`, API Gateway clients apply a
 plugin that adds an interceptor. It sets the header before signing, unless the
 request already has one.
 """

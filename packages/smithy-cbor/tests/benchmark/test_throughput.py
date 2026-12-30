@@ -2,13 +2,13 @@
 #  SPDX-License-Identifier: Apache-2.0
 """Throughput benchmark: rpcv2Cbor protocol vs awsJson1_0 protocol.
 
-Measures the PROTOCOL layer (``serialize_request`` / ``deserialize_response``), NOT the
-raw codec. Both protocol classes subclass ``AsyncHttpClientProtocol`` and expose the same two
-methods; we build a modeled shape + ``Schema`` + ``APIOperation`` by hand (see
-``model.py``) exactly the way a generated client does, then drive the protocol methods
-directly with a plain ``time.perf_counter`` loop (no benchmark dependency).
+Measures the PROTOCOL layer (`serialize_request` / `deserialize_response`), NOT the
+raw codec. Both protocol classes subclass `AsyncHttpClientProtocol` and expose the same
+two methods; we build a modeled shape + `Schema` + `APIOperation` by hand (see
+`model.py`) exactly the way a generated client does, then drive the protocol methods
+directly with a plain `time.perf_counter` loop (no benchmark dependency).
 
-Run via ``make benchmark`` (coverage disabled) or directly:
+Run via `make benchmark` (coverage disabled) or directly:
 
     uv run pytest packages/smithy-cbor/tests/benchmark --no-cov -s -q
 """
@@ -114,7 +114,7 @@ def _make_response(
     """A success HTTPResponse stub carrying the wire body, mirroring the response-stub
     pattern in the generated protocol tests (status 200 + fields + body bytes).
 
-    Echoes the request's ``Smithy-Protocol`` header, as an RPC v2 server must; the
+    Echoes the request's `Smithy-Protocol` header, as an RPC v2 server must; the
     protocol rejects a response without it as malformed.
     """
     fields = [("content-type", content_type)]
@@ -207,7 +207,7 @@ def _bench_protocol(
 def test_protocol_throughput() -> None:
     """Compare rpcv2Cbor vs awsJson1_0 protocol ser/deser throughput.
 
-    Run with ``-s`` (as ``make benchmark`` does) to see the table.
+    Run with `-s` (as `make benchmark` does) to see the table.
     """
     ctx = TypedProperties()
 

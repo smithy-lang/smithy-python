@@ -8,7 +8,7 @@ class PureChecksum:
     """Base class for the pure-Python implementations.
 
     Each method holds a lock, so an instance can be shared between threads like the
-    native implementations and :mod:`hashlib` objects can. Subclasses implement the
+    native implementations and `hashlib` objects can. Subclasses implement the
     underscored methods, which are only called with the lock held.
     """
 

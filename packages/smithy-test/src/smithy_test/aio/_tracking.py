@@ -8,7 +8,7 @@ from .._private.http_mock import CURRENT_OPERATION, operation_name
 
 
 def track_operation(invoke: Callable[..., Any]) -> Callable[..., Any]:
-    """Wrap an async ``_invoke`` so transports can tell which operation is called."""
+    """Wrap an async `_invoke` so transports can tell which operation is called."""
 
     async def _invoke(*args: Any, **kwargs: Any) -> Any:
         token = CURRENT_OPERATION.set(operation_name(invoke, args, kwargs))

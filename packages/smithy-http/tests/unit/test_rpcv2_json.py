@@ -4,8 +4,8 @@
 
 Schemas and shapes are built by hand so the tests exercise the protocol's HTTP/RPC
 framing, codec configuration, and error resolution without generated code. Every test
-that drives the protocol runs against both the sync ``RpcV2JsonClientProtocol`` and the
-async ``AsyncRpcV2JsonClientProtocol``, which share the RPC v2 logic.
+that drives the protocol runs against both the sync `RpcV2JsonClientProtocol` and the
+async `AsyncRpcV2JsonClientProtocol`, which share the RPC v2 logic.
 """
 
 import json
@@ -697,7 +697,7 @@ class _StreamBody:
 
 
 class _AsyncStreamBody:
-    """The async counterpart of ``_StreamBody``."""
+    """The async counterpart of `_StreamBody`."""
 
     def __init__(self) -> None:
         self.closed = False

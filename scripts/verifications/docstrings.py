@@ -9,9 +9,14 @@ symbols (underscore-prefixed, dunders, or anything in an underscore-prefixed
 module) are exempt, since nobody outside the package reads them. Classes,
 functions and methods are checked with ruff's pydocstyle rules. A method that
 overrides a documented one is exempt, since editors and the generated docs show
-the inherited docstring (``inspect.getdoc``) for it. Module-level
+the inherited docstring (`inspect.getdoc`) for it. Module-level
 constants carry an attribute docstring (a string literal right after the
 assignment), which no ruff rule checks, so that part is an AST pass.
+
+Docstrings use Google style sections and Markdown, which the API reference renders.
+An AST pass flags the reStructuredText markup that it would show as plain text:
+field lists such as `:param:`, roles such as `:class:`, directives, and double
+backtick literals.
 """
 
 import ast
@@ -26,12 +31,27 @@ from _common import ROOT, Finding, main, packages, run, runtime_modules
 _SELECT = "D101,D102,D103,D106"
 _CONSTANT = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _LOCATION = re.compile(r"^(?P<path>[^:]+):(?P<line>\d+):\d+: (?P<code>D\d+) ")
+_RST = {
+    "field list; use an Args, Returns, or Raises section": re.compile(
+        r"^\s*:(?:param|parameter|arg|argument|key|keyword|type|returns?|rtype|"
+        r"raises?|except|exception|yields?|ytype|ivar|cvar|var|vartype)\b[^:\n]*:",
+        re.MULTILINE,
+    ),
+    # Any role, such as :class: or :rfc:, with or without a domain such as :py:.
+    "role; use a Markdown link or code": re.compile(r":(?:\w+:)?[\w-]+:`"),
+    "directive; use Markdown": re.compile(r"^\s*\.\. ?[\w-]+::", re.MULTILINE),
+    # Markdown keeps double backticks for code that contains a backtick.
+    "double backtick literal; use single backticks": re.compile(
+        r"(?<!`)``(?!`)[^`\n]+``(?!`)"
+    ),
+}
 
 
 def check() -> list[Finding]:
     return [
         *(f for f in _ruff_findings() if not _inherits_docstring(f)),
         *_constant_findings(),
+        *_markup_findings(),
     ]
 
 
@@ -128,6 +148,31 @@ def _constant_findings() -> list[Finding]:
                         node.lineno,
                     )
                 )
+    return findings
+
+
+def _markup_findings() -> list[Finding]:
+    """Docstrings that use reStructuredText instead of Google style and Markdown."""
+    findings: list[Finding] = []
+    for module in runtime_modules():
+        for node in ast.walk(module.tree):
+            if not (
+                isinstance(node, ast.Expr)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)
+            ):
+                continue
+            text = node.value.value
+            for kind, pattern in _RST.items():
+                for match in pattern.finditer(text):
+                    line = node.lineno + text.count("\n", 0, match.start())
+                    findings.append(
+                        Finding(
+                            f"docstring uses a reStructuredText {kind}",
+                            module.path,
+                            line,
+                        )
+                    )
     return findings
 
 

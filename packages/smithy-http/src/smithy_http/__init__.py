@@ -85,11 +85,11 @@ class Field(interfaces.Field):
     def as_string(self, delimiter: str = ",") -> str:
         """Get delimited string of all values. A comma is used by default.
 
-        If the ``Field`` has zero values, the empty string is returned. If the ``Field``
+        If the `Field` has zero values, the empty string is returned. If the `Field`
         has exactly one value, the value is returned unmodified.
 
-        For ``Field``s with more than one value, the values are joined by
-        ``delimiter``. For such multi-valued ``Field``s, any values that already contain
+        For `Field`s with more than one value, the values are joined by
+        `delimiter`. For such multi-valued `Field`s, any values that already contain
         commas or double quotes will be surrounded by double quotes. Within any values
         that get quoted, pre-existing double quotes and backslashes are escaped with a
         backslash.
@@ -102,7 +102,7 @@ class Field(interfaces.Field):
         return delimiter.join(quote_and_escape_field_value(val) for val in self.values)
 
     def as_tuples(self) -> list[tuple[str, str]]:
-        """Get list of ``name``, ``value`` tuples where each tuple represents one
+        """Get list of `name`, `value` tuples where each tuple represents one
         value."""
         return [(self.name, val) for val in self.values]
 
@@ -118,10 +118,11 @@ class Fields(interfaces.Fields):
     ):
         """Collection of header and trailer entries mapped by name.
 
-        :param initial: Initial list of ``Field`` objects. ``Field``s can also be added
-        and later removed.
-        :param encoding: The string encoding to be used when converting the ``Field``
-        name and value from ``str`` to ``bytes`` for transmission.
+        Args:
+            initial: Initial list of `Field` objects. `Field`s can also be added
+                and later removed.
+            encoding: The string encoding to be used when converting the `Field`
+                name and value from `str` to `bytes` for transmission.
         """
         init_fields = list(initial) if initial is not None else []
         init_field_names = [self._normalize_field_name(fld.name) for fld in init_fields]
@@ -183,13 +184,13 @@ class Fields(interfaces.Fields):
         return self._normalize_field_name(key) in self.entries
 
     def set_field(self, field: interfaces.Field) -> None:
-        """Alias for __setitem__ to utilize the field.name for the entry key."""
+        """Alias for `__setitem__` to utilize the `field.name` for the entry key."""
         self.__setitem__(field.name, field)
 
     def get(
         self, key: str, default: interfaces.Field | None = None
     ) -> interfaces.Field | None:
-        """Return the field named ``key``, or ``default`` if absent."""
+        """Return the field named `key`, or `default` if absent."""
         return self[key] if key in self else default
 
     def get_by_type(self, kind: FieldPosition) -> list[interfaces.Field]:
@@ -200,11 +201,11 @@ class Fields(interfaces.Fields):
         return [entry for entry in self.entries.values() if entry.kind == kind]
 
     def extend(self, other: interfaces.Fields) -> None:
-        """Merges ``entries`` of ``other`` into the current ``entries``.
+        """Merges `entries` of `other` into the current `entries`.
 
-        For every `Field` in the ``entries`` of ``other``: If the normalized name
-        already exists in the current ``entries``, the values from ``other`` are
-        appended. Otherwise, the ``Field`` is added to the list of ``entries``.
+        For every `Field` in the `entries` of `other`: If the normalized name
+        already exists in the current `entries`, the values from `other` are
+        appended. Otherwise, the `Field` is added to the list of `entries`.
         """
         for other_field in other:
             try:
@@ -217,7 +218,7 @@ class Fields(interfaces.Fields):
     def _normalize_field_name(self, name: str) -> str:
         """Normalize field names.
 
-        For use as key in ``entries``.
+        For use as key in `entries`.
         """
         return name.lower()
 
@@ -241,7 +242,7 @@ class HTTPRequest(interfaces.HTTPRequest):
 # See https://github.com/python/typing/discussions/903#discussioncomment-4866851.
 @dataclass(kw_only=True)
 class HTTPResponse:
-    """Basic implementation of :py:class:`.interfaces.HTTPResponse`."""
+    """Basic implementation of [`interfaces.HTTPResponse`][smithy_http.interfaces.HTTPResponse]."""
 
     body: AnyStreamingBlob = field(repr=False, default=b"")
     """The response payload."""
@@ -261,9 +262,9 @@ class HTTPResponse:
 
 
 def quote_and_escape_field_value(value: str) -> str:
-    """Escapes and quotes a single :class:`Field` value if necessary.
+    """Escapes and quotes a single [`Field`][smithy_http.Field] value if necessary.
 
-    See :func:`Field.as_string` for quoting and escaping logic.
+    See [`Field.as_string`][smithy_http.Field.as_string] for quoting and escaping logic.
     """
     chars_to_quote = (",", '"')
     if any(char in chars_to_quote for char in value):
@@ -276,10 +277,11 @@ def quote_and_escape_field_value(value: str) -> str:
 def tuples_to_fields(
     tuples: Iterable[tuple[str, str]], *, kind: FieldPosition | None = None
 ) -> Fields:
-    """Convert ``name``, ``value`` tuples to ``Fields`` object. Each tuple represents
+    """Convert `name`, `value` tuples to `Fields` object. Each tuple represents
     one Field value.
 
-    :param kind: The Field kind to define for all tuples.
+    Args:
+        kind: The Field kind to define for all tuples.
     """
     fields = Fields()
     entries = fields.entries

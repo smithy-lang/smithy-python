@@ -16,9 +16,12 @@ async def parse_rest_json_error_info_async(
 ) -> RestJsonErrorInfo:
     """Parses generic RestJson error info from an HTTP response.
 
-    :param http_response: The HTTP response to parse.
-    :param check_body: Whether to check the body for the code / message.
-    :returns: The parsed error information.
+    Args:
+        http_response: The HTTP response to parse.
+        check_body: Whether to check the body for the code / message.
+
+    Returns:
+        The parsed error information.
     """
     body = await read_streaming_blob_async(http_response.body) if check_body else None
     return _parse_rest_json_error_info(http_response.fields, body)

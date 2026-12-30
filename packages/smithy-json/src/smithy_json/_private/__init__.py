@@ -46,10 +46,15 @@ _BIG_DECIMAL_PATTERN = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+
 def parse_big_integer_string(value: object) -> int:
     """Parse a string-encoded bigInteger.
 
-    :param value: The raw JSON value to parse.
-    :returns: The parsed integer.
-    :raises JSONValueError: If the value is not a string matching the bigInteger
-        grammar.
+    Args:
+        value: The raw JSON value to parse.
+
+    Returns:
+        The parsed integer.
+
+    Raises:
+        JSONValueError: If the value is not a string matching the bigInteger
+            grammar.
     """
     if not isinstance(value, str) or _BIG_INTEGER_PATTERN.fullmatch(value) is None:
         raise JSONValueError("bigInteger string", cast(JSONValue, value))
@@ -59,10 +64,15 @@ def parse_big_integer_string(value: object) -> int:
 def parse_big_decimal_string(value: object) -> Decimal:
     """Parse a string-encoded bigDecimal.
 
-    :param value: The raw JSON value to parse.
-    :returns: The parsed decimal.
-    :raises JSONValueError: If the value is not a string matching the bigDecimal
-        grammar.
+    Args:
+        value: The raw JSON value to parse.
+
+    Returns:
+        The parsed decimal.
+
+    Raises:
+        JSONValueError: If the value is not a string matching the bigDecimal
+            grammar.
     """
     if not isinstance(value, str) or _BIG_DECIMAL_PATTERN.fullmatch(value) is None:
         raise JSONValueError("bigDecimal string", cast(JSONValue, value))

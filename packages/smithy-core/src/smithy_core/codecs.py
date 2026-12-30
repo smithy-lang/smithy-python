@@ -29,24 +29,33 @@ class Codec(Protocol):
     def create_serializer(self, sink: BytesWriter) -> "ShapeSerializer":
         """Create a serializer that writes to the given bytes writer.
 
-        :param sink: The output class to write to.
-        :returns: A serializer that will write to the given output.
+        Args:
+            sink: The output class to write to.
+
+        Returns:
+            A serializer that will write to the given output.
         """
         ...
 
     def create_deserializer(self, source: bytes | BytesReader) -> "ShapeDeserializer":
         """Create a deserializer that reads from the given bytes reader.
 
-        :param source: The source to read bytes from.
-        :returns: A deserializer that reads from the given source.
+        Args:
+            source: The source to read bytes from.
+
+        Returns:
+            A deserializer that reads from the given source.
         """
         ...
 
     def serialize(self, shape: "SerializeableShape") -> bytes:
         """Serialize a shape to bytes.
 
-        :param shape: The shape to serialize.
-        :returns: Bytes representing the shape serialized in the codec's media type.
+        Args:
+            shape: The shape to serialize.
+
+        Returns:
+            Bytes representing the shape serialized in the codec's media type.
         """
         stream = BytesIO()
         serializer = self.create_serializer(sink=stream)
@@ -60,9 +69,12 @@ class Codec(Protocol):
     ) -> S:
         """Deserialize bytes into a shape.
 
-        :param source: The bytes to deserialize.
-        :param shape: The shape class to deserialize into.
-        :returns: An instance of the given shape class with the data from the source.
+        Args:
+            source: The bytes to deserialize.
+            shape: The shape class to deserialize into.
+
+        Returns:
+            An instance of the given shape class with the data from the source.
         """
         deserializer = self.create_deserializer(source=source)
         return shape.deserialize(deserializer=deserializer)

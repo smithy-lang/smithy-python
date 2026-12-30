@@ -2,8 +2,8 @@
 #  SPDX-License-Identifier: Apache-2.0
 """End-to-end User Agent 2.1 business metrics through a generated AWS client.
 
-Drives the generated awsJson1.0 client (``codegen-output/aws-json-1-0``) and checks
-the ``m/`` section of the User-Agent the SDK sends for the features each call uses.
+Drives the generated awsJson1.0 client (`codegen-output/aws-json-1-0`) and checks
+the `m/` section of the User-Agent the SDK sends for the features each call uses.
 """
 
 import os

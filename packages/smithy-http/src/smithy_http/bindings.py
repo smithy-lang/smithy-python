@@ -98,8 +98,9 @@ class _BindingMatcher:
     def should_write_body(self, omit_empty_payload: bool) -> bool:
         """Determines whether a body should be written.
 
-        :param omit_empty_payload: Whether a body should be skipped in the case of an
-            empty payload.
+        Args:
+            omit_empty_payload: Whether a body should be skipped in the case of an
+                empty payload.
         """
         return self.has_body or (not omit_empty_payload and not self.has_payload)
 
@@ -117,7 +118,8 @@ class RequestBindingMatcher(_BindingMatcher):
     def __init__(self, struct: Schema) -> None:
         """Initialize a RequestBindingMatcher.
 
-        :param struct: The structure to examine for HTTP bindings.
+        Args:
+            struct: The structure to examine for HTTP bindings.
         """
         super().__init__(struct, -1)
 
@@ -144,7 +146,8 @@ class ResponseBindingMatcher(_BindingMatcher):
     def __init__(self, struct: Schema) -> None:
         """Initialize a ResponseBindingMatcher.
 
-        :param struct: The structure to examine for HTTP bindings.
+        Args:
+            struct: The structure to examine for HTTP bindings.
         """
         super().__init__(struct, self._compute_response(struct))
 

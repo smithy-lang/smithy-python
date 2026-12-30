@@ -3,18 +3,18 @@
 """A protocol-agnostic game of Simon Says, played over a duplex event stream.
 
 Drives a generated rpcv2 client over the real CRT HTTP/2 duplex transport against a
-local HTTP/2 server (``_h2_server.H2BidiServer``) that referees the game. The test
+local HTTP/2 server (`_h2_server.H2BidiServer`) that referees the game. The test
 modules supply the protocol: the generated client and its models, the payload codec,
-the event payload content type, and the ``Smithy-Protocol`` header value.
+the event payload content type, and the `Smithy-Protocol` header value.
 
 The game makes the bidirectional exchange prove its own thoroughness. The server
 (Simon) streams a scripted sequence of command events; each command's payload either
-begins with ``simon says `` or does not. The client (the player loop) must send a
+begins with `simon says ` or does not. The client (the player loop) must send a
 *move* event echoing the action when and only when Simon said so, and a *pass* event
 otherwise. Because every turn produces exactly one client frame, the exchange is
 deterministic: the referee advances one command per client frame and asserts the
 client obeyed. A client that never put its events on the wire, or obeyed the wrong
-commands, fails -- which a single ``initial-request``-only assertion could not catch.
+commands, fails -- which a single `initial-request`-only assertion could not catch.
 """
 
 import inspect
@@ -49,12 +49,12 @@ SCRIPT: list[str] = [
 class GameProtocol:
     """Everything protocol-specific the game needs.
 
-    ``models`` is the generated ``<module>.models`` module, which must expose the
-    duplex ``TradeEventStream`` shapes (``Alpha``, ``Unit``, ``TradeEventsAlpha``,
-    ``TradeEventsBeta``, ``TradeEventStreamInput``, ``TradeEventStreamOutput``).
-    ``codec`` is what the referee encodes and decodes event payloads with; it must be
-    configured exactly as the client protocol's payload codec. When ``None``, the
-    referee uses the constructed client's own ``config.protocol.payload_codec``.
+    `models` is the generated `<module>.models` module, which must expose the
+    duplex `TradeEventStream` shapes (`Alpha`, `Unit`, `TradeEventsAlpha`,
+    `TradeEventsBeta`, `TradeEventStreamInput`, `TradeEventStreamOutput`).
+    `codec` is what the referee encodes and decodes event payloads with; it must be
+    configured exactly as the client protocol's payload codec. When `None`, the
+    referee uses the constructed client's own `config.protocol.payload_codec`.
     """
 
     client_class: Any
@@ -90,8 +90,8 @@ def simon_referee(
     """Build the server-side referee and the list it records the client's moves in.
 
     The referee sends the initial-response, then one command per turn, validating the
-    client's reply to the previous command before issuing the next. ``moves`` ends up
-    holding one entry per turn: the moved action, or ``"<pass>"``. ``codec`` is
+    client's reply to the previous command before issuing the next. `moves` ends up
+    holding one entry per turn: the moved action, or `"<pass>"`. `codec` is
     resolved on each turn, so it may be bound after the server is started.
     """
     moves: list[str] = []
@@ -140,7 +140,7 @@ async def play_simon_says(
 ) -> None:
     """Play one full game and assert the client obeyed every command.
 
-    ``request_form`` is how the operation's request is passed; every form starts
+    `request_form` is how the operation's request is passed; every form starts
     the same game.
     """
     models = protocol.models

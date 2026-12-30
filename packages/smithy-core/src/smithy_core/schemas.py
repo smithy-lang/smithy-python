@@ -65,15 +65,17 @@ class Schema:
     ) -> None:
         """Initialize a schema.
 
-        :param id: The ID of the shape.
-        :param shape_type: The type of the shape.
-        :param traits: Traits applied to the shape, which describe additional metadata.
-        :param members: Members of the shape. These correspond to list contents,
-            dataclass properties, map keys/values, and union variants.
-        :param member_target: The schema that the member points to, if the shape is the
-            MEMBER type.
-        :param member_index: The index of the member, if the shape is the MEMBER type.
-            This is used for faster match checks when all members of a shape are known.
+        Args:
+            id: The ID of the shape.
+            shape_type: The type of the shape.
+            traits: Traits applied to the shape, which describe additional metadata.
+            members: Members of the shape. These correspond to list contents,
+                dataclass properties, map keys/values, and union variants.
+            member_target: The schema that the member points to, if the shape is the
+                MEMBER type.
+            member_index: The index of the member, if the shape is the MEMBER type.
+                This is used for faster match checks when all members of a shape are
+                known.
         """
         _member_props = [
             id.member is not None,
@@ -166,8 +168,11 @@ class Schema:
     def expect_member_name(self) -> str:
         """Assert the schema is a member schema and return its member name.
 
-        :raises ExpectationNotMetError: If member_name wasn't set.
-        :returns: Returns the member name.
+        Returns:
+            Returns the member name.
+
+        Raises:
+            ExpectationNotMetError: If member_name wasn't set.
         """
         return self.id.expect_member()
 
@@ -177,8 +182,11 @@ class Schema:
         If the target is a class containing a schema, the schema is extracted and
         returned.
 
-        :raises ExpectationNotMetError: If member_target wasn't set.
-        :returns: Returns the target schema.
+        Returns:
+            Returns the target schema.
+
+        Raises:
+            ExpectationNotMetError: If member_target wasn't set.
         """
         if self.member_target is None:
             raise ExpectationNotMetError(
@@ -189,8 +197,11 @@ class Schema:
     def expect_member_index(self) -> int:
         """Assert the schema is a member schema and return its member index.
 
-        :raises ExpectationNotMetError: If member_index wasn't set.
-        :returns: Returns the member index.
+        Returns:
+            Returns the member index.
+
+        Raises:
+            ExpectationNotMetError: If member_index wasn't set.
         """
         if self.member_index is None:
             raise ExpectationNotMetError(
@@ -207,7 +218,8 @@ class Schema:
     def get_trait(self, t: "type[Trait] | ShapeID") -> "Trait | DynamicTrait | None":
         """Get a trait based on its ShapeID or class.
 
-        :returns: A Trait if the trait class is known, a DynamicTrait if it isn't, or
+        Returns:
+            A Trait if the trait class is known, a DynamicTrait if it isn't, or
             None if the trait is not present on the Schema.
         """
         if isinstance(t, ShapeID):
@@ -232,7 +244,8 @@ class Schema:
     def expect_trait(self, t: "type[Trait] | ShapeID") -> "Trait | DynamicTrait":
         """Get a trait based on its ShapeID or class.
 
-        :returns: A Trait if the trait class is known, a DynamicTrait if it isn't.
+        Returns:
+            A Trait if the trait class is known, a DynamicTrait if it isn't.
         """
         id = t if isinstance(t, ShapeID) else t.id
         return self.traits[id]
@@ -245,8 +258,11 @@ class Schema:
         misses may construct the same value more than once, but subsequent calls return
         the published cached value.
 
-        :param extension: The shared extension descriptor.
-        :returns: The cached extension value for this schema.
+        Args:
+            extension: The shared extension descriptor.
+
+        Returns:
+            The cached extension value for this schema.
         """
         try:
             value = self._extensions[extension.id]
@@ -268,17 +284,19 @@ class Schema:
     ) -> Self:
         """Create a schema for a collection shape.
 
-        :param id: The ID of the shape.
-        :param shape_type: The type of the shape. Defaults to STRUCTURE.
-        :param traits: Traits applied to the shape, which describe additional metadata.
-        :param members: Members of the shape. These correspond to list contents, dataclass
-            properties, map keys/values, and union variants. In contrast to the main
-            constructor, this is a dict of member names to a simplified dict containing
-            only ``traits`` and a ``target``. Member schemas will be generated from this.
+        Args:
+            id: The ID of the shape.
+            shape_type: The type of the shape. Defaults to STRUCTURE.
+            traits: Traits applied to the shape, which describe additional metadata.
+            members: Members of the shape. These correspond to list contents, dataclass
+                properties, map keys/values, and union variants. In contrast to the main
+                constructor, this is a dict of member names to a simplified dict
+                containing only `traits` and a `target`. Member schemas will be
+                generated from this.
 
-            If the value is None, it MUST be populated later. This is to allow a preservation
-            of modeled order without having to explicitly provide it and therefore generate
-            a ton of boilerplate.
+                If the value is None, it MUST be populated later. This is to allow a
+                preservation of modeled order without having to explicitly provide it
+                and therefore generate a ton of boilerplate.
         """
         struct_members: dict[str, Schema] = {}
         if members:
@@ -317,9 +335,10 @@ class Schema:
         the target. Any traits provided to this method, will override traits of the same
         type on the member schema.
 
-        :param id: The member's id.
-        :param target: The schema the member is targeting.
-        :param index: The member's index.
+        Args:
+            id: The member's id.
+            target: The schema the member is targeting.
+            index: The member's index.
         """
         id.expect_member()
         if target.member_target is not None:
@@ -374,10 +393,11 @@ class SchemaExtension[T]:
 class MemberSchema(TypedDict):
     """A simplified schema for members.
 
-    This is only used for :ref:`Schema.collection`.
+    This is only used for [`Schema.collection`][smithy_core.schemas.Schema.collection].
 
-    :param target: The target of the member.
-    :param traits: An optional list of traits for the member.
+    Attributes:
+        target: The target of the member.
+        traits: An optional list of traits for the member.
     """
 
     target: Required[Schema]
@@ -388,11 +408,11 @@ class MemberSchema(TypedDict):
 class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
     """A modeled Smithy operation.
 
-    Input, output, and error types are resolved lazily from ``static_schema`` via
-    ``model_registry`` on first access, so importing a client's operation table
+    Input, output, and error types are resolved lazily from `static_schema` via
+    `model_registry` on first access, so importing a client's operation table
     builds no model classes until an operation is actually used. Static typing is
-    carried by the generated ``.pyi`` (operation constants are declared with concrete
-    ``APIOperation[Input, Output]`` type arguments).
+    carried by the generated `.pyi` (operation constants are declared with concrete
+    `APIOperation[Input, Output]` type arguments).
     """
 
     static_schema: "StaticOperationSchema" = field(repr=False)
@@ -406,8 +426,8 @@ class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
     model_registry: "Any" = field(default=None, repr=False)
     """The client's ModelRegistry, used to build input/output/error types on demand.
 
-    Hand-built operations supply a registry whose ``build(name)`` returns the
-    types for the shape names carried in ``static_schema``.
+    Hand-built operations supply a registry whose `build(name)` returns the
+    types for the shape names carried in `static_schema`.
     """
 
     error_ids: Sequence[ShapeID] = ()
@@ -422,7 +442,7 @@ class APIOperation[I: "SerializeableShape", O: "DeserializeableShape"]:
     """Model names for input, output, and error shapes, keyed by shape ID.
 
     Types are built by their shape ID name when absent. Generators supply names
-    for declarations they renamed, such as through a service ``rename``.
+    for declarations they renamed, such as through a service `rename`.
     """
 
     @cached_property

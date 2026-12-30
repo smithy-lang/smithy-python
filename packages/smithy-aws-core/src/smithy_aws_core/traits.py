@@ -31,7 +31,7 @@ __all__ = [
 
 @dataclass(init=False, frozen=True)
 class RestJson1Trait(Trait, id=ShapeID("aws.protocols#restJson1")):
-    """The ``aws.protocols#restJson1`` protocol trait."""
+    """The `aws.protocols#restJson1` protocol trait."""
 
     http: Sequence[str] = field(
         repr=False, hash=False, compare=False, default_factory=tuple
@@ -49,7 +49,7 @@ class RestJson1Trait(Trait, id=ShapeID("aws.protocols#restJson1")):
 
 @dataclass(init=False, frozen=True)
 class RestXmlTrait(Trait, id=ShapeID("aws.protocols#restXml")):
-    """The ``aws.protocols#restXml`` protocol trait."""
+    """The `aws.protocols#restXml` protocol trait."""
 
 
 @dataclass(init=False, frozen=True)
@@ -61,7 +61,7 @@ class S3UnwrappedXmlOutputTrait(
 
 @dataclass(init=False, frozen=True)
 class AwsJson1_0Trait(Trait, id=ShapeID("aws.protocols#awsJson1_0")):
-    """The ``aws.protocols#awsJson1_0`` protocol trait."""
+    """The `aws.protocols#awsJson1_0` protocol trait."""
 
     http: Sequence[str] = field(
         repr=False, hash=False, compare=False, default_factory=tuple
@@ -79,7 +79,7 @@ class AwsJson1_0Trait(Trait, id=ShapeID("aws.protocols#awsJson1_0")):
 
 @dataclass(init=False, frozen=True)
 class AwsJson1_1Trait(Trait, id=ShapeID("aws.protocols#awsJson1_1")):
-    """The ``aws.protocols#awsJson1_1`` protocol trait."""
+    """The `aws.protocols#awsJson1_1` protocol trait."""
 
     http: Sequence[str] = field(
         repr=False, hash=False, compare=False, default_factory=tuple
@@ -97,7 +97,7 @@ class AwsJson1_1Trait(Trait, id=ShapeID("aws.protocols#awsJson1_1")):
 
 @dataclass(frozen=True)
 class AwsQueryTrait(Trait, id=ShapeID("aws.protocols#awsQuery")):
-    """The ``aws.protocols#awsQuery`` protocol trait."""
+    """The `aws.protocols#awsQuery` protocol trait."""
 
     def __post_init__(self) -> None:
         assert self.document_value is None
@@ -125,7 +125,7 @@ class AwsQueryErrorTrait(Trait, id=ShapeID("aws.protocols#awsQueryError")):
 
 @dataclass(frozen=True)
 class Ec2QueryTrait(Trait, id=ShapeID("aws.protocols#ec2Query")):
-    """The ``aws.protocols#ec2Query`` protocol trait."""
+    """The `aws.protocols#ec2Query` protocol trait."""
 
     def __post_init__(self) -> None:
         assert self.document_value is None
@@ -150,8 +150,8 @@ class Ec2QueryNameTrait(Trait, id=ShapeID("aws.protocols#ec2QueryName")):
 class HTTPChecksumTrait(Trait, id=ShapeID("aws.protocols#httpChecksum")):
     """Indicates that an operation supports checksums of its HTTP payloads.
 
-    See the `httpChecksum trait documentation
-    <https://smithy.io/2.0/aws/aws-core.html#aws-protocols-httpchecksum-trait>`_.
+    See the [httpChecksum trait
+    documentation](https://smithy.io/2.0/aws/aws-core.html#aws-protocols-httpchecksum-trait).
     """
 
     def __post_init__(self) -> None:

@@ -16,9 +16,14 @@ async def parse_config_file_async(
 
     Reads the file asynchronously and parses it into raw sections.
 
-    :param file_path: Resolved path to the file.
-    :param filesystem: AsyncFileSystem object to use.
-    :returns: Raw sections dict {section_name: {key: value}}.
-    :raises ConfigParseError: If the file has invalid syntax.
+    Args:
+        file_path: Resolved path to the file.
+        filesystem: AsyncFileSystem object to use.
+
+    Returns:
+        Raw sections dict {section_name: {key: value}}.
+
+    Raises:
+        ConfigParseError: If the file has invalid syntax.
     """
     return await run_program_async(_parse_config_file(file_path, filesystem))

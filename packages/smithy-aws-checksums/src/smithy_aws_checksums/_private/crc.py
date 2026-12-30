@@ -27,7 +27,7 @@ def _reflected_table(poly: int) -> tuple[int, ...]:
 
 
 class Crc32(PureChecksum):
-    """CRC-32 (ISO-HDLC), backed by :func:`zlib.crc32`."""
+    """CRC-32 (ISO-HDLC), backed by `zlib.crc32`."""
 
     __slots__ = ("_crc",)
 
@@ -50,7 +50,7 @@ class Crc32(PureChecksum):
 class _ReflectedCrc(PureChecksum):
     """A table-driven CRC whose initial value and final XOR are all ones.
 
-    Whole chunks are hashed with the masks from :func:`_chunk_masks`. Up to a
+    Whole chunks are hashed with the masks from `_chunk_masks`. Up to a
     chunk of input is buffered, so that the speed doesn't depend on how the input
     is split between updates.
     """
@@ -85,7 +85,7 @@ class _ReflectedCrc(PureChecksum):
         buffer += view[end:]
 
     def _hash_chunk(self, crc: int, chunk: bytes | bytearray | memoryview) -> int:
-        """Returns the CRC after ``chunk``, which may be shorter than a chunk.
+        """Returns the CRC after `chunk`, which may be shorter than a chunk.
 
         A reflected CRC's state can be XORed into the next bytes of input and
         cleared instead, and leading zero bytes don't change a CRC of zero. A short
@@ -138,7 +138,7 @@ class Crc64Nvme(_ReflectedCrc):
 
 
 def _apply(columns: list[int], value: int) -> int:
-    """Multiplies the GF(2) matrix with the given columns by ``value``."""
+    """Multiplies the GF(2) matrix with the given columns by `value`."""
     result = 0
     for column in columns:
         if value & 1:
@@ -153,14 +153,14 @@ def _chunk_masks(table: tuple[int, ...], width: int) -> tuple[int, ...]:
 
     Without its initial value and final XOR, a CRC is linear over GF(2), so each
     bit of the CRC of a message is the parity of a fixed subset of the message's
-    bits. Bit ``r`` of the CRC of a ``_CHUNK_SIZE``-byte chunk, read as a
-    little-endian integer ``m``, is the parity of ``m & masks[r]``. This does the
+    bits. Bit `r` of the CRC of a `_CHUNK_SIZE`-byte chunk, read as a
+    little-endian integer `m`, is the parity of `m & masks[r]`. This does the
     per-byte work in C, which is many times faster than a table lookup per byte.
 
-    The masks are built for one byte and then doubled: the CRC of ``a + b`` is the
-    CRC of ``a`` shifted through ``len(b)`` zero bytes, XORed with the CRC of
-    ``b``. The shift is linear too, and ``columns[s]`` holds its effect on bit
-    ``s`` of the CRC.
+    The masks are built for one byte and then doubled: the CRC of `a + b` is the
+    CRC of `a` shifted through `len(b)` zero bytes, XORed with the CRC of
+    `b`. The shift is linear too, and `columns[s]` holds its effect on bit
+    `s` of the CRC.
     """
     masks = [0] * width
     for bit in range(8):

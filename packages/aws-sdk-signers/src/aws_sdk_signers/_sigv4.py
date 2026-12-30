@@ -56,8 +56,8 @@ class SigV4SigningProperties(TypedDict, total=False):
 class SigV4SignerBase:
     """The AWS Signature Version 4 algorithm, written once for both signers.
 
-    Subclasses drive ``_sign`` and ``_canonical_request`` in their own mode and supply
-    ``_hash_body``, the only step that reads the request body.
+    Subclasses drive `_sign` and `_canonical_request` in their own mode and supply
+    `_hash_body`, the only step that reads the request body.
     """
 
     def string_to_sign(
@@ -73,16 +73,18 @@ class SigV4SignerBase:
         constructing our signature as intended.
 
         The SigV4 specification defines the string to sign as:
-            Algorithm \\n
-            RequestDateTime \\n
-            CredentialScope  \\n
-            HashedCanonicalRequest
 
-        :param canonical_request:
-            String generated from the `canonical_request` method.
-        :param signing_properties:
-            SigV4SigningProperties to define signing primitives such as
-            the target service, region, and date.
+        ```text
+        Algorithm \\n
+        RequestDateTime \\n
+        CredentialScope  \\n
+        HashedCanonicalRequest
+        ```
+
+        Args:
+            canonical_request: String generated from the `canonical_request` method.
+            signing_properties: SigV4SigningProperties to define signing primitives such
+                as the target service, region, and date.
         """
         date = signing_properties.get("date")
         if date is None:
@@ -102,15 +104,13 @@ class SigV4SignerBase:
     ) -> Field:
         """Generate the `Authorization` field.
 
-        :param credential:
-            Credential scope string for generating the Authorization header.
-            Defined as:
-                <access_key>/<date>/<region>/<service>/<request_type>
-        :param signed_headers:
-            A list of the field names used in signing.
-        :param signature:
-            Final hash of the SigV4 signing algorithm generated from the
-            canonical request and string to sign.
+        Args:
+            credential: Credential scope string for generating the Authorization header.
+                Defined as
+                `<access_key>/<date>/<region>/<service>/<request_type>`.
+            signed_headers: A list of the field names used in signing.
+            signature: Final hash of the SigV4 signing algorithm generated from the
+                canonical request and string to sign.
         """
         signed_headers_str = ";".join(signed_headers)
         auth_str = (
@@ -308,7 +308,7 @@ def signing_key(secret_key: str, signing_properties: SigV4SigningProperties) -> 
 
 
 def credential_scope(signing_properties: SigV4SigningProperties) -> str:
-    """Format the scope as ``<YYYYMMDD>/<AWS Region>/<AWS Service>/aws4_request``."""
+    """Format the scope as `<YYYYMMDD>/<AWS Region>/<AWS Service>/aws4_request`."""
     assert "date" in signing_properties
     formatted_date = signing_properties["date"][0:8]
     region = signing_properties["region"]
@@ -406,12 +406,16 @@ def copy_request(request: AWSRequest) -> AWSRequest:
 
 
 def remove_dot_segments(path: str, remove_consecutive_slashes: bool = True) -> str:
-    """Removes dot segments from a path per :rfc:`3986#section-5.2.4`.
+    """Removes dot segments from a path per [RFC 3986 §5.2.4](https://www.rfc-editor.org/rfc/rfc3986#section-5.2.4).
 
     Optionally removes consecutive slashes, true by default.
-    :param path: The path to modify.
-    :param remove_consecutive_slashes: Whether to remove consecutive slashes.
-    :returns: The path with dot segments removed.
+
+    Args:
+        path: The path to modify.
+        remove_consecutive_slashes: Whether to remove consecutive slashes.
+
+    Returns:
+        The path with dot segments removed.
     """
     output: list[str] = []
     for segment in path.split("/"):
@@ -436,8 +440,8 @@ def _canonical_field_value(values: list[str]) -> str:
 
     Transports send each value as its own header line, and the service joins the
     lines with a bare comma. Each value is trimmed and its internal whitespace is
-    collapsed to single spaces, as botocore does; ``str.split`` treats all Unicode
-    whitespace as whitespace. Values are never quoted, unlike ``Field.as_string``.
+    collapsed to single spaces, as botocore does; `str.split` treats all Unicode
+    whitespace as whitespace. Values are never quoted, unlike `Field.as_string`.
     """
     return ",".join(" ".join(value.split()) for value in values)
 
