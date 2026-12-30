@@ -14,7 +14,6 @@ Generate typed Python clients from your [Smithy](https://smithy.io/) model, sync
 
 [![PyPI version](https://img.shields.io/pypi/v/smithy-python.svg)](https://pypi.org/project/smithy-python/)
 [![Python versions](https://img.shields.io/pypi/pyversions/smithy-python.svg)](https://pypi.org/project/smithy-python/)
-[![CI](https://github.com/smithy-lang/smithy-python/actions/workflows/ci.yml/badge.svg)](https://github.com/smithy-lang/smithy-python/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 </div>
