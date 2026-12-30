@@ -175,10 +175,7 @@ Looking for AWS service clients? See the
 
 ## Development
 
-You need [uv](https://docs.astral.sh/uv/) and JDK 17. The JDK is for the protocol
-tests and the original Java generator in [`codegen`](codegen). To work on only the
-Python packages, run `uv sync --all-packages --all-extras` instead of `make install`,
-and skip the JDK.
+You need [uv](https://docs.astral.sh/uv/) and JDK 17.
 
 ```bash
 make install     # Set up the workspace
@@ -186,6 +183,12 @@ make test-unit   # Run the unit tests
 make docs-serve  # Preview the documentation
 make help        # List every target
 ```
+
+> [!NOTE]
+> The JDK is only for the original Java generator's build in [`codegen`](codegen), which
+> `make install` and the protocol tests still use. We plan to remove that generator, and
+> the JDK requirement with it. To skip the JDK until then, run
+> `uv sync --all-packages --all-extras` instead of `make install`.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request.
 
