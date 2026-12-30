@@ -238,84 +238,6 @@ wheels = [
 ]
 
 [[package]]
-name = "awsjson10"
-version = "0.0.1"
-source = { editable = "codegen-output/aws-json-1-0" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["json"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["json"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "awsjson11"
-version = "0.0.1"
-source = { editable = "codegen-output/aws-json-1-1" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["json"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["json"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "awsquery"
-version = "0.0.1"
-source = { editable = "codegen-output/aws-query" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["xml"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["xml"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
 name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
@@ -563,69 +485,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/76/4c/828e5e5b73593ed694896aaaa5ee532883529090932f6e1704169b56da0b/cryptography-51.0.1-pp312-pypy312_pp80-manylinux_2_34_x86_64.whl", hash = "sha256:1f4ade0139eedcecb3777744c75b200b1886ca5d039f817030f5b6f49fdc40b8", size = 4878349, upload-time = "2026-12-04T04:10:34.726Z" },
     { url = "https://files.pythonhosted.org/packages/e5/b7/c528a77e13748c9cca7c23a270e5bd7400ef3697cf0951b768ffab254d3a/cryptography-51.0.1-pp312-pypy312_pp80-win_amd64.whl", hash = "sha256:8d0835ab911560fe3f05a7788962702100bdc7a0673448f9079fe1daf5218a80", size = 3930455, upload-time = "2026-12-04T04:10:36.457Z" },
 ]
-
-[[package]]
-name = "ec2query"
-version = "0.0.1"
-source = { editable = "codegen-output/ec2-query" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["xml"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["xml"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "features"
-version = "0.0.1"
-source = { editable = "codegen-output/features" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["checksums", "eventstream"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "cbor", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["checksums", "eventstream"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "cbor", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "features-types"
-version = "0.0.1"
-source = { editable = "codegen-output/features-types" }
-dependencies = [
-    { name = "smithy-core" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "smithy-core", specifier = "~=0.16.0" }]
 
 [[package]]
 name = "freezegun"
@@ -981,32 +840,6 @@ wheels = [
 ]
 
 [[package]]
-name = "my-handwritten-json-model"
-version = "0.0.1"
-source = { editable = "codegen-output/my-handwritten-json-model" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["eventstream"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "json", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["eventstream"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "json", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
 name = "nodeenv"
 version = "1.9.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1016,62 +849,12 @@ wheels = [
 ]
 
 [[package]]
-name = "nonquerycompatiblerpcv2cbor"
-version = "0.0.1"
-source = { editable = "codegen-output/non-query-compatible-rpcv2-cbor" }
-dependencies = [
-    { name = "smithy-aws-core" },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "cbor", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "cbor", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
 name = "packaging"
 version = "25.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/a1/d4/1fc4078c65507b51b96ca8f8c3ba19e6a61c8253c72794544580a7b6c24d/packaging-25.0.tar.gz", hash = "sha256:d443872c98d677bf60f6a1f2f8c1cb748e8fe762d2bf9d3148b5599295b0fc4f", size = 165727, upload-time = "2025-04-19T11:48:59.673Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/20/12/38679034af332785aac8774540895e234f4d07f7545804097de4b666afd8/packaging-25.0-py3-none-any.whl", hash = "sha256:29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484", size = 66469, upload-time = "2025-04-19T11:48:57.875Z" },
-]
-
-[[package]]
-name = "partitioned"
-version = "0.0.1"
-source = { editable = "codegen-output/partitioned" }
-dependencies = [
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "cbor", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "cbor", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
 ]
 
 [[package]]
@@ -1354,185 +1137,6 @@ wheels = [
 ]
 
 [[package]]
-name = "querycompatibleawsjson10"
-version = "0.0.1"
-source = { editable = "codegen-output/query-compatible-aws-json-1-0" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["json"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["json"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "querycompatiblerpcv2cbor"
-version = "0.0.1"
-source = { editable = "codegen-output/query-compatible-rpcv2-cbor" }
-dependencies = [
-    { name = "smithy-aws-core" },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "cbor", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "cbor", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "restjson"
-version = "0.0.1"
-source = { editable = "codegen-output/rest-json-1" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["eventstream", "json"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["eventstream", "json"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "restxml"
-version = "0.0.1"
-source = { editable = "codegen-output/rest-xml" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["xml"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["xml"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "restxmlwithnamespace"
-version = "0.0.1"
-source = { editable = "codegen-output/rest-xml-with-namespace" }
-dependencies = [
-    { name = "smithy-aws-core", extra = ["xml"] },
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-aws-core", extras = ["xml"], specifier = "~=0.19.0" },
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "rpcv2cbor"
-version = "0.0.1"
-source = { editable = "codegen-output/rpcv2-cbor" }
-dependencies = [
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "cbor", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "cbor", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-cbor", specifier = "~=0.8.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
-name = "rpcv2json"
-version = "0.0.1"
-source = { editable = "codegen-output/rpcv2-json" }
-dependencies = [
-    { name = "smithy-core" },
-    { name = "smithy-http", extra = ["aiohttp", "json", "urllib3"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "smithy-core", specifier = "~=0.16.0" },
-    { name = "smithy-http", extras = ["aiohttp", "json", "urllib3"], specifier = "~=0.13.0" },
-    { name = "smithy-http", extras = ["awscrt"], marker = "extra == 'awscrt'", specifier = "~=0.13.0" },
-]
-provides-extras = ["awscrt"]
-
-[package.metadata.requires-dev]
-test = [
-    { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
-    { name = "smithy-test", specifier = "~=0.8.0" },
-]
-
-[[package]]
 name = "ruff"
 version = "0.17.7"
 source = { registry = "https://pypi.org/simple" }
@@ -1712,27 +1316,11 @@ lint = [
     { name = "ruff" },
 ]
 test = [
-    { name = "awsjson10" },
-    { name = "awsjson11" },
-    { name = "awsquery" },
-    { name = "ec2query" },
-    { name = "features" },
-    { name = "features-types" },
     { name = "freezegun" },
     { name = "h2" },
-    { name = "my-handwritten-json-model" },
-    { name = "nonquerycompatiblerpcv2cbor" },
-    { name = "partitioned" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
-    { name = "querycompatibleawsjson10" },
-    { name = "querycompatiblerpcv2cbor" },
-    { name = "restjson" },
-    { name = "restxml" },
-    { name = "restxmlwithnamespace" },
-    { name = "rpcv2cbor" },
-    { name = "rpcv2json" },
     { name = "smithy-aws-checksums" },
     { name = "smithy-cbor" },
     { name = "smithy-http", extra = ["aiohttp", "awscrt"] },
@@ -1756,27 +1344,11 @@ docs = [
 ]
 lint = [{ name = "ruff", specifier = ">=0.9.7" }]
 test = [
-    { name = "awsjson10", editable = "codegen-output/aws-json-1-0" },
-    { name = "awsjson11", editable = "codegen-output/aws-json-1-1" },
-    { name = "awsquery", editable = "codegen-output/aws-query" },
-    { name = "ec2query", editable = "codegen-output/ec2-query" },
-    { name = "features", editable = "codegen-output/features" },
-    { name = "features-types", editable = "codegen-output/features-types" },
     { name = "freezegun", specifier = ">=1.5.1" },
     { name = "h2", specifier = ">=4.1.0" },
-    { name = "my-handwritten-json-model", editable = "codegen-output/my-handwritten-json-model" },
-    { name = "nonquerycompatiblerpcv2cbor", editable = "codegen-output/non-query-compatible-rpcv2-cbor" },
-    { name = "partitioned", editable = "codegen-output/partitioned" },
     { name = "pytest", specifier = ">=9.0.3,<10.0.0" },
     { name = "pytest-asyncio", specifier = ">=1.3.0,<2.0.0" },
     { name = "pytest-cov", specifier = ">=6.0.0" },
-    { name = "querycompatibleawsjson10", editable = "codegen-output/query-compatible-aws-json-1-0" },
-    { name = "querycompatiblerpcv2cbor", editable = "codegen-output/query-compatible-rpcv2-cbor" },
-    { name = "restjson", editable = "codegen-output/rest-json-1" },
-    { name = "restxml", editable = "codegen-output/rest-xml" },
-    { name = "restxmlwithnamespace", editable = "codegen-output/rest-xml-with-namespace" },
-    { name = "rpcv2cbor", editable = "codegen-output/rpcv2-cbor" },
-    { name = "rpcv2json", editable = "codegen-output/rpcv2-json" },
     { name = "smithy-aws-checksums", editable = "packages/smithy-aws-checksums" },
     { name = "smithy-cbor", editable = "packages/smithy-cbor" },
     { name = "smithy-http", extras = ["aiohttp", "awscrt"], editable = "packages/smithy-http" },

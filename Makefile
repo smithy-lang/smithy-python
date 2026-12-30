@@ -119,8 +119,6 @@ build-java: ## Builds and tests the Java code generation packages without modify
 
 # $(1): the build's projections directory, $(2): the plugin directory name, $(3): the target tree.
 # CAUTION: Ruff formats after generation, so manifests are refreshed after this.
-# CAUTION: --no-sync, since the root test group installs codegen-output and uv
-# cannot sync while the projections are partly copied.
 define copy_projections
 	rm -rf $(3)
 	mkdir -p $(3)
@@ -129,8 +127,8 @@ define copy_projections
 		echo "Copying $$projection -> $(3)/$$projection"; \
 		cp -r "$$plugin_dir" "$(3)/$$projection"; \
 		echo "Formatting $(3)/$$projection"; \
-		uv run --no-sync ruff check --fix "$(3)/$$projection"; \
-		uv run --no-sync ruff format "$(3)/$$projection"; \
+		uv run ruff check --fix "$(3)/$$projection"; \
+		uv run ruff format "$(3)/$$projection"; \
 	done
 endef
 
@@ -373,7 +371,7 @@ test-py: ## Runs tests for the python packages.
 test-protocols: ## Runs the generated protocol-test clients in ./codegen-output; run generate-protocol-tests first after codegen changes.
 	@set -e; for projection_dir in codegen-output/*/; do \
 		[ -d "$${projection_dir}tests" ] || continue; \
-		uv run pytest "$$projection_dir" --no-cov --ignore="$${projection_dir}tests/smoke"; \
+		uv run pytest "$$projection_dir" --confcutdir=. --no-cov --ignore="$${projection_dir}tests/smoke"; \
 	done
 
 
