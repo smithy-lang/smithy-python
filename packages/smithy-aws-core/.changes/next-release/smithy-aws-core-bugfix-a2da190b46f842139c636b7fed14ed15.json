@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "The SigV4 auth schemes no longer sign the payload of an operation with the `aws.auth#unsignedPayload` trait over HTTPS, and send `UNSIGNED-PAYLOAD` in the `X-Amz-Content-SHA256` header."
+}

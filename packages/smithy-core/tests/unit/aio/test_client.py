@@ -18,7 +18,7 @@ from smithy_core.aio.client import AsyncClient, AsyncRequestPipeline
 from smithy_core.aio.eventstream import AsyncDuplexEventStream, AsyncInputEventStream
 from smithy_core.aio.interfaces import AsyncClientTransport
 from smithy_core.aio.types import AsyncBytesReader
-from smithy_core.auth import RESOLVED_IDENTITY, AuthOption
+from smithy_core.auth import RESOLVED_IDENTITY, AuthOption, EndpointAuthResolver
 from smithy_core.client import OPERATION as OPERATION_PROPERTY
 from smithy_core.client import ClientCall
 from smithy_core.endpoints import HOST_PREFIX, RESOLVED_ENDPOINT, EndpointAuthScheme
@@ -387,12 +387,21 @@ async def test_auth_option_signer_properties_override_scheme_defaults() -> None:
     }
 
 
+def _resolver(options: list[AuthOption], endpoint_chooses: bool) -> Any:
+    resolver = Mock(resolve_auth_scheme=Mock(return_value=options))
+    return EndpointAuthResolver(resolver) if endpoint_chooses else resolver
+
+
 def _signing_call(
-    scheme: Mock, option: AuthOption, endpoint: StubEndpoint
+    scheme: Mock,
+    option: AuthOption,
+    endpoint: StubEndpoint,
+    *,
+    endpoint_chooses: bool = True,
 ) -> ClientCall[Any, Any]:
     return replace(
         client_call(),
-        auth_scheme_resolver=Mock(resolve_auth_scheme=Mock(return_value=[option])),
+        auth_scheme_resolver=_resolver([option], endpoint_chooses),
         supported_auth_schemes={option.scheme_id: scheme},
         endpoint_resolver=Mock(resolve_endpoint=Mock(return_value=endpoint)),
     )
@@ -471,12 +480,16 @@ def _option(scheme: Mock) -> AuthOption:
 
 
 def _multi_auth_call(
-    schemes: list[Mock], endpoint: StubEndpoint, preference: tuple[str, ...] = ()
+    schemes: list[Mock],
+    endpoint: StubEndpoint,
+    preference: tuple[str, ...] = (),
+    *,
+    endpoint_chooses: bool = True,
 ) -> ClientCall[Any, Any]:
     options = [_option(scheme) for scheme in schemes]
     return replace(
         client_call(),
-        auth_scheme_resolver=Mock(resolve_auth_scheme=Mock(return_value=options)),
+        auth_scheme_resolver=_resolver(options, endpoint_chooses),
         supported_auth_schemes={scheme.scheme_id: scheme for scheme in schemes},
         endpoint_resolver=Mock(resolve_endpoint=Mock(return_value=endpoint)),
         auth_scheme_preference=preference,
@@ -490,16 +503,22 @@ def _multi_auth_call(
         (("second",), (), "second"),
         (("second", "second"), (), "second"),
         (("missing",), (), "first"),
-        (("second",), ("first",), "first"),
+        (("second",), ("first",), "second"),
         ((), ("second",), "second"),
+        (("missing",), ("second",), "second"),
+        ((), ("second", "first"), "second"),
+        (("first",), ("second", "first"), "first"),
     ],
     ids=[
         "model-order",
         "preferred",
         "repeated-preference",
         "unsupported-preference",
-        "endpoint-overrides-preference",
+        "preference-overrides-endpoint",
         "endpoint-overrides-model-order",
+        "endpoint-chooses-when-preference-unsupported",
+        "endpoint-order-overrides-model-order",
+        "preference-overrides-endpoint-order",
     ],
 )
 async def test_auth_scheme_selection(
@@ -545,6 +564,139 @@ async def test_endpoint_is_resolved_again_with_the_fallback_identity() -> None:
 
     assert seen == [identities["first"], identities["second"]]
     assert second.signer.return_value.sign.called
+
+
+async def test_only_an_endpoint_auth_resolver_lets_the_endpoint_choose() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    schemes = {name: _scheme(name) for name in ("first", "second")}
+    endpoint = StubEndpoint()
+    endpoint.auth_schemes = (
+        EndpointAuthScheme(
+            scheme_id=schemes["second"].scheme_id,
+            properties=TypedProperties({"scope": "endpoint"}),
+        ),
+    )
+
+    await harness.pipeline(
+        _multi_auth_call(list(schemes.values()), endpoint, endpoint_chooses=False)
+    )
+
+    # The modeled order holds, and the endpoint's entry for another scheme doesn't
+    # apply to the scheme signing the request.
+    sign = schemes["first"].signer.return_value.sign
+    assert sign.call_args.kwargs["properties"] == {}
+    assert not schemes["second"].signer.return_value.sign.called
+
+
+async def test_endpoint_signer_properties_apply_without_endpoint_auth() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    scheme = _scheme("first")
+    endpoint = StubEndpoint()
+    endpoint.auth_schemes = (
+        EndpointAuthScheme(
+            scheme_id=scheme.scheme_id,
+            properties=TypedProperties({"scope": "endpoint"}),
+        ),
+    )
+
+    await harness.pipeline(
+        _signing_call(scheme, _option(scheme), endpoint, endpoint_chooses=False)
+    )
+
+    sign = scheme.signer.return_value.sign
+    assert sign.call_args.kwargs["properties"] == {"scope": "endpoint"}
+
+
+def test_endpoint_auth_resolver_returns_the_wrapped_options() -> None:
+    options = [_option(_scheme("first"))]
+    resolver = _resolver(options, endpoint_chooses=True)
+    assert resolver.resolve_auth_scheme(auth_parameters=Mock()) == options
+
+
+async def test_an_endpoint_scheme_without_an_option_says_why() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    first, second = _scheme("first"), _scheme("second")
+    second.signer.side_effect = MissingDependencyError("install the extra")
+    endpoint = StubEndpoint()
+    endpoint.auth_schemes = (EndpointAuthScheme(scheme_id=second.scheme_id),)
+    # The resolver offers no option for the scheme the endpoint lists.
+    call = replace(
+        _multi_auth_call([first, second], endpoint),
+        auth_scheme_resolver=_resolver([_option(first)], endpoint_chooses=True),
+    )
+
+    with pytest.raises(MissingDependencyError, match="install the extra"):
+        await harness.pipeline(call)
+    assert not first.signer.return_value.sign.called
+
+
+@pytest.mark.parametrize("endpoint_chooses", [True, False])
+async def test_an_operation_without_auth_options_signs_with_the_endpoint_scheme(
+    endpoint_chooses: bool,
+) -> None:
+    # Like a noAuth operation of a service whose endpoints choose the scheme.
+    harness = pipeline_harness(NonDuplexTransport())
+    scheme = _scheme("first")
+    endpoint = StubEndpoint()
+    endpoint.auth_schemes = (
+        EndpointAuthScheme(
+            scheme_id=scheme.scheme_id,
+            properties=TypedProperties({"scope": "endpoint"}),
+        ),
+    )
+    call = replace(
+        _multi_auth_call([scheme], endpoint),
+        auth_scheme_resolver=_resolver([], endpoint_chooses),
+    )
+
+    await harness.pipeline(call)
+
+    sign = scheme.signer.return_value.sign
+    assert sign.called is endpoint_chooses
+    if endpoint_chooses:
+        assert sign.call_args.kwargs["properties"] == {"scope": "endpoint"}
+
+
+async def test_the_endpoint_can_choose_a_scheme_without_an_option() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    first, second = _scheme("first"), _scheme("second")
+    endpoint = StubEndpoint()
+    endpoint.auth_schemes = (EndpointAuthScheme(scheme_id=second.scheme_id),)
+    call = replace(
+        _multi_auth_call([first, second], endpoint),
+        auth_scheme_resolver=_resolver([_option(first)], endpoint_chooses=True),
+    )
+
+    await harness.pipeline(call)
+
+    assert second.signer.return_value.sign.called
+    assert not first.signer.return_value.sign.called
+
+
+async def test_a_scheme_missing_a_dependency_is_skipped() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    first, second = _scheme("first"), _scheme("second")
+    first.signer.side_effect = MissingDependencyError("install the extra")
+
+    await harness.pipeline(_multi_auth_call([first, second], StubEndpoint()))
+
+    assert second.signer.return_value.sign.called
+
+
+async def test_a_missing_dependency_is_raised_when_no_scheme_is_left() -> None:
+    harness = pipeline_harness(NonDuplexTransport())
+    scheme = _scheme("first")
+    scheme.signer.side_effect = MissingDependencyError("install the extra")
+    endpoint_resolver = Mock(resolve_endpoint=Mock(return_value=StubEndpoint()))
+    call = replace(
+        _multi_auth_call([scheme], StubEndpoint()),
+        endpoint_resolver=endpoint_resolver,
+    )
+
+    # The request isn't sent unsigned.
+    with pytest.raises(MissingDependencyError, match="install the extra"):
+        await harness.pipeline(call)
+    endpoint_resolver.resolve_endpoint.assert_not_called()
 
 
 def test_repeated_preference_names_select_an_option_once() -> None:

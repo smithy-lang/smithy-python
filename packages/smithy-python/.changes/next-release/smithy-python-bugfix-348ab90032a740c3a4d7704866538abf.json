@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Generated schemas keep the `aws.auth#unsignedPayload` trait, so the payload of an operation with it isn't signed."
+}

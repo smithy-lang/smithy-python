@@ -24,7 +24,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "smithy-aws-core[checksums, eventstream]~=0.20.0",
+    "smithy-aws-core[checksums, eventstream, sigv4a]~=0.20.0",
     "smithy-core~=0.17.0",
     "smithy-http[aiohttp, cbor, urllib3]~=0.14.0"
 ]

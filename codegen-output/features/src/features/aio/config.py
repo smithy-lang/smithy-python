@@ -13,6 +13,7 @@ from typing import (
 )
 
 from smithy_aws_core.aio.auth.sigv4 import AsyncSigV4AuthScheme
+from smithy_aws_core.aio.auth.sigv4a import AsyncSigV4aAuthScheme
 from smithy_aws_core.aio.config.aws_config import (
     AsyncAwsConfig,
     AsyncAwsConfigOverrides,
@@ -25,6 +26,7 @@ from smithy_aws_core.config.resolvers import (
     resolve_request_checksum_calculation_program,
     resolve_request_min_compression_size_bytes_program,
     resolve_response_checksum_validation_program,
+    resolve_sigv4a_signing_region_set_program,
     resolve_use_fips_endpoint_program,
 )
 from smithy_aws_core.config.types import (
@@ -37,6 +39,7 @@ from smithy_aws_core.config.validators import (
     validate_request_checksum_calculation,
     validate_request_min_compression_size_bytes,
     validate_response_checksum_validation,
+    validate_sigv4a_signing_region_set,
 )
 from smithy_aws_core.endpoints import AWS_RULES_EXTENSION
 from smithy_aws_core.identity.components import (
@@ -104,6 +107,8 @@ if TYPE_CHECKING:
         SubscribeToEventsOutput,
         TradeEventStreamInput,
         TradeEventStreamOutput,
+        UploadNoteInput,
+        UploadNoteOutput,
     )
 
     _ServiceInterceptor = Union[
@@ -116,6 +121,7 @@ if TYPE_CHECKING:
         Interceptor[PingInput, PingOutput, Any, Any],
         Interceptor[PutNoteInput, PutNoteOutput, Any, Any],
         Interceptor[PutThingInput, PutThingOutput, Any, Any],
+        Interceptor[UploadNoteInput, UploadNoteOutput, Any, Any],
         Interceptor[GetItemInput, GetItemOutput, Any, Any],
         Interceptor[ListItemsInput, ListItemsOutput, Any, Any],
         Interceptor[PublishEventsInput, PublishEventsOutput, Any, Any],
@@ -142,6 +148,7 @@ class AsyncFieldNotesConfigOverrides(AsyncAwsConfigOverrides, total=False):
     stage: str | None
     force_path_style: bool | None
     use_fips_endpoint: bool | None
+    sigv4a_signing_region_set: list[str] | None
     request_checksum_calculation: RequestChecksumCalculation | None
     response_checksum_validation: ResponseChecksumValidation | None
     disable_request_compression: bool | None
@@ -217,6 +224,14 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
     aws_session_token: str | None = None
     """The session token used with temporary AWS credentials."""
 
+    sigv4a_signing_region_set: list[str] | None = None
+    """
+    The regions a SigV4a signature is valid in. Defaults to the region set
+    of the endpoint, else the configured region. Set it in code, with the
+    AWS_SIGV4A_SIGNING_REGION_SET environment variable, or with
+    sigv4a_signing_region_set in the config file, as a comma-separated list.
+    """
+
     request_checksum_calculation: RequestChecksumCalculation | None = None
     """
     When to calculate checksums of request payloads: ``when_supported`` (the
@@ -271,6 +286,11 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
         "aws_access_key_id": FieldSpec(default=None),
         "aws_secret_access_key": FieldSpec(default=None),
         "aws_session_token": FieldSpec(default=None),
+        "sigv4a_signing_region_set": FieldSpec(
+            default=None,
+            resolver=resolve_sigv4a_signing_region_set_program,
+            validator=validate_sigv4a_signing_region_set,
+        ),
         "request_checksum_calculation": FieldSpec(
             default="when_supported",
             resolver=resolve_request_checksum_calculation_program,
@@ -315,6 +335,7 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
         "auth_schemes": FieldSpec(
             default_factory=lambda: {
                 ShapeID("aws.auth#sigv4"): AsyncSigV4AuthScheme(service="fieldnotes"),
+                ShapeID("aws.auth#sigv4a"): AsyncSigV4aAuthScheme(service="fieldnotes"),
                 ShapeID("smithy.api#httpApiKeyAuth"): AsyncAPIKeyAuthScheme(
                     name="Authorization",
                     location=APIKeyLocation.HEADER,

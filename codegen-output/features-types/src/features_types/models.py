@@ -48,6 +48,7 @@ _registry = ModelRegistry(
         "PutNoteOutput": "PUT_NOTE_OUTPUT",
         "PutThingInput": "PUT_THING_INPUT",
         "ThingTag": "THING_TAG",
+        "UploadNoteInput": "UPLOAD_NOTE_INPUT",
         "Alpha": "ALPHA",
         "DifferentShapeName": "DIFFERENT_SHAPE_NAME",
         "Gamma": "GAMMA",
@@ -139,6 +140,7 @@ _registry = ModelRegistry(
             "TradeEventStreamOutput",
             "TradeEvents",
             "Unit",
+            "UploadNoteInput",
         }
     ),
     service_error="ServiceError",
@@ -180,6 +182,7 @@ _model_names: tuple[str, ...] = (
     "PutNoteOutput",
     "PutThingInput",
     "ThingTag",
+    "UploadNoteInput",
     "Alpha",
     "DifferentShapeName",
     "Gamma",

@@ -8,6 +8,8 @@ from __future__ import annotations
 from ._http import AWSRequest, Field, Fields, URI
 from ._identity import AWSCredentialIdentity
 from .signers import (
+    SigV4aSigner,
+    SigV4aSigningProperties,
     SigV4ChunkSigner,
     SigV4EventSigner,
     SigV4Signer,
@@ -27,4 +29,6 @@ __all__ = (
     "SigV4EventSigner",
     "SigV4Signer",
     "SigV4SigningProperties",
+    "SigV4aSigner",
+    "SigV4aSigningProperties",
 )

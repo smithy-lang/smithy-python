@@ -6,6 +6,8 @@ from typing import Any
 
 from .deserializers import DeserializeableShape
 from .interfaces import TypedProperties as _TypedProperties
+from .interfaces.auth import AuthOption as _AuthOption
+from .interfaces.auth import AuthSchemeResolver as _AuthSchemeResolver
 from .interfaces.identity import Identity as _Identity
 from .schemas import APIOperation
 from .serializers import SerializeableShape
@@ -17,6 +19,7 @@ __all__ = [
     "AuthOption",
     "AuthParams",
     "DefaultAuthResolver",
+    "EndpointAuthResolver",
     "NoAuthResolver",
 ]
 
@@ -79,3 +82,33 @@ class NoAuthResolver:
     ) -> Sequence[AuthOption]:
         """Return no auth options."""
         return []
+
+
+class EndpointAuthResolver:
+    """An auth resolver whose options the endpoint's auth schemes choose from.
+
+    The rules of a few services list the auth schemes an endpoint accepts. A request
+    whose resolver is one of these is signed with the first of the endpoint's auth
+    schemes, in the endpoint's order, that the client supports, even one the wrapped
+    resolver offered no option for. It fails if there's none. A scheme named in the
+    auth scheme preference still takes precedence over the endpoint. Other
+    resolvers' options are used in their own order, and an endpoint's auth schemes
+    only adjust the signer properties of the scheme they name.
+    """
+
+    def __init__(self, resolver: _AuthSchemeResolver) -> None:
+        """Constructor.
+
+        :param resolver: The resolver whose options the endpoint chooses from.
+        """
+        self._resolver = resolver
+
+    def resolve_auth_scheme(
+        self, *, auth_parameters: AuthParams[Any, Any]
+    ) -> Sequence[_AuthOption]:
+        """Resolve the wrapped resolver's options.
+
+        :param auth_parameters: The parameters required for determining which
+            authentication schemes to potentially use.
+        """
+        return self._resolver.resolve_auth_scheme(auth_parameters=auth_parameters)

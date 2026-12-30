@@ -34,6 +34,7 @@ URLs, or `restJson1` if you do.
 | [`@httpBearerAuth`](https://smithy.io/2.0/spec/authentication-traits.html#httpbearerauth-trait) | `token`, `token_identity_resolver` |
 | [`@httpApiKeyAuth`](https://smithy.io/2.0/spec/authentication-traits.html#httpapikeyauth-trait) | `api_key`, `api_key_identity_resolver` |
 | [`aws.auth#sigv4`](https://smithy.io/2.0/aws/aws-auth.html#aws-auth-sigv4-trait) | AWS credentials. Only for services with `aws.api#service`. |
+| [`aws.auth#sigv4a`](https://smithy.io/2.0/aws/aws-auth.html#aws-auth-sigv4a-trait) | `sigv4a_signing_region_set`. Only for services with `aws.api#service`. The client depends on the `sigv4a` extra of `smithy-aws-core`. |
 
 An operation that allows only other schemes fails to generate. See
 [Authentication](../clients/configuration.md#authentication) for how callers pass
@@ -49,6 +50,7 @@ credentials.
 | `@retryable` | Treats the error as safe to retry. |
 | `@requestCompression` | Compresses large requests, and adds config to control it. |
 | `@endpoint` | Adds the host prefix to the operation's endpoint. |
+| `aws.auth#unsignedPayload` | Sends `UNSIGNED-PAYLOAD` in place of the payload hash over HTTPS. |
 | `@streaming` on a blob | Streams the body rather than loading it into memory. |
 | `@streaming` on a union | Sends or receives an [event stream](../clients/index.md#streaming). |
 | `smithy.rules#endpointBdd` | Resolves the endpoint from the service's rules. |

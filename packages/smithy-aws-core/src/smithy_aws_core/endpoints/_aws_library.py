@@ -17,6 +17,7 @@ from smithy_core.interfaces import TypedProperties as _TypedProperties
 from smithy_core.shapes import ShapeID
 from smithy_core.types import TypedProperties
 
+from .._private.auth import ENDPOINT_REGION_SET
 from ..business_metrics import AwsFeatureId, register_feature_id
 from ..traits import SigV4Trait
 
@@ -180,8 +181,23 @@ def _sigv4(entry: Mapping[str, Any]) -> EndpointAuthScheme:
 
 
 def _sigv4a(entry: Mapping[str, Any]) -> EndpointAuthScheme:
-    """The SigV4a endpoint auth scheme."""
-    return EndpointAuthScheme(scheme_id=_SIGV4A)
+    """The SigV4a endpoint auth scheme, with the entry's signing overrides.
+
+    The entry's region set is kept apart from the signer properties, since a region
+    set in the config takes precedence over it.
+    """
+    data: dict[str, Any] = {}
+    if (signing_name := entry.get("signingName")) is not None:
+        data["service"] = signing_name
+    if (region_set := entry.get("signingRegionSet")) is not None:
+        data[ENDPOINT_REGION_SET] = list(region_set)
+    if (disable_double_encoding := entry.get("disableDoubleEncoding")) is not None:
+        data["uri_encode_path"] = not disable_double_encoding
+    if (disable_normalize_path := entry.get("disableNormalizePath")) is not None:
+        data["normalize_path"] = not disable_normalize_path
+    properties = TypedProperties()
+    properties.data = data
+    return EndpointAuthScheme(scheme_id=_SIGV4A, properties=properties)
 
 
 def _sigv4_s3express(entry: Mapping[str, Any]) -> EndpointAuthScheme:

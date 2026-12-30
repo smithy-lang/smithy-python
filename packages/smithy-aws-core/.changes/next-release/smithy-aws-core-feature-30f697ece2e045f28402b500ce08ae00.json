@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `SigV4aAuthScheme`, `AsyncSigV4aAuthScheme` and `resolve_sigv4a_signing_region_set`, which reads `AWS_SIGV4A_SIGNING_REGION_SET` or `sigv4a_signing_region_set` in a shared config profile. The auth schemes need the `sigv4a` extra."
+}

@@ -635,12 +635,23 @@ The service's auth traits choose the scheme, and the endpoint only changes how
 it signs. The signer properties are the scheme's defaults, then the auth
 option's overrides, then the endpoint's overrides for the selected scheme, and
 later values win. For example, STS's `aws-global` Region signs for `us-east-1`
-instead of `config.region`.
+instead of `config.region`. An endpoint entry for another scheme changes
+nothing.
 
-When the endpoint lists auth schemes but not the resolved scheme, the request
-fails before signing with `UnsupportedAuthSchemeError`. In the AWS models, only
-some S3, SES v2, EventBridge, and CloudFront KeyValueStore endpoints do this,
-because they need SigV4a or S3 Express (see [Follow-Up Work](#follow-up-work)).
+S3, SESv2, EventBridge, and CloudFront KeyValueStore are the exception. Their
+endpoints have long chosen the scheme. For example, an S3 Multi-Region Access
+Point endpoint picks SigV4a. Most AWS SDKs let endpoints choose only for these
+services. Their generated configs default `auth_scheme_resolver` to an
+`EndpointAuthResolver` around the modeled resolver. With it, the request is
+signed with the first of the endpoint's auth schemes that the client can use.
+The client can use a scheme even if the resolver offered no option for it, such
+as for an operation without modeled auth. Other AWS SDKs do the same. A scheme
+that needs a missing dependency is skipped. If no scheme can be used, the
+request fails with `MissingDependencyError` when a listed scheme needs a
+missing dependency. Otherwise it fails with `UnsupportedAuthSchemeError`. A
+scheme that `auth_scheme_preference` names still wins, because manual
+configuration takes precedence over every other way of picking a scheme.
+Replacing `EndpointAuthResolver` with your own resolver turns this off.
 
 ### Faster URI Construction
 
@@ -669,9 +680,9 @@ Testing has two layers:
 
 - Applying rule headers in `set_service_endpoint`, which S3 Control needs.
 - A Python lowering for dynamic clients and Python code generation.
-- Legacy endpoint-driven auth resolution for S3, SES v2, EventBridge, and
-  CloudFront KeyValueStore. This is required once smithy-python supports SigV4a
-  or S3 Express. AWS SDKs keep this behavior for these four services only.
+- S3 Express session auth. S3 Express endpoints list only `sigv4-s3express`,
+  which has no auth scheme yet, so their requests fail with
+  `UnsupportedAuthSchemeError`.
 
 ## Appendix: Performance
 

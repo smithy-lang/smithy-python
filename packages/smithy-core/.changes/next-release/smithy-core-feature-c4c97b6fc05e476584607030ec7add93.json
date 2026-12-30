@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `EndpointAuthResolver`, which lets the endpoint choose the auth scheme. The client goes through the endpoint's auth schemes in order and signs with the first one it can use. With any other resolver, the endpoint only changes the signing properties of the scheme the resolver picks."
+}

@@ -16,6 +16,7 @@ BDD = EndpointBdd(
         ("ForcePathStyle", "boolean", True, False, None, "force_path_style"),
         ("Name", "string", False, None, None, None),
         ("Kind", "string", False, None, None, None),
+        ("EndpointId", "string", False, None, None, None),
     ),
     functions=("aws.partition", "booleanEquals", "isSet", "isValidHostLabel"),
     conditions=(
@@ -25,9 +26,11 @@ BDD = EndpointBdd(
         ((2, "isSet", (0, "Stage")), None),  # 3: isSet(Stage)
         ((2, "isSet", (0, "Region")), None),  # 4: isSet(Region)
         ((2, "aws.partition", (0, "Region")), "PartitionResult"),  # 5: PartitionResult = aws.partition(Region)
-        ((2, "booleanEquals", (0, "UseFIPS"), True), None),  # 6: booleanEquals(UseFIPS, true)
-        ((2, "isSet", (0, "Name")), None),  # 7: isSet(Name)
-        ((2, "isValidHostLabel", (0, "Name"), False), None),  # 8: isValidHostLabel(Name, false)
+        ((2, "isSet", (0, "EndpointId")), None),  # 6: isSet(EndpointId)
+        ((2, "isValidHostLabel", (0, "EndpointId"), True), None),  # 7: isValidHostLabel(EndpointId, true)
+        ((2, "booleanEquals", (0, "UseFIPS"), True), None),  # 8: booleanEquals(UseFIPS, true)
+        ((2, "isSet", (0, "Name")), None),  # 9: isSet(Name)
+        ((2, "isValidHostLabel", (0, "Name"), False), None),  # 10: isValidHostLabel(Name, false)
     ),
     results=(
         None,  # 0: no match
@@ -35,9 +38,10 @@ BDD = EndpointBdd(
         (6, "https://path.example.com", None, ()),  # 2
         (6, "https://{Name}.{Stage}.example.com", None, (("x-kind", ("{Kind}",)),)),  # 3
         (6, "https://{Stage}.example.com", (4, ("kind",), "{Kind}"), ()),  # 4
-        (6, "https://fieldnotes-fips.{Region}.{PartitionResult#dnsSuffix}", None, ()),  # 5
-        (6, "https://fieldnotes.{Region}.{PartitionResult#dnsSuffix}", (4, ("authSchemes",), (3, (4, ("name", "signingName", "signingRegion"), "sigv4", "fieldnotes", "{Region}"))), ()),  # 6
-        (5, "No region or stage"),  # 7
+        (6, "https://{EndpointId}.endpoint.fieldnotes.{PartitionResult#dnsSuffix}", (4, ("authSchemes",), (3, (4, ("name", "signingName", "signingRegionSet"), "sigv4a", "fieldnotes", (3, "*")))), ()),  # 5
+        (6, "https://fieldnotes-fips.{Region}.{PartitionResult#dnsSuffix}", None, ()),  # 6
+        (6, "https://fieldnotes.{Region}.{PartitionResult#dnsSuffix}", (4, ("authSchemes",), (3, (4, ("name", "signingName", "signingRegion"), "sigv4", "fieldnotes", "{Region}"))), ()),  # 7
+        (5, "No region or stage"),  # 8
     ),
     root=2,
     # (condition, high, low); 1 and -1 are terminals, a negative reference is a
@@ -47,12 +51,14 @@ BDD = EndpointBdd(
         0, 100_000_001, 3,
         1, 100_000_002, 4,
         2, 5, 6,
-        3, 9, 6,
-        4, 7, 100_000_007,
-        5, 8, 100_000_007,
-        6, 100_000_005, 100_000_006,
-        7, 10, 100_000_004,
-        8, 100_000_003, 100_000_004,
+        3, 11, 6,
+        4, 7, 100_000_008,
+        5, 8, 100_000_008,
+        6, 9, 10,
+        7, 100_000_005, 10,
+        8, 100_000_006, 100_000_007,
+        9, 12, 100_000_004,
+        10, 100_000_003, 100_000_004,
     ),
 )
 # fmt: on

@@ -16,6 +16,8 @@ from types import ModuleType
 from typing import Any, NamedTuple
 
 import pytest
+from aws_sdk_signers import SigV4Signer
+from aws_sdk_signers.aio import AsyncSigV4Signer
 from diffs import projections
 from smithy_aws_core.aio.identity.chain import AsyncIdentityChain
 from smithy_aws_core.config.exceptions import ConfigError
@@ -25,6 +27,7 @@ from smithy_cbor import loads
 from smithy_core import waiters as sync_waiters
 from smithy_core.aio import waiters as async_waiters
 from smithy_core.aio.types import AsyncBytesReader
+from smithy_core.auth import EndpointAuthResolver
 from smithy_core.exceptions import SmithyIdentityError, WaiterFailureError
 from smithy_core.retries import SimpleRetryStrategy
 from smithy_http import HTTPResponse, tuples_to_fields
@@ -203,7 +206,7 @@ def test_generated_endpoint_tests_pass(aws_env: pytest.MonkeyPatch) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "17 passed" in result.stdout
+    assert "19 passed" in result.stdout
     assert "skipped" not in result.stdout
 
 
@@ -434,6 +437,123 @@ def test_bearer_clients_default_to_the_token_chain(
     assert transport.requests == []
     chain = AsyncIdentityChain if aio else IdentityChain
     assert isinstance(client._config.token_identity_resolver, chain)
+
+
+@pytest.mark.parametrize("aio", [False, True])
+@pytest.mark.parametrize(
+    ("region_set", "header"),
+    [(None, "us-west-2"), (["us-east-1", "eu-west-1"], "us-east-1,eu-west-1")],
+    ids=["config-region", "config-region-set"],
+)
+def test_sigv4a_signs_when_preferred(
+    features: ModuleType,
+    aio: bool,
+    region_set: list[str] | None,
+    header: str,
+    aws_env: pytest.MonkeyPatch,
+) -> None:
+    client, transport = _client(
+        features,
+        aio,
+        endpoint_uri=_ENDPOINT,
+        auth_scheme_preference=["sigv4a"],
+        sigv4a_signing_region_set=region_set,
+    )
+    _call(aio, client.put_note(text="hi"))
+    (request,) = transport.requests
+    authorization = request.fields["Authorization"].as_string()
+    assert authorization.startswith("AWS4-ECDSA-P256-SHA256 Credential=AKIDFROMENV/")
+    # The credential scope has no region.
+    assert "/fieldnotes/aws4_request" in authorization
+    assert "x-amz-region-set" in authorization
+    assert request.fields["X-Amz-Region-Set"].as_string() == header
+
+
+@pytest.mark.parametrize("aio", [False, True])
+def test_sigv4a_preference_and_region_set_apply_per_call(
+    features: ModuleType, aio: bool, aws_env: pytest.MonkeyPatch
+) -> None:
+    body = b"\xa1\x62id\x62n1"
+    client, transport = _client(features, aio, body, body, body, endpoint_uri=_ENDPOINT)
+
+    def prefer_sigv4a(config: Any) -> None:
+        config.auth_scheme_preference = ["sigv4a"]
+
+    def region_set(config: Any) -> None:
+        config.sigv4a_signing_region_set = ["eu-west-1", "ap-south-1"]
+
+    _call(aio, client.put_note(text="hi", plugins=[prefer_sigv4a]))
+    _call(aio, client.put_note(text="hi", plugins=[prefer_sigv4a, region_set]))
+    _call(aio, client.put_note(text="hi"))
+    preferred, with_region_set, default = transport.requests
+    assert preferred.fields["Authorization"].as_string().startswith("AWS4-ECDSA")
+    assert preferred.fields["X-Amz-Region-Set"].as_string() == "us-west-2"
+    region_set_header = with_region_set.fields["X-Amz-Region-Set"].as_string()
+    assert region_set_header == "eu-west-1,ap-south-1"
+    # The plugins changed only their own calls.
+    assert default.fields["Authorization"].as_string().startswith("AWS4-HMAC-SHA256")
+    assert client._config.auth_scheme_preference is None
+    assert client._config.sigv4a_signing_region_set is None
+
+
+@pytest.mark.parametrize("aio", [False, True])
+@pytest.mark.parametrize("endpoint_chooses", [False, True])
+def test_only_an_endpoint_auth_resolver_signs_with_the_endpoint_scheme(
+    features: ModuleType,
+    aio: bool,
+    endpoint_chooses: bool,
+    aws_env: pytest.MonkeyPatch,
+) -> None:
+    # The global endpoint lists only SigV4a, for the region set "*". Field Notes
+    # isn't one of the services whose endpoints choose the scheme, so its default
+    # resolver keeps SigV4.
+    overrides: dict[str, Any] = {}
+    if endpoint_chooses:
+        resolver = importlib.import_module(f"{_FEATURES.package}.auth")
+        overrides["auth_scheme_resolver"] = EndpointAuthResolver(
+            resolver.HTTPAuthSchemeResolver()
+        )
+    client, transport = _client(features, aio, **overrides)
+    _call(aio, client.put_note(text="hi", endpoint_id="abcde.veo"))
+    (request,) = transport.requests
+    assert request.destination.host == "abcde.veo.endpoint.fieldnotes.amazonaws.com"
+    authorization = request.fields["Authorization"].as_string()
+    if endpoint_chooses:
+        assert authorization.startswith("AWS4-ECDSA-P256-SHA256 ")
+        assert request.fields["X-Amz-Region-Set"].as_string() == "*"
+    else:
+        assert authorization.startswith("AWS4-HMAC-SHA256 ")
+        assert "/us-west-2/fieldnotes/aws4_request" in authorization
+
+
+@pytest.mark.parametrize("aio", [False, True])
+def test_unsigned_payload_operations_send_unsigned_payload(
+    features: ModuleType, aio: bool, aws_env: pytest.MonkeyPatch
+) -> None:
+    signed: list[tuple[Any, Any]] = []
+    signer = AsyncSigV4Signer if aio else SigV4Signer
+    sign = signer.sign
+
+    def record(self: Any, *, request: Any, identity: Any, properties: Any) -> Any:
+        signed.append((request, properties))
+        return sign(self, request=request, identity=identity, properties=properties)
+
+    aws_env.setattr(signer, "sign", record)
+    client, transport = _client(features, aio, endpoint_uri=_ENDPOINT)
+    _call(aio, client.upload_note(content=b"note"))
+    _call(aio, client.put_note(text="hi"))
+    (upload_request, upload), (_, put) = signed
+    assert upload["payload_signing_enabled"] is False
+    assert "payload_signing_enabled" not in put
+    sent_upload, sent_put = transport.requests
+    # The service reads the payload hash it was signed with from this header.
+    assert sent_upload.fields["X-Amz-Content-SHA256"].as_string() == "UNSIGNED-PAYLOAD"
+    assert "X-Amz-Content-SHA256" not in sent_put.fields
+    # Over HTTPS, the canonical request has UNSIGNED-PAYLOAD as the payload hash.
+    canonical = SigV4Signer().canonical_request(
+        signing_properties=upload, request=upload_request
+    )
+    assert canonical.endswith("\nUNSIGNED-PAYLOAD")
 
 
 # CBOR {"items": ["a", "b"], "nextToken": "t1"}, then {"items": ["c"]}.

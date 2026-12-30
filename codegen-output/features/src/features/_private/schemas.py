@@ -91,17 +91,23 @@ _PO = "PingOutput"
 _P = "Ping"
 _PNI = "PutNoteInput"
 _cA = "checksumAlgorithm"
+_eI = "endpointId"
+_sP = "smithy.rules#contextParam"
 _PNO = "PutNoteOutput"
 _PN = "PutNote"
 _PNl = "PluginNames"
 _TT = "ThingTag"
 _PTI = "PutThingInput"
-_sP = "smithy.rules#contextParam"
 _tag = "tag"
 _p = "plugins"
 _PTO = "PutThingOutput"
 _PT = "PutThing"
 _sC = "smithy.api#requestCompression"
+_UNI = "UploadNoteInput"
+_con = "content"
+_UNO = "UploadNoteOutput"
+_UN = "UploadNote"
+_aP = "aws.auth#unsignedPayload"
 n2 = "smithy.python.tests.handwritten"
 _GII = "GetItemInput"
 _IS = "ItemStatus"
@@ -166,6 +172,7 @@ _TES = "TradeEventStream"
 _FN = "FieldNotes"
 _aw = "aws.api#service"
 _aws = "aws.auth#sigv4"
+_awsa = "aws.auth#sigv4a"
 _sAKA = "smithy.api#httpApiKeyAuth"
 _sBA = "smithy.api#httpBearerAuth"
 _sCm = "smithy.protocols#rpcv2Cbor"
@@ -438,8 +445,12 @@ PUT_NOTE_INPUT: StaticSchema = (
     n1,
     _PNI,
     {_smith: None},
-    (_t, _cA),
-    ((3, 0), (CHECKSUM_ALGORITHM, 0)),
+    (_t, _cA, _eI),
+    (
+        (3, 0),
+        (CHECKSUM_ALGORITHM, 0),
+        (3, {_sP: MappingProxyType({"name": "EndpointId"})}),
+    ),
 )
 
 PUT_NOTE_OUTPUT: StaticSchema = (18, n1, _PNO, {_smithy: None}, (_id,), ((3, 0),))
@@ -490,6 +501,20 @@ PUT_THING: StaticOperationSchema = (
     },
     PUT_THING_INPUT,
     PUT_THING_OUTPUT,
+    (),
+)
+
+UPLOAD_NOTE_INPUT: StaticSchema = (18, n1, _UNI, {_smith: None}, (_con,), ((1, 0),))
+
+UPLOAD_NOTE_OUTPUT: StaticSchema = (18, n1, _UNO, {_sSI: _sU, _smithy: None})
+
+UPLOAD_NOTE: StaticOperationSchema = (
+    23,
+    n1,
+    _UN,
+    {_aP: None},
+    UPLOAD_NOTE_INPUT,
+    UPLOAD_NOTE_OUTPUT,
     (),
 )
 
@@ -778,6 +803,7 @@ FIELD_NOTES: StaticSchema = (
     {
         _aw: MappingProxyType({"sdkId": "Field Notes"}),
         _aws: MappingProxyType({"name": "fieldnotes"}),
+        _awsa: MappingProxyType({"name": "fieldnotes"}),
         _sAKA: MappingProxyType(
             {"name": "Authorization", "in": "header", "scheme": "ApiKey"}
         ),

@@ -101,7 +101,10 @@ __all__ = [
     "TradeEventsGamma",
     "TradeEventsThrottle",
     "TradeEventsUnknown",
+    "UPLOAD_NOTE",
     "Unit",
+    "UploadNoteInput",
+    "UploadNoteOutput",
 ]
 
 class _SerdeShape:
@@ -402,12 +405,22 @@ class PutNoteInput(_SerdeShape):
 
     text: str | None = ...
     checksum_algorithm: str | None = ...
+    endpoint_id: str | None = ...
+    """
+    Sends the request to a global endpoint, whose rules return a SigV4a auth
+    scheme.
+    """
 
 class PutNoteInputDict(TypedDict, total=False):
     """Dictionary form of `PutNoteInput`."""
 
     text: str | None
     checksum_algorithm: str | None
+    endpoint_id: str | None
+    """
+    Sends the request to a global endpoint, whose rules return a SigV4a auth
+    scheme.
+    """
 
 @dataclass(kw_only=True)
 class PutNoteOutput(_SerdeShape):
@@ -461,6 +474,29 @@ class ThingTagDict(TypedDict, total=False):
 
     key: str | None
     value: str | None
+
+@dataclass(kw_only=True)
+class UploadNoteInput(_SerdeShape):
+    """Dataclass for UploadNoteInput structure."""
+
+    content: bytes | None = ...
+
+class UploadNoteInputDict(TypedDict, total=False):
+    """Dictionary form of `UploadNoteInput`."""
+
+    content: bytes | None
+
+@dataclass(kw_only=True)
+class UploadNoteOutput(_SerdeShape):
+    """Dataclass for UploadNoteOutput structure."""
+
+    response_metadata: ResponseMetadata = ...
+    """
+    Metadata about the response that produced this output. Use this to
+    recover the request identifiers a service's support team needs in order
+    to investigate a call. Members of the metadata are individually
+    optional.
+    """
 
 @dataclass(kw_only=True)
 class Unit(_SerdeShape):
@@ -793,6 +829,7 @@ LIST_NOTES: APIOperation[ListNotesInput, ListNotesOutput]
 PING: APIOperation[PingInput, PingOutput]
 PUT_NOTE: APIOperation[PutNoteInput, PutNoteOutput]
 PUT_THING: APIOperation[PutThingInput, PutThingOutput]
+UPLOAD_NOTE: APIOperation[UploadNoteInput, UploadNoteOutput]
 GET_ITEM: APIOperation[GetItemInput, GetItemOutput]
 LIST_ITEMS: APIOperation[ListItemsInput, ListItemsOutput]
 PUBLISH_EVENTS: APIOperation[PublishEventsInput, PublishEventsOutput]

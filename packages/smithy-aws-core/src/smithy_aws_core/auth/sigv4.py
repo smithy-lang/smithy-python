@@ -1,6 +1,6 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
-from typing import Any, Self
+from typing import Self
 
 from aws_sdk_signers import SigV4Signer, SigV4SigningProperties
 from smithy_core.exceptions import SmithyIdentityError
@@ -9,8 +9,7 @@ from smithy_core.interfaces.auth import AuthScheme, Signer
 from smithy_core.shapes import ShapeID
 from smithy_http.interfaces import HTTPRequest
 
-from ..business_metrics import get_feature_ids
-from ..identity import AWS_IDENTITY_CONFIG
+from .._private.auth import AWSCredentialsAuthSchemeBase, unsigned_payload
 from ..identity.components import (
     AWSCredentialsIdentity,
     AWSCredentialsResolver,
@@ -21,33 +20,10 @@ from ..traits import SigV4Trait
 __all__ = ["SigV4AuthScheme"]
 
 
-class _SigV4AuthSchemeBase:
+class _SigV4AuthSchemeBase(AWSCredentialsAuthSchemeBase):
     """SigV4 auth scheme logic shared by the sync and async schemes."""
 
     scheme_id: ShapeID = SigV4Trait.id
-
-    def __init__(self, *, service: str) -> None:
-        self._service = service
-
-    def identity_properties(
-        self, *, context: _TypedProperties
-    ) -> AWSIdentityProperties:
-        config = context[AWS_IDENTITY_CONFIG]
-        return {
-            "access_key_id": config.aws_access_key_id,
-            "secret_access_key": config.aws_secret_access_key,
-            "session_token": config.aws_session_token,
-            "_feature_ids": get_feature_ids(context),
-        }
-
-    def identity_resolver(self, *, context: _TypedProperties) -> Any:
-        config = context.get("config")
-        if config is None or config.aws_credentials_identity_resolver is None:
-            raise SmithyIdentityError(
-                "Attempted to use SigV4 auth, but aws_credentials_identity_resolver was not "
-                "set on the config."
-            )
-        return config.aws_credentials_identity_resolver
 
     def signer_properties(self, *, context: _TypedProperties) -> SigV4SigningProperties:
         config = context.get("config")
@@ -55,10 +31,15 @@ class _SigV4AuthSchemeBase:
             raise SmithyIdentityError(
                 "Attempted to use SigV4 auth, but region was not set on the config."
             )
-        return {
+        properties: SigV4SigningProperties = {
             "region": config.region,
             "service": self._service,
         }
+        if unsigned_payload(context):
+            # The service reads the payload hash from X-Amz-Content-SHA256.
+            properties["payload_signing_enabled"] = False
+            properties["content_checksum_enabled"] = True
+        return properties
 
     @classmethod
     def from_trait(cls, trait: SigV4Trait, /) -> Self:

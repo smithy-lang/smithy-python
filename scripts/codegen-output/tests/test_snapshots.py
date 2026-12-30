@@ -33,7 +33,7 @@ _PROJECTIONS = {
 }
 _COUNTS = {
     # Data schemas and public model exports, including ServiceError.
-    "features-types": (55, 69),
+    "features-types": (56, 70),
 }
 _SOURCE_TRAITS = {
     "smithy.api#required",

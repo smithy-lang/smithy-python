@@ -9,5 +9,6 @@ Python client for FieldNotes
 An AWS service that uses every client feature the generator supports.
 
 Its endpoint rules read config, input, and operation values. Its
-operations use [SigV4](https://smithy.io/2.0/aws/aws-auth.html), bearer
-token auth, API key auth, optional auth, and no auth.
+operations use [SigV4](https://smithy.io/2.0/aws/aws-auth.html), SigV4a,
+an unsigned payload, bearer token auth, API key auth, optional auth, and
+no auth.

@@ -70,7 +70,9 @@ A service with the `aws.api#service` trait gets a client built for AWS:
   `AsyncDynamoDBClient`.
 - Config comes from environment variables and shared AWS config files. Create one
   with `resolve()`.
-- Requests are signed with SigV4, using the default credentials chain.
+- Requests are signed with SigV4 and the default credentials chain. A client
+  whose service supports SigV4a uses it when `auth_scheme_preference` or the
+  endpoint picks it.
 
 If you want a client for an AWS service, use the
 [AWS SDK for Python](https://github.com/aws/aws-sdk-python), which publishes them

@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Added `MissingDependencyError`. The request pipeline skips an auth scheme whose `signer()` raises it and tries the next auth option."
+}

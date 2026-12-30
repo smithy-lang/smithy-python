@@ -53,7 +53,140 @@ class SigV4SigningProperties(TypedDict, total=False):
     normalize_path: bool
 
 
-class SigV4SignerBase:
+class CanonicalRequestProperties(TypedDict, total=False):
+    """The signing properties that shape the canonical request.
+
+    SigV4 and SigV4a build the canonical request the same way.
+    """
+
+    date: str
+    payload_signing_enabled: bool
+    content_checksum_enabled: bool
+    uri_encode_path: bool
+    normalize_path: bool
+
+
+class CanonicalRequestBase:
+    """Builds the canonical request shared by SigV4 and SigV4a.
+
+    Subclasses supply ``_hash_body``, the only step that reads the request body.
+    """
+
+    def _canonical_request(
+        self, signing_properties: CanonicalRequestProperties, request: AWSRequest
+    ) -> Program[str]:
+        canonical_request, _ = yield from self._canonical_request_and_fields(
+            signing_properties, request
+        )
+        return canonical_request
+
+    def _canonical_request_and_fields(
+        self, signing_properties: CanonicalRequestProperties, request: AWSRequest
+    ) -> Program[tuple[str, dict[str, str]]]:
+        # The payload goes first so its field modifications are in place before the
+        # canonical fields are chosen.
+        canonical_payload = yield from self._format_canonical_payload(
+            request=request, signing_properties=signing_properties
+        )
+        canonical_path = self._format_canonical_path(
+            path=request.destination.path, signing_properties=signing_properties
+        )
+        canonical_query = self._format_canonical_query(query=request.destination.query)
+        normalized_fields = self._normalize_signing_fields(request=request)
+        canonical_fields = self._format_canonical_fields(fields=normalized_fields)
+        canonical_request = (
+            f"{request.method.upper()}\n"
+            f"{canonical_path}\n"
+            f"{canonical_query}\n"
+            f"{canonical_fields}\n"
+            f"{';'.join(normalized_fields)}\n"
+            f"{canonical_payload}"
+        )
+        return canonical_request, normalized_fields
+
+    def _hash_body(self, request: AWSRequest) -> Any:
+        """Effect: hash a request body that isn't None, returning the hex digest."""
+        raise NotImplementedError
+
+    def _format_canonical_path(
+        self, *, path: str | None, signing_properties: CanonicalRequestProperties
+    ) -> str:
+        if path is None:
+            path = "/"
+
+        uri_encode_path = signing_properties.get("uri_encode_path", True)
+        if signing_properties.get("normalize_path", True):
+            path = remove_dot_segments(path, remove_consecutive_slashes=uri_encode_path)
+        if uri_encode_path:
+            return quote(string=path, safe="/")
+        return path
+
+    def _format_canonical_query(self, *, query: str | None) -> str:
+        if query is None:
+            return ""
+
+        query_params = parse_qsl(qs=query, keep_blank_values=True)
+        query_parts = (
+            (quote(string=key, safe=""), quote(string=value, safe=""))
+            for key, value in query_params
+        )
+        # key-value pairs must be in sorted order for their encoded forms.
+        return "&".join(f"{key}={value}" for key, value in sorted(query_parts))
+
+    def _normalize_signing_fields(self, *, request: AWSRequest) -> dict[str, str]:
+        # A field with no values is never sent, and trailers aren't headers, so
+        # signing either would claim a header line the service never receives.
+        normalized_fields = {
+            field.name.lower(): _canonical_field_value(field.values)
+            for field in request.fields
+            if field.kind == "header"
+            and field.values
+            and field.name.lower() not in HEADERS_EXCLUDED_FROM_SIGNING
+        }
+        if "host" not in normalized_fields:
+            normalized_fields["host"] = self._normalize_host_field(
+                uri=request.destination  # type: ignore - TODO(pyright)
+            )
+
+        return dict(sorted(normalized_fields.items()))
+
+    def _normalize_host_field(self, *, uri: URI) -> str:
+        if uri.port is not None and DEFAULT_PORTS.get(uri.scheme) == uri.port:
+            uri_dict = uri.to_dict()
+            uri_dict.update({"port": None})
+            uri = URI(**uri_dict)
+        return uri.netloc
+
+    def _format_canonical_fields(self, *, fields: dict[str, str]) -> str:
+        return "".join(f"{key}:{value}\n" for key, value in fields.items())
+
+    def _format_canonical_payload(
+        self,
+        *,
+        request: AWSRequest,
+        signing_properties: CanonicalRequestProperties,
+    ) -> Program[str]:
+        if (preset := preset_payload_hash(request)) is not None:
+            return preset
+
+        # All insecure connections should be signed
+        if request.destination.scheme == "https" and not signing_properties.get(
+            "payload_signing_enabled", True
+        ):
+            payload_hash = UNSIGNED_PAYLOAD
+        elif request.body is None:
+            payload_hash = EMPTY_SHA256_HASH
+        else:
+            payload_hash = yield lambda: self._hash_body(request)
+
+        if signing_properties.get("content_checksum_enabled", False):
+            request.fields.set_field(
+                Field(name="X-Amz-Content-SHA256", values=[payload_hash])
+            )
+        return payload_hash
+
+
+class SigV4SignerBase(CanonicalRequestBase):
     """The AWS Signature Version 4 algorithm, written once for both signers.
 
     Subclasses drive ``_sign`` and ``_canonical_request`` in their own mode and supply
@@ -162,42 +295,6 @@ class SigV4SignerBase:
         )
         return new_request
 
-    def _canonical_request(
-        self, signing_properties: SigV4SigningProperties, request: AWSRequest
-    ) -> Program[str]:
-        canonical_request, _ = yield from self._canonical_request_and_fields(
-            signing_properties, request
-        )
-        return canonical_request
-
-    def _canonical_request_and_fields(
-        self, signing_properties: SigV4SigningProperties, request: AWSRequest
-    ) -> Program[tuple[str, dict[str, str]]]:
-        # The payload goes first so its field modifications are in place before the
-        # canonical fields are chosen.
-        canonical_payload = yield from self._format_canonical_payload(
-            request=request, signing_properties=signing_properties
-        )
-        canonical_path = self._format_canonical_path(
-            path=request.destination.path, signing_properties=signing_properties
-        )
-        canonical_query = self._format_canonical_query(query=request.destination.query)
-        normalized_fields = self._normalize_signing_fields(request=request)
-        canonical_fields = self._format_canonical_fields(fields=normalized_fields)
-        canonical_request = (
-            f"{request.method.upper()}\n"
-            f"{canonical_path}\n"
-            f"{canonical_query}\n"
-            f"{canonical_fields}\n"
-            f"{';'.join(normalized_fields)}\n"
-            f"{canonical_payload}"
-        )
-        return canonical_request, normalized_fields
-
-    def _hash_body(self, request: AWSRequest) -> Any:
-        """Effect: hash a request body that isn't None, returning the hex digest."""
-        raise NotImplementedError
-
     def _apply_required_fields(
         self,
         *,
@@ -219,83 +316,6 @@ class SigV4SignerBase:
             request.fields.set_field(
                 Field(name="X-Amz-Security-Token", values=[identity.session_token])
             )
-
-    def _format_canonical_path(
-        self, *, path: str | None, signing_properties: SigV4SigningProperties
-    ) -> str:
-        if path is None:
-            path = "/"
-
-        uri_encode_path = signing_properties.get("uri_encode_path", True)
-        if signing_properties.get("normalize_path", True):
-            path = remove_dot_segments(path, remove_consecutive_slashes=uri_encode_path)
-        if uri_encode_path:
-            return quote(string=path, safe="/")
-        return path
-
-    def _format_canonical_query(self, *, query: str | None) -> str:
-        if query is None:
-            return ""
-
-        query_params = parse_qsl(qs=query, keep_blank_values=True)
-        query_parts = (
-            (quote(string=key, safe=""), quote(string=value, safe=""))
-            for key, value in query_params
-        )
-        # key-value pairs must be in sorted order for their encoded forms.
-        return "&".join(f"{key}={value}" for key, value in sorted(query_parts))
-
-    def _normalize_signing_fields(self, *, request: AWSRequest) -> dict[str, str]:
-        # A field with no values is never sent, and trailers aren't headers, so
-        # signing either would claim a header line the service never receives.
-        normalized_fields = {
-            field.name.lower(): _canonical_field_value(field.values)
-            for field in request.fields
-            if field.kind == "header"
-            and field.values
-            and field.name.lower() not in HEADERS_EXCLUDED_FROM_SIGNING
-        }
-        if "host" not in normalized_fields:
-            normalized_fields["host"] = self._normalize_host_field(
-                uri=request.destination  # type: ignore - TODO(pyright)
-            )
-
-        return dict(sorted(normalized_fields.items()))
-
-    def _normalize_host_field(self, *, uri: URI) -> str:
-        if uri.port is not None and DEFAULT_PORTS.get(uri.scheme) == uri.port:
-            uri_dict = uri.to_dict()
-            uri_dict.update({"port": None})
-            uri = URI(**uri_dict)
-        return uri.netloc
-
-    def _format_canonical_fields(self, *, fields: dict[str, str]) -> str:
-        return "".join(f"{key}:{value}\n" for key, value in fields.items())
-
-    def _format_canonical_payload(
-        self,
-        *,
-        request: AWSRequest,
-        signing_properties: SigV4SigningProperties,
-    ) -> Program[str]:
-        if (preset := preset_payload_hash(request)) is not None:
-            return preset
-
-        # All insecure connections should be signed
-        if request.destination.scheme == "https" and not signing_properties.get(
-            "payload_signing_enabled", True
-        ):
-            payload_hash = UNSIGNED_PAYLOAD
-        elif request.body is None:
-            payload_hash = EMPTY_SHA256_HASH
-        else:
-            payload_hash = yield lambda: self._hash_body(request)
-
-        if signing_properties.get("content_checksum_enabled", False):
-            request.fields.set_field(
-                Field(name="X-Amz-Content-SHA256", values=[payload_hash])
-            )
-        return payload_hash
 
 
 def signing_key(secret_key: str, signing_properties: SigV4SigningProperties) -> bytes:

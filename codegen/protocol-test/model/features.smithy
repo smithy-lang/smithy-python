@@ -4,6 +4,8 @@ namespace example.features
 
 use aws.api#service
 use aws.auth#sigv4
+use aws.auth#sigv4a
+use aws.auth#unsignedPayload
 use aws.protocols#httpChecksum
 use example#GetExample
 use smithy.protocols#rpcv2Cbor
@@ -20,9 +22,10 @@ use smithy.rules#staticContextParams
 use smithy.test#smokeTests
 use smithy.waiters#waitable
 
-@documentation("<p>An AWS service that uses every client feature the generator supports.</p> <p>Its endpoint rules read config, input, and operation values. Its operations use <a href=\"https://smithy.io/2.0/aws/aws-auth.html\">SigV4</a>, bearer token auth, API key auth, optional auth, and no auth.</p>")
+@documentation("<p>An AWS service that uses every client feature the generator supports.</p> <p>Its endpoint rules read config, input, and operation values. Its operations use <a href=\"https://smithy.io/2.0/aws/aws-auth.html\">SigV4</a>, SigV4a, an unsigned payload, bearer token auth, API key auth, optional auth, and no auth.</p>")
 @service(sdkId: "Field Notes")
 @sigv4(name: "fieldnotes")
+@sigv4a(name: "fieldnotes")
 @rpcv2Cbor(
     http: ["h2", "http/1.1"]
     eventStreamHttp: ["h2"]
@@ -49,6 +52,7 @@ use smithy.waiters#waitable
         ForcePathStyle: { type: "boolean", required: true, default: false, documentation: "Forces path-style addressing." }
         Name: { type: "string", documentation: "The thing name." }
         Kind: { type: "string", documentation: "The operation kind." }
+        EndpointId: { type: "string", documentation: "The global endpoint to send the request to." }
     }
     rules: [
         {
@@ -172,6 +176,40 @@ use smithy.waiters#waitable
                 }
             ]
             rules: [
+                {
+                    conditions: [
+                        {
+                            fn: "isSet"
+                            argv: [
+                                {
+                                    ref: "EndpointId"
+                                }
+                            ]
+                        }
+                        {
+                            fn: "isValidHostLabel"
+                            argv: [
+                                {
+                                    ref: "EndpointId"
+                                }
+                                true
+                            ]
+                        }
+                    ]
+                    endpoint: {
+                        url: "https://{EndpointId}.endpoint.fieldnotes.{PartitionResult#dnsSuffix}"
+                        properties: {
+                            authSchemes: [
+                                {
+                                    name: "sigv4a"
+                                    signingName: "fieldnotes"
+                                    signingRegionSet: ["*"]
+                                }
+                            ]
+                        }
+                    }
+                    type: "endpoint"
+                }
                 {
                     conditions: [
                         {
@@ -324,6 +362,31 @@ use smithy.waiters#waitable
             ]
         }
         {
+            documentation: "Global endpoint from input, with a SigV4a auth scheme"
+            params: { Region: "us-west-2", EndpointId: "abcde.veo" }
+            expect: {
+                endpoint: {
+                    url: "https://abcde.veo.endpoint.fieldnotes.amazonaws.com"
+                    properties: {
+                        authSchemes: [
+                            {
+                                name: "sigv4a"
+                                signingName: "fieldnotes"
+                                signingRegionSet: ["*"]
+                            }
+                        ]
+                    }
+                }
+            }
+            operationInputs: [
+                {
+                    operationName: "PutNote"
+                    builtInParams: { "AWS::Region": "us-west-2" }
+                    operationParams: { endpointId: "abcde.veo" }
+                }
+            ]
+        }
+        {
             documentation: "Partition from the region"
             params: { Region: "cn-north-1" }
             expect: {
@@ -384,6 +447,7 @@ service FieldNotes {
         PutThing
         SubscribeToEvents
         TradeEventStream
+        UploadNote
     ]
     rename: {
         "example#Example": "RenamedExample"
@@ -557,8 +621,14 @@ operation Ping {}
 operation PutNote {
     input := {
         text: String
+
         checksumAlgorithm: ChecksumAlgorithm
+
+        /// Sends the request to a global endpoint, whose rules return a SigV4a auth scheme.
+        @contextParam(name: "EndpointId")
+        endpointId: String
     }
+
     output := {
         id: String
     }
@@ -596,6 +666,14 @@ operation PutThing {
         tag: ThingTag
 
         plugins: PluginNames
+    }
+}
+
+/// Uploads note content, signed with SigV4 but without signing the payload.
+@unsignedPayload
+operation UploadNote {
+    input := {
+        content: Blob
     }
 }
 

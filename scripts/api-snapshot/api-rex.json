@@ -8,6 +8,8 @@
     "SigV4EventSigner": "rex-class",
     "SigV4Signer": "rex-class",
     "SigV4SigningProperties": "rex-class",
+    "SigV4aSigner": "rex-class",
+    "SigV4aSigningProperties": "rex-class",
     "URI": "rex-class",
     "exceptions": "rex-module",
     "interfaces": "rex-module",
@@ -16,6 +18,7 @@
   "aws_sdk_signers.aio": {
     "AsyncBytesReader": "rex-class[async]",
     "AsyncSigV4Signer": "rex-class[async]",
+    "AsyncSigV4aSigner": "rex-class[async]",
     "interfaces": "rex-module",
     "signers": "rex-module"
   },
@@ -30,6 +33,8 @@
     "ConditionallySeekable": "rex-protocol",
     "SigV4SignerBase": "rex-class",
     "SigV4SigningProperties": "rex-class",
+    "SigV4aSignerBase": "rex-class",
+    "SigV4aSigningProperties": "rex-class",
     "hash_sync_body": "rex-function",
     "run_program_async": "rex-function[async]"
   },
@@ -47,6 +52,8 @@
     "ResourceLifecycleError": "rex-exception",
     "SigV4SignerBase": "rex-class",
     "SigV4SigningProperties": "rex-class",
+    "SigV4aSignerBase": "rex-class",
+    "SigV4aSigningProperties": "rex-class",
     "credential_scope": "rex-function",
     "hash_sync_body": "rex-function",
     "run_program": "rex-function",
@@ -66,6 +73,16 @@
     "SigV4EventSigner": "rex-class",
     "SigV4Signer": "rex-type_alias",
     "SigV4SigningProperties": "rex-class"
+  },
+  "smithy_aws_core.aio.auth.sigv4a": {
+    "AWSCredentialsIdentity": "rex-class",
+    "AWSIdentityProperties": "rex-class",
+    "AsyncAWSCredentialsResolver": "rex-type_alias",
+    "AsyncAuthScheme": "rex-protocol",
+    "AsyncSigV4aSigner": "rex-class[async]",
+    "AsyncSigner": "rex-protocol[async]",
+    "HTTPRequest": "rex-protocol",
+    "SigV4aSigningProperties": "rex-class"
   },
   "smithy_aws_core.aio.checksums": {
     "AsyncBytesReader": "rex-class[async]",
@@ -172,13 +189,15 @@
   },
   "smithy_aws_core.auth": {
     "SigV4AuthScheme": "rex-class",
-    "sigv4": "rex-module"
+    "SigV4aAuthScheme": "rex-class",
+    "sigv4": "rex-module",
+    "sigv4a": "rex-module"
   },
   "smithy_aws_core.auth.sigv4": {
+    "AWSCredentialsAuthSchemeBase": "rex-class",
     "AWSCredentialsIdentity": "rex-class",
     "AWSCredentialsResolver": "rex-type_alias",
     "AWSIdentityProperties": "rex-class",
-    "AWS_IDENTITY_CONFIG": "rex-PropertyKey",
     "AuthScheme": "rex-protocol",
     "HTTPRequest": "rex-protocol",
     "ShapeID": "rex-class",
@@ -187,7 +206,26 @@
     "SigV4Trait": "rex-class",
     "Signer": "rex-protocol",
     "SmithyIdentityError": "rex-exception",
-    "get_feature_ids": "rex-function"
+    "unsigned_payload": "rex-function"
+  },
+  "smithy_aws_core.auth.sigv4a": {
+    "AWSCredentialsAuthSchemeBase": "rex-class",
+    "AWSCredentialsIdentity": "rex-class",
+    "AWSCredentialsResolver": "rex-type_alias",
+    "AWSIdentityProperties": "rex-class",
+    "AuthScheme": "rex-protocol",
+    "AwsFeatureId": "rex-class",
+    "HTTPRequest": "rex-protocol",
+    "MissingDependencyError": "rex-exception",
+    "RESOLVED_ENDPOINT": "rex-PropertyKey",
+    "ShapeID": "rex-class",
+    "SigV4aSigner": "rex-class",
+    "SigV4aSigningProperties": "rex-class",
+    "SigV4aTrait": "rex-class",
+    "Signer": "rex-protocol",
+    "SmithyIdentityError": "rex-exception",
+    "register_feature_id": "rex-function",
+    "unsigned_payload": "rex-function"
   },
   "smithy_aws_core.business_metrics": {
     "PropertyKey": "rex-class",
@@ -1466,7 +1504,8 @@
     "REST_JSON": "rex-ProtocolContribution",
     "REST_XML": "rex-ProtocolContribution",
     "S3ConfigIntegration": "rex-class",
-    "SMITHY_AWS_CORE": "rex-Dependency"
+    "SMITHY_AWS_CORE": "rex-Dependency",
+    "SigV4aBackfillIntegration": "rex-class"
   },
   "smithy_python.cli": {
     "CodegenError": "rex-exception",

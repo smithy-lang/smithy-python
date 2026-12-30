@@ -45,6 +45,7 @@ from smithy_aws_core.config.resolvers import (
     resolve_request_checksum_calculation_program,
     resolve_request_min_compression_size_bytes_program,
     resolve_response_checksum_validation_program,
+    resolve_sigv4a_signing_region_set_program,
     resolve_use_dualstack_endpoint_program,
     resolve_use_fips_endpoint_program,
 )
@@ -54,6 +55,7 @@ from smithy_aws_core.config.validators import (
     validate_request_checksum_calculation,
     validate_request_min_compression_size_bytes,
     validate_response_checksum_validation,
+    validate_sigv4a_signing_region_set,
 )
 from smithy_core.aio.program import run_program_async
 from smithy_core.retries import StandardRetryStrategy
@@ -1864,3 +1866,98 @@ class TestSetattrConverter:
         instance.coerced = UNSET  # type: ignore[attr-defined]
 
         assert instance.coerced is UNSET  # type: ignore[attr-defined]
+
+
+@dataclass(kw_only=True, repr=False, init=False)
+class _SigV4aServiceConfig(AsyncAwsConfig):
+    sigv4a_signing_region_set: list[str] | None = None
+    _FIELDS: ClassVar[dict[str, FieldSpec]] = {
+        **AsyncAwsConfig._FIELDS,
+        "sigv4a_signing_region_set": FieldSpec(
+            default=None,
+            resolver=resolve_sigv4a_signing_region_set_program,
+            validator=validate_sigv4a_signing_region_set,
+        ),
+    }
+
+    @classmethod
+    async def resolve(cls, **overrides: Any) -> Any:
+        return await super().resolve(**overrides)
+
+
+class TestSigV4aSigningRegionSet:
+    @pytest.mark.parametrize(
+        "environment, profile, code, expected",
+        [
+            (None, None, None, None),
+            ("*", None, None, ["*"]),
+            (None, "*", None, ["*"]),
+            (None, None, ["*"], ["*"]),
+            ("*", "us-west-2", None, ["*"]),
+            ("*", None, ["us-west-2"], ["us-west-2"]),
+            (None, "*", ["us-west-2"], ["us-west-2"]),
+            ("us-west-2, us-east-1", None, None, ["us-west-2", "us-east-1"]),
+            (None, "us-west-2,us-east-1", None, ["us-west-2", "us-east-1"]),
+            (None, None, ["us-west-2", "us-east-1"], ["us-west-2", "us-east-1"]),
+        ],
+    )
+    async def test_code_then_environment_then_profile(
+        self,
+        environment: str | None,
+        profile: str | None,
+        code: list[str] | None,
+        expected: list[str] | None,
+    ) -> None:
+        config_file = "[default]\n"
+        if profile is not None:
+            config_file += f"sigv4a_signing_region_set = {profile}\n"
+        fs = FakeFileSystem({"/fake/config": config_file})
+        env = (
+            {}
+            if environment is None
+            else {"AWS_SIGV4A_SIGNING_REGION_SET": environment}
+        )
+        overrides: dict[str, Any] = {}
+        if code is not None:
+            overrides["sigv4a_signing_region_set"] = code
+        with patch.dict(os.environ, env, clear=True):
+            config = await _SigV4aServiceConfig.resolve(
+                region="us-west-2",
+                fs=fs,
+                config_file_path="/fake/config",
+                credentials_file_path="/fake/credentials",
+                **overrides,
+            )
+        assert config.sigv4a_signing_region_set == expected
+
+    @pytest.mark.parametrize("value", [[], [""], ["us-west-2", ""], "us-west-2", [1]])
+    async def test_invalid_code_value_is_rejected(self, value: Any) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            with pytest.raises(
+                ConfigValidationError, match="sigv4a_signing_region_set"
+            ):
+                await _SigV4aServiceConfig.resolve(
+                    region="us-west-2",
+                    fs=NullFileSystem(),
+                    sigv4a_signing_region_set=value,
+                )
+
+    @pytest.mark.parametrize(
+        "value, expected",
+        [
+            (",", None),
+            (" ", None),
+            ("us-west-2,", ["us-west-2"]),
+            (" , us-west-2,,us-east-1 ", ["us-west-2", "us-east-1"]),
+        ],
+    )
+    async def test_empty_environment_entries_are_dropped(
+        self, value: str, expected: list[str] | None
+    ) -> None:
+        with patch.dict(
+            os.environ, {"AWS_SIGV4A_SIGNING_REGION_SET": value}, clear=True
+        ):
+            config = await _SigV4aServiceConfig.resolve(
+                region="us-west-2", fs=NullFileSystem()
+            )
+        assert config.sigv4a_signing_region_set == expected

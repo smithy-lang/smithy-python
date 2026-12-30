@@ -1,0 +1,4 @@
+{
+  "type": "feature",
+  "description": "Generated AWS clients sign with SigV4a for services with the `aws.auth#sigv4a` trait and have a `sigv4a_signing_region_set` config field. S3, EventBridge, SESv2 and CloudFront KeyValueStore also get SigV4a, chosen by their endpoints."
+}
