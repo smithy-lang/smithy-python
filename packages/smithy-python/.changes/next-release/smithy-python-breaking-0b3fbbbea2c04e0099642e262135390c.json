@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Generated clients now use the shared `DefaultAuthSchemeResolver` instead of a generated `auth` module, and no longer set SigV4 path encoding or payload checksum signer properties from the signing name."
+}

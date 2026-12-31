@@ -5,7 +5,7 @@ from typing import Any, Callable, TYPE_CHECKING, TypeAlias, TypedDict, Union, ca
 
 from smithy_core.aio.interfaces import AsyncClientTransport, AsyncEndpointResolver
 from smithy_core.aio.interfaces.auth import AsyncAuthScheme
-from smithy_core.auth import DefaultAuthResolver
+from smithy_core.auth import DefaultAuthSchemeResolver
 from smithy_core.endpoints import BddEndpointResolver
 from smithy_core.interfaces import (
     ClientProtocol,
@@ -183,7 +183,7 @@ class AsyncConfig:
         retry_strategy: RetryStrategy | RetryStrategyOptions | None = None,
         transport: AsyncClientTransport[Any, Any] | None = None,
     ):
-        self.auth_scheme_resolver = auth_scheme_resolver or DefaultAuthResolver()
+        self.auth_scheme_resolver = auth_scheme_resolver or DefaultAuthSchemeResolver()
         self.auth_schemes = auth_schemes or {}
         self.endpoint_resolver = endpoint_resolver or BddEndpointResolver(BDD)
         self.endpoint_uri = endpoint_uri

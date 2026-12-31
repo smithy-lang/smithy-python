@@ -35,7 +35,7 @@ from smithy_aws_core.identity.components import AWSCredentialsIdentity
 from smithy_aws_core.identity.static import StaticCredentialsResolver
 from smithy_aws_core.protocols import RestJsonClientProtocol
 from smithy_core.aio.interfaces import AsyncEndpointResolver
-from smithy_core.auth import DefaultAuthResolver
+from smithy_core.auth import DefaultAuthSchemeResolver
 from smithy_core.endpoints import EndpointResolverParams, StaticEndpointResolver
 from smithy_core.interfaces import Endpoint
 from smithy_core.retries import RetryStrategyOptions
@@ -77,7 +77,7 @@ class _AsyncStaticEndpoint(AsyncEndpointResolver):
 def _sync_overrides(files: tuple[str, str]) -> RestJsonProtocolConfigOverrides:
     return {
         "auth_scheme_preference": ["sigv4"],
-        "auth_scheme_resolver": DefaultAuthResolver(),
+        "auth_scheme_resolver": DefaultAuthSchemeResolver(),
         "auth_schemes": {_SIGV4: SigV4AuthScheme(service="restjson")},
         "aws_access_key_id": _IDENTITY.access_key_id,
         "aws_credentials_identity_resolver": StaticCredentialsResolver(
@@ -115,7 +115,7 @@ def _sync_overrides(files: tuple[str, str]) -> RestJsonProtocolConfigOverrides:
 def _async_overrides(files: tuple[str, str]) -> AsyncRestJsonProtocolConfigOverrides:
     return {
         "auth_scheme_preference": ["sigv4"],
-        "auth_scheme_resolver": DefaultAuthResolver(),
+        "auth_scheme_resolver": DefaultAuthSchemeResolver(),
         "auth_schemes": {_SIGV4: AsyncSigV4AuthScheme(service="restjson")},
         "aws_access_key_id": _IDENTITY.access_key_id,
         "aws_credentials_identity_resolver": AsyncStaticCredentialsResolver(

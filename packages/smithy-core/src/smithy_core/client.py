@@ -77,7 +77,8 @@ class ClientCall[I: SerializeableShape, O: DeserializeableShape]:
     """The retry scope for the operation."""
 
     auth_scheme_preference: Sequence[str] = ()
-    """Auth scheme names, such as `sigv4`, to try first, in order."""
+    """Auth scheme names, such as `sigv4`, to try first, in order. The pipeline
+    passes them to the auth scheme resolver, which applies them."""
 
     def retryable(self) -> bool:
         """Whether the operation can be retried.

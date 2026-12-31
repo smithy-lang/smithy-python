@@ -1,0 +1,4 @@
+{
+  "type": "enhancement",
+  "description": "Updated the `auth_scheme_preference` docs to say that the auth scheme resolver applies it."
+}

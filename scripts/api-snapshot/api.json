@@ -422,11 +422,12 @@
     "wait_async": "function[async]"
   },
   "smithy_core.auth": {
-    "AuthOption": "class",
-    "AuthParams": "class",
-    "DefaultAuthResolver": "class",
-    "NoAuthResolver": "class",
-    "RESOLVED_IDENTITY": "PropertyKey"
+    "AuthSchemeOption": "class",
+    "AuthSchemeResolverParams": "class",
+    "DefaultAuthSchemeResolver": "class",
+    "NoAuthSchemeResolver": "class",
+    "RESOLVED_IDENTITY": "PropertyKey",
+    "reprioritize_auth_scheme_options": "function"
   },
   "smithy_core.callers": {
     "CALLER": "PropertyKey",
@@ -512,8 +513,8 @@
     "is_streaming_blob": "function"
   },
   "smithy_core.interfaces.auth": {
-    "AuthOption": "protocol",
     "AuthScheme": "protocol",
+    "AuthSchemeOption": "protocol",
     "AuthSchemeResolver": "protocol",
     "EventSigner": "protocol",
     "Signer": "protocol"

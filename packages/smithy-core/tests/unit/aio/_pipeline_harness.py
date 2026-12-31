@@ -249,7 +249,7 @@ class StubEndpointResolver:
 
 
 class StubAuthResolver:
-    def resolve_auth_scheme(self, *, auth_parameters: Any) -> list[Any]:
+    def resolve_auth_scheme(self, *, params: Any) -> list[Any]:
         return []
 
 

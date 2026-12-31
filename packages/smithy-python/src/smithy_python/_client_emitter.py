@@ -10,7 +10,6 @@ from textwrap import fill
 from typing import TYPE_CHECKING, Final
 
 from . import (
-    _auth,
     _conformance_tests,
     _docs,
     _endpoint_tests,
@@ -61,15 +60,6 @@ def write_client(
         # The event stream codec comes with smithy-aws-core's eventstream extra.
         context.dependencies.add(
             replace(_dependencies.SMITHY_AWS_CORE, extras=("eventstream",))
-        )
-    if features.auth_schemes:
-        _write_auth(
-            context.files.python_module(
-                f"src/{directory}/auth.py", f"{import_name}.auth"
-            ),
-            plan,
-            service,
-            features.auth_schemes,
         )
     for mode_plan in (sync, aio):
         prefix = f"src/{directory}/{mode_plan.mode.directory}"
@@ -155,15 +145,6 @@ def write_client(
         return readme
 
     _package.write_metadata(context, service, customize_readme=customize_readme)
-
-
-def auth_scheme_resolver(config: ConfigPlan) -> TypeReference:
-    """The config's default auth scheme resolver."""
-    if config.auth_schemes:
-        return TypeReference(
-            _AUTH_RESOLVER_NAME, f"{config.plan.settings.import_name}.auth"
-        )
-    return _DEFAULT_AUTH_RESOLVER
 
 
 def protocol_docs(mode: ClientMode) -> str:
@@ -255,7 +236,8 @@ _PROTOCOL_CONSTRUCTOR: Final = _core("ProtocolConstructor", "interfaces")
 _URI: Final = _core("URI", "interfaces")
 _HTTP_REQUEST_CONFIGURATION: Final = _http("HTTPRequestConfiguration", "interfaces")
 _AUTH_SCHEME_RESOLVER: Final = _core("AuthSchemeResolver", "interfaces.auth")
-_DEFAULT_AUTH_RESOLVER: Final = _core("DefaultAuthResolver", "auth")
+DEFAULT_AUTH_RESOLVER: Final = _core("DefaultAuthSchemeResolver", "auth")
+"""The config's default auth scheme resolver."""
 _RETRY_STRATEGY: Final = _core("RetryStrategy", "interfaces.retries")
 _RETRY_STRATEGY_OPTIONS: Final = _core("RetryStrategyOptions", "retries")
 _SHAPE_ID: Final = _core("ShapeID", "shapes")
@@ -263,8 +245,6 @@ _SHAPE_ID: Final = _core("ShapeID", "shapes")
 type _Parts = tuple[str | TypeReference, ...]
 
 
-_AUTH: Final = _model.ShapeId("smithy.api", "auth")
-_AUTH_RESOLVER_NAME: Final = "HTTPAuthSchemeResolver"
 _XML_NAMESPACE: Final = _model.ShapeId("smithy.api", "xmlNamespace")
 
 
@@ -499,7 +479,7 @@ def _write_core_config(writer: PythonWriter, config: ConfigPlan) -> None:
             (_AUTH_SCHEME_RESOLVER,),
             (_AUTH_SCHEME_RESOLVER, " | None"),
             AUTH_SCHEME_RESOLVER_DOCS,
-            defaulted("auth_scheme_resolver", (auth_scheme_resolver(config), "()")),
+            defaulted("auth_scheme_resolver", (DEFAULT_AUTH_RESOLVER, "()")),
         ),
         (
             "auth_schemes",
@@ -633,100 +613,6 @@ def _write_core_config(writer: PythonWriter, config: ConfigPlan) -> None:
                     writer, _SET_AUTH_SCHEME_DOCS, rewrap=False
                 )
                 writer.line("self.auth_schemes[scheme.scheme_id] = scheme")
-
-
-def _write_auth(
-    writer: PythonWriter,
-    plan: ClientPlan,
-    service: _model.ServiceShape,
-    schemes: tuple[_auth.AuthContribution, ...],
-) -> None:
-    by_id = {scheme.scheme_id: scheme for scheme in schemes}
-    auth_params = _generic(_core("AuthParams", "auth"), _ANY, _ANY)
-    option = _core("AuthOption", "interfaces.auth")
-    writer.alias("smithy_core.auth", "AuthOption", "_smithy_core_auth_AuthOption")
-    writer.alias(
-        "smithy_core.interfaces.auth",
-        "AuthOption",
-        "_smithy_core_interfaces_auth_AuthOption",
-    )
-
-    def write_options(scheme_ids: Sequence[_model.ShapeId]) -> None:
-        for scheme_id in scheme_ids:
-            if (scheme := by_id.get(scheme_id)) is not None:
-                writer.line(
-                    "if (option := ",
-                    scheme.option_generator,
-                    "(auth_parameters)) is not None:",
-                )
-                with writer.indent():
-                    writer.line("auth_options.append(option)")
-                writer.line()
-        writer.line("return auth_options")
-
-    writer.line("class ", _AUTH_RESOLVER_NAME, ":")
-    with writer.indent():
-        writer.line("def resolve_auth_scheme(")
-        with writer.indent():
-            writer.line("self, auth_parameters: ", auth_params)
-        writer.line(") -> list[", option, "]:")
-        with writer.indent():
-            writer.line("auth_options: list[", option, "] = []")
-            writer.line()
-            for operation, exports in zip(
-                plan.operations, plan.models.operations, strict=True
-            ):
-                if not operation.operation.has_trait(_AUTH):
-                    continue
-                writer.line(
-                    "if str(auth_parameters.operation.schema.id) == ",
-                    _models._quote(str(operation.operation.id)),  # pyright: ignore[reportPrivateUsage]
-                    ":",
-                )
-                with writer.indent():
-                    write_options(exports.auth_scheme_ids)
-                writer.line()
-            write_options(_service_auth_schemes(service, schemes))
-    for scheme in schemes:
-        writer.line()
-        writer.line()
-        writer.line("def ", scheme.option_generator, "(")
-        with writer.indent():
-            writer.line("auth_params: ", auth_params, ",")
-        writer.line(") -> ", option, " | None:")
-        with writer.indent():
-            writer.line("return ", _core("AuthOption", "auth"), "(")
-            with writer.indent():
-                writer.line(
-                    "scheme_id=",
-                    _SHAPE_ID,
-                    "(",
-                    _models._quote(str(scheme.scheme_id)),  # pyright: ignore[reportPrivateUsage]
-                    "),",
-                )
-                writer.line("identity_properties={},  # type: ignore")
-                writer.line(
-                    "signer_properties=",
-                    scheme.signer_properties(service.get_trait(scheme.scheme_id)),
-                    ",  # type: ignore",
-                )
-            writer.line(")")
-
-
-def _service_auth_schemes(
-    service: _model.ServiceShape, schemes: tuple[_auth.AuthContribution, ...]
-) -> tuple[_model.ShapeId, ...]:
-    """Smithy's effective auth schemes of the service, which its auth trait orders."""
-    supported = [scheme.scheme_id for scheme in schemes]
-    priority = service.get_trait(_AUTH)
-    if not isinstance(priority, tuple):
-        return tuple(supported)
-    return tuple(
-        scheme_id
-        for value in priority
-        if isinstance(value, str)
-        and (scheme_id := _model.ShapeId.from_string(value)) in supported
-    )
 
 
 def _items(references: tuple[TypeReference, ...]) -> tuple[str | TypeReference, ...]:

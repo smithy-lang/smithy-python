@@ -71,34 +71,45 @@ request.
 ```python
 class AuthSchemeResolver(Protocol):
     def resolve_auth_scheme(
-        self, *, auth_parameters: AuthParams[Any, Any]
-    ) -> Sequence[AuthOption]: ...
+        self, *, params: AuthSchemeResolverParams[Any, Any]
+    ) -> Sequence[AuthSchemeOption]: ...
 
 
-class AuthOption(Protocol):
+class AuthSchemeOption(Protocol):
     scheme_id: ShapeID
     identity_properties: TypedProperties
     signer_properties: TypedProperties
 
 
 @dataclass(kw_only=True, frozen=True)
-class AuthParams[I: SerializeableShape, O: DeserializeableShape]:
+class AuthSchemeResolverParams[I: SerializeableShape, O: DeserializeableShape]:
     protocol_id: ShapeID
     operation: APIOperation[I, O]
     context: TypedProperties
+    auth_scheme_preference: Sequence[str] = ()
 ```
 
 The resolver is given the ID of the protocol being used by the client, the
-schema of the operation being invoked, and the operation invocation context. It
-returns a priority-ordered list of auth schemes to pick from, along with
-optional overrides for identity and signer properties.
+schema of the operation being invoked, the operation invocation context, and the
+configured auth scheme preference. It returns a priority-ordered list of auth
+schemes to pick from, along with optional overrides for identity and signer
+properties.
+
+The resolver applies the auth scheme preference: a list of scheme names, such as
+`sigv4`, to move to the front of the list, in order. Names that match no option
+are ignored. `smithy_core.auth.reprioritize_auth_scheme_options` implements
+this, so custom resolvers can apply it the same way.
 
 The client will pick the first auth scheme in the list that has an entry in the
 `auth_schemes` [configuration](#configuration) dict.
 
 The resolver itself is stored in the service's [configuration](#configuration)
-object, and may be replaced with a custom implemenatation. Default
-implementations are generated based on the modeled auth traits.
+object, and may be replaced with a custom implemenatation. Generated and
+dynamic clients share one default, `smithy_core.auth.DefaultAuthSchemeResolver`.
+It returns the operation's effective auth schemes, which the generator computes
+from the modeled auth traits, reordered by the auth scheme preference.
+Service-specific auth behavior belongs in a plugin that replaces or wraps the
+resolver, not in generated resolver code.
 
 ## Identity
 
@@ -202,8 +213,8 @@ class EventSigner[I, SP: Mapping[str, Any]](Protocol):
 ## Configuration
 
 All services will have the following properites on their configuration object.
-Services without an auth trait default to an empty `auth_schemes` dict and
-`smithy_core.auth.DefaultAuthResolver`.
+Every service defaults to `smithy_core.auth.DefaultAuthSchemeResolver`.
+Services without an auth trait default to an empty `auth_schemes` dict.
 
 ```python
 auth_scheme_resolver: AuthSchemeResolver

@@ -318,9 +318,10 @@ configs also get an `api_key` field. The bearer scheme takes no arguments, and
 both configs also get a `token` field. The fields, the `auth_schemes` default,
 and a `set_auth_scheme` method match the Java generator's.
 
-Both configs keep `DefaultAuthResolver`. It returns each operation's effective
-auth scheme IDs in order, and the runtime signs with the first one in
-`auth_schemes`. An operation whose schemes are only `noAuth`, such as one with
+Both configs default to the shared `DefaultAuthSchemeResolver`, and the
+generator writes no auth module. The resolver returns each operation's effective
+auth scheme IDs in order, reordered by the auth scheme preference, and the
+runtime signs with the first one in `auth_schemes`. An operation whose schemes are only `noAuth`, such as one with
 `@auth([])`, is sent unsigned. An operation with `@optionalAuth` is signed with
 its first supported scheme.
 
@@ -477,7 +478,7 @@ tests/test_endpoints.py, for services with endpoint tests
 Package initialization lazily exports both clients and configs. Each config
 exposes protocol/transport overrides, endpoint URI/resolver, auth
 resolver/schemes, retries, interceptors, and client context fields. Both
-configs default to `DefaultAuthResolver`, `BddEndpointResolver(BDD)`, the
+configs default to `DefaultAuthSchemeResolver`, `BddEndpointResolver(BDD)`, the
 contribution's protocol,
 and its transport: `Urllib3HTTPClient` for sync and `AIOHTTPClient` for async.
 Client and types artifacts share package metadata emission, dependency

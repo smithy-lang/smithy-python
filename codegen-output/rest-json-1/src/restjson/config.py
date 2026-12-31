@@ -38,6 +38,7 @@ from smithy_aws_core.identity.components import (
     AWSIdentityProperties,
 )
 from smithy_aws_core.protocols import RestJsonClientProtocol
+from smithy_core.auth import DefaultAuthSchemeResolver
 from smithy_core.endpoints import BddEndpointResolver
 from smithy_core.interfaces import (
     ClientProtocol,
@@ -52,7 +53,6 @@ from smithy_http.urllib3 import Urllib3HTTPClient
 
 from ._private.endpoints import BDD
 from ._private.schemas import REST_JSON
-from .auth import HTTPAuthSchemeResolver
 
 
 if TYPE_CHECKING:
@@ -759,7 +759,7 @@ class RestJsonProtocolConfig(AwsConfig):
                 ShapeID("aws.auth#sigv4"): SigV4AuthScheme(service="restjson")
             }
         ),
-        "auth_scheme_resolver": FieldSpec(default_factory=HTTPAuthSchemeResolver),
+        "auth_scheme_resolver": FieldSpec(default_factory=DefaultAuthSchemeResolver),
         "transport": FieldSpec(
             default_from=lambda config: Urllib3HTTPClient(
                 client_config=http_client_config(config)

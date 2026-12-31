@@ -508,7 +508,10 @@ class _AwsConfigFields[TTransport, TCredentialsResolver, TContext](_AwsConfigBas
     auth_scheme_preference: list[str] | None = None
     """Auth scheme names, such as `sigv4` or `sigv4a`, to try first, in order.
 
-    Schemes the operation doesn't support are ignored.
+    The auth scheme resolver applies it, as `DefaultAuthSchemeResolver` does. A
+    custom resolver can apply it with
+    `smithy_core.auth.reprioritize_auth_scheme_options`. Schemes the operation
+    doesn't support are ignored.
     """
 
     aws_access_key_id: str | None = field(default=None, repr=False)

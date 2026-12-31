@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 from smithy_cbor import loads
 from smithy_core.aio.types import AsyncBytesReader
+from smithy_core.auth import DefaultAuthSchemeResolver
 from smithy_core.exceptions import ClientTimeoutError, EndpointResolutionError
 from smithy_core.interceptors import InputContext
 from smithy_core.interceptors import Interceptor as SmithyInterceptor
@@ -1671,9 +1672,7 @@ def test_operations_with_an_empty_auth_trait_are_sent_unsigned(
         str(tmp_path / "src")
     )
     package = importlib.import_module("greeter_unsigned")
-    assert type(package.Config().auth_scheme_resolver).__name__ == (
-        "HTTPAuthSchemeResolver"
-    )
+    assert isinstance(package.Config().auth_scheme_resolver, DefaultAuthSchemeResolver)
     transport = _Transport(body=_cbor_map({}))
     config = package.Config(
         api_key="s3cret",
@@ -1686,15 +1685,14 @@ def test_operations_with_an_empty_auth_trait_are_sent_unsigned(
     assert request.destination.query is None
 
 
-def test_s3_sigv4_options_sign_the_path_as_sent(tmp_path: Path) -> None:
+def test_aws_clients_use_the_shared_auth_scheme_resolver(tmp_path: Path) -> None:
     shapes = _shapes()
     _add_sigv4(shapes)
-    shapes["example#Greeter"]["traits"]["aws.auth#sigv4"] = {"name": "s3"}
-    _aws_generate(tmp_path, "greeter_s3_signing", shapes)
-    auth = (tmp_path / "src/greeter_s3_signing/auth.py").read_text()
-    assert '"uri_encode_path": False' in auth
-    assert '"normalize_path": False' in auth
-    assert '"content_checksum_enabled": True' in auth
+    _aws_generate(tmp_path, "greeter_shared_auth", shapes)
+    package = tmp_path / "src/greeter_shared_auth"
+    assert not (package / "auth.py").exists()
+    config = (package / "config.py").read_text()
+    assert "FieldSpec(default_factory=DefaultAuthSchemeResolver)" in config
 
 
 def test_an_operation_needs_one_supported_auth_scheme(tmp_path: Path) -> None:

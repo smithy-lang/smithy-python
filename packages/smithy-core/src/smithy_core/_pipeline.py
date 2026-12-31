@@ -16,7 +16,7 @@ from functools import partial
 from typing import Any, ClassVar, Protocol
 
 from . import URI
-from .auth import RESOLVED_IDENTITY, AuthParams
+from .auth import RESOLVED_IDENTITY, AuthSchemeResolverParams
 from .deserializers import DeserializeableShape
 from .endpoints import (
     HOST_PREFIX,
@@ -43,7 +43,7 @@ from .interceptors import (
     ResponseContext,
 )
 from .interfaces import Endpoint, TypedProperties
-from .interfaces.auth import AuthOption, AuthSchemeResolver
+from .interfaces.auth import AuthSchemeOption, AuthSchemeResolver
 from .program import Program
 from .response import ResponseMetadata
 from .retries import AdaptiveRetryStrategy
@@ -406,10 +406,11 @@ class RequestPipelineBase[TRequest, TResponse]:
 
             # The auth scheme and identity resolve before the endpoint, so endpoint
             # rules can read the identity.
-            auth_params = AuthParams[I, O](
+            auth_params = AuthSchemeResolverParams[I, O](
                 protocol_id=self.protocol.id,
                 operation=call.operation,
                 context=request_context.properties,
+                auth_scheme_preference=call.auth_scheme_preference,
             )
             candidates = self._auth_candidates(call, auth_params)
             signing = None
@@ -570,13 +571,13 @@ class RequestPipelineBase[TRequest, TResponse]:
             self._logger.debug("Unable to close response body: %s", e)
 
     def _auth_candidates[I: SerializeableShape, O: DeserializeableShape](
-        self, call: CallLike[Any, Any], params: AuthParams[I, O]
-    ) -> list[tuple[AuthOption, Any]]:
+        self, call: CallLike[Any, Any], params: AuthSchemeResolverParams[I, O]
+    ) -> list[tuple[AuthSchemeOption, Any]]:
         """The supported auth options in the order they're tried."""
-        options = call.auth_scheme_resolver.resolve_auth_scheme(auth_parameters=params)
+        options = call.auth_scheme_resolver.resolve_auth_scheme(params=params)
         return [
             (option, scheme)
-            for option in _prefer(options, call.auth_scheme_preference)
+            for option in options
             if (scheme := call.supported_auth_schemes.get(option.scheme_id)) is not None
         ]
 
@@ -584,9 +585,9 @@ class RequestPipelineBase[TRequest, TResponse]:
         self,
         call: CallLike[Any, Any],
         request_context: RequestContext[Any, Any],
-        option: AuthOption,
+        option: AuthSchemeOption,
         scheme: Any,
-    ) -> Program[tuple[AuthOption, Any, Any]]:
+    ) -> Program[tuple[AuthSchemeOption, Any, Any]]:
         request_context.properties[AUTH_SCHEME] = scheme
         identity_resolver = scheme.identity_resolver(context=call.context)
         identity_properties = scheme.identity_properties(
@@ -799,21 +800,6 @@ def _prefix_host(endpoint: Endpoint, host_prefix: str) -> Endpoint:
         properties=endpoint.properties,
         auth_schemes=endpoint.auth_schemes,
     )
-
-
-def _prefer(
-    options: Sequence[AuthOption], preference: Sequence[str]
-) -> Sequence[AuthOption]:
-    """Move the options named in the preference to the front, in its order."""
-    if not preference:
-        return options
-    preferred = [
-        option
-        for name in dict.fromkeys(preference)
-        for option in options
-        if option.scheme_id.name == name
-    ]
-    return [*preferred, *(option for option in options if option not in preferred)]
 
 
 def _allows(endpoint: Endpoint, scheme_id: ShapeID) -> bool:

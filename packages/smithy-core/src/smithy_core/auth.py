@@ -6,6 +6,7 @@ from typing import Any
 
 from .deserializers import DeserializeableShape
 from .interfaces import TypedProperties as _TypedProperties
+from .interfaces.auth import AuthSchemeOption as _AuthSchemeOption
 from .interfaces.identity import Identity as _Identity
 from .schemas import APIOperation
 from .serializers import SerializeableShape
@@ -14,10 +15,11 @@ from .types import PropertyKey, TypedProperties
 
 __all__ = [
     "RESOLVED_IDENTITY",
-    "AuthOption",
-    "AuthParams",
-    "DefaultAuthResolver",
-    "NoAuthResolver",
+    "AuthSchemeOption",
+    "AuthSchemeResolverParams",
+    "DefaultAuthSchemeResolver",
+    "NoAuthSchemeResolver",
+    "reprioritize_auth_scheme_options",
 ]
 
 RESOLVED_IDENTITY: PropertyKey[_Identity] = PropertyKey(
@@ -27,7 +29,7 @@ RESOLVED_IDENTITY: PropertyKey[_Identity] = PropertyKey(
 
 
 @dataclass(kw_only=True, frozen=True)
-class AuthParams[I: SerializeableShape, O: DeserializeableShape]:
+class AuthSchemeResolverParams[I: SerializeableShape, O: DeserializeableShape]:
     """Parameters passed to an AuthSchemeResolver's `resolve_auth_scheme` method."""
 
     protocol_id: ShapeID
@@ -39,9 +41,13 @@ class AuthParams[I: SerializeableShape, O: DeserializeableShape]:
     context: _TypedProperties
     """The context of the operation invocation."""
 
+    auth_scheme_preference: Sequence[str] = ()
+    """Auth scheme names, such as `sigv4`, that the resolver should try first, in
+    order."""
+
 
 @dataclass(kw_only=True)
-class AuthOption:
+class AuthSchemeOption:
     """Auth scheme used for signing and identity resolution."""
 
     scheme_id: ShapeID
@@ -54,29 +60,54 @@ class AuthOption:
     """Paramters to pass to the signing method."""
 
 
-class DefaultAuthResolver:
-    """Determines which authentication scheme to use based on modeled auth schemes."""
+def reprioritize_auth_scheme_options[T: _AuthSchemeOption](
+    options: Sequence[T], preference: Sequence[str]
+) -> list[T]:
+    """Move the options the preference names to the front, in its order.
+
+    Names match a scheme ID's name, so `sigv4` matches `aws.auth#sigv4`. Names
+    that match no option are ignored, and the other options keep their order.
+
+    Args:
+        options: The auth scheme options, in priority order.
+        preference: Auth scheme names to try first, in order.
+    """
+    preferred = [
+        option
+        for name in dict.fromkeys(preference)
+        for option in options
+        if option.scheme_id.name == name
+    ]
+    chosen = {id(option) for option in preferred}
+    return [*preferred, *(option for option in options if id(option) not in chosen)]
+
+
+class DefaultAuthSchemeResolver:
+    """Resolves the operation's modeled auth schemes, reordered by the preference."""
 
     def resolve_auth_scheme(
-        self, *, auth_parameters: AuthParams[Any, Any]
-    ) -> Sequence[AuthOption]:
+        self, *, params: AuthSchemeResolverParams[Any, Any]
+    ) -> Sequence[AuthSchemeOption]:
         """Resolve an ordered list of applicable auth schemes.
 
         Args:
-            auth_parameters: The parameters required for determining which
+            params: The parameters required for determining which
                 authentication schemes to potentially use.
         """
-        return [
-            AuthOption(scheme_id=id)
-            for id in auth_parameters.operation.effective_auth_schemes
-        ]
+        return reprioritize_auth_scheme_options(
+            [
+                AuthSchemeOption(scheme_id=id)
+                for id in params.operation.effective_auth_schemes
+            ],
+            params.auth_scheme_preference,
+        )
 
 
-class NoAuthResolver:
+class NoAuthSchemeResolver:
     """Auth resolver that always returns no auth scheme options."""
 
     def resolve_auth_scheme(
-        self, *, auth_parameters: AuthParams[Any, Any]
-    ) -> Sequence[AuthOption]:
+        self, *, params: AuthSchemeResolverParams[Any, Any]
+    ) -> Sequence[AuthSchemeOption]:
         """Return no auth options."""
         return []

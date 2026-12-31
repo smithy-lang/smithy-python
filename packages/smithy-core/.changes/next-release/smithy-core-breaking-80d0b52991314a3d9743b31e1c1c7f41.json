@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Renamed `AuthOption`, `AuthParams`, `DefaultAuthResolver` and `NoAuthResolver` to `AuthSchemeOption`, `AuthSchemeResolverParams`, `DefaultAuthSchemeResolver` and `NoAuthSchemeResolver`, and renamed the `auth_parameters` argument of `resolve_auth_scheme` to `params`."
+}

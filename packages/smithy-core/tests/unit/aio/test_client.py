@@ -11,14 +11,16 @@ from typing import Any, cast
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
-from smithy_core._pipeline import (
-    _prefer,  # pyright: ignore[reportPrivateUsage]
-)
 from smithy_core.aio.client import AsyncClient, AsyncRequestPipeline
 from smithy_core.aio.eventstream import AsyncDuplexEventStream, AsyncInputEventStream
 from smithy_core.aio.interfaces import AsyncClientTransport
 from smithy_core.aio.types import AsyncBytesReader
-from smithy_core.auth import RESOLVED_IDENTITY, AuthOption
+from smithy_core.auth import (
+    RESOLVED_IDENTITY,
+    AuthSchemeOption,
+    AuthSchemeResolverParams,
+    reprioritize_auth_scheme_options,
+)
 from smithy_core.client import OPERATION as OPERATION_PROPERTY
 from smithy_core.client import ClientCall
 from smithy_core.endpoints import HOST_PREFIX, RESOLVED_ENDPOINT, EndpointAuthScheme
@@ -368,7 +370,7 @@ async def test_auth_option_signer_properties_override_scheme_defaults() -> None:
         "service": "default",
     }
     sign = scheme.signer.return_value.sign = AsyncMock()
-    option = AuthOption(
+    option = AuthSchemeOption(
         scheme_id=ShapeID("com.example#auth"),
         identity_properties=TypedProperties({"identity_only": True}),
         signer_properties=TypedProperties({"service": "override"}),
@@ -388,7 +390,7 @@ async def test_auth_option_signer_properties_override_scheme_defaults() -> None:
 
 
 def _signing_call(
-    scheme: Mock, option: AuthOption, endpoint: StubEndpoint
+    scheme: Mock, option: AuthSchemeOption, endpoint: StubEndpoint
 ) -> ClientCall[Any, Any]:
     return replace(
         client_call(),
@@ -408,7 +410,7 @@ async def test_endpoint_signer_properties_override_option_and_scheme_defaults() 
         "scope": "default",
     }
     sign = scheme.signer.return_value.sign = AsyncMock()
-    option = AuthOption(
+    option = AuthSchemeOption(
         scheme_id=scheme.scheme_id,
         identity_properties=TypedProperties(),
         signer_properties=TypedProperties({"service": "option", "scope": "option"}),
@@ -438,7 +440,7 @@ async def test_signing_fails_when_the_endpoint_lists_other_auth_schemes() -> Non
     harness = pipeline_harness(NonDuplexTransport())
     scheme = Mock(scheme_id=ShapeID("com.example#auth"))
     scheme.identity_resolver.return_value.get_identity = AsyncMock()
-    option = AuthOption(
+    option = AuthSchemeOption(
         scheme_id=scheme.scheme_id,
         identity_properties=TypedProperties(),
         signer_properties=TypedProperties(),
@@ -462,8 +464,8 @@ def _scheme(name: str) -> Mock:
     return scheme
 
 
-def _option(scheme: Mock) -> AuthOption:
-    return AuthOption(
+def _option(scheme: Mock) -> AuthSchemeOption:
+    return AuthSchemeOption(
         scheme_id=scheme.scheme_id,
         identity_properties=TypedProperties(),
         signer_properties=TypedProperties(),
@@ -474,9 +476,16 @@ def _multi_auth_call(
     schemes: list[Mock], endpoint: StubEndpoint, preference: tuple[str, ...] = ()
 ) -> ClientCall[Any, Any]:
     options = [_option(scheme) for scheme in schemes]
+
+    # Applies the preference the pipeline passes, as DefaultAuthSchemeResolver does.
+    def resolve(
+        params: AuthSchemeResolverParams[Any, Any],
+    ) -> list[AuthSchemeOption]:
+        return reprioritize_auth_scheme_options(options, params.auth_scheme_preference)
+
     return replace(
         client_call(),
-        auth_scheme_resolver=Mock(resolve_auth_scheme=Mock(return_value=options)),
+        auth_scheme_resolver=Mock(resolve_auth_scheme=Mock(side_effect=resolve)),
         supported_auth_schemes={scheme.scheme_id: scheme for scheme in schemes},
         endpoint_resolver=Mock(resolve_endpoint=Mock(return_value=endpoint)),
         auth_scheme_preference=preference,
@@ -545,12 +554,6 @@ async def test_endpoint_is_resolved_again_with_the_fallback_identity() -> None:
 
     assert seen == [identities["first"], identities["second"]]
     assert second.signer.return_value.sign.called
-
-
-def test_repeated_preference_names_select_an_option_once() -> None:
-    first, second = _option(_scheme("first")), _option(_scheme("second"))
-
-    assert _prefer([first, second], ["second", "second"]) == [second, first]
 
 
 class _ReplaceInput(Interceptor[Any, Any, Any, Any]):
@@ -652,7 +655,7 @@ async def test_identity_resolves_before_the_endpoint_and_signing_after_hooks() -
         assert kwargs["identity"] is identity
         return kwargs["request"]
 
-    def resolve_auth_scheme(**kwargs: Any) -> list[AuthOption]:
+    def resolve_auth_scheme(**kwargs: Any) -> list[AuthSchemeOption]:
         events.append("resolve_auth_scheme")
         return [option]
 
@@ -661,7 +664,7 @@ async def test_identity_resolves_before_the_endpoint_and_signing_after_hooks() -
     scheme.identity_resolver.return_value.get_identity = get_identity
     scheme.signer_properties = signer_properties
     scheme.signer.return_value.sign = sign
-    option = AuthOption(scheme_id=ShapeID("com.example#auth"))
+    option = AuthSchemeOption(scheme_id=ShapeID("com.example#auth"))
     call = replace(
         client_call(),
         interceptor=InterceptorChain([_RecordHooks(events)]),

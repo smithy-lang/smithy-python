@@ -30,7 +30,7 @@ from smithy_aws_event_stream.events import EventMessage
 from smithy_core import URI as _URI
 from smithy_core.aio.program import run_program_async
 from smithy_core.aio.utils import read_streaming_blob_async
-from smithy_core.auth import DefaultAuthResolver
+from smithy_core.auth import DefaultAuthSchemeResolver
 from smithy_core.client import ClientCall, RequestPipeline
 from smithy_core.deserializers import ShapeDeserializer
 from smithy_core.documents import TypeRegistry
@@ -386,7 +386,7 @@ def test_compressed_request_is_signed_and_replayed_by_pipeline() -> None:
         operation=operation,
         context=TypedProperties({"config": config}),
         interceptor=InterceptorChain([]),
-        auth_scheme_resolver=DefaultAuthResolver(),
+        auth_scheme_resolver=DefaultAuthSchemeResolver(),
         supported_auth_schemes={scheme.scheme_id: scheme},
         endpoint_resolver=EndpointResolver(),
         retry_strategy=StandardRetryStrategy(

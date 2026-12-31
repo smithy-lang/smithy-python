@@ -8,20 +8,20 @@ from . import TypedProperties
 from .identity import Identity
 
 if TYPE_CHECKING:
-    from ..auth import AuthParams
+    from ..auth import AuthSchemeResolverParams
     from .identity import IdentityResolver
 
 
 __all__ = [
-    "AuthOption",
     "AuthScheme",
+    "AuthSchemeOption",
     "AuthSchemeResolver",
     "EventSigner",
     "Signer",
 ]
 
 
-class AuthOption(Protocol):
+class AuthSchemeOption(Protocol):
     """Auth scheme used for signing and identity resolution."""
 
     scheme_id: ShapeID
@@ -38,12 +38,12 @@ class AuthSchemeResolver(Protocol):
     """Determines which authentication scheme to use for a given service."""
 
     def resolve_auth_scheme(
-        self, *, auth_parameters: "AuthParams[Any, Any]"
-    ) -> Sequence[AuthOption]:
+        self, *, params: "AuthSchemeResolverParams[Any, Any]"
+    ) -> Sequence[AuthSchemeOption]:
         """Resolve an ordered list of applicable auth schemes.
 
         Args:
-            auth_parameters: The parameters required for determining which
+            params: The parameters required for determining which
                 authentication schemes to potentially use.
         """
         ...

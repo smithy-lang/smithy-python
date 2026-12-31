@@ -1,0 +1,4 @@
+{
+  "type": "breaking",
+  "description": "Moved applying the auth scheme preference from the request pipeline to the auth scheme resolver. The pipeline passes it in `AuthSchemeResolverParams.auth_scheme_preference`, `DefaultAuthSchemeResolver` applies it, and custom resolvers can apply it with `reprioritize_auth_scheme_options`."
+}

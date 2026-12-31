@@ -41,6 +41,7 @@ from smithy_aws_core.protocols import AwsQueryClientProtocol
 from smithy_core.aio.interfaces import AsyncEndpointResolver
 from smithy_core.aio.interfaces.auth import AsyncAuthScheme
 from smithy_core.aio.interfaces.identity import AsyncIdentityResolver
+from smithy_core.auth import DefaultAuthSchemeResolver
 from smithy_core.endpoints import BddEndpointResolver
 from smithy_core.interfaces import (
     ClientProtocol,
@@ -54,7 +55,6 @@ from smithy_http.aio.aiohttp import AIOHTTPClient
 
 from .._private.endpoints import BDD
 from .._private.schemas import AWS_QUERY
-from ..auth import HTTPAuthSchemeResolver
 
 
 if TYPE_CHECKING:
@@ -331,7 +331,7 @@ class AsyncQueryProtocolConfig(AsyncAwsConfig):
                 ShapeID("aws.auth#sigv4"): AsyncSigV4AuthScheme(service="awsquery")
             }
         ),
-        "auth_scheme_resolver": FieldSpec(default_factory=HTTPAuthSchemeResolver),
+        "auth_scheme_resolver": FieldSpec(default_factory=DefaultAuthSchemeResolver),
         "transport": FieldSpec(
             default_from=lambda config: AIOHTTPClient(
                 client_config=http_client_config(config)

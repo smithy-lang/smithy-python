@@ -9,8 +9,15 @@ from unittest.mock import patch
 import pytest
 from awsjson10.client import JSONRPC10Client
 from awsjson10.config import JSONRPC10Config
-from smithy_core.auth import AuthOption, AuthParams
-from smithy_core.interfaces.auth import AuthOption as AuthOptionInterface
+from features.client import FieldNotesClient
+from features.config import FieldNotesConfig
+from smithy_core.auth import (
+    AuthSchemeOption,
+    AuthSchemeResolverParams,
+    DefaultAuthSchemeResolver,
+    reprioritize_auth_scheme_options,
+)
+from smithy_core.interfaces.auth import AuthSchemeOption as AuthSchemeOptionInterface
 from smithy_core.shapes import ShapeID
 from smithy_http import Field
 from smithy_http.identity import TokenIdentity
@@ -18,6 +25,7 @@ from smithy_http.identity.token import StaticTokenResolver
 from smithy_test import mock
 
 _JSON = {"Content-Type": "application/x-amz-json-1.0"}
+_CBOR = {"smithy-protocol": "rpc-v2-cbor", "Content-Type": "application/cbor"}
 _FIELDS: dict[str, Any] = {
     "region": "us-west-2",
     "aws_access_key_id": "test-access-key-id",
@@ -109,13 +117,18 @@ class _CustomScheme:
 
 
 class _Resolver:
+    """A custom resolver that applies the preference the pipeline passes it."""
+
     def resolve_auth_scheme(
-        self, auth_parameters: AuthParams[Any, Any]
-    ) -> Sequence[AuthOptionInterface]:
-        return [
-            AuthOption(scheme_id=ShapeID("aws.auth#sigv4")),
-            AuthOption(scheme_id=_CUSTOM),
-        ]
+        self, params: AuthSchemeResolverParams[Any, Any]
+    ) -> Sequence[AuthSchemeOptionInterface]:
+        return reprioritize_auth_scheme_options(
+            [
+                AuthSchemeOption(scheme_id=ShapeID("aws.auth#sigv4")),
+                AuthSchemeOption(scheme_id=_CUSTOM),
+            ],
+            params.auth_scheme_preference,
+        )
 
 
 @pytest.mark.parametrize(
@@ -157,6 +170,36 @@ def test_auth_scheme_preference_set_in_code_ignores_spaces_and_tabs() -> None:
     assert config.auth_scheme_preference == ["sigv3", "custom"]
     (request,) = controller.requests
     assert "x-custom-auth" in request.fields
+
+
+@pytest.mark.parametrize(
+    ("preference", "authorization"),
+    [
+        (None, "AWS4-HMAC-SHA256 "),
+        # smithy-test replaces the token.
+        ("httpBearerAuth", "Bearer "),
+        ("httpApiKeyAuth", "ApiKey key"),
+        ("sigv4a, httpApiKeyAuth", "ApiKey key"),
+    ],
+    ids=["model-order", "bearer", "api-key", "unsupported-first"],
+)
+def test_default_auth_scheme_resolver_applies_the_preference(
+    preference: str | None, authorization: str
+) -> None:
+    if preference is not None:
+        os.environ["AWS_AUTH_SCHEME_PREFERENCE"] = preference
+    config = FieldNotesConfig.resolve(
+        **_FIELDS, endpoint_uri="https://localhost", token="token", api_key="key"
+    )
+    assert isinstance(config.auth_scheme_resolver, DefaultAuthSchemeResolver)
+    client = FieldNotesClient(config=config)
+    with mock(client) as controller:
+        controller.expect_request().respond_with(headers=_CBOR, body=b"\xa0")
+
+        client.put_note(text="note")
+
+    (request,) = controller.requests
+    assert request.fields["authorization"].as_string().startswith(authorization)
 
 
 def _hostname(config: JSONRPC10Config) -> str:

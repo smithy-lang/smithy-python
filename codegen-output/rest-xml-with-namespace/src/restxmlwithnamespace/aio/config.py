@@ -34,6 +34,7 @@ from smithy_aws_core.identity.components import (
 from smithy_core.aio.interfaces import AsyncEndpointResolver
 from smithy_core.aio.interfaces.auth import AsyncAuthScheme
 from smithy_core.aio.interfaces.identity import AsyncIdentityResolver
+from smithy_core.auth import DefaultAuthSchemeResolver
 from smithy_core.endpoints import BddEndpointResolver
 from smithy_core.interfaces import (
     ClientProtocol,
@@ -47,7 +48,6 @@ from smithy_http.aio.aiohttp import AIOHTTPClient
 
 from .._private.endpoints import BDD
 from .._private.schemas import REST_XML_WITH_NAMESPACE
-from ..auth import HTTPAuthSchemeResolver
 
 
 if TYPE_CHECKING:
@@ -175,7 +175,7 @@ class AsyncRestXmlProtocolNamespaceConfig(AsyncAwsConfig):
                 )
             }
         ),
-        "auth_scheme_resolver": FieldSpec(default_factory=HTTPAuthSchemeResolver),
+        "auth_scheme_resolver": FieldSpec(default_factory=DefaultAuthSchemeResolver),
         "transport": FieldSpec(
             default_from=lambda config: AIOHTTPClient(
                 client_config=http_client_config(config)

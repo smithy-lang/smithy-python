@@ -31,6 +31,7 @@ from smithy_aws_core.identity.components import (
     AWSIdentityProperties,
 )
 from smithy_aws_core.protocols import AwsJson10ClientProtocol
+from smithy_core.auth import DefaultAuthSchemeResolver
 from smithy_core.endpoints import BddEndpointResolver
 from smithy_core.interfaces import (
     ClientProtocol,
@@ -45,7 +46,6 @@ from smithy_http.urllib3 import Urllib3HTTPClient
 
 from ._private.endpoints import BDD
 from ._private.schemas import QUERY_COMPATIBLE_JSON_RPC10
-from .auth import HTTPAuthSchemeResolver
 
 
 if TYPE_CHECKING:
@@ -170,7 +170,7 @@ class QueryCompatibleJSONRPC10Config(AwsConfig):
                 )
             }
         ),
-        "auth_scheme_resolver": FieldSpec(default_factory=HTTPAuthSchemeResolver),
+        "auth_scheme_resolver": FieldSpec(default_factory=DefaultAuthSchemeResolver),
         "transport": FieldSpec(
             default_from=lambda config: Urllib3HTTPClient(
                 client_config=http_client_config(config)

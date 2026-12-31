@@ -14,9 +14,9 @@ from .. import models as _models
 from .._client_emitter import (
     AUTH_SCHEME_RESOLVER_DOCS,
     AUTH_SCHEMES_DOCS,
+    DEFAULT_AUTH_RESOLVER,
     ENDPOINT_RESOLVER_DOCS,
     INTERCEPTORS_DOCS,
-    auth_scheme_resolver,
     protocol_docs,
 )
 from .._client_features import HOST_PREFIX_FIELD, REQUEST_COMPRESSION_FIELDS
@@ -356,7 +356,7 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                     '"auth_scheme_resolver": ',
                     _FIELD_SPEC,
                     "(default_factory=",
-                    auth_scheme_resolver(config),
+                    DEFAULT_AUTH_RESOLVER,
                     "),",
                 )
             writer.line(

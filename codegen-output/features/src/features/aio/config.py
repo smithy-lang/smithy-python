@@ -46,6 +46,7 @@ from smithy_aws_core.identity.components import (
 from smithy_core.aio.interfaces import AsyncEndpointResolver
 from smithy_core.aio.interfaces.auth import AsyncAuthScheme
 from smithy_core.aio.interfaces.identity import AsyncIdentityResolver
+from smithy_core.auth import DefaultAuthSchemeResolver
 from smithy_core.endpoints import BddEndpointResolver
 from smithy_core.interfaces import (
     ClientProtocol,
@@ -70,7 +71,6 @@ from smithy_http.identity import (
 
 from .._private.endpoints import BDD
 from .._private.schemas import FIELD_NOTES
-from ..auth import HTTPAuthSchemeResolver
 
 
 if TYPE_CHECKING:
@@ -323,7 +323,7 @@ class AsyncFieldNotesConfig(AsyncAwsConfig):
                 ShapeID("smithy.api#httpBearerAuth"): AsyncBearerAuthScheme(),
             }
         ),
-        "auth_scheme_resolver": FieldSpec(default_factory=HTTPAuthSchemeResolver),
+        "auth_scheme_resolver": FieldSpec(default_factory=DefaultAuthSchemeResolver),
         "transport": FieldSpec(
             default_from=lambda config: AIOHTTPClient(
                 client_config=http_client_config(config)
