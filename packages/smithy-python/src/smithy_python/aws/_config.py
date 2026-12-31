@@ -264,9 +264,8 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
     with writer.indent():
         writer.line("endpoint_resolver: ", *endpoint_resolver, " | None")
         writer.line("protocol: ", *protocol_input, " | None")
-        if has_auth:
-            writer.line("auth_schemes: ", *auth_schemes, " | None")
-            writer.line("auth_scheme_resolver: ", _AUTH_SCHEME_RESOLVER, " | None")
+        writer.line("auth_schemes: ", *auth_schemes, " | None")
+        writer.line("auth_scheme_resolver: ", _AUTH_SCHEME_RESOLVER, " | None")
         for name, (annotation, _docs, _spec) in properties.items():
             # The client's own parameters shadow a field of the same name.
             if name not in _BASE_FIELDS and name not in ("config", "plugins"):
@@ -298,15 +297,12 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
         )
         _docstring(writer, INTERCEPTORS_DOCS)
         writer.line()
-        if has_auth:
-            writer.line("auth_schemes: ", *auth_schemes, " | None = None")
-            _docstring(writer, AUTH_SCHEMES_DOCS)
-            writer.line()
-            writer.line(
-                "auth_scheme_resolver: ", _AUTH_SCHEME_RESOLVER, " | None = None"
-            )
-            _docstring(writer, AUTH_SCHEME_RESOLVER_DOCS)
-            writer.line()
+        writer.line("auth_schemes: ", *auth_schemes, " | None = None")
+        _docstring(writer, AUTH_SCHEMES_DOCS)
+        writer.line()
+        writer.line("auth_scheme_resolver: ", _AUTH_SCHEME_RESOLVER, " | None = None")
+        _docstring(writer, AUTH_SCHEME_RESOLVER_DOCS)
+        writer.line()
         for name, (annotation, docs, _spec) in properties.items():
             writer.line(name, ": ", *annotation, " = None")
             _docstring(writer, docs)
@@ -344,21 +340,20 @@ def _write_config(writer: PythonWriter, config: ConfigPlan) -> None:
                 f"({settings}), converter=lambda p: p({settings}) "
                 "if isinstance(p, type) else p),",
             )
-            if has_auth:
-                writer.line(
-                    '"auth_schemes": ',
-                    _FIELD_SPEC,
-                    "(default_factory=lambda: ",
-                    *_default_auth_schemes(config),
-                    "),",
-                )
-                writer.line(
-                    '"auth_scheme_resolver": ',
-                    _FIELD_SPEC,
-                    "(default_factory=",
-                    auth_scheme_resolver(config),
-                    "),",
-                )
+            writer.line(
+                '"auth_schemes": ',
+                _FIELD_SPEC,
+                "(default_factory=lambda: ",
+                *_default_auth_schemes(config),
+                "),",
+            )
+            writer.line(
+                '"auth_scheme_resolver": ',
+                _FIELD_SPEC,
+                "(default_factory=",
+                auth_scheme_resolver(config),
+                "),",
+            )
             writer.line(
                 '"transport": ',
                 _FIELD_SPEC,
