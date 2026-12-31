@@ -11,7 +11,7 @@ from smithy_core import URI
 from smithy_core.codecs import Codec
 from smithy_core.deserializers import ShapeDeserializer
 from smithy_core.documents import TypeRegistry
-from smithy_core.endpoints import Endpoint
+from smithy_core.endpoints import ENDPOINT_HEADERS, Endpoint
 from smithy_core.exceptions import CallError, ModeledError
 from smithy_core.interfaces import TypedProperties as TypedPropertiesInterface
 from smithy_core.interfaces import URI as URIInterface
@@ -350,6 +350,37 @@ def test_http_protocol_joins_uris(
     updated_request = protocol.set_service_endpoint(request=request, endpoint=endpoint)
     actual = updated_request.destination
     assert actual == expected
+
+
+def test_http_protocol_applies_endpoint_headers() -> None:
+    protocol = MockProtocol()
+    request = HTTPRequest(
+        destination=URI(host="com.example"),
+        method="GET",
+        fields=Fields(
+            [
+                Field(name="x-amz-account-id", values=["111111111111"]),
+                Field(name="x-other", values=["kept"]),
+            ]
+        ),
+    )
+    properties = TypedProperties()
+    properties[ENDPOINT_HEADERS] = {
+        "x-amz-account-id": ("123456789012",),
+        "x-amz-outpost-id": ("op-01ac5d28a6a232904",),
+    }
+    endpoint = Endpoint(uri=URI(host="com.example"), properties=properties)
+
+    for _ in range(2):
+        request = protocol.set_service_endpoint(request=request, endpoint=endpoint)
+
+    assert request.fields == Fields(
+        [
+            Field(name="x-amz-account-id", values=["123456789012"]),
+            Field(name="x-other", values=["kept"]),
+            Field(name="x-amz-outpost-id", values=["op-01ac5d28a6a232904"]),
+        ]
+    )
 
 
 def test_extract_response_metadata_reports_only_the_status_code() -> None:

@@ -596,9 +596,9 @@ the same order. Interceptors see the auth scheme and identity resolve after
 `read_before_attempt` instead of after `read_before_signing`, and identity
 errors surface before endpoint errors.
 
-`set_service_endpoint` merges the endpoint's URI into the request. It doesn't
-apply `ENDPOINT_HEADERS` yet, and in the AWS models only S3 Control's rules add
-headers. Setting `endpoint_uri` supplies `SDK::Endpoint`, so the rules apply
+`set_service_endpoint` merges the endpoint's URI into the request and sets the
+headers under `ENDPOINT_HEADERS`, replacing any request header with the same
+name. Setting `endpoint_uri` supplies `SDK::Endpoint`, so the rules apply
 their custom-endpoint behavior, such as rejecting FIPS with a custom endpoint.
 Setting `endpoint_resolver=StaticEndpointResolver()` bypasses the rules.
 
@@ -667,7 +667,6 @@ Testing has two layers:
 
 ## Follow-Up Work
 
-- Applying rule headers in `set_service_endpoint`, which S3 Control needs.
 - A Python lowering for dynamic clients and Python code generation.
 - Legacy endpoint-driven auth resolution for S3, SES v2, EventBridge, and
   CloudFront KeyValueStore. This is required once smithy-python supports SigV4a

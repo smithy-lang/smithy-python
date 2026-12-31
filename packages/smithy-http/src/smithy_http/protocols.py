@@ -10,6 +10,7 @@ from smithy_core import URI as _URI
 from smithy_core.codecs import Codec
 from smithy_core.deserializers import DeserializeableShape, ShapeDeserializer
 from smithy_core.documents import Document, TypeRegistry
+from smithy_core.endpoints import ENDPOINT_HEADERS as _ENDPOINT_HEADERS
 from smithy_core.exceptions import (
     CallError,
     DiscriminatorError,
@@ -53,6 +54,7 @@ from smithy_core.traits import (
 from smithy_core.types import PropertyKey
 from smithy_core.types import TimestampFormat as _TimestampFormat
 
+from smithy_http import Field as _Field
 from smithy_http import HTTPRequest as _HTTPRequest
 from smithy_http.interfaces import HTTPErrorIdentifier, HTTPRequest, HTTPResponse
 
@@ -196,6 +198,10 @@ class HttpClientProtocol(ClientProtocol[HTTPRequest, HTTPResponse]):
             query=query,
             fragment=uri.fragment or previous.fragment,
         )
+
+        if headers := endpoint.properties.get(_ENDPOINT_HEADERS):
+            for name, values in headers.items():
+                request.fields.set_field(_Field(name=name, values=values))
 
         return request
 
