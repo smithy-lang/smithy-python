@@ -35,6 +35,7 @@ from ._model_naming import (
     variant_class_name,
 )
 from ._schema_compact import hydrate
+from ._serializers import reject_corrected_enum
 from .deserializers import ShapeDeserializer
 from .exceptions import ModeledError, SerializationError, SmithyError
 from .schemas import APIOperation, Schema, SchemaExtension
@@ -435,6 +436,10 @@ class ModelRegistry:
         if st == ShapeType.UNION:
             target = self._target_name(member.expect_member_target())
             return self.build(self._union_unknown_name(target))(tag="")
+        if st in (ShapeType.ENUM, ShapeType.INT_ENUM):
+            target = self._target_name(member.expect_member_target())
+            enum_cls: Any = self.build(target)
+            return enum_cls._corrected(-1 if st == ShapeType.INT_ENUM else "")
         return _CORRECTION_SCALARS[st]()
 
     def _fill_defaults(
@@ -1064,6 +1069,7 @@ class ModelRegistry:
             read_name = "read_integer" if is_int else "read_string"
 
             def we(s: ShapeSerializer, m: Schema, v: Any) -> None:
+                reject_corrected_enum(v)
                 getattr(s, write_name)(m, v)
 
             def re(d: ShapeDeserializer, m: Schema) -> Any:
@@ -1160,6 +1166,7 @@ class ModelRegistry:
             vw, _ = value_member.get_extension(self._codec)
             with s.begin_map(m, len(v)) as ms:
                 for k, val in v.items():
+                    reject_corrected_enum(k)
                     if sparse and val is None:
                         ms.entry(k, lambda vs: vs.write_null(value_member))
                     else:
@@ -1214,9 +1221,18 @@ class ModelRegistry:
         return self._index
 
 
-def _scalar(write_name: str, read_name: str) -> tuple[_Writer, _Reader]:
-    def w(s: ShapeSerializer, m: Schema, v: Any) -> None:
-        getattr(s, write_name)(m, v)
+def _scalar(
+    write_name: str, read_name: str, *, reject_corrected: bool = False
+) -> tuple[_Writer, _Reader]:
+    if reject_corrected:
+
+        def w(s: ShapeSerializer, m: Schema, v: Any) -> None:
+            reject_corrected_enum(v)
+            getattr(s, write_name)(m, v)
+    else:
+
+        def w(s: ShapeSerializer, m: Schema, v: Any) -> None:
+            getattr(s, write_name)(m, v)
 
     def r(d: ShapeDeserializer, m: Schema) -> Any:
         return getattr(d, read_name)(m)
@@ -1226,16 +1242,18 @@ def _scalar(write_name: str, read_name: str) -> tuple[_Writer, _Reader]:
 
 _SCALAR_CODECS: dict[ShapeType, tuple[_Writer, _Reader]] = {
     ShapeType.BOOLEAN: _scalar("write_boolean", "read_boolean"),
-    ShapeType.STRING: _scalar("write_string", "read_string"),
+    ShapeType.STRING: _scalar("write_string", "read_string", reject_corrected=True),
     ShapeType.TIMESTAMP: _scalar("write_timestamp", "read_timestamp"),
     ShapeType.BLOB: _scalar("write_blob", "read_blob"),
-    ShapeType.BYTE: _scalar("write_byte", "read_byte"),
-    ShapeType.SHORT: _scalar("write_short", "read_short"),
-    ShapeType.INTEGER: _scalar("write_integer", "read_integer"),
-    ShapeType.LONG: _scalar("write_long", "read_long"),
-    ShapeType.FLOAT: _scalar("write_float", "read_float"),
-    ShapeType.DOUBLE: _scalar("write_double", "read_double"),
-    ShapeType.BIG_INTEGER: _scalar("write_big_integer", "read_big_integer"),
+    ShapeType.BYTE: _scalar("write_byte", "read_byte", reject_corrected=True),
+    ShapeType.SHORT: _scalar("write_short", "read_short", reject_corrected=True),
+    ShapeType.INTEGER: _scalar("write_integer", "read_integer", reject_corrected=True),
+    ShapeType.LONG: _scalar("write_long", "read_long", reject_corrected=True),
+    ShapeType.FLOAT: _scalar("write_float", "read_float", reject_corrected=True),
+    ShapeType.DOUBLE: _scalar("write_double", "read_double", reject_corrected=True),
+    ShapeType.BIG_INTEGER: _scalar(
+        "write_big_integer", "read_big_integer", reject_corrected=True
+    ),
     ShapeType.BIG_DECIMAL: _scalar("write_big_decimal", "read_big_decimal"),
     ShapeType.DOCUMENT: _scalar("write_document", "read_document"),
 }
@@ -1272,13 +1290,11 @@ def _document(value: Any) -> Any:
 
 
 # Client error-correction defaults by scalar shape type (Smithy spec § client error
-# correction). Mirrors MemberErrorCorrectionGenerator. Enum/int-enum fill the raw
-# placeholder the dynamic serde uses ("" / -1), not an enum instance.
+# correction). Mirrors MemberErrorCorrectionGenerator; structure, union, enum, and
+# int-enum defaults are constructed by ModelRegistry._correction_default.
 _CORRECTION_SCALARS: dict[ShapeType, Any] = {
     ShapeType.BOOLEAN: lambda: False,
     ShapeType.STRING: lambda: "",
-    ShapeType.ENUM: lambda: "",
-    ShapeType.INT_ENUM: lambda: -1,
     ShapeType.BYTE: lambda: 0,
     ShapeType.SHORT: lambda: 0,
     ShapeType.INTEGER: lambda: 0,

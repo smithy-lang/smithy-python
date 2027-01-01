@@ -326,24 +326,39 @@ class Document:
                     self._schema, len(map_value)
                 ) as map_serializer:
                     for key, value in map_value.items():
+                        _reject_corrected_enum(key)
                         map_serializer.entry(key, value.serialize)
             case ShapeType.STRING | ShapeType.ENUM:
-                serializer.write_string(self._schema, self.as_string())
+                string_value = self.as_string()
+                _reject_corrected_enum(string_value)
+                serializer.write_string(self._schema, string_value)
             case ShapeType.BOOLEAN:
                 serializer.write_boolean(self._schema, self.as_boolean())
             case ShapeType.BYTE:
-                serializer.write_byte(self._schema, self.as_integer())
+                int_value = self.as_integer()
+                _reject_corrected_enum(int_value)
+                serializer.write_byte(self._schema, int_value)
             case ShapeType.SHORT:
-                serializer.write_short(self._schema, self.as_integer())
+                int_value = self.as_integer()
+                _reject_corrected_enum(int_value)
+                serializer.write_short(self._schema, int_value)
             case ShapeType.INTEGER | ShapeType.INT_ENUM:
-                serializer.write_integer(self._schema, self.as_integer())
+                int_value = self.as_integer()
+                _reject_corrected_enum(int_value)
+                serializer.write_integer(self._schema, int_value)
             case ShapeType.LONG:
-                serializer.write_long(self._schema, self.as_integer())
+                int_value = self.as_integer()
+                _reject_corrected_enum(int_value)
+                serializer.write_long(self._schema, int_value)
             case ShapeType.BIG_INTEGER:
-                serializer.write_big_integer(self._schema, self.as_integer())
+                int_value = self.as_integer()
+                _reject_corrected_enum(int_value)
+                serializer.write_big_integer(self._schema, int_value)
             case ShapeType.FLOAT:
+                _reject_corrected_enum(self._value)
                 serializer.write_float(self._schema, self.as_float())
             case ShapeType.DOUBLE:
+                _reject_corrected_enum(self._value)
                 serializer.write_double(self._schema, self.as_float())
             case ShapeType.BIG_DECIMAL:
                 serializer.write_big_decimal(self._schema, self.as_decimal())
@@ -555,10 +570,12 @@ class _DocumentSerializer(ShapeSerializer):
 
     @override
     def write_integer(self, schema: "Schema", value: int) -> None:
+        _reject_corrected_enum(value)
         self.result = Document(value, schema=schema)
 
     @override
     def write_float(self, schema: "Schema", value: float) -> None:
+        _reject_corrected_enum(value)
         self.result = Document(value, schema=schema)
 
     @override
@@ -567,6 +584,7 @@ class _DocumentSerializer(ShapeSerializer):
 
     @override
     def write_string(self, schema: "Schema", value: str) -> None:
+        _reject_corrected_enum(value)
         self.result = Document(value, schema=schema)
 
     @override
@@ -634,6 +652,7 @@ class _DocumentMapSerializer(MapSerializer):
         return self._result
 
     def entry(self, key: str, value_writer: Callable[[ShapeSerializer], None]) -> None:
+        _reject_corrected_enum(key)
         value_writer(self._delegate)
         self._result[key] = self._delegate.expect_result()
         self._delegate.result = None
@@ -718,3 +737,12 @@ class _DocumentDeserializer(ShapeDeserializer):
     @override
     def read_timestamp(self, schema: "Schema") -> datetime.datetime:
         return self._value.as_timestamp()
+
+
+def _reject_corrected_enum(value: object) -> None:
+    if type(value) is str or type(value) is int or type(value) is float:
+        return
+    # Deferred to keep smithy_core.documents's import-time module count unchanged.
+    from ._serializers import reject_corrected_enum
+
+    reject_corrected_enum(value)

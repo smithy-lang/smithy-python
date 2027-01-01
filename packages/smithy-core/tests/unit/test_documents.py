@@ -1,9 +1,11 @@
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0
 # pyright: reportPrivateUsage=false
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
+from enum import IntEnum, StrEnum
 from typing import Any, Self, cast
 
 import pytest
@@ -14,21 +16,31 @@ from smithy_core.documents import (
     _DocumentDeserializer,
     _DocumentSerializer,
 )
-from smithy_core.exceptions import DiscriminatorError, ExpectationNotMetError
+from smithy_core.exceptions import (
+    DiscriminatorError,
+    ExpectationNotMetError,
+    SerializationError,
+)
 from smithy_core.prelude import (
     BIG_DECIMAL,
+    BIG_INTEGER,
     BLOB,
     BOOLEAN,
+    BYTE,
     DOCUMENT,
+    DOUBLE,
     FLOAT,
     INTEGER,
+    LONG,
+    SHORT,
     STRING,
     TIMESTAMP,
 )
 from smithy_core.schemas import Schema
-from smithy_core.serializers import ShapeSerializer
+from smithy_core.serializers import ShapeSerializer, SpecificShapeSerializer
 from smithy_core.shapes import ShapeID, ShapeType
 from smithy_core.traits import SparseTrait
+from smithy_core.types import UnknownEnumMixin
 
 
 @pytest.mark.parametrize(
@@ -1015,3 +1027,138 @@ def test_document_has_no_discriminator_by_default() -> None:
 def test_struct_document_has_discriminator() -> None:
     document = Document({"integerMember": 1}, schema=SCHEMA)
     assert document.discriminator == SCHEMA.id
+
+
+class _DocColor(UnknownEnumMixin, StrEnum):
+    RED = "RED"
+
+
+class _DocCode(UnknownEnumMixin, IntEnum):
+    ONE = 1
+
+
+class _WireDocSerializer(SpecificShapeSerializer):
+    """Minimal wire-like serializer whose write_document delegates to serialize_contents."""
+
+    def __init__(self) -> None:
+        self.written: list[object] = []
+
+    def _ctx(self, *_: Any, **__: Any) -> Any:
+        return nullcontext(self)
+
+    def entry(self, key: str, value_writer: Any) -> None:
+        self.written.append(key)
+        value_writer(self)
+
+    def _rec(self, schema: Schema, value: Any) -> None:
+        self.written.append(value)
+
+    def write_document(self, schema: Schema, value: Document) -> None:
+        value.serialize_contents(self)
+
+    begin_struct = begin_list = begin_map = _ctx
+    write_byte = write_short = write_integer = write_long = write_big_integer = _rec
+    write_float = write_double = write_string = _rec
+
+
+def test_document_rejects_error_corrected_enum_serialization() -> None:
+    bad_color: str = _DocColor._corrected("")
+    bad_code: int = _DocCode._corrected(-1)
+    enum_s = Schema(id=ShapeID("smithy.example#Color"), shape_type=ShapeType.ENUM)
+    int_s = Schema(id=ShapeID("smithy.example#Code"), shape_type=ShapeType.INT_ENUM)
+    msg = r"Error-corrected enum values may not be serialized\."
+
+    docs = [
+        Document(bad_color),
+        Document(bad_color, schema=enum_s),
+        Document(bad_code),
+        Document(bad_code, schema=int_s),
+        *(
+            Document(bad_code, schema=s)
+            for s in (BYTE, SHORT, INTEGER, LONG, BIG_INTEGER, FLOAT, DOUBLE)
+        ),
+        Document([bad_color]),
+        Document({"value": bad_code}),
+        Document({bad_color: "value"}),
+        Document({"stringMember": bad_color}, schema=SCHEMA),
+    ]
+    for doc in docs:
+        with pytest.raises(SerializationError, match=msg):
+            doc.serialize_contents(_WireDocSerializer())
+
+    ser = _DocumentSerializer()
+    for call in (
+        lambda: ser.write_string(STRING, bad_color),
+        lambda: ser.write_integer(INTEGER, bad_code),
+        lambda: ser.write_float(FLOAT, bad_code),
+        lambda: ser.write_double(DOUBLE, bad_code),
+    ):
+        with pytest.raises(SerializationError, match=msg):
+            call()
+    with pytest.raises(SerializationError, match=msg):
+        with ser.begin_map(SCHEMA.members["mapMember"], 1) as ms:
+            ms.entry(bad_color, lambda s: s.write_string(STRING, "value"))
+
+
+def test_document_wire_unknown_and_lazy_write_document() -> None:
+    w_color, w_empty = _DocColor("BLUE"), _DocColor("")
+    w_code, w_neg = _DocCode(418), _DocCode(-1)
+    wire = _WireDocSerializer()
+    Document(
+        {"c": w_color, "e": w_empty, "n": w_code, "m": w_neg, w_color: ["", -1]}
+    ).serialize_contents(wire)
+    assert wire.written == ["c", "BLUE", "e", "", "n", 418, "m", -1, "BLUE", "", -1]
+
+    raw = {"a": "one"}
+    lazy_doc = Document(raw)
+    ser = _DocumentSerializer()
+    ser.write_document(DOCUMENT, lazy_doc)
+    assert lazy_doc._value is None
+    raw["a"] = "two"
+    assert lazy_doc.as_value() == {"a": "two"}
+    wire2 = _WireDocSerializer()
+    lazy_doc.serialize_contents(wire2)
+    assert wire2.written == ["a", "two"]
+
+    deep: DocumentValue = "leaf"
+    for _ in range(1200):
+        deep = {"k": deep}
+    deep_doc = Document(deep)
+    ser.write_document(DOCUMENT, deep_doc)
+    assert ser.expect_result() is deep_doc
+
+
+def test_document_allows_non_enum_subclasses_with_getattr() -> None:
+    class _FallbackText(str):
+        def __getattr__(self, name: str) -> str:
+            return "fallback"
+
+    class _FallbackInt(int):
+        def __getattr__(self, name: str) -> str:
+            return "fallback"
+
+    class _FallbackFloat(float):
+        def __getattr__(self, name: str) -> str:
+            return "fallback"
+
+    wire = _WireDocSerializer()
+    Document(_FallbackText("ok")).serialize_contents(wire)
+    Document(
+        {
+            _FallbackText("key"): _FallbackText("val"),
+            "num": _FallbackInt(7),
+            "dbl": _FallbackFloat(1.5),
+        }
+    ).serialize_contents(wire)
+    assert wire.written == ["ok", "key", "val", "num", 7, "dbl", 1.5]
+
+    ser = _DocumentSerializer()
+    ser.write_string(STRING, _FallbackText("ok"))
+    assert ser.expect_result().as_string() == "ok"
+    ser.write_integer(INTEGER, _FallbackInt(7))
+    assert ser.expect_result().as_integer() == 7
+    ser.write_float(FLOAT, _FallbackFloat(1.5))
+    assert ser.expect_result().as_float() == 1.5
+    with ser.begin_map(SCHEMA.members["mapMember"], 1) as ms:
+        ms.entry(_FallbackText("k"), lambda s: s.write_string(STRING, "v"))
+    assert ser.expect_result().as_value() == {"k": "v"}

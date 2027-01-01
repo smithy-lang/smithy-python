@@ -1,0 +1,4 @@
+{
+  "type": "bugfix",
+  "description": "Raise SerializationError when serializing error-corrected enum or intEnum placeholders, while continuing to serialize wire-unknown enum values normally."
+}
