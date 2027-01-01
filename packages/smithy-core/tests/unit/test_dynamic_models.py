@@ -1,6 +1,7 @@
 #  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 #  SPDX-License-Identifier: Apache-2.0
 # pyright: reportPrivateUsage=false
+from contextlib import nullcontext
 from enum import IntEnum, StrEnum
 from types import ModuleType
 from typing import Any, Protocol, cast
@@ -12,7 +13,7 @@ from smithy_core._schema_compact import StaticSchema
 from smithy_core.deserializers import ShapeDeserializer
 from smithy_core.exceptions import ModeledError, SerializationError
 from smithy_core.schemas import Schema
-from smithy_core.serializers import ShapeSerializer
+from smithy_core.serializers import ShapeSerializer, SpecificShapeSerializer
 from smithy_core.shapes import ShapeType
 from smithy_core.types import UnknownEnumMixin
 
@@ -800,3 +801,187 @@ def test_import_and_one_operation_does_not_build_every_shape(
     assert built.__name__ == "AInput"
     # Only AInput was built; sibling and unrelated shapes stayed lazy.
     assert set(registry._classes) == {"AInput"}
+
+
+class _RecordingSerializer(SpecificShapeSerializer):
+    """Minimal serializer that never inspects _smithy_corrected itself."""
+
+    def __init__(self) -> None:
+        self.written: list[object] = []
+
+    def _ctx(self, *_: Any, **__: Any) -> Any:
+        return nullcontext(self)
+
+    def entry(self, key: str, value_writer: Any) -> None:
+        self.written.append(key)
+        value_writer(self)
+
+    def _rec(self, schema: Schema, value: Any) -> None:
+        self.written.append(value)
+
+    begin_struct = begin_list = begin_map = _ctx
+    write_byte = write_short = write_integer = write_long = write_big_integer = _rec
+    write_float = write_double = write_string = _rec
+
+
+_NUM_SCALARS = (
+    ShapeType.BYTE,
+    ShapeType.SHORT,
+    ShapeType.INTEGER,
+    ShapeType.LONG,
+    ShapeType.BIG_INTEGER,
+    ShapeType.FLOAT,
+    ShapeType.DOUBLE,
+)
+
+
+def _enum_serde_models() -> tuple[Any, ...]:
+    _schema_compact._cache.clear()
+    color = _enum("Color", (("RED", "RED"), ("GREEN", "GREEN")))
+    code = _enum("Code", (("ONE", 1), ("TWO", 2)), int_enum=True)
+    c_list = (ShapeType.LIST.value, NS, "Colors", 0, ("member",), ((lambda: color, 0),))
+    e_map = (
+        ShapeType.MAP.value,
+        NS,
+        "EnumMap",
+        0,
+        ("key", "value"),
+        ((lambda: color, 0), (lambda: code, 0)),
+    )
+    choice = _union("Choice", (("color", lambda: color), ("code", lambda: code)))
+    inner = (
+        ShapeType.STRUCTURE.value,
+        NS,
+        "Inner",
+        0,
+        ("color", "code"),
+        ((lambda: color, _REQUIRED), (lambda: code, _REQUIRED)),
+    )
+    fields: list[tuple[str, object, object]] = [
+        ("color", lambda: color, _REQUIRED),
+        ("code", lambda: code, _REQUIRED),
+        ("inner", lambda: inner, _REQUIRED),
+        ("colors", lambda: c_list, 0),
+        ("enumMap", lambda: e_map, 0),
+        ("choice", lambda: choice, 0),
+        ("v_string", ShapeType.STRING.value, 0),
+        *((f"v_{st.name.lower()}", st.value, 0) for st in _NUM_SCALARS),
+    ]
+    record = (
+        ShapeType.STRUCTURE.value,
+        NS,
+        "Record",
+        0,
+        tuple(f[0] for f in fields),
+        tuple((f[1], f[2]) for f in fields),
+    )
+    reg = ModelRegistry(
+        _module(C=color, N=code, L=c_list, M=e_map, U=choice, I=inner, R=record)
+    )
+    return tuple(
+        reg.build(n)
+        for n in ("Color", "Code", "Inner", "Record", "ChoiceColor", "ChoiceCode")
+    )
+
+
+def test_error_correction_and_serialization_rejection() -> None:
+    color_cls, code_cls, inner_cls, record_cls, choice_color, choice_code = (
+        _enum_serde_models()
+    )
+
+    class _EmptyDe:
+        def read_struct(self, schema: Schema, consumer: Any) -> None:
+            pass
+
+    deserialized = record_cls.deserialize(cast(ShapeDeserializer, _EmptyDe()))
+    defaulted = record_cls._smithy_default()
+    for inst in (deserialized, defaulted):
+        for t in (inst, inst.inner):
+            assert isinstance(t.color, color_cls) and t.color.is_unknown
+            assert (
+                t.color._smithy_corrected and t.color != "" and t.color != color_cls.RED
+            )
+            assert isinstance(t.code, code_cls) and t.code.is_unknown
+            assert t.code._smithy_corrected and t.code != -1 and t.code != code_cls.ONE
+
+    bad_color, bad_code = color_cls._corrected(""), code_cls._corrected(-1)
+    good_inner = inner_cls(color=color_cls.RED, code=code_cls.ONE)
+
+    def make(**kw: Any) -> Any:
+        kw.setdefault("color", color_cls.RED)
+        kw.setdefault("code", code_cls.ONE)
+        kw.setdefault("inner", good_inner)
+        return record_cls(**kw)
+
+    cases: list[Any] = [
+        deserialized,
+        defaulted,
+        make(color=bad_color),
+        make(code=bad_code),
+        make(inner=inner_cls(color=bad_color, code=code_cls.ONE)),
+        make(inner=inner_cls(color=color_cls.RED, code=bad_code)),
+        make(colors=[color_cls.RED, bad_color]),
+        make(enum_map={bad_color: code_cls.ONE}),
+        make(enum_map={color_cls.RED: bad_code}),
+        choice_color(value=bad_color),
+        choice_code(value=bad_code),
+        make(choice=choice_color(value=bad_color)),
+        make(v_string=bad_color),
+        *(make(**{f"v_{st.name.lower()}": bad_code}) for st in _NUM_SCALARS),
+    ]
+    for shape in cases:
+        ser = _RecordingSerializer()
+        with pytest.raises(
+            SerializationError,
+            match=r"Error-corrected enum values may not be serialized\.",
+        ):
+            shape.serialize(ser)
+        assert not any(getattr(v, "_smithy_corrected", False) for v in ser.written)
+
+
+def test_wire_unknown_and_plain_enum_values_serialize_normally() -> None:
+    color_cls, code_cls, inner_cls, record_cls, choice_color, _ = _enum_serde_models()
+    w_color, w_empty = color_cls("BLUE"), color_cls("")
+    w_code, w_neg = code_cls(418), code_cls(-1)
+    assert all(
+        v.is_unknown and not v._smithy_corrected
+        for v in (w_color, w_empty, w_code, w_neg)
+    )
+
+    record = record_cls(
+        color=w_color,
+        code=w_code,
+        inner=inner_cls(color=w_empty, code=w_neg),
+        colors=[color_cls.GREEN, ""],
+        enum_map={w_color: -1, "": code_cls.ONE},
+        choice=choice_color(value=w_color),
+        v_string="",
+        v_integer=-1,
+        v_float=-1.0,
+        v_double=-1,
+    )
+    ser = _RecordingSerializer()
+    record.serialize(ser)
+    assert ser.written[:6] == ["BLUE", 418, "", -1, "GREEN", ""]
+    assert ser.written[6:] == ["BLUE", -1, "", 1, "BLUE", "", -1, -1.0, -1]
+
+    class _FallbackText(str):
+        def __getattr__(self, name: str) -> str:
+            return "fallback"
+
+    class _FallbackInt(int):
+        def __getattr__(self, name: str) -> str:
+            return "fallback"
+
+    app_record = record_cls(
+        color=color_cls.RED,
+        code=code_cls.ONE,
+        inner=inner_cls(color=color_cls.GREEN, code=code_cls.TWO),
+        enum_map={_FallbackText("k"): _FallbackInt(7)},
+        v_string=_FallbackText("ok"),
+        v_integer=_FallbackInt(7),
+        v_float=_FallbackInt(7),
+    )
+    app_ser = _RecordingSerializer()
+    app_record.serialize(app_ser)
+    assert app_ser.written == ["RED", 1, "GREEN", 2, "k", 7, "ok", 7, 7]
